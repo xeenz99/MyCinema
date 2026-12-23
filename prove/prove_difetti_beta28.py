@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core.player import GestorePlayer, _limita_larghezza  # noqa: E402
+from core.player import GestorePlayer, _limita_larghezza, leggi_dispositivo  # noqa: E402
 
 APP = (ROOT / "ui_web" / "app.js").read_text(encoding="utf-8")
 CSS = (ROOT / "ui_web" / "app.css").read_text(encoding="utf-8")
@@ -66,6 +66,55 @@ class ConversioneAllaMisuraDelloSchermo(unittest.TestCase):
         self.assertIn('q.set("larghezza", String(larghezzaSchermo()))', corpo)
         self.assertIn('"larghezza"', re.search(r'"/api/video/info": \{[^}]*\}',
                                                (ROOT / "core" / "ui_web.py").read_text(encoding="utf-8")).group(0))
+
+
+class LettoreDelTelefono(unittest.TestCase):
+    """The native app declares what it can decode: the PC must not convert what the phone reads."""
+    def richieste(self, voce, **parametri):
+        viste = []
+        gestore = GestorePlayer()
+        self.addCleanup(gestore.stop.set)
+        dati = type("D", (), {"percorso": lambda self, c: "film.mkv"})()
+
+        def risposta(metodo, _url, _token, corpo=None, _device=None):
+            if metodo != "POST":
+                return {"UserData": {}}
+            viste.append(json.loads(json.dumps(corpo)))
+            return {"MediaSources": [voce], "PlaySessionId": "gioco"}
+        with patch("core.player.streaming.token_attivo", return_value="TOKEN"), \
+                patch("core.player.streaming._id_utente", return_value="utente"), \
+                patch("core.player.streaming._id_di", return_value="item"), \
+                patch.object(gestore, "_segmenti", return_value=[]), patch.object(gestore, "_json", side_effect=risposta):
+            info = gestore.info(dati, "Film", "film", **parametri)
+        return viste, gestore.sessions[info["sessione"]]["url"]
+
+    def test_dichiarazione_solo_con_nomi_conosciuti(self):
+        d = leggi_dispositivo("h264,hevc,aac,ac3,hdr,../x,rm")
+        self.assertEqual(d, {"video": ["h264", "hevc"], "audio": ["aac", "ac3"], "hdr": True})
+        for guasta in (None, "", "hevc", "h264", "x" * 300, 3):
+            self.assertIsNone(leggi_dispositivo(guasta))
+
+    def test_lingua_scelta_senza_preparare_un_flusso_apposta(self):
+        voce = sorgente(diretta=True)
+        voce["MediaStreams"].insert(1, {"Type": "Audio", "Index": 2, "Language": "eng", "IsDefault": True})
+        voce["MediaStreams"][2]["IsDefault"] = False
+        d = leggi_dispositivo("h264,hevc,aac,ac3,hdr")
+        viste, _ = self.richieste(voce, dispositivo=d)
+        self.assertTrue(all(c["EnableDirectPlay"] for c in viste))
+        self.assertEqual(viste[-1]["AudioStreamIndex"], 1)
+        self.assertFalse(self.richieste(voce)[0][-1]["EnableDirectPlay"])   # il browser ne ha ancora bisogno
+        profilo = viste[0]["DeviceProfile"]
+        self.assertIn("mkv", profilo["DirectPlayProfiles"][0]["Container"])
+        self.assertEqual(profilo["TranscodingProfiles"][0]["VideoCodec"], "hevc,h264")
+        self.assertIn("HDR10", profilo["CodecProfiles"][0]["Conditions"][0]["Value"])
+
+    def test_hdr_solo_se_lo_schermo_lo_mostra(self):
+        viste, _ = self.richieste(sorgente(), dispositivo=leggi_dispositivo("h264,hevc,aac"))
+        self.assertNotIn("HDR10", viste[0]["DeviceProfile"]["CodecProfiles"][0]["Conditions"][0]["Value"])
+
+    def test_un_video_copiato_non_si_rimpicciolisce(self):
+        self.assertNotIn("MaxWidth", self.richieste(sorgente(), larghezza="1920", dispositivo=leggi_dispositivo("h264,hevc,aac"))[1])
+        self.assertIn("MaxWidth", self.richieste(sorgente(), larghezza="1920", dispositivo=leggi_dispositivo("h264,aac"))[1])
 
 
 class RipresaSenzaDoppiaConversione(unittest.TestCase):

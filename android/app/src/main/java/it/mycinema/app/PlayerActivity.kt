@@ -1,0 +1,566 @@
+@file:androidx.annotation.OptIn(UnstableApi::class)
+
+package it.mycinema.app
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.PictureInPictureParams
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.hardware.display.DisplayManager
+import android.media.AudioManager
+import android.media.MediaCodecList
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.util.Rational
+import android.view.Display
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.drawable.toBitmap
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.MediaSession
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerNotificationManager
+import androidx.media3.ui.PlayerView
+import coil.ImageLoader
+import coil.request.ImageRequest
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+
+/** Il player: legge i file come sono quando il telefono può, dal PC o dalla memoria del telefono. */
+class PlayerActivity : ComponentActivity() {
+    private val prefs by lazy { getSharedPreferences(MainActivity.PREF, MODE_PRIVATE) }
+    private val scarichi by lazy { Scarichi.di(this) }
+    private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private lateinit var player: ExoPlayer
+    private lateinit var vista: PlayerView
+    private var sessioneMedia: MediaSession? = null
+    private var notifica: PlayerNotificationManager? = null
+    private var pc: Pc? = null
+
+    private var cosa: Cosa? = null
+    private var nome = ""
+    private var video: Video? = null
+    private var locale: Scaricato? = null
+    private var scarto = 0.0
+    private var iniziato = false
+    private var sequenza = 0L
+    private var apertura: Job? = null
+    private var orologioComandi: Job? = null
+    private var annullatoProssimo = false
+    private var conto = 0
+    private val sigleSaltate = mutableSetOf<Double>()
+    private var riprovato = false
+    private var copertina: Bitmap? = null
+    private var regolando: Float? = null
+
+    private var stato by mutableStateOf(StatoPlayer(""))
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(conLingua(base))
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        volumeControlStream = AudioManager.STREAM_MUSIC
+        pc = prefs.getString(MainActivity.CHIAVE_INDIRIZZO, null)?.let { runCatching { Pc(it, versioneApp()) }.getOrNull() }
+        creaPlayer()
+        setContent {
+            Tema {
+                BackHandler { if (stato.pannello) stato = stato.copy(pannello = false) else if (stato.bloccato) mostraComandi() else esci() }
+                Box(Modifier.fillMaxSize().background(Color.Black)) {
+                    AndroidView({ vista }, Modifier.fillMaxSize())
+                    if (!inRiquadro) ComandiPlayer(stato, gesti)
+                }
+            }
+        }
+        val quale = savedInstanceState ?: intent.extras
+        apriDa(quale?.getString(COSA), quale?.getString(NOME).orEmpty(), savedInstanceState?.getDouble(POSIZIONE, -1.0)?.takeIf { it >= 0 })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val nuova = intent.getStringExtra(COSA) ?: return   // tocco sulla notifica
+        if (Cosa.da(nuova) == cosa && stato.errore == null) return
+        setIntent(intent)
+        lascia { apriDa(nuova, intent.getStringExtra(NOME).orEmpty(), null) }
+    }
+
+    private fun apriDa(chiave: String?, titolo: String, posizione: Double?) {
+        val c = Cosa.da(chiave) ?: return finish()
+        cosa = c
+        nome = titolo
+        riprovato = false
+        sigleSaltate.clear()
+        apri(posizione, null)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(COSA, cosa?.chiave)
+        outState.putString(NOME, nome)
+        if (iniziato) outState.putDouble(POSIZIONE, posizione())
+    }
+
+    // ------------------------------------------------------------ player
+    private fun creaPlayer() {
+        val rete = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).connectTimeout(8, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
+            // La sessione va solo al PC, e segue un accesso rifatto nel frattempo.
+            .addInterceptor { catena ->
+                val r = catena.request().newBuilder()
+                pc?.takeIf { catena.request().url.toString().startsWith(it.origine + "/") }?.intestazioni()?.forEach { (k, v) -> r.header(k, v) }
+                catena.proceed(r.build())
+            }.build()
+        val sorgenti = DefaultDataSource.Factory(this, OkHttpDataSource.Factory(rete))
+        player = ExoPlayer.Builder(this, DefaultRenderersFactory(this).setEnableDecoderFallback(true), DefaultMediaSourceFactory(sorgenti))
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+            .setHandleAudioBecomingNoisy(true)
+            // Un minuto e mezzo avanti: la rete di casa ha buchi, ma un film 4K non deve riempire la memoria.
+            .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 90_000, 1_500, 3_000).build())
+            .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000).build()
+        player.addListener(ascolto)
+        vista = PlayerView(this).apply {
+            useController = false
+            keepScreenOn = false
+            setShutterBackgroundColor(android.graphics.Color.BLACK)
+            this.player = this@PlayerActivity.player
+        }
+        val torna = PendingIntent.getActivity(this, 21, Intent(this, PlayerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        sessioneMedia = MediaSession.Builder(this, player).setSessionActivity(torna).build()
+        getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CANALE, getString(R.string.player), NotificationManager.IMPORTANCE_LOW))
+        notifica = PlayerNotificationManager.Builder(this, NOTIFICA, CANALE).setSmallIconResourceId(R.drawable.ic_play)
+            .setMediaDescriptionAdapter(object : PlayerNotificationManager.MediaDescriptionAdapter {
+                override fun getCurrentContentTitle(player: Player): CharSequence = nome
+                override fun createCurrentContentIntent(player: Player) = torna
+                override fun getCurrentContentText(player: Player): CharSequence? = null
+                override fun getCurrentLargeIcon(player: Player, callback: PlayerNotificationManager.BitmapCallback) = copertina
+            }).build().apply {
+                setMediaSessionToken(sessioneMedia!!.platformToken)
+                setUseNextAction(false); setUsePreviousAction(false); setUseStopAction(false)
+                setUseRewindActionInCompactView(true); setUseFastForwardActionInCompactView(true)
+            }
+    }
+
+    private val ascolto = object : Player.Listener {
+        override fun onPlaybackStateChanged(s: Int) {
+            aggiorna()
+            if (s == Player.STATE_READY && !iniziato) {
+                val v = video
+                scarto = if (v == null) 0.0 else Regole.scarto(v.diretto, v.posizione, player.duration.coerceAtLeast(0) / 1000.0, v.durata)
+                // Il flusso parte già dal punto di ripresa: la posizione chiesta era in tempi del titolo intero.
+                if (scarto > 0) player.seekTo(0)
+                iniziato = true
+                riprovato = false
+                manda()
+            }
+        }
+        override fun onIsPlayingChanged(inCorso: Boolean) {
+            vista.keepScreenOn = inCorso
+            aggiorna()
+            if (iniziato) manda()
+            if (inCorso) mostraComandi()
+            aggiornaRiquadro()
+        }
+        override fun onPositionDiscontinuity(vecchia: Player.PositionInfo, nuova: Player.PositionInfo, motivo: Int) {
+            if (motivo == Player.DISCONTINUITY_REASON_SEEK && iniziato) { conto = 0; manda() }
+        }
+        override fun onVideoSizeChanged(m: androidx.media3.common.VideoSize) = aggiornaRiquadro()
+        override fun onTracksChanged(t: androidx.media3.common.Tracks) = aggiornaTracce()
+        override fun onPlayerError(e: PlaybackException) {
+            val qui = if (iniziato) posizione() else video?.posizione
+            // Un colpo solo in automatico: rete caduta, sessione scaduta o file non leggibile come dichiarato.
+            if (!riprovato && locale == null) {
+                riprovato = true
+                val rete = e.errorCode in 2000..2999
+                if (!rete) soloConversione = true
+                lascia(tieni = qui) { apri(qui, audioScelto) }
+            } else stato = stato.copy(errore = getString(if (locale == null && e.errorCode in 2000..2999) R.string.offline_title else R.string.err_video), caricamento = false)
+        }
+    }
+
+    /** Dopo un errore di decodifica si chiede al PC un video che ogni telefono legge. */
+    private var soloConversione = false
+    private var audioScelto: Int? = null
+
+    private fun apri(da: Double?, audio: Int?) {
+        val c = cosa ?: return
+        apertura?.cancel()
+        player.stop()
+        player.clearMediaItems()
+        video = null
+        iniziato = false
+        scarto = 0.0
+        conto = 0
+        annullatoProssimo = false
+        audioScelto = audio
+        stato = StatoPlayer(nome, caricamento = true, velocita = stato.velocita, formato = prefs.getInt("player_formato", 0), saltaDaSolo = prefs.getBoolean("player_salta_sigle", false), pip = pipDisponibile())
+        applicaFormato()
+        locale = scarichi.pronto(c)
+        locale?.let { s ->
+            player.trackSelectionParameters = preferenzeTracce()
+            val inizio = da ?: s.posizione.takeIf { !RegoleScarichi.finito(it, s.durata) } ?: 0.0
+            avvia(MediaItem.Builder().setUri(Uri.fromFile(scarichi.file(s))).setMediaMetadata(dati()).build(), inizio)
+            return
+        }
+        val p = pc ?: return finish()
+        apertura = ambito.launch {
+            try {
+                val dispositivo = if (soloConversione) "h264,aac" else dispositivo()
+                val v = p.video(c, dispositivo, lato(), da, audio)
+                video = v
+                caricaCopertina(p, v.copertina)
+                val m = MediaItem.Builder().setUri(p.origine + v.flusso).setMediaMetadata(dati())
+                if (!v.diretto) {
+                    m.setMimeType(MimeTypes.APPLICATION_M3U8)
+                    m.setSubtitleConfigurations(v.sottotitoli.map { t ->
+                        MediaItem.SubtitleConfiguration.Builder(Uri.parse(p.origine + t.url)).setMimeType(MimeTypes.TEXT_VTT).setLanguage(t.lingua.ifEmpty { null }).setLabel(t.nome).setId("sub${t.indice}").build()
+                    })
+                }
+                player.trackSelectionParameters = preferenzeTracce()
+                avvia(m.build(), da ?: v.posizione)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                stato = stato.copy(caricamento = false, errore = getString(when (e) { is PcAssente -> R.string.offline_title; is PinRichiesto -> R.string.pin_help; else -> Regole.errore(e.message.orEmpty()) }))
+            }
+        }
+    }
+
+    private fun avvia(m: MediaItem, da: Double) {
+        player.setMediaItem(m, (da * 1000).toLong())
+        player.setPlaybackSpeed(stato.velocita)
+        player.playWhenReady = true
+        player.prepare()
+        notifica?.setPlayer(player)
+        battito()
+    }
+
+    private fun dati() = MediaMetadata.Builder().setTitle(nome).setArtist("MyCinema").build()
+    private fun durata(): Double = (video?.durata ?: 0.0).takeIf { it > 0 } ?: (player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L) / 1000.0
+    private fun posizione(): Double = scarto + player.currentPosition / 1000.0
+    private fun segmenti() = video?.segmenti ?: locale?.segmenti ?: emptyList()
+
+    // ------------------------------------------------------------ avanzamento
+    private var battito: Job? = null
+    private fun battito() {
+        battito?.cancel()
+        battito = ambito.launch {
+            var giri = 0
+            while (true) {
+                delay(500)
+                aggiorna()
+                giri++
+                if (iniziato && giri % 20 == 0) manda()   // ogni 10 s: gli altri dispositivi riprendono quasi dallo stesso punto
+                if (iniziato && giri % 2 == 0) controllaProssimo()
+            }
+        }
+    }
+
+    private fun aggiorna() {
+        val pos = if (iniziato) posizione() else stato.posizione
+        val salta = if (iniziato) Regole.daSaltare(segmenti(), pos) else null
+        if (salta != null && stato.saltaDaSolo && sigleSaltate.add(salta.inizio)) return vai(salta.fine)
+        val attesa = player.playbackState == Player.STATE_BUFFERING || (!iniziato && stato.errore == null)
+        stato = stato.copy(inPausa = !player.playWhenReady, caricamento = attesa, posizione = pos, durata = durata(),
+            salta = salta?.let { getString(if (it.tipo == "sigla") R.string.skip_intro else R.string.skip_recap) },
+            haProssimo = prossimo() != null, diretto = if (locale != null) null else video?.diretto)
+    }
+
+    private fun prossimo(): ProssimoVideo? = video?.prossimo ?: (cosa as? Cosa.Episodio)?.let { c ->
+        if (locale == null) null else scarichi.elenco.mapNotNull { s -> (s.cosa as? Cosa.Episodio)?.takeIf { it.serie == c.serie && s.stato == Scaricato.Stato.PRONTO && (it.st > c.st || it.st == c.st && it.ep > c.ep) } }
+            .minWithOrNull(compareBy({ it.st }, { it.ep }))?.let { ProssimoVideo(it.st, it.ep) }
+    }
+
+    private fun controllaProssimo() {
+        val p = prossimo()
+        val finito = player.playbackState == Player.STATE_ENDED
+        if (p == null || annullatoProssimo) { if (stato.prossimo != null) stato = stato.copy(prossimo = null); if (finito && p == null) esci(); return }
+        val etichetta = getString(R.string.next_episode) + " " + sigla(p.st, p.ep)
+        when {
+            Regole.contoAllaRovescia(segmenti(), posizione(), durata(), finito) -> {
+                if (!player.isPlaying && !finito) return
+                conto++
+                if (conto > Regole.CONTO) return vaiAlProssimo()
+                stato = stato.copy(prossimo = getString(R.string.next_in, etichetta, Regole.CONTO - conto + 1))
+            }
+            Regole.mostraProssimo(segmenti(), posizione(), durata()) -> stato = stato.copy(prossimo = etichetta)
+            else -> { conto = 0; if (stato.prossimo != null) stato = stato.copy(prossimo = null) }
+        }
+    }
+
+    /** Dice al PC dove siamo; senza PC lo annota sul telefono. */
+    private fun manda() {
+        val c = cosa ?: return
+        val pos = posizione(); val dur = durata()
+        locale?.let {
+            scarichi.ricorda(c) { s -> s.copy(posizione = pos, durata = if (dur > 0) dur else s.durata, daInviare = true, visto = s.visto || RegoleScarichi.finito(pos, dur)) }
+            return
+        }
+        val v = video ?: return; val p = pc ?: return
+        val n = ++sequenza; val pausa = !player.playWhenReady
+        ambito.launch {
+            val viva = try { p.avanzamento(v.sessione, pos, pausa, n) } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
+            // Sessione scaduta (telefono fermo a lungo): alla ripresa serve un video nuovo.
+            if (!viva && video === v) { if (player.playWhenReady) apri(pos, audioScelto) else sessioneScaduta = pos }
+        }
+    }
+    private var sessioneScaduta: Double? = null
+
+    /** Chiude il video in corso e poi continua. La posizione parte prima di toccare il player. */
+    private fun lascia(tieni: Double? = null, poi: () -> Unit) {
+        val v = video; val p = pc; val pos = if (iniziato) tieni ?: posizione() else null
+        if (locale != null && iniziato) manda()
+        battito?.cancel()
+        apertura?.cancel()
+        video = null
+        iniziato = false
+        player.stop()
+        if (v != null && p != null) {
+            val n = ++sequenza
+            CHIUSURE.launch { runCatching { p.chiudiVideo(v.sessione, pos, n) } }
+        }
+        poi()
+    }
+
+    private fun esci() = lascia { finish() }
+
+    private fun vaiAlProssimo() {
+        val p = prossimo() ?: return
+        val c = cosa as? Cosa.Episodio ?: return
+        val base = nome.replace(Regex("\\s*·?\\s*S\\d+E\\d+.*$"), "")
+        // Un episodio lasciato ai titoli di coda è finito.
+        if (locale != null) scarichi.ricorda(c) { it.copy(visto = true, posizione = it.durata, daInviare = true) }
+        lascia { apriDa(Cosa.Episodio(c.serie, p.st, p.ep).chiave, "$base · " + sigla(p.st, p.ep), if (locale == null) 0.0 else null) }
+    }
+
+    private fun vai(secondi: Double) {
+        val meta = secondi.coerceIn(0.0, (durata() - 1).coerceAtLeast(0.0))
+        if (scarto > 0 && meta < scarto) return lascia(tieni = meta) { apri(meta, audioScelto) }
+        player.seekTo(((meta - scarto) * 1000).toLong())
+        annullatoProssimo = false
+        aggiorna()
+    }
+
+    // ------------------------------------------------------------ tracce
+    private fun preferenzeTracce() = player.trackSelectionParameters.buildUpon().clearOverrides()
+        .setPreferredAudioLanguages(*(listOfNotNull(prefs.getString(chiaveTracce("audio"), null)) + listOf("it", "ita")).distinct().toTypedArray())
+        .setPreferredTextLanguage(prefs.getString(chiaveTracce("sottotitoli"), null))
+        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, prefs.getString(chiaveTracce("sottotitoli"), null) == null).build()
+    /** Per le serie la lingua scelta vale per tutti gli episodi. */
+    private fun chiaveTracce(tipo: String) = "tracce_${tipo}_" + ((cosa as? Cosa.Episodio)?.serie ?: cosa?.chiave)
+
+    private fun aggiornaTracce() {
+        val lingua = resources.configuration.locales[0]
+        fun nomi(tipo: Int, scegli: (androidx.media3.common.Tracks.Group, Int) -> Unit) = player.currentTracks.groups.filter { it.type == tipo }.flatMapIndexed { g, gruppo ->
+            (0 until gruppo.length).filter { gruppo.isTrackSupported(it) }.map { i ->
+                val f = gruppo.getTrackFormat(i)
+                val canali = when (f.channelCount) { 1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> null }
+                val dettagli = listOfNotNull(f.label, if (tipo == C.TRACK_TYPE_AUDIO && f.label?.contains(".1") != true) canali else null).joinToString(" - ")
+                Scelta(Regole.nomeTraccia(dettagli, f.language.orEmpty(), lingua, g + 1) { getString(R.string.track, it) }, gruppo.isTrackSelected(i)) { scegli(gruppo, i) }
+            }
+        }
+        val v = video
+        val audio = if (v != null && !v.diretto) v.audio.map { t ->   // convertito: la traccia la prepara il PC
+            Scelta(Regole.nomeTraccia(t.nome, t.lingua, lingua, t.indice) { getString(R.string.track, it) }, t.indice == v.audioScelto) {
+                if (t.indice != v.audioScelto) { salvaTraccia("audio", t.lingua); val qui = posizione(); stato = stato.copy(pannello = false); lascia { apri(qui, t.indice) } }
+            }
+        } else nomi(C.TRACK_TYPE_AUDIO) { g, i -> salvaTraccia("audio", g.getTrackFormat(i).language); scegli(C.TRACK_TYPE_AUDIO, g, i) }
+        val testi = nomi(C.TRACK_TYPE_TEXT) { g, i -> salvaTraccia("sottotitoli", g.getTrackFormat(i).language); scegli(C.TRACK_TYPE_TEXT, g, i) }
+        val spenti = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT) || testi.none { it.attiva }
+        stato = stato.copy(audio = if (audio.size > 1) audio else emptyList(), sottotitoli = if (testi.isEmpty()) testi else listOf(Scelta(getString(R.string.off), spenti) {
+            salvaTraccia("sottotitoli", null)
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+            aggiornaTracce()
+        }) + testi)
+    }
+
+    private fun scegli(tipo: Int, gruppo: androidx.media3.common.Tracks.Group, i: Int) {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(tipo, false)
+            .setOverrideForType(TrackSelectionOverride(gruppo.mediaTrackGroup, i)).build()
+        aggiornaTracce()
+    }
+    private fun salvaTraccia(tipo: String, lingua: String?) = prefs.edit().putString(chiaveTracce(tipo), lingua).apply()
+
+    // ------------------------------------------------------------ telefono
+    private fun dispositivo(): String {
+        val tipi = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { !it.isEncoder }.flatMap { it.supportedTypes.asIterable() }.map { it.lowercase(Locale.ROOT) }.toSet()
+        val schermo = (getSystemService(Context.DISPLAY_SERVICE) as DisplayManager).getDisplay(Display.DEFAULT_DISPLAY)
+        @Suppress("DEPRECATION")
+        val hdr = schermo?.hdrCapabilities?.supportedHdrTypes?.any { it == Display.HdrCapabilities.HDR_TYPE_HDR10 } == true
+        return Regole.dispositivo(tipi, hdr)
+    }
+    private fun lato(): Int = resources.displayMetrics.let { maxOf(it.widthPixels, it.heightPixels) }
+
+    private fun caricaCopertina(p: Pc, percorso: String?) {
+        val url = p.immagine(percorso) ?: return
+        ambito.launch {
+            val r = ImageRequest.Builder(this@PlayerActivity).data(url).apply { p.intestazioni().forEach { (k, v) -> addHeader(k, v) } }.size(512).allowHardware(false).build()
+            copertina = runCatching { ImageLoader(this@PlayerActivity).execute(r).drawable?.toBitmap() }.getOrNull()
+            notifica?.invalidate()
+        }
+    }
+
+    private fun mostraComandi() {
+        stato = stato.copy(comandi = true)
+        orologioComandi?.cancel()
+        orologioComandi = ambito.launch {
+            delay(4000)
+            if (player.isPlaying && !stato.pannello && stato.errore == null) stato = stato.copy(comandi = false)
+        }
+    }
+
+    private fun applicaFormato() {
+        vista.resizeMode = when (stato.formato) { 1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM; 2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL; else -> AspectRatioFrameLayout.RESIZE_MODE_FIT }
+    }
+
+    private fun pausa() {
+        sessioneScaduta?.let { da -> sessioneScaduta = null; return apri(da, audioScelto) }
+        if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
+        player.playWhenReady = !player.playWhenReady
+        mostraComandi()
+        aggiorna()
+    }
+
+    private fun regola(luce: Boolean, variazione: Float) {
+        if (luce) {
+            val prima = regolando ?: window.attributes.screenBrightness.takeIf { it >= 0 } ?: .5f
+            val dopo = (prima + variazione).coerceIn(.01f, 1f)
+            regolando = dopo
+            window.attributes = window.attributes.apply { screenBrightness = dopo }
+            stato = stato.copy(indicatore = true to dopo)
+        } else {
+            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+            val massimo = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            val prima = regolando ?: (audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / massimo)
+            val dopo = (prima + variazione).coerceIn(0f, 1f)
+            regolando = dopo
+            runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(dopo * massimo), 0) }
+            stato = stato.copy(indicatore = false to dopo)
+        }
+    }
+
+    private val gesti = GestiPlayer(
+        pausa = ::pausa, vai = { vai(it); mostraComandi() }, passo = { vai(posizione() + it); mostraComandi() }, chiudi = ::esci,
+        comandi = { if (stato.comandi) { orologioComandi?.cancel(); stato = stato.copy(comandi = false) } else mostraComandi() },
+        pannello = { stato = stato.copy(pannello = it); if (it) aggiornaTracce(); mostraComandi() }, blocca = { stato = stato.copy(bloccato = it, pannello = false); mostraComandi() },
+        pip = ::entraRiquadro, ruota = {
+            requestedOrientation = if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_FULL_USER) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        },
+        salta = { Regole.daSaltare(segmenti(), posizione())?.let { vai(it.fine) } }, prossimo = ::vaiAlProssimo, annullaProssimo = { annullatoProssimo = true; stato = stato.copy(prossimo = null) },
+        riprova = { val da = stato.posizione.takeIf { it > 0 }; riprovato = false; lascia(tieni = da) { apri(da, audioScelto) } },
+        velocita = { player.setPlaybackSpeed(it); stato = stato.copy(velocita = it) },
+        formato = { prefs.edit().putInt("player_formato", it).apply(); stato = stato.copy(formato = it); applicaFormato() },
+        saltaDaSolo = { prefs.edit().putBoolean("player_salta_sigle", it).apply(); stato = stato.copy(saltaDaSolo = it) },
+        regola = ::regola, fineRegola = { regolando = null; stato = stato.copy(indicatore = null) },
+    )
+
+    // ------------------------------------------------------------ riquadro e ciclo di vita
+    private var inRiquadro by mutableStateOf(false)
+    private fun pipDisponibile() = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    private fun parametriRiquadro(): PictureInPictureParams {
+        val m = player.videoSize
+        val forma = if (m.width > 0 && m.height > 0) Rational(m.width, m.height) else Rational(16, 9)
+        // Android rifiuta riquadri troppo stretti o troppo larghi.
+        val valida = if (forma.toFloat() in .42f..2.39f) forma else if (forma.toFloat() > 1) Rational(239, 100) else Rational(42, 100)
+        return PictureInPictureParams.Builder().setAspectRatio(valida).apply { if (Build.VERSION.SDK_INT >= 31) setAutoEnterEnabled(player.isPlaying) }.build()
+    }
+    private fun aggiornaRiquadro() { if (pipDisponibile()) runCatching { setPictureInPictureParams(parametriRiquadro()) } }
+    private fun entraRiquadro() { if (pipDisponibile()) runCatching { enterPictureInPictureMode(parametriRiquadro()) } }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT < 31 && player.isPlaying) entraRiquadro()
+    }
+
+    override fun onPictureInPictureModeChanged(dentro: Boolean, configurazione: Configuration) {
+        super.onPictureInPictureModeChanged(dentro, configurazione)
+        inRiquadro = dentro
+    }
+
+    override fun onWindowFocusChanged(dentro: Boolean) {
+        super.onWindowFocusChanged(dentro)
+        if (dentro) WindowInsetsControllerCompat(window, vista).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Fuori dallo schermo il video si ferma: anche quando il riquadro viene chiuso con la X.
+        player.playWhenReady = false
+        if (iniziato) manda()
+    }
+
+    override fun onDestroy() {
+        if (video != null || locale != null) lascia {}
+        notifica?.setPlayer(null)
+        sessioneMedia?.release()
+        player.release()
+        ambito.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val COSA = "cosa"
+        const val NOME = "nome"
+        private const val POSIZIONE = "posizione"
+        private const val CANALE = "mycinema_video"
+        private const val NOTIFICA = 47674
+        /** Sopravvive alla schermata: l'ultima posizione deve arrivare al PC. */
+        private val CHIUSURE = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+        fun intento(contesto: Context, cosa: Cosa, nome: String): Intent =
+            Intent(contesto, PlayerActivity::class.java).putExtra(COSA, cosa.chiave).putExtra(NOME, nome)
+    }
+}
+
+internal fun Context.versioneApp(): String = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
+
+/** La lingua scelta in MyCinema vale anche nelle schermate native. */
+internal fun conLingua(base: Context): Context {
+    val lingua = base.getSharedPreferences(MainActivity.PREF, Context.MODE_PRIVATE).getString("lingua_interfaccia", "").orEmpty()
+    if (lingua != "it" && lingua != "en") return base
+    return base.createConfigurationContext(Configuration(base.resources.configuration).apply { setLocale(Locale.forLanguageTag(lingua)) })
+}

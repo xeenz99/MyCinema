@@ -2,8 +2,6 @@ package it.mycinema.app
 
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -48,7 +46,6 @@ import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Locale
 
 /** Stato di una lettura dal PC. Con [Pronto.vecchio] si mostrano i dati di prima perché il PC non risponde. */
 sealed interface Lettura<out T> {
@@ -88,12 +85,7 @@ class AppActivity : ComponentActivity() {
     private var inSospeso: (() -> Unit)? = null
     private var fermataDa = 0L
 
-    // La lingua scelta in MyCinema vale anche qui.
-    override fun attachBaseContext(base: Context) {
-        val lingua = base.getSharedPreferences(MainActivity.PREF, MODE_PRIVATE).getString("lingua_interfaccia", "").orEmpty()
-        if (lingua != "it" && lingua != "en") return super.attachBaseContext(base)
-        super.attachBaseContext(base.createConfigurationContext(Configuration(base.resources.configuration).apply { setLocale(Locale.forLanguageTag(lingua)) }))
-    }
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(conLingua(base))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -124,12 +116,11 @@ class AppActivity : ComponentActivity() {
         super.onStop()
     }
 
-    private fun versione() = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
     private fun sveglia() = Sveglia.invia(prefs.getString("mac", null), prefs.getString(MainActivity.CHIAVE_INDIRIZZO, "") ?: "")
 
     // ------------------------------------------------------------ letture
     private fun collega(indirizzo: String?) {
-        pc = indirizzo?.let { runCatching { Pc(it, versione()) }.getOrNull() }
+        pc = indirizzo?.let { runCatching { Pc(it, versioneApp()) }.getOrNull() }
         home = Lettura.InCorso
         scopri = null
         schede.clear()
@@ -183,11 +174,13 @@ class AppActivity : ComponentActivity() {
         startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PERCORSO, percorso))
     }
 
+    private fun guarda(cosa: Cosa, nome: String) = startActivity(PlayerActivity.intento(this, cosa, nome))
+
     private val gesti = Gesti(
         apri = { t -> if (t.online) t.percorsoOnline?.let(::apriWeb) else apri((if (t.film) "film/" else "serie/") + t.id) },
         web = ::apriWeb,
-        guardaFilm = { id, nome -> apriWeb("#/guarda/film/${Uri.encode(id)}/${Uri.encode(nome)}") },
-        guardaEpisodio = { serie, st, ep, nome -> apriWeb("#/guarda/serie/${Uri.encode(serie)}/$st/$ep/${Uri.encode(nome + " " + sigla(st, ep))}") },
+        guardaFilm = { id, nome -> guarda(Cosa.Film(id), nome) },
+        guardaEpisodio = { serie, st, ep, nome -> guarda(Cosa.Episodio(serie, st, ep), nome + " · " + sigla(st, ep)) },
         indietro = { pila.removeLastOrNull() },
     )
 

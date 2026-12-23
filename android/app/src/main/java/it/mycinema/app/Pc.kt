@@ -58,6 +58,37 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
         return if (r.optBoolean("ok")) null else r.testo("errore")
     }
 
+    /** Prepara un video. [dispositivo] dice cosa sa leggere il telefono: il resto lo converte il PC. */
+    suspend fun video(cosa: Cosa, dispositivo: String, larghezza: Int, posizione: Double?, audio: Int?): Video = leggiVideo(chiedi(
+        "/api/video/info?" + when (cosa) {
+            is Cosa.Film -> "tipo=film&id=" + Uri.encode(cosa.id)
+            is Cosa.Episodio -> "tipo=serie&id=" + Uri.encode(cosa.serie) + "&st=${cosa.st}&ep=${cosa.ep}"
+        } + "&dispositivo=$dispositivo&larghezza=$larghezza" + (posizione?.let { "&posizione=" + secondi(it) } ?: "") + (audio?.let { "&audio=$it" } ?: "")))
+
+    /** false: la sessione non c'è più (telefono rimasto fermo a lungo) e il video va riaperto. */
+    suspend fun avanzamento(sessione: String, posizione: Double, pausa: Boolean, sequenza: Long): Boolean = try {
+        chiedi("/api/video/ping?sid=$sessione&pos=${secondi(posizione)}&pausa=${if (pausa) 1 else 0}&seq=$sequenza", JSONObject()).optBoolean("ok")
+    } catch (e: RispostaInattesa) { false }
+
+    /** Ritorna quando la posizione è arrivata a Jellyfin. */
+    suspend fun chiudiVideo(sessione: String, posizione: Double?, sequenza: Long): Boolean =
+        chiedi("/api/video/chiudi?sid=$sessione&attendi=1" + (posizione?.let { "&pos=${secondi(it)}&seq=$sequenza" } ?: ""), JSONObject()).optBoolean("terminata")
+
+    private fun secondi(v: Double) = String.format(java.util.Locale.ROOT, "%.1f", v.coerceAtLeast(0.0))
+
+    /** Il PC accetta video e modifiche solo da pagine sue: l'app dichiara la stessa origine. */
+    fun intestazioni(): Map<String, String> = buildMap {
+        put("User-Agent", agente)
+        put("Origin", origine)
+        cookie()?.let { put("Cookie", it) }
+    }
+
+    /** Il file originale, riprendibile. */
+    fun scarico(cosa: Cosa): String = "$origine/api/scarica?" + when (cosa) {
+        is Cosa.Film -> "film=" + Uri.encode(cosa.id)
+        is Cosa.Episodio -> "serie=" + Uri.encode(cosa.serie) + "&st=${cosa.st}&ep=${cosa.ep}"
+    }
+
     fun cookie(): String? = sessione.leggi(indirizzo)
 
     /** Indirizzo completo di un'immagine del PC; tutto ciò che non è del PC viene rifiutato. */
@@ -65,14 +96,13 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
         percorso?.takeIf { it.startsWith("/img?") }?.let { origine + it }
 
     private suspend fun chiedi(percorso: String, corpo: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
-        val richiesta = Request.Builder().url(origine + percorso).header("User-Agent", agente)
-        cookie()?.let { richiesta.header("Cookie", it) }
-        // Il PC accetta modifiche solo da pagine sue: l'app dichiara la stessa origine.
-        if (corpo != null) richiesta.header("Origin", origine).post(corpo.toString().toRequestBody("application/json".toMediaType()))
+        val richiesta = Request.Builder().url(origine + percorso)
+        intestazioni().forEach { (k, v) -> richiesta.header(k, v) }
+        if (corpo != null) richiesta.post(corpo.toString().toRequestBody("application/json".toMediaType()))
         try {
             RETE.newCall(richiesta.build()).execute().use { r ->
                 if (r.code == 403) throw PinRichiesto()
-                if (r.code != 200) throw RispostaInattesa("HTTP ${r.code}")
+                if (r.code != 200) throw RispostaInattesa(runCatching { JSONObject(r.peekBody(4096).string()).testo("errore") }.getOrNull()?.ifEmpty { null } ?: "HTTP ${r.code}")
                 val dati = r.body!!.source()
                 if (dati.request(LIMITE)) throw RispostaInattesa("risposta troppo grande")
                 val oggetto = JSONObject(dati.buffer.readUtf8())

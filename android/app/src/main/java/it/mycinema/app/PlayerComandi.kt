@@ -1,0 +1,218 @@
+package it.mycinema.app
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+data class Scelta(val nome: String, val attiva: Boolean, val premi: () -> Unit)
+
+/** Tutto ciò che si vede sopra il video. */
+data class StatoPlayer(
+    val titolo: String, val inPausa: Boolean = false, val caricamento: Boolean = false, val posizione: Double = 0.0, val durata: Double = 0.0, val caricato: Double = 0.0,
+    val salta: String? = null, val prossimo: String? = null, val haProssimo: Boolean = false, val errore: String? = null, val diretto: Boolean? = null,
+    val audio: List<Scelta> = emptyList(), val sottotitoli: List<Scelta> = emptyList(), val velocita: Float = 1f, val formato: Int = 0,
+    val saltaDaSolo: Boolean = false, val pip: Boolean = true, val bloccato: Boolean = false, val comandi: Boolean = true, val pannello: Boolean = false,
+    val indicatore: Pair<Boolean, Float>? = null,
+)
+
+class GestiPlayer(
+    val pausa: () -> Unit = {}, val vai: (Double) -> Unit = {}, val passo: (Int) -> Unit = {}, val chiudi: () -> Unit = {}, val comandi: () -> Unit = {},
+    val pannello: (Boolean) -> Unit = {}, val blocca: (Boolean) -> Unit = {}, val pip: () -> Unit = {}, val ruota: () -> Unit = {}, val salta: () -> Unit = {},
+    val prossimo: () -> Unit = {}, val annullaProssimo: () -> Unit = {}, val riprova: () -> Unit = {}, val velocita: (Float) -> Unit = {}, val formato: (Int) -> Unit = {},
+    val saltaDaSolo: (Boolean) -> Unit = {}, /** Luminosità (true) o volume: variazione da -1 a 1 dell'altezza dello schermo. */
+    val regola: (Boolean, Float) -> Unit = { _, _ -> }, val fineRegola: () -> Unit = {},
+)
+
+private val sopra = listOf(Color.Black.copy(alpha = .75f), Color.Transparent)
+
+@Composable
+fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
+    val attuale by rememberUpdatedState(s)
+    Box(Modifier.fillMaxSize()) {
+        // Superficie dei gesti: tocco, doppio tocco ai lati, scorrimento verticale.
+        Box(Modifier.fillMaxSize().pointerInput(g) {
+            detectTapGestures(
+                onDoubleTap = { p -> if (!attuale.bloccato) when { p.x < size.width * .38f -> g.passo(-10); p.x > size.width * .62f -> g.passo(10); else -> g.pausa() } },
+                onTap = { if (attuale.pannello) g.pannello(false) else g.comandi() },
+            )
+        }.pointerInput(g) {
+            var sinistra = true
+            var attivo = false
+            detectVerticalDragGestures(
+                // I bordi restano ai gesti di sistema.
+                onDragStart = { p -> sinistra = p.x < size.width / 2; attivo = !attuale.bloccato && !attuale.pannello && p.y > size.height * .1f && p.y < size.height * .92f },
+                onDragEnd = { g.fineRegola() }, onDragCancel = { g.fineRegola() },
+            ) { cambio, dy -> if (attivo) { cambio.consume(); g.regola(sinistra, -dy / size.height) } }
+        })
+
+        if (s.bloccato) return@Box Blocco(s.comandi, g)
+        val bordi = Modifier.windowInsetsPadding(WindowInsets.displayCutout)
+
+        AnimatedVisibility(s.comandi && s.errore == null, enter = fadeIn(), exit = fadeOut()) {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(110.dp).background(Brush.verticalGradient(sopra)))
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp).background(Brush.verticalGradient(sopra.reversed())))
+                Row(bordi.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                    Text(s.titolo, Modifier.weight(1f).semantics { heading() }, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    PulsanteIcona(R.drawable.ic_lucchetto, stringResource(R.string.lock)) { g.blocca(true) }
+                    PulsanteIcona(R.drawable.ic_ruota, stringResource(R.string.rotate), premi = g.ruota)
+                    if (s.pip) PulsanteIcona(R.drawable.ic_pip, stringResource(R.string.pip), premi = g.pip)
+                    PulsanteIcona(R.drawable.ic_ingranaggio, stringResource(R.string.audio_subtitles)) { g.pannello(!s.pannello) }
+                    PulsanteIcona(R.drawable.ic_chiudi, stringResource(R.string.close_video), premi = g.chiudi)
+                }
+                if (!s.caricamento) Row(Modifier.align(Alignment.Center), Arrangement.spacedBy(38.dp), Alignment.CenterVertically) {
+                    Grande(R.drawable.ic_meno10, stringResource(R.string.back_10), 60) { g.passo(-10) }
+                    Grande(if (s.inPausa) R.drawable.ic_play else R.drawable.ic_pausa, stringResource(if (s.inPausa) R.string.play else R.string.pause), 80, g.pausa)
+                    Grande(R.drawable.ic_piu10, stringResource(R.string.forward_10), 60) { g.passo(10) }
+                }
+                Row(bordi.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    BarraTempo(s, g, Modifier.weight(1f))
+                    if (s.haProssimo) PulsanteIcona(R.drawable.ic_prossimo, stringResource(R.string.next_episode), premi = g.prossimo)
+                }
+            }
+        }
+        if (s.caricamento && s.errore == null) Column(Modifier.align(Alignment.Center), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
+            CircularProgressIndicator(Modifier.size(52.dp), color = Colori.accento)
+            if (s.durata <= 0) Text(stringResource(R.string.loading_video), color = Colori.tenue, fontSize = 15.sp)
+        }
+        val sollevato = if (s.comandi) 84.dp else 24.dp
+        if (s.salta != null && s.errore == null) Box(bordi.align(Alignment.BottomStart).padding(start = 24.dp, bottom = sollevato)) { Pulsante(s.salta, R.drawable.ic_prossimo, principale = true, premi = g.salta) }
+        if (s.prossimo != null && s.errore == null) Column(bordi.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = sollevato).widthIn(max = 380.dp).clip(RoundedCornerShape(16.dp))
+            .background(Colori.pannello.copy(alpha = .96f)).border(1.dp, Colori.bordo, RoundedCornerShape(16.dp)).padding(14.dp), Arrangement.spacedBy(10.dp)) {
+            Text(s.prossimo, color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Riga { Pulsante(stringResource(R.string.watch_now), R.drawable.ic_play, principale = true, premi = g.prossimo); Pulsante(stringResource(R.string.cancel), premi = g.annullaProssimo) }
+        }
+        s.indicatore?.let { (luce, valore) -> Indicatore(luce, valore, Modifier.align(if (luce) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 40.dp)) }
+        if (s.errore != null) Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .85f)).padding(32.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            Text(s.errore, color = Colori.testo, fontSize = 17.sp, textAlign = TextAlign.Center)
+            Riga { Pulsante(stringResource(R.string.retry), principale = true, premi = g.riprova); Pulsante(stringResource(R.string.close_video), premi = g.chiudi) }
+        }
+        AnimatedVisibility(s.pannello, Modifier.align(Alignment.CenterEnd), enter = fadeIn(), exit = fadeOut()) { Pannello(s, g) }
+    }
+}
+
+@Composable
+private fun Grande(icona: Int, nome: String, lato: Int, premi: () -> Unit) =
+    Box(Modifier.size(lato.dp).clip(CircleShape).background(Color.Black.copy(alpha = .5f)).clickable(role = Role.Button, onClick = premi).semantics { contentDescription = nome }, Alignment.Center) {
+        Icon(painterResource(icona), null, Modifier.size((lato * .5f).dp), tint = Color.White)
+    }
+
+@Composable
+private fun BarraTempo(s: StatoPlayer, g: GestiPlayer, modifier: Modifier) {
+    var trascina by remember { mutableStateOf(false) }
+    var scelta by remember { mutableFloatStateOf(0f) }
+    val durata = s.durata.toFloat().coerceAtLeast(1f)
+    val valore = if (trascina) scelta else s.posizione.toFloat().coerceIn(0f, durata)
+    val nome = stringResource(R.string.position)
+    Row(modifier, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Text(orologio(valore.toInt()), color = Color.White, fontSize = 13.sp)
+        Slider(value = valore, onValueChange = { trascina = true; scelta = it }, onValueChangeFinished = { g.vai(scelta.toDouble()); trascina = false }, valueRange = 0f..durata,
+            enabled = s.durata > 0, modifier = Modifier.weight(1f).semantics { contentDescription = nome },
+            colors = SliderDefaults.colors(thumbColor = Colori.accento, activeTrackColor = Colori.accento, inactiveTrackColor = Color.White.copy(alpha = .3f)))
+        Text(orologio(s.durata.toInt()), color = Colori.tenue, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun Blocco(visibile: Boolean, g: GestiPlayer) {
+    val nome = stringResource(R.string.unlock)
+    Box(Modifier.fillMaxSize()) {
+        if (visibile) Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+            Box(Modifier.size(64.dp).clip(CircleShape).background(Color.Black.copy(alpha = .6f)).border(1.dp, Color.White.copy(alpha = .5f), CircleShape)
+                .pointerInput(g) { detectTapGestures(onLongPress = { g.blocca(false) }) }
+                .semantics { contentDescription = nome; onLongClick { g.blocca(false); true } }, Alignment.Center) { Icon(painterResource(R.drawable.ic_lucchetto), null, Modifier.size(28.dp), tint = Color.White) }
+            Text(nome, color = Color.White, fontSize = 14.sp)
+        }
+    }
+}
+
+@Composable
+private fun Indicatore(luce: Boolean, valore: Float, modifier: Modifier) {
+    val nome = stringResource(if (luce) R.string.brightness else R.string.volume) + " " + (valore * 100).toInt() + "%"
+    Column(modifier.semantics { contentDescription = nome }.clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = .6f)).padding(12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+        Box(Modifier.size(6.dp, 130.dp).clip(CircleShape).background(Color.White.copy(alpha = .25f)), Alignment.BottomCenter) {
+            Box(Modifier.fillMaxWidth().fillMaxHeight(valore.coerceIn(0f, 1f)).background(Color.White))
+        }
+        Icon(painterResource(if (luce) R.drawable.ic_sole else R.drawable.ic_volume), null, Modifier.size(22.dp), tint = Color.White)
+    }
+}
+
+@Composable
+private fun Pannello(s: StatoPlayer, g: GestiPlayer) = Column(Modifier.fillMaxHeight().widthIn(max = 340.dp).fillMaxWidth().background(Colori.pannello.copy(alpha = .98f))
+    .windowInsetsPadding(WindowInsets.displayCutout).verticalScroll(rememberScrollState()).padding(vertical = 14.dp)) {
+    val titolo: @Composable (Int) -> Unit = { Text(stringResource(it).uppercase(), Modifier.padding(horizontal = 20.dp, vertical = 8.dp).semantics { heading() }, color = Colori.accento, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+    val voce: @Composable (Scelta) -> Unit = { v ->
+        Row(Modifier.fillMaxWidth().clickable(role = Role.RadioButton, onClick = v.premi).semantics { selected = v.attiva }.heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Text(v.nome, Modifier.weight(1f), color = if (v.attiva) Color.White else Colori.tenue, fontSize = 15.sp, fontWeight = if (v.attiva) FontWeight.Bold else FontWeight.Normal)
+            if (v.attiva) Icon(painterResource(R.drawable.ic_spunta), null, Modifier.size(20.dp), tint = Colori.accento)
+        }
+    }
+    if (s.audio.isNotEmpty()) { titolo(R.string.audio); s.audio.forEach { voce(it) } }
+    if (s.sottotitoli.isNotEmpty()) { titolo(R.string.subtitles); s.sottotitoli.forEach { voce(it) } }
+    titolo(R.string.picture)
+    listOf(R.string.picture_original, R.string.picture_fill, R.string.picture_stretch).forEachIndexed { i, n -> voce(Scelta(stringResource(n), s.formato == i) { g.formato(i) }) }
+    titolo(R.string.speed)
+    listOf(.75f, 1f, 1.25f, 1.5f, 2f).forEach { v -> voce(Scelta(if (v == 1f) stringResource(R.string.normal_speed) else "$v×", s.velocita == v) { g.velocita(v) }) }
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Switch) { g.saltaDaSolo(!s.saltaDaSolo) }.heightIn(min = 56.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.auto_skip), Modifier.weight(1f), color = Colori.testo, fontSize = 15.sp)
+        Switch(s.saltaDaSolo, null, colors = SwitchDefaults.colors(checkedTrackColor = Colori.accento))
+    }
+    s.diretto?.let { Text(stringResource(if (it) R.string.direct else R.string.converted), Modifier.padding(horizontal = 20.dp, vertical = 10.dp), color = Colori.debole, fontSize = 13.sp) }
+}

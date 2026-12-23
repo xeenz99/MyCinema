@@ -47,16 +47,17 @@ def _safe(url):
     ))
 
 
-def _limita_larghezza(url, sorgente, larghezza):
+def _limita_larghezza(url, sorgente, larghezza, copiabili=("h264",)):
     """Chiede a Jellyfin di convertire alla misura dello schermo: un film 4K su uno schermo Full HD parte prima.
 
-    Vale solo quando il video va comunque ricodificato: un H.264 viene copiato e il limite lo farebbe convertire."""
+    Vale solo quando il video va comunque ricodificato: ciò che il lettore sa leggere viene copiato
+    e il limite lo farebbe convertire."""
     try:
         schermo = max(1280, int(larghezza))
     except (TypeError, ValueError):
         return url
     video = next((v for v in sorgente.get("MediaStreams") or [] if str(v.get("Type") or "").lower() == "video"), {})
-    if str(video.get("Codec") or "h264").lower() == "h264" or int(video.get("Width") or 0) <= schermo:
+    if str(video.get("Codec") or "h264").lower() in copiabili or int(video.get("Width") or 0) <= schermo:
         return url
     parti = urllib.parse.urlsplit(url)
     query = [(k, v) for k, v in urllib.parse.parse_qsl(parti.query, keep_blank_values=True)
@@ -74,7 +75,48 @@ def _forma(percorso):
     return re.sub(r"[0-9A-Fa-f-]{16,}", lambda m: f"<id:{len(m.group(0))}>", percorso)[:200]
 
 
-def _profile():
+# Cosa può dichiarare l'app del telefono: solo nomi conosciuti finiscono nella richiesta a Jellyfin.
+CODEC_VIDEO = ("h264", "hevc", "av1", "vp9", "vp8", "mpeg4", "mpeg2video")
+CODEC_AUDIO = ("aac", "ac3", "eac3", "opus", "flac", "mp3", "vorbis", "dts", "truehd", "alac", "pcm_s16le", "pcm_s24le")
+
+
+def leggi_dispositivo(testo):
+    """«h264,hevc,aac,ac3,hdr» → {"video": [...], "audio": [...], "hdr": True}; None se non è l'app nativa."""
+    if not isinstance(testo, str) or not testo or len(testo) > 200:
+        return None
+    voci = set(testo.split(","))
+    video, audio = [c for c in CODEC_VIDEO if c in voci], [c for c in CODEC_AUDIO if c in voci]
+    # Ogni telefono Android legge H.264 e AAC: senza, la dichiarazione non è credibile.
+    return {"video": video, "audio": audio, "hdr": "hdr" in voci} if "h264" in video and "aac" in audio else None
+
+
+def _profilo_nativo(d):
+    """L'app legge i file com'è scritto; se manca solo il codec audio Jellyfin copia il video e converte l'audio."""
+    gamma = "SDR|DOVIWithSDR" + ("|HDR10|HDR10Plus|HLG|DOVIWithHDR10|DOVIWithHDR10Plus|DOVIWithHLG" if d["hdr"] else "")
+    return {
+        "Name": "MyCinema Android",
+        "MaxStreamingBitrate": 200000000,
+        "DirectPlayProfiles": [{
+            "Container": "mkv,mp4,m4v,mov,webm,ts,mpegts,avi", "Type": "Video",
+            "VideoCodec": ",".join(d["video"]), "AudioCodec": ",".join(d["audio"]),
+        }],
+        "TranscodingProfiles": [{
+            "Container": "mp4", "Type": "Video", "Protocol": "hls", "Context": "Streaming",
+            "VideoCodec": ",".join(c for c in ("hevc", "h264") if c in d["video"]),
+            "AudioCodec": ",".join(c for c in ("aac", "ac3", "eac3") if c in d["audio"]), "MaxAudioChannels": "6",
+        }],
+        "CodecProfiles": [{
+            "Type": "Video", "Codec": "hevc,av1,vp9",
+            "Conditions": [{"Condition": "EqualsAny", "Property": "VideoRangeType", "Value": gamma, "IsRequired": False}],
+        }],
+        "SubtitleProfiles": [{"Format": f, "Method": "Embed"} for f in ("srt", "subrip", "ass", "ssa", "pgssub", "dvdsub", "vtt")]
+                            + [{"Format": f, "Method": "External"} for f in ("vtt", "srt")],
+    }
+
+
+def _profile(dispositivo=None):
+    if dispositivo:
+        return _profilo_nativo(dispositivo)
     return {
         "Name": "MyCinema Web",
         "MaxStreamingBitrate": 100000000,
@@ -251,7 +293,7 @@ class GestorePlayer:
 
 
     def info(self, dati, ident, tipo, st="", ep="", bitrate=None, audio=None, posizione=None, access_suffix="",
-             larghezza=None):
+             larghezza=None, dispositivo=None):
         inizio = time.monotonic()
         try:
             profilo = streaming.profili.id_attivo()
@@ -293,7 +335,7 @@ class GestorePlayer:
         device = "MyCinema-" + sid
         endpoint = _url(f"/Items/{item}/PlaybackInfo?userId={urllib.parse.quote(uid)}")
         corpo = {
-            "DeviceProfile": _profile(), "EnableDirectPlay": True,
+            "DeviceProfile": _profile(dispositivo), "EnableDirectPlay": True,
             "EnableDirectStream": True, "EnableTranscoding": True,
         }
         if bitrate:
@@ -364,10 +406,11 @@ class GestorePlayer:
             audio_predefinito = next(
                 (voce for voce in flussi_audio if voce.get("IsDefault")), flussi_audio[0]
             )
-            if audio not in (None, "") or (
+            # L'app nativa sceglie la traccia dentro al file: non serve preparare un flusso apposta.
+            if not dispositivo and (audio not in (None, "") or (
                 len(flussi_audio) > 1
                 and str(scelta_audio.get("Index")) != str(audio_predefinito.get("Index"))
-            ):
+            )):
                 # Selezionare una traccia diversa richiede almeno il remux: DirectPlay non può
                 # garantire che il browser riceva proprio lo stream audio richiesto.
                 corpo["EnableDirectPlay"] = False
@@ -398,7 +441,7 @@ class GestorePlayer:
             streaming.INDIRIZZO.rstrip("/") + "/", str(target).lstrip("/")
         ))
         if not diretta:
-            flusso = _limita_larghezza(flusso, sorgente, larghezza)
+            flusso = _limita_larghezza(flusso, sorgente, larghezza, dispositivo["video"] if dispositivo else ("h264",))
         self._validate(flusso, item)
         dettagli = self._json(
             "GET",

@@ -144,3 +144,26 @@ fun orologio(secondi: Int): String {
     val h = secondi / 3600; val m = secondi / 60 % 60; val s = secondi % 60
     return if (h > 0) "%d:%02d:%02d".format(java.util.Locale.ROOT, h, m, s) else "%d:%02d".format(java.util.Locale.ROOT, m, s)
 }
+
+// ---------------------------------------------------------------- video
+data class Traccia(val indice: Int, val nome: String, val lingua: String, val url: String?)
+data class Segmento(val tipo: String, val inizio: Double, val fine: Double)
+data class ProssimoVideo(val st: Int, val ep: Int)
+data class Video(
+    val sessione: String, val flusso: String, val diretto: Boolean, val durata: Double, val posizione: Double, val audio: List<Traccia>,
+    val audioScelto: Int?, val sottotitoli: List<Traccia>, val segmenti: List<Segmento>, val prossimo: ProssimoVideo?, val copertina: String?,
+)
+
+fun leggiVideo(o: JSONObject): Video {
+    val flusso = o.testo("flusso")
+    if (!flusso.startsWith("/api/video/")) throw RispostaInattesa("flusso")
+    fun tracce(k: String) = o.oggetti(k).map { Traccia(it.intero("indice") ?: -1, it.testo("nome"), it.testo("lingua"), it.testoONull("url")) }
+    val p = o.optJSONObject("prossimo")
+    return Video(
+        sessione = o.testo("sessione"), flusso = flusso, diretto = o.testo("modalita") == "diretta", durata = o.optDouble("durata_secondi", 0.0),
+        posizione = o.optDouble("posizione_secondi", 0.0), audio = tracce("audio"), audioScelto = o.intero("audio_selezionato"),
+        sottotitoli = tracce("sottotitoli").filter { it.url != null },
+        segmenti = o.oggetti("segmenti").map { Segmento(it.testo("tipo"), it.optDouble("inizio"), it.optDouble("fine")) }.filter { it.fine > it.inizio },
+        prossimo = p?.intero("st")?.let { st -> p.intero("ep")?.let { ProssimoVideo(st, it) } }, copertina = o.testoONull("copertina"),
+    )
+}

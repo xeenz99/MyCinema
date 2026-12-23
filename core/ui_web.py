@@ -35,6 +35,18 @@ def _img(url):
     return f"/img?u={urllib.parse.quote(url, safe='')}" if url else None
 
 
+def intervallo_file(testo, totale):
+    """«bytes=da-a» → (da, a); None senza intervallo; False se non si può soddisfare."""
+    if not testo:
+        return None
+    m = re.fullmatch(r"bytes=(\d{0,18})-(\d{0,18})", testo.strip())
+    if not m or not (m[1] or m[2]):
+        return None
+    da = int(m[1]) if m[1] else max(0, totale - int(m[2]))
+    a = min(int(m[2]), totale - 1) if m[1] and m[2] else totale - 1
+    return (da, a) if da <= a and da < totale else False
+
+
 def _data(d):
     if not d:
         return None
@@ -1308,6 +1320,49 @@ class Server:
                 except OSError:
                     pass
 
+            def _scarica(self, q, arg):
+                """Il file originale per l'app del telefono, riprendibile. Solo titoli della libreria, scelti per ID."""
+                if set(q) - {"film", "serie", "st", "ep", "t", "_remoto"}:
+                    return self._manda(400, {"errore": "parametri non validi"})
+                try:
+                    p = server.dati.percorso({k: arg(k) for k in ("film", "serie", "st", "ep")})
+                    fh = open(p, "rb") if p else None
+                except (OSError, ValueError):
+                    fh = None
+                if fh is None:
+                    return self._manda(404, {"errore": "non trovato"})
+                with fh:
+                    st = os.fstat(fh.fileno())
+                    totale, firma = st.st_size, f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+                    intervallo = intervallo_file(self.headers.get("Range"), totale)
+                    # Il file è cambiato a metà scaricamento: si ricomincia, mai due versioni unite.
+                    if (self.headers.get("If-Match") or firma) != firma:
+                        return self._manda(412, {"errore": "file cambiato"})
+                    if (self.headers.get("If-Range") or firma) != firma:
+                        intervallo = None
+                    if intervallo is False:
+                        return self._manda(416, {"errore": "intervallo non valido"})
+                    da, a = intervallo or (0, totale - 1)
+                    self.send_response(206 if intervallo else 200)
+                    self.send_header("Content-Type", "application/octet-stream")
+                    self.send_header("Content-Length", str(max(0, a - da + 1)))
+                    self.send_header("Accept-Ranges", "bytes")
+                    self.send_header("ETag", firma)
+                    if intervallo:
+                        self.send_header("Content-Range", f"bytes {da}-{a}/{totale}")
+                    self.end_headers()
+                    fh.seek(da)
+                    resta = a - da + 1
+                    try:
+                        while resta > 0:
+                            blocco = fh.read(min(262144, resta))
+                            if not blocco:
+                                break
+                            self.wfile.write(blocco)
+                            resta -= len(blocco)
+                    except OSError:
+                        self.close_connection = True   # telefono uscito dalla rete: riprenderà da qui
+
             def _manda_video(self, risultato):
                 risposta, corpo = risultato.get("response"), risultato.get("body")
                 intestazioni = risultato.get("headers") or {}
@@ -1508,9 +1563,9 @@ class Server:
                 if percorso.startswith("/api/video/"):
                     if self.remoto and not self._origine_video_ok():
                         return self._manda(403, {"errore": "origine"})
-                    from core.player import ErrorePlayer
+                    from core.player import ErrorePlayer, leggi_dispositivo
                     parametri = {
-                        "/api/video/info": {"id", "tipo", "st", "ep", "bitrate", "audio", "posizione", "larghezza", "t", "_remoto"},
+                        "/api/video/info": {"id", "tipo", "st", "ep", "bitrate", "audio", "posizione", "larghezza", "dispositivo", "t", "_remoto"},
                         "/api/video/flusso": {"sid", "t", "_remoto"},
                         "/api/video/risorsa": {"sid", "r", "t", "_remoto"},
                     }
@@ -1526,6 +1581,7 @@ class Server:
                             info = player.info(
                                 server.dati, arg("id"), arg("tipo"), arg("st"), arg("ep"),
                                 arg("bitrate"), audio=arg("audio"), posizione=arg("posizione"), larghezza=arg("larghezza"),
+                                dispositivo=leggi_dispositivo(arg("dispositivo")),
                                 access_suffix=suffix,
                             )
                             return self._manda(200, dict(info, copertina=server.dati.copertina(arg("tipo"), arg("id"))))
@@ -1540,6 +1596,8 @@ class Server:
                     except ErrorePlayer as exc:
                         return self._manda(exc.codice, {"errore": str(exc)})
                     return self._manda(404, {"errore": "non trovato"})
+                if percorso == "/api/scarica":
+                    return self._scarica(q, arg)
                 if percorso == "/img":
                     p = media.locandina(arg("u"))
                     if not p:   # un secondo tentativo: TMDB a volte non risponde se arrivano molte richieste insieme

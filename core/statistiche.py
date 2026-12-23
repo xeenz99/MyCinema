@@ -3,6 +3,7 @@
 import collections
 import datetime as dt
 import os
+import re
 import shutil
 
 from core import visti
@@ -89,7 +90,8 @@ def normalizza_cronologia(voci):
             data_it = str(data or "")[:16]
         out.append({
             "data": data_it,
-            "titolo": str(titolo or "Contenuto senza titolo"),
+            # il nome dell'episodio può essere quello del file, con serie e numero già scritti prima
+            "titolo": re.sub(r"(?i)^(.+? - s\d+e\d+ - )\1", r"\1", str(titolo or "Contenuto senza titolo")),
             "tipo": "Film" if str(tipo).lower() == "movie" else "Episodio" if str(tipo).lower() == "episode" else str(tipo or "Video"),
             "dispositivo": str(dispositivo or "Dispositivo non indicato"),
             "durata": ore(round(max(0, float(secondi or 0)) / 60)),

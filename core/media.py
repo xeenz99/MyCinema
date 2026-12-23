@@ -1032,7 +1032,8 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None, 
                     _controlla_stop(stop)
                     f = None
                 if not f:
-                    voce.update(stato=CONTROLLARE, motivo="film senza una corrispondenza TMDB univoca")
+                    voce.update(stato=CONTROLLARE, motivo="film senza una corrispondenza TMDB univoca" if manuale else
+                                tmdb.motivo_film_incerto(a["titolo"], a["anno"]))
                 if f and f["titolo"] and (italiano() or manuale):
                     nome = catalogo._sicuro(f"{f['titolo']} ({f.get('anno') or a['anno']})") + (f".{a['lingua']}" if a.get("lingua")
                                                                                  else "")

@@ -16,7 +16,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from core import (archivio, archivio_db, catalogo, da_vedere, identificazioni, impostazioni, media, pulizia_visti,  # noqa: E402
-                  qualita, raccolta, rollback, tmdb, visti)
+                  qualita, raccolta, rollback, streaming, tmdb, visti)
 from core.ui_web import Dati  # noqa: E402
 from core.ui_web_pagine import Pagine  # noqa: E402
 from prove.difetti_noti import DIFETTI, difetto_noto  # noqa: E402
@@ -51,22 +51,23 @@ class ProveRegistroDifetti(unittest.TestCase):
     def test_ogni_difetto_ha_una_prova_e_una_voce_in_roadmap(self):
         decorati = set()
         for f in (ROOT / "prove").glob("prove_*.py"):
-            decorati |= set(re.findall(r'^\s*@difetto_noto\("([^"]+)"\)', f.read_text(encoding="utf-8"), re.M))
+            decorati |= set(re.findall(r'^    @difetto_noto\("([^"]+)"\)', f.read_text(encoding="utf-8"), re.M))
         self.assertEqual(decorati, set(DIFETTI))
         roadmap = "".join((ROOT / f).read_text(encoding="utf-8") for f in ("ROADMAP.md", "ROADMAP-PROVE.md"))
         self.assertEqual([c for c in DIFETTI if c not in roadmap], [])
 
+    @patch.dict(DIFETTI, {"PROVA.1": "synthetic"})
     def test_decoratore_non_nasconde_correzioni_o_errori(self):
         class Finta(unittest.TestCase):
-            @difetto_noto("F25.04")
+            @difetto_noto("PROVA.1")
             def presente(self):
                 self.assertEqual(1, 2)
 
-            @difetto_noto("F25.04")
+            @difetto_noto("PROVA.1")
             def corretto(self):
                 self.assertEqual(1, 1)
 
-            @difetto_noto("F25.04")
+            @difetto_noto("PROVA.1")
             def rotta(self):
                 raise KeyError("fixture")
 
@@ -246,7 +247,95 @@ class ProveLibreriaReale(Base):
         self.assertFalse(trama[len(testo):len(testo) + 1].isalnum(), testo[-30:])
 
 
+class ProveComportamentiCheckup(Base):
+    def test_schermo_intero_ignora_mycinema_sovrimpressioni_e_desktop(self):
+        monitor = (0, 0, 1920, 1080)
+        for atteso, mia, classe, stile, finestra in (
+                (True, False, "UnrealWindow", 0, monitor), (True, False, "Gioco", 8, (-8, -8, 1928, 1088)),
+                (False, True, "MyCinema", 0, monitor), (False, False, "Overlay", 0x20, monitor),
+                (False, False, "Overlay", 0x08000000, monitor), (False, False, "WorkerW", 0, monitor),
+                (False, False, "Chrome_WidgetWin_1", 0, (0, 0, 1920, 1032))):
+            with self.subTest(classe=classe, stile=stile, mia=mia):
+                self.assertIs(streaming._finestra_di_gioco(mia, classe, stile, finestra, monitor), atteso)
+
+    def test_avviso_gia_visti_aspetta_e_sparisce_con_annulla(self):
+        voce = {"percorso": "a.mkv", "sicuro": True}
+        registro = {}
+        with (patch.object(pulizia_visti, "_visti_da", {}), patch.object(pulizia_visti, "stato", return_value=registro),
+              patch.object(pulizia_visti, "salva"), patch.object(pulizia_visti, "candidati", return_value=[voce]) as candidati,
+              patch.object(pulizia_visti.time, "monotonic", return_value=1000.0) as ora):
+            self.assertEqual(pulizia_visti.da_avvisare("x"), [])
+            self.assertEqual((pulizia_visti.avviso_in_attesa(), registro), (300, {}))
+            candidati.return_value = []   # Annulla
+            self.assertEqual((pulizia_visti.da_avvisare("x"), pulizia_visti.avviso_in_attesa()), ([], 0))
+            candidati.return_value = [voce]
+            pulizia_visti.da_avvisare("x")
+            ora.return_value = 1301.0
+            self.assertEqual(pulizia_visti.da_avvisare("x"), [voce])
+            self.assertIn("ultimo_avviso", registro)
+
+    def test_film_incerto_spiega_se_riprovare_correggere_o_scegliere(self):
+        film = lambda n: {"id": n, "title": "Omonimo", "release_date": "2014-03-20"}   # noqa: E731
+        for risposta, atteso in ((None, "TMDB non risponde"), ({"results": []}, "nessun film con questo nome nel 2014"),
+                                 ({"results": [film(1), film(2)]}, "2 film con lo stesso nome e anno")):
+            with self.subTest(atteso=atteso), patch.object(tmdb, "chiama", return_value=risposta):
+                self.assertTrue(tmdb.motivo_film_incerto("Omonimo", "2014").startswith(atteso))
+
+    def test_generi_delle_serie_senza_doppioni_tra_fonti(self):
+        from core import generi
+        self.assertEqual(generi.lista_attiva(generi.per_serie(["Action", "Anime", "Adventure", "Fantasy", "Science-Fiction"])),
+                         ["Azione e avventura", "Fantascienza e fantasy"])
+        self.assertEqual(generi.lista_attiva(generi.per_serie(["Animazione", "Action & Adventure", "Dramma"])),
+                         ["Animazione", "Azione e avventura", "Dramma"])
+
+    def test_ultime_riproduzioni_senza_nome_ripetuto(self):
+        from core import statistiche
+        righe = [("2026-12-22T19:51:00", t, "Episode", "PC", 60) for t in (
+            "DAN DA DAN - s01e01 - DAN DA DAN - S01E01 - Non è così che nasce l'amore", "Dark - s01e02 - Bugie",
+            "Dark - s01e02 - Dark - s01e03 - Ieri")]
+        self.assertEqual([r["titolo"] for r in statistiche.normalizza_cronologia(righe)],
+                         ["DAN DA DAN - s01e01 - Non è così che nasce l'amore", "Dark - s01e02 - Bugie",
+                          "Dark - s01e02 - Dark - s01e03 - Ieri"])
+
+    def test_conferma_di_gruppo_solo_per_le_proposte_mostrate(self):
+        def voce(n, **altro):
+            return dict({"sorgente": f"{n}.mkv", "revisione": f"r{n}", "tipo": "episodio", "serie": "Dan Da Dan", "stagione": 1}, **altro)
+        dubbi = {v["sorgente"]: v for v in (voce(1), voce(2), voce(3), voce(4, stagione=2), voce(5, tipo="film"), voce(6, sostituisce={}))}
+        pag = Pagine(SimpleNamespace(archivio_media=None, _chiusura=None), SimpleNamespace())
+        chiedi = lambda *n: {"voci": [{"sorgente": f"{x}.mkv", "revisione": f"r{x}"} for x in n]}   # noqa: E731
+        with (patch.object(pag, "_voce_dubbia", side_effect=dubbi.get), patch.object(raccolta, "destinazione", return_value="x"),
+              patch.object(raccolta, "confermabile", return_value=True), patch.object(pag, "_raccogli", side_effect=lambda f, _: f) as avvia,
+              patch.object(raccolta, "conferma", side_effect=[["a"], OSError("file in uso"), ["c"]]) as conferma):
+            dubbi["6.mkv"]["sostituisce"] = {"percorso": "x"}
+            for errata in (chiedi(), chiedi(1, 4), chiedi(1, 5), chiedi(6), chiedi(1, 1), chiedi(9), {"voci": "1"},
+                           {"voci": [{"sorgente": "1.mkv", "revisione": "vecchia"}]}, {"voci": [{"sorgente": "1.mkv"}]}):
+                self.assertFalse(pag.a_raccolta_conferma_gruppo(errata)["ok"], errata)
+            avvia.assert_not_called()
+            registro = []
+            self.assertEqual(pag.a_raccolta_conferma_gruppo(chiedi(1, 2, 3))(registro.append, None), ["a", "c"])
+            self.assertEqual(conferma.call_count, 3)
+            self.assertIn("1 file restano da controllare: file in uso", registro)
+
+
 class ProveInterfacciaVisibile(unittest.TestCase):
+    def test_pendenti_raggruppati_per_stagione_e_motivo(self):
+        js = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
+        funzione = js[js.index("function gruppiPendenti("):js.index("// ================================================================== Raccolta")]
+        gruppi = self._node(funzione + """
+const v = (serie, stagione, altro) => ({serie, stagione, episodio: true, nuovo: "x", motivo: "m", ...altro});
+console.log(JSON.stringify(gruppiPendenti([v("Solo", 1), v("Solo", 1), v("Solo", 2), v("Solo", 1, {confermabile: false}),
+  v("Solo", 1, {motivo: "altro"}), v("Solo", 1, {sostituisce: {}}), {episodio: false, nuovo: "f"}])
+  .map(g => [g.stagione ?? null, g.voci.map(x => x[1]), g.confermabili])))""")
+        self.assertEqual(gruppi, [[1, [0, 1, 3], [0, 1]], [2, [2], [2]], [1, [4], [4]], [1, [5], [5]], [None, [6], [6]]])
+
+    def test_nomi_delle_tracce_in_una_lingua_sola(self):
+        app = (ROOT / "ui_web" / "app.js").read_text(encoding="utf-8")
+        funzione = app[app.index("function nomeTraccia("):app.index("function caricaHlsLocale(")]
+        nomi = self._node('const LINGUA_WEB = "it";' + funzione + """
+console.log(JSON.stringify([["Italian - AAC - Stereo - Default","ita"],["Commento - Italian - AC3","ita"],["Traccia 2",""],["Boh","xx-??"]]
+  .map(([nome, lingua]) => nomeTraccia({nome, lingua}))))""")
+        self.assertEqual(nomi, ["Italiano · AAC · Stereo", "Italiano · Commento · AC3", "Traccia 2", "Boh · xx-??"])
+
     def _node(self, codice):
         node = shutil.which("node")
         if not node:

@@ -72,6 +72,16 @@ GENERI_EN = {
 }
 
 
+# TMDB dà alle serie generi accorpati; TVmaze (senza TMDB) li dà separati e aggiunge «Anime», che qui è una sezione.
+SERIE = {"azione": "Azione e avventura", "avventura": "Azione e avventura", "fantasy": "Fantascienza e fantasy",
+         "fantascienza": "Fantascienza e fantasy", "guerra": "Guerra e politica", "anime": ""}
+
+
+def per_serie(generi):
+    """Gli stessi nomi qualunque sia la fonte, così i filtri non hanno doppioni."""
+    return list(dict.fromkeys(x for x in (SERIE.get(it(g).lower(), g) for g in generi or []) if x))
+
+
 def nome_attivo(nome):
     """Restituisce il genere nella lingua selezionata."""
     from core import lingua

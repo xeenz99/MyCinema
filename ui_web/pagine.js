@@ -654,7 +654,7 @@ function disegnaUscite(d, ex, silenziosa) {
   const mini = (v) => `<div class="mini-fila">${v.map(x => `<a class="mini-serie" href="#/serie/${encodeURIComponent(x.id)}">${miniPoster(x.poster, x.titolo)}
     <span class="mini-serie-info"><b>${esc(x.titolo)}</b><small>${esc([statiVisione[x.visione], x.prossima && x.prossima >= iso(oggi) ? tr("calendar.next_on", "next on {date}").replace("{date}", new Date(x.prossima + "T12:00").toLocaleDateString(locale, { day: "numeric", month: "short" })) : "", x.produzione === "cancellata" ? nomeProduzione(x.produzione) : ""].filter(Boolean).join(" · "))}</small>
     <span class="barra-vista" role="progressbar" aria-label="${esc(statiVisione[x.visione] || "")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percento(x)}"><i style="width:${percento(x)}%"></i></span>
-    <small>${x.visti || 0}${x.totale ? "/" + x.totale : ""} ${tr("web.watched_lower", "watched")}</small></span></a>`).join("")}</div>`;
+    <small>${x.visti || 0}${x.totale ? "/" + x.totale : ""} ${(x.totale || x.visti) === 1 ? tr("web.watched_lower", "watched") : tr("web.watched_lower_many", "watched")}</small></span></a>`).join("")}</div>`;
   // Per stato della serie; dentro, prima quelle che stai guardando. Chi ha una data vicina viene prima.
   const ordineVisione = ["in_visione", "in_pari", "non_iniziata", "completata"];
   const gruppiStato = [["in_corso"], ["attesa"], ["preparazione"], ["conclusa", "cancellata"], [""]].map((codici) => {
@@ -662,9 +662,10 @@ function disegnaUscite(d, ex, silenziosa) {
       (a.prossima || "9999").localeCompare(b.prossima || "9999") || ordineVisione.indexOf(a.visione) - ordineVisione.indexOf(b.visione) || a.titolo.localeCompare(b.titolo));
     return v.length ? `<div class="gruppo-stato" data-stato="${codici[0]}"><div class="gruppo-titolo">${nomeProduzione(codici[0]) || tr("web.series_status_unknown", "Status not available")}<span class="etic">${v.length}</span></div>${mini(v)}</div>` : "";
   }).join("");
+  const conta = (n) => etic(n === 1 ? tr("page.episode_from_your_shows", "1 episode from your shows") : tr("page.episodes_from_your_shows", "{count} episodes from your shows").replace("{count}", n), n ? "info" : "dim");
   sfondoApp(((inArrivo[0] || d.recenti[0]) || {}).poster);
   const html = `<div class="pagina pagina-std pagina-uscite">${testa(tr("menu.uscite", "Upcoming"), tr("page.uscite_desc", "Upcoming episodes and what you’re missing."), az, tr("menu.scopri", "Discover"))}
-    <section class="riquadro"><div class="r-testa"><h3>${tr("page.next_30_days", "Next 30 days")}</h3>${etic(tr("page.episodes_from_your_shows", "{count} episodes from your shows").replace("{count}", giorni.reduce((n, g) => n + (perGiorno[iso(g)] || []).filter((x) => !x.extra).length, 0)), "info")}${extra.length ? etic(tr("page.extra_to_discover", "{count} to discover").replace("{count}", extra.length), "") : ""}</div>
+    <section class="riquadro"><div class="r-testa"><h3>${tr("page.next_30_days", "Next 30 days")}</h3>${conta(giorni.reduce((n, g) => n + (perGiorno[iso(g)] || []).filter((x) => !x.extra).length, 0))}${extra.length ? etic(tr("page.extra_to_discover", "{count} to discover").replace("{count}", extra.length), "") : ""}</div>
       ${ex.attivo && !ex.tmdb ? `<div class="mini-vuoto">${tr("page.tmdb_key_for_extra", "To see upcoming titles you don’t have, add a TMDB key in Settings.")}</div>` : ""}
       ${ex.attivo && ex.tmdb && !ex.pronta ? `<div class="mini-vuoto">${tr("page.searching_extra", "Looking for upcoming shows and movies you might like…")}</div>` : ""}
       ${calendario}${extra.length ? `<div class="leggenda-cal"><span class="g-mia"></span>${tr("page.my_series", "Your shows")} <b class="g-legenda-tag">${tr("page.for_you", "For you")}</b>${tr("menu.consigliati", "Recommended")} <b class="g-legenda-tag">${tr("page.popular", "Popular")}</b>${tr("page.other_series", "Other shows")} <b class="g-legenda-tag">${tr("page.al_cinema", "In cinemas")}</b>${tr("menu.film", "Movies")}</div>` : ""}</section>
@@ -679,7 +680,7 @@ function disegnaUscite(d, ex, silenziosa) {
         <div class="azioni">${d.recenti.some((x) => !x.in_lista) ? bp(IC.piu + tr("page.add_all_to_catchup", "Add all to To Catch Up"), 'id="b-rec-tutti"', "piccolo") : ""}</div></div>
         <div class="usciti">${usciti}</div></section>`
       : `<section class="riquadro"><div class="r-testa"><h3>${tr("page.released_missing", "Released but not in your library")}</h3>${etic(tr("page.up_to_date", "up to date"), "ok")}</div><div class="mini-vuoto">${tr("page.all_released_watched", "Nothing here: you have all released episodes of your shows.")}</div></section>`}
-    <section class="riquadro"><div class="r-testa"><h3>${tr("page.coming_up", "Coming up")}</h3>${etic(tr("page.episodes_from_your_shows", "{count} episodes from your shows").replace("{count}", inArrivo.length), "info")}</div>
+    <section class="riquadro"><div class="r-testa"><h3>${tr("page.coming_up", "Coming up")}</h3>${conta(inArrivo.length)}</div>
       ${arrivo || `<div class="mini-vuoto">${tr("page.no_announced_episodes", "No announced episodes for your shows.")}</div>`}</section>
     ${(d.serie_stato || []).length ? `<section class="riquadro"><h3>${tr("page.show_status", "Your shows’ status")}</h3>${gruppiStato}</section>` : ""}
   </div>`;
@@ -895,6 +896,25 @@ P.statistiche = () => apri(async () => {
   $("#b-agg").onclick = async () => { await fai("statistiche"); P.statistiche(); };
 });
 
+// Tanti episodi della stessa stagione con lo stesso dubbio: una domanda sola, con l'elenco a richiesta.
+function rigaPendente([v, i]) {
+  return `<div class="riga" style="align-items:flex-start">
+        <div class="corpo"><div class="t">${esc(v.rel)}</div>${v.nuovo ? `<div class="s acc">→ ${esc(v.nuovo)}</div>` : ""}<div class="s warn">${esc(v.motivo)}</div>${v.sostituisce ? `<div class="s">${tr("raccolta.copy_new", "New")}: ${esc(v.sostituisce.nuova)}</div><div class="s">${tr("raccolta.copy_current", "In library")}: ${esc(v.sostituisce.attuale)}</div>` : ""}</div>
+        <div class="fine">${v.sostituisce && !TELEFONO ? bp(tr("raccolta.replace", "Replace…"), `data-sostituisci="${i}"`, v.sostituisce.esito === "migliore" ? "primario piccolo" : "piccolo") : ""}${v.nuovo && v.confermabile !== false ? bp(TICK + (v.sostituisce ? tr("raccolta.keep_both", "Keep both") : tr("raccolta.accept", "Accept")), `data-ok="${i}"`, "primario piccolo") : ""}${v.episodio ? bp(tr("raccolta.series_name", "Series name…"), `data-nome="${i}"`, "piccolo") : ""}
+          ${bp(tr("raccolta.leave", "Leave"), `data-ignora="${i}"`, "fantasma piccolo")}</div></div>`;
+}
+function gruppiPendenti(dubbi) {
+  const gruppi = new Map();
+  dubbi.forEach((v, i) => {
+    const insieme = v.episodio && v.serie && Number.isInteger(v.stagione) && !v.sostituisce;
+    const chiave = insieme ? JSON.stringify([v.serie, v.stagione, v.motivo]) : "solo " + i;
+    if (!gruppi.has(chiave)) gruppi.set(chiave, { serie: v.serie, stagione: v.stagione, motivo: v.motivo, voci: [], confermabili: [] });
+    const g = gruppi.get(chiave);
+    g.voci.push([v, i]);
+    if (v.nuovo && v.confermabile !== false) g.confermabili.push(i);
+  });
+  return [...gruppi.values()];
+}
 // ================================================================== Raccolta
 P.raccolta = () => apri(async () => {
   if (!ancoraQui("raccolta")) return;
@@ -906,10 +926,10 @@ P.raccolta = () => apri(async () => {
     <div id="jellyfin-arrivo-live"></div>
     <section class="riquadro" id="acquisizioni-pendenti"><div class="r-testa"><h3>${tr("raccolta.pending_acquisitions", "Acquisizioni pendenti")}</h3>${etic(String(d.dubbi.length), "warn")}</div>
       <p class="spiega">${tr("raccolta.review_desc", "I’m not sure about these, so I won’t move them until you decide. With phone notifications enabled, you can reply there too (“Accept” or “Leave”).")}</p>
-      <div class="righe">${d.dubbi.map((v, i) => `<div class="riga" style="align-items:flex-start">
-        <div class="corpo"><div class="t">${esc(v.rel)}</div>${v.nuovo ? `<div class="s acc">→ ${esc(v.nuovo)}</div>` : ""}<div class="s warn">${esc(v.motivo)}</div>${v.sostituisce ? `<div class="s">${tr("raccolta.copy_new", "New")}: ${esc(v.sostituisce.nuova)}</div><div class="s">${tr("raccolta.copy_current", "In library")}: ${esc(v.sostituisce.attuale)}</div>` : ""}</div>
-        <div class="fine">${v.sostituisce && !TELEFONO ? bp(tr("raccolta.replace", "Replace…"), `data-sostituisci="${i}"`, v.sostituisce.esito === "migliore" ? "primario piccolo" : "piccolo") : ""}${v.nuovo && v.confermabile !== false ? bp(TICK + (v.sostituisce ? tr("raccolta.keep_both", "Keep both") : tr("raccolta.accept", "Accept")), `data-ok="${i}"`, "primario piccolo") : ""}${v.episodio ? bp(tr("raccolta.series_name", "Series name…"), `data-nome="${i}"`, "piccolo") : ""}
-          ${bp(tr("raccolta.leave", "Leave"), `data-ignora="${i}"`, "fantasma piccolo")}</div></div>`).join("") || `<div class="mini-vuoto">${tr("raccolta.no_pending", "Nessuna acquisizione pendente")}</div>`}</div></section>
+      <div class="righe">${gruppiPendenti(d.dubbi).map((g) => g.voci.length < 3 ? g.voci.map(rigaPendente).join("") : `<div class="riga gruppo-pendente" style="align-items:flex-start">
+        <div class="corpo"><div class="t">${esc(g.serie)} · ${tr("web.stagione", "Season")} ${g.stagione} <span class="etic dim">${esc(tr("raccolta.group_files", "{count} files").replace("{count}", g.voci.length))}</span></div><div class="s warn">${esc(g.motivo)}</div></div>
+        <div class="fine">${g.confermabili.length ? bp(TICK + esc(tr("raccolta.group_accept", "Accept all ({count})").replace("{count}", g.confermabili.length)), `data-ok-gruppo="${g.confermabili.join(",")}"`, "primario piccolo") : ""}${bp(tr("raccolta.series_name", "Series name…"), `data-nome="${g.voci[0][1]}"`, "piccolo")}</div>
+          <details><summary>${tr("raccolta.group_details", "Show files")}</summary><div class="righe">${g.voci.map(rigaPendente).join("")}</div></details></div>`).join("") || `<div class="mini-vuoto">${tr("raccolta.no_pending", "Nessuna acquisizione pendente")}</div>`}</div></section>
     ${TELEFONO ? "" : `<section class="riquadro" id="copia-migliore"><h3>${tr("raccolta.best_title", "Movies: best copy and duplicates")}</h3>
       <label class="opzione"><span class="interr"><input type="checkbox" id="c-migliora" ${d.migliora ? "checked" : ""}><i></i></span><span class="testo-op">${tr("raccolta.best_switch", "Keep the best copy automatically")}<small>${tr("raccolta.best_desc", "When a movie you already have arrives, or there are two copies, the clearly better one stays and the other goes to quarantine. Real tracks are checked: if a language or subtitle would be lost, or it looks like another edition, nothing is touched and you decide.")}</small></span></label>
       <div class="azioni" style="margin-top:12px">${bp(d.doppioni_in_corso ? tr("raccolta.duplicates_finding", "Searching…") : tr("raccolta.duplicates_find", "Find duplicates"), `id="b-doppioni" ${d.doppioni_in_corso ? "disabled" : ""}`, "piccolo")}</div>
@@ -973,6 +993,12 @@ P.raccolta = () => apri(async () => {
     $$(`[data-modo="${CSS.escape(b.dataset.modo)}"]`).forEach((x) => x.classList.toggle("attivo", x === b));
     await fai("raccolta_modo", { percorso: b.dataset.modo, modo: b.dataset.valore === tr("raccolta.copy", "Copy") ? "copia" : "sposta" });
     avviso(tr("raccolta.saved", "Saved"));
+  });
+  $$("[data-ok-gruppo]").forEach((b) => b.onclick = async () => {
+    const voci = b.dataset.okGruppo.split(",").map((i) => d.dubbi[+i]);
+    if (!await conferma(tr("raccolta.group_confirm", "Move {count} files of {name}, season {season}, with the proposed names?").replace("{count}", voci.length)
+      .replace("{name}", voci[0].serie).replace("{season}", voci[0].stagione), tr("raccolta.accept", "Accept"))) return;
+    fai("raccolta_conferma_gruppo", { voci: voci.map((v) => ({ sorgente: v.sorgente, revisione: v.revisione })) });
   });
   $$("[data-ok]").forEach((b) => b.onclick = () => fai("raccolta_conferma", { sorgente: d.dubbi[+b.dataset.ok].sorgente, revisione: d.dubbi[+b.dataset.ok].revisione }));
   $$("[data-sostituisci]").forEach((b) => b.onclick = async () => {
@@ -1148,7 +1174,7 @@ P.streaming = () => apri(async () => {
   const nomiSchede = { "Ora": tr("streaming.tab_now", "Now"), "Configurazione": tr("streaming.tab_setup", "Setup"), "Comodità": tr("streaming.tab_convenience", "Convenience"), "Fuori casa": tr("streaming.tab_away", "Away from home") };
   const az = bp(d.controllo ? tr("streaming.checking", "Checking…") : IC.aggiorna + tr("streaming.recheck", "Recheck"), `id="b-ricontrolla" ${d.controllo ? "disabled" : ""}`);
   const riep = d.pronta ? `<div class="riepilogo">${d.riepilogo.map((x) => `<span class="etic ${x.colore}"><span class="punto"></span>${esc(x.testo)}</span>`).join("")}
-      ${d.problema ? bp(tr("streaming.fix_in_setup", "Fix in Setup"), `data-vai-scheda="${d.problema}"`, "primario piccolo") : ""}</div>` : "";
+      ${d.problema ? bp(tr("streaming.fix_in_setup", "Fix in Setup"), `data-vai-scheda="${d.problema}"`, "primario piccolo") : ""}</div>` : `<div class="riepilogo" aria-hidden="true" style="visibility:hidden"><span class="etic">&nbsp;</span></div>`;   // stesso spazio: le schede non si spostano sotto il dito
   let corpo;
   if (SCHEDA_ST === "Ora") corpo = `<div id="st-ora">${attendi(tr("streaming.loading_now", "Checking what is playing…"))}</div>`;
   else if (!d.pronta) corpo = attendi(tr("streaming.checking_system", "Checking PC, Jellyfin and network adapter…"));
@@ -1855,7 +1881,7 @@ P.titolo = (rif) => apri(async () => {
   sfondoApp(t.poster || t.sfondo);
   const film = t.tipo === "film";
   const nomeTipo = film ? tr("menu.film", "Movies") : t.tipo === "anime" ? tr("menu.anime", "Anime") : tr("menu.serie_tv", "TV Shows");
-  const stato = film ? (t.visto ? tr("web.watched_lower", "watched") : "") : (t.episodi_totali && t.visti >= t.episodi_totali ? tr("web.watched_lower_f", "watched") : (t.visti ? tr("web.episodes_watched_count", "{count} episodes watched").replace("{count}", t.visti) : ""));
+  const stato = film ? (t.visto ? tr("web.watched_lower", "watched") : "") : (t.episodi_totali && t.visti >= t.episodi_totali ? tr("web.watched_lower_f", "watched") : (t.visti ? episodiVisti(t.visti) : ""));
   const statoSerie = film ? "" : nomeProduzione(t.produzione);
   const oggiIso = new Date().toISOString().slice(0, 10), annoOra = new Date().getFullYear();
   const bottoneLista = t.link ? `<a class="b b-primario" href="${t.link}">${ICONE.play}${tr("web.open_in_library", "Open in library")}</a>`

@@ -1035,12 +1035,48 @@ def sospendi():
         return False
 
 
+def _altro_programma_a_schermo_intero():
+    """La finestra in primo piano è di un altro programma e copre tutto il monitor. Non contano MyCinema stesso,
+    il desktop e le finestre trasparenti o che non si possono attivare (sovrimpressioni, controllo remoto)."""
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    u.GetForegroundWindow.restype = wintypes.HWND
+    h = u.GetForegroundWindow()
+    if not h:
+        return False
+    pid = wintypes.DWORD()
+    u.GetWindowThreadProcessId(wintypes.HWND(h), ctypes.byref(pid))
+    classe = ctypes.create_unicode_buffer(64)
+    u.GetClassNameW(wintypes.HWND(h), classe, 64)
+    u.GetWindowLongW.restype = ctypes.c_long
+    stile = u.GetWindowLongW(wintypes.HWND(h), -20) & 0xFFFFFFFF
+
+    class Monitor(ctypes.Structure):
+        _fields_ = [("dimensione", wintypes.DWORD), ("tutto", wintypes.RECT), ("lavoro", wintypes.RECT), ("flag", wintypes.DWORD)]
+    m, r = Monitor(), wintypes.RECT()
+    m.dimensione = ctypes.sizeof(Monitor)
+    u.MonitorFromWindow.restype = wintypes.HANDLE
+    if not (u.GetMonitorInfoW(wintypes.HANDLE(u.MonitorFromWindow(wintypes.HWND(h), 2)), ctypes.byref(m))
+            and u.GetWindowRect(wintypes.HWND(h), ctypes.byref(r))):
+        return True   # Windows dice «occupato» e non so altro: nel dubbio non disturbo
+    return _finestra_di_gioco(pid.value == os.getpid(), classe.value, stile, (r.left, r.top, r.right, r.bottom),
+                              (m.tutto.left, m.tutto.top, m.tutto.right, m.tutto.bottom))
+
+
+def _finestra_di_gioco(mia, classe, stile, finestra, monitor):
+    sovrimpressione = stile & (0x20 | 0x08000000)   # WS_EX_TRANSPARENT, WS_EX_NOACTIVATE
+    copre = (finestra[0] <= monitor[0] and finestra[1] <= monitor[1] and finestra[2] >= monitor[2] and finestra[3] >= monitor[3])
+    return bool(copre and not mia and not sovrimpressione and classe not in ("Progman", "WorkerW", "Shell_TrayWnd"))
+
+
 def schermo_intero_attivo():
     """True se c'è un gioco o un video a schermo intero (o una presentazione): allora non sospendo."""
     try:
         stato = ctypes.c_int(0)
         ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(stato))
-        return stato.value in (2, 3, 4)   # occupato a schermo intero, Direct3D a schermo intero, presentazione
+        if stato.value == 2:   # «occupato»: vale anche per finestre senza cornice e sovrimpressioni, quindi verifico
+            return _altro_programma_a_schermo_intero()
+        return stato.value in (3, 4)   # Direct3D a schermo intero, presentazione
     except Exception:
         return False
 

@@ -606,6 +606,19 @@ def film_per_rinomina(titolo, anno):
         return esatti[0]
     return None if esatti else _film_bilingue(titolo, anno)
 
+
+def motivo_film_incerto(titolo, anno):
+    """Perché un film non è stato riconosciuto: chi conferma sa se riprovare, correggere il nome o scegliere."""
+    if chiama("/search/movie", query=titolo, language=lingua_tmdb(), year=anno) is None:
+        return "TMDB non risponde: riprova più tardi"
+    k = _nome_identificazione(titolo)
+    uguali = [v for v in risultati_identificazione("movie", titolo, anno, esatto=True)
+              if k in v["nomi"] and v["anno"] == str(anno)]
+    if len(uguali) > 1:
+        return f"{len(uguali)} film con lo stesso nome e anno: scegli quello giusto"
+    return f"nessun film con questo nome nel {anno} su TMDB: controlla nome e anno"
+
+
 def film_per_id(id_tmdb):
     """Metadati completi del film associato, compresi generi e sfondo."""
     dati = chiama(f"/movie/{id_tmdb}")

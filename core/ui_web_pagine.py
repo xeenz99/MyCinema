@@ -1516,6 +1516,7 @@ class Pagine:
                 "suggerite": raccolta.suggerite(),
                 "dubbi": [{"sorgente": v["sorgente"], "rel": v["rel"], "nuovo": v.get("nuovo"),
                            "motivo": v.get("motivo", ""), "episodio": v.get("tipo") == "episodio",
+                           "serie": v.get("serie"), "stagione": v.get("stagione"),
                            "confermabile": raccolta.confermabile(v, dest)
                            and not (v.get("sostituisce") and os.path.lexists(v["destinazione"])),
                            "sostituisce": {k: v["sostituisce"][k] for k in ("esito", "nuova", "attuale")}
@@ -2230,7 +2231,8 @@ class Pagine:
     # Un'azione nuova è quindi bloccata finché qualcuno non decide che è sicura anche da un altro dispositivo.
     DAL_TELEFONO = {
         "aggiorna_libreria", "libreria_riprova", "lista_aggiungi", "lista_togli", "sonno_ignora", "sonno_torna",
-        "sposta", "consigli", "statistiche", "raccogli", "raccolta_conferma", "raccolta_ignora", "controlla",
+        "sposta", "consigli", "statistiche", "raccogli", "raccolta_conferma", "raccolta_conferma_gruppo",
+        "raccolta_ignora", "controlla",
         "streaming_controlla", "aggiorna_librerie", "risveglio_ok", "prepara", "salta_sigla", "tel_chiedi_visti",
         "tel_avvia", "tel_ferma", "tel_differenze", "prova_ntfy", "aggiornamenti", "extra", "saghe", "disco",
         "esito_riavvio_letto", "notifiche_lette", "imposta", "consigli_scarta", "consigli_ripristina",
@@ -2531,6 +2533,41 @@ class Pagine:
         from core import raccolta
         raccolta.aggiungi_cartella(c.get("percorso"), "copia" if c.get("modo") == "copia" else "sposta")
         return {"ok": True}
+
+    def a_raccolta_conferma_gruppo(self, c):
+        """Una conferma per gli episodi mostrati insieme: ognuno resta legato alla proposta che hai visto."""
+        from core import raccolta
+        richieste = c.get("voci")
+        if not isinstance(richieste, list) or not 1 <= len(richieste) <= 200 or not all(isinstance(r, dict) for r in richieste):
+            return {"ok": False, "errore": "Proposta cambiata: aggiorna la lista e ricontrolla il file"}
+        dest, voci = raccolta.destinazione(cartella_media()), []
+        for r in richieste:
+            v = self._voce_dubbia(r.get("sorgente"))
+            if (not v or not r.get("revisione") or v.get("revisione") != r["revisione"] or v.get("sostituisce")
+                    or v.get("tipo") != "episodio" or not raccolta.confermabile(v, dest)):
+                return {"ok": False, "errore": "Proposta cambiata: aggiorna la lista e ricontrolla il file"}
+            voci.append(v)
+        if len({(v.get("serie"), v.get("stagione")) for v in voci}) != 1 or len({v["sorgente"] for v in voci}) != len(voci):
+            return {"ok": False, "errore": "Proposta cambiata: aggiorna la lista e ricontrolla il file"}
+
+        def sposta(log, dopo):
+            fatti, errori, stop = [], [], getattr(self.app, "_chiusura", None)
+            for v in voci:
+                if stop is not None and stop.is_set():
+                    break
+                try:   # un file in uso non ferma gli altri: resta tra quelli da controllare
+                    riusciti = raccolta.conferma(v, stop=stop, app=self.app, dopo=dopo, log=log)
+                    fatti += riusciti
+                    if not riusciti:
+                        errori.append("il file non è stato spostato")
+                except Exception as exc:
+                    errori.append(str(exc))
+            if errori and not fatti and not (stop is not None and stop.is_set()):
+                raise RuntimeError(errori[0])
+            if errori:
+                log(f"{len(errori)} file restano da controllare: {errori[0]}")
+            return fatti
+        return self._raccogli(sposta, f"Sposto {len(voci)} file")
 
     def a_raccolta_conferma(self, c):
         from core import raccolta

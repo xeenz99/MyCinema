@@ -204,12 +204,30 @@ def candidati(cartella):
     return sorted(unici.values(), key=lambda c: (c["serie"].lower(), c["stagione"] or 0, c["episodio"] or 0))
 
 
+RIPENSAMENTO_S = 300   # un «visto» appena segnato si può ancora annullare: prima di avvisare aspetto
+_visti_da = {}
+
+
+def avviso_in_attesa():
+    """Secondi che mancano perché l'ultimo «visto» sia definitivo; 0 se non c'è niente in attesa."""
+    adesso = time.monotonic()
+    return max([RIPENSAMENTO_S - (adesso - t) for t in _visti_da.values()] + [0])
+
+
 def da_avvisare(cartella, ogni_ore=6):
-    """Candidati sicuri, se è il momento di chiedere (non più di una volta ogni qualche ora)."""
+    """Candidati sicuri, se è il momento di chiedere (non più di una volta ogni qualche ora) e se nessuno è
+    comparso negli ultimi minuti."""
     s = stato()
     if time.time() - s.get("ultimo_avviso", 0) < ogni_ore * 3600:
         return []
     c = [x for x in candidati(cartella) if x["sicuro"]]
+    adesso, percorsi = time.monotonic(), {x["percorso"] for x in c}
+    for p in set(_visti_da) - percorsi:
+        del _visti_da[p]
+    for p in percorsi:
+        _visti_da.setdefault(p, adesso)
+    if avviso_in_attesa():
+        return []
     if c:
         s["ultimo_avviso"] = time.time()
         salva(s)

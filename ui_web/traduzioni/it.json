@@ -1162,7 +1162,7 @@
   "files.fix_audio_for": "Sistema l'audio di {file}",
   "files.download_subtitles_for": "Scarica i sottotitoli per {file}",
   "activity.since": "da {time}",
-  "web.removed_from_list_action": "Rimuovi dalla lista",
+  "web.removed_from_list_action": "Togli dalla lista",
   "web.removed_from_list": "{title} tolto dalla lista",
   "player.minimize_detail": "Riduci il video e continua a usare MyCinema",
   "player.minimize": "Riduci",
@@ -1290,5 +1290,16 @@
   "home.bell_unread": "Nuova",
   "home.bell_empty": "Ancora nessuna notifica. Qui troverai nuovi arrivi, uscite e avvisi.",
   "home.bell_error": "Notifiche non disponibili. Riprova.",
-  "home.just_now": "Adesso"
+  "home.just_now": "Adesso",
+  "raccolta.group_accept": "Va bene per tutti ({count})",
+  "raccolta.group_files": "{count} file",
+  "raccolta.group_details": "Mostra i file",
+  "raccolta.group_confirm": "Spostare {count} file di {name}, stagione {season}, con i nomi proposti?",
+  "web.watched_lower_many": "visti",
+  "page.episode_from_your_shows": "1 episodio delle tue serie",
+  "web.saga_watched_count_one": "1 visto",
+  "web.list_on_pc": "sul PC",
+  "web.list_gone": "visti, non più sul PC",
+  "web.list_gone_one": "visto, non più sul PC",
+  "web.episodes_watched_one": "1 episodio visto"
 }

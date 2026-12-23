@@ -354,6 +354,12 @@ def _film_sostituiti():
         return set()
 
 
+def _chiave_ripresa(v):
+    if v.get("tipo") == "episodio":
+        return "episodio", catalogo.chiave(nome_serie(v)), v.get("stagione"), v.get("episodio")
+    return "film", catalogo.chiave(v.get("titolo") or "")
+
+
 def _tolti_da_jellyfin(d, attivita, indice=None):
     """Toglie i visti che Jellyfin ora segna «da vedere» (li hai tolti dalla TV o dal telefono).
     Solo quelli arrivati da Jellyfin: quelli segnati a mano restano. Restituisce quanti ne ha tolti."""
@@ -380,6 +386,10 @@ def _tolti_da_jellyfin(d, attivita, indice=None):
         confermati = {(k, _ep(st, ep)) for k, st, ep in visti_jellyfin}
         rivisti_serie = {k: {e for e in eps if (k, e) not in confermati} for k, eps in (prima.get("serie") or {}).items()}
         conflitti = d.get("conflitti_inventario") or []
+    # «Segna da vedere» in Jellyfin azzera anche il punto di ripresa: un titolo non visto ma a metà è un archivio
+    # tornato indietro o una nuova visione, mai la prova che il visto confermato fosse sbagliato.
+    a_meta = {_chiave_ripresa(v) for v in [*(attivita.get("continua") or []), *(attivita.get("non_visti") or [])]
+              if v.get("posizione_s") or v.get("percentuale")}
     for v in attivita.get("non_visti") or []:
         if v["tipo"] == "episodio" and v.get("stagione") is not None and v.get("episodio") is not None:
             nome = nome_serie(v)
@@ -397,6 +407,8 @@ def _tolti_da_jellyfin(d, attivita, indice=None):
                         riga = _titolo_conflitto(v, principale)
                         if riga not in conflitti:
                             conflitti.append(riga)
+                    elif _chiave_ripresa(v) in a_meta:
+                        continue
                     elif _istante(v.get("ultima_visione")) is None:   # con una data vecchia è un ripristino, non un «da vedere»
                         del voce["episodi"][e]
                         tolti += 1
@@ -418,6 +430,8 @@ def _tolti_da_jellyfin(d, attivita, indice=None):
                     riga = _titolo_conflitto(v)
                     if riga not in conflitti:
                         conflitti.append(riga)
+                elif _chiave_ripresa(v) in a_meta:
+                    continue
                 elif _istante(v.get("ultima_visione")) is None:
                     del d["film"][k]
                     tolti += 1

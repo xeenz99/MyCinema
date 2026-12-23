@@ -1751,6 +1751,15 @@ def controlla_pulizia(app):
     except Exception:
         logging.exception("pulizia visti")
         return
+    attesa = pulizia_visti.avviso_in_attesa()
+    if not voci and attesa and not getattr(app, "_pulizia_ricontrollo", False):
+        app._pulizia_ricontrollo = True
+
+        def ricontrolla():
+            app._pulizia_ricontrollo = False
+            from core import ciclo_vita
+            ciclo_vita.avvia_thread(app, getattr(app, "_chiusura", None), lambda: controlla_pulizia(app), nome="gia-visti")
+        app.after(0, lambda: app.after(int(attesa * 1000) + 5000, ricontrolla))
     if not voci:
         return
     peso = pulizia_visti.gb(sum(v["dimensione"] for v in voci))

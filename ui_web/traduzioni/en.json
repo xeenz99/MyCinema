@@ -1290,5 +1290,16 @@
   "home.bell_unread": "New",
   "home.bell_empty": "No notifications yet. New arrivals, releases and alerts will appear here.",
   "home.bell_error": "Notifications unavailable. Try again.",
-  "home.just_now": "Just now"
+  "home.just_now": "Just now",
+  "raccolta.group_accept": "Accept all ({count})",
+  "raccolta.group_files": "{count} files",
+  "raccolta.group_details": "Show files",
+  "raccolta.group_confirm": "Move {count} files of {name}, season {season}, with the proposed names?",
+  "web.watched_lower_many": "watched",
+  "page.episode_from_your_shows": "1 episode from your shows",
+  "web.saga_watched_count_one": "1 watched",
+  "web.list_on_pc": "on PC",
+  "web.list_gone": "watched, no longer on PC",
+  "web.list_gone_one": "watched, no longer on PC",
+  "web.episodes_watched_one": "1 episode watched"
 }

@@ -40,7 +40,7 @@ Validated by [complete run 51212759102](https://github.com/xeenz99/MyCinema/acti
 | Unit tests | 996 | 1019 |
 | Page captures / responsive measures | 41 + 2 player / 60 | identical inventory, enforced by the merge |
 | Same 160 mutants detected | 107 (67%) | 114 (71%) |
-| Checkup defects reproduced automatically | 0 of 25 | 7 of 25, plus F25.04 |
+| Checkup defects reproduced automatically | 0 of 25 | 7 of 25, plus F25.04 (all fixed since) |
 
 - AP26.01: `prove/difetti_noti.py`. A known defect stays green but listed; once fixed, its test fails until the entry is removed; fixture errors always fail. The Hulk and F25.04 printed diagnostics are now assertions.
 - AP26.02: list for manual deletion, version return, personal preferences, phone overwrite ownership, ignored files.

@@ -114,9 +114,9 @@ assert.equal(corrente.style.backgroundImage, "base");
         self.assertIn('avviso(tr("web.episode_save_failed"', JS)
 
     def test_stato_film_ripristinato_se_il_salvataggio_fallisce(self):
-        self.assertIn("const precedente = f.visto;", JS)
+        self.assertIn("segnaVistoDaHome({ film: f.id }, f.titolo, () => { if (bottoneVisto.isConnected) mostraVisto(false); });", JS)
         self.assertIn("bottoneVisto.disabled = true;", JS)
-        self.assertIn("f.visto = precedente;", JS)
+        self.assertIn("mostraVisto(true);\n      avviso(tr(\"web.save_failed\"", JS)
         self.assertIn("bottoneVisto.setAttribute(\"aria-pressed\", String(f.visto));", JS)
         self.assertIn("bottoneVisto.disabled = false;", JS)
 

@@ -178,7 +178,7 @@ class Dati:
         aggiunto = getattr(self, "_aggiunti_serie", {}).get(id(s), 0)
         return {"id": self._id_serie(s), "tipo": "anime" if s.get("anime") else "serie",
                 "titolo": i.get("nome") or s["nome"], "poster": _img(i.get("immagine")), "sfondo": _img(i.get("sfondo")),
-                "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": _generi.lista_attiva(i.get("generi")),
+                "anno": i.get("anno") or "", "voto": i.get("voto"), "generi": _generi.lista_attiva(_generi.per_serie(i.get("generi"))),
                 "rete": i.get("rete") or "", "stato": i.get("stato") or "", "produzione": media.produzione_serie(s)[0], "trama": i.get("trama") or "",
                 "episodi": eps, "totale": totale, "visti": visti, "disponibili_da_vedere": disponibili, "aggiunto": aggiunto,
                 "mancanti": mancanti, "riconciliazione_incerta": bool(s.get("riconciliazione_incerta")), "stagioni": len(per_stagione) or len(s["locale"]),
@@ -478,7 +478,7 @@ class Dati:
             out[sc.get("tipo") or "serie"].append({
                 "id": "ex-" + x["chiave"], "ex": True, "tipo": sc.get("tipo") or "serie",
                 "titolo": sc.get("titolo") or x["nome"], "poster": _img(sc.get("immagine")), "anno": sc.get("anno") or "",
-                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "generi": _generi.lista_attiva(sc.get("generi")),
+                "voto": sc.get("voto"), "trama": sc.get("trama") or "", "generi": _generi.lista_attiva(_generi.per_serie(sc.get("generi"))),
                 "episodi": 0, "totale": totale, "visti": x["visti"], "mancanti": 0,
                 "per_stagione": [], "tmdb": sc.get("tmdb")})
         for x in film:

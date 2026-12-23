@@ -321,7 +321,7 @@ function cardTitolo(t, opz = {}) {
 function cardEx(t) {
   const voto = t.voto ? `<span class="voto-angolo">★ ${esc(t.voto)}</span>` : "";
   const sotto = t.tipo === "film" ? [t.anno, tr("web.visto", "Visto")].filter(Boolean).join(" · ")
-    : (t.totale ? tr("web.watched_episodes_total", "{watched} di {total} episodi visti").replace("{watched}", t.visti).replace("{total}", t.totale) : tr("web.episodes_watched_count", "{count} episodi visti").replace("{count}", t.visti));
+    : (t.totale ? tr("web.watched_episodes_total", "{watched} di {total} episodi visti").replace("{watched}", t.visti).replace("{total}", t.totale) : episodiVisti(t.visti));
   const avanz = t.tipo !== "film" && t.totale ? `<span class="avanz"><i style="width:${Math.min(100, Math.round(100 * t.visti / t.totale))}%"></i></span>` : "";
   const vai = t.tipo === "film" ? linkTitolo(t.tipo, t.tmdb) : `#/serie/${encodeURIComponent(t.id.replace(/^ex-/, ""))}`;
   return `<${vai ? `a href="${vai}"` : "div"} class="card card-ex" title="${tr("web.non_piu_pc", "Non è più sul PC")}">
@@ -397,6 +397,13 @@ function etichettaRipresa(c) {
   if (c.punto_s > 0) return tr("home.resume_at", "Resume {time}").replace("{time}", puntoRipresa(c.punto_s));
   return c.pct ? tr("web.resume", "Resume") : tr("web.watch", "Watch");
 }
+function testoSaga(saga) {
+  const visti = saga.parti.filter((p) => p.visto).length;
+  return tr("web.saga_library_count", "{owned} of {total} in library").replace("{owned}", saga.parti.filter((p) => p.hai).length).replace("{total}", saga.parti.length)
+    + (visti ? " · " + visteSaga(visti) : "");
+}
+function episodiVisti(n) { return n === 1 ? tr("web.episodes_watched_one", "1 episode watched") : tr("web.episodes_watched_count", "{count} episodes watched").replace("{count}", n); }
+function visteSaga(n) { return n === 1 ? tr("web.saga_watched_count_one", "1 watched") : tr("web.saga_watched_count", "{count} watched").replace("{count}", n); }
 // Titoli presi da internet: il nome è sempre scritto, perché il logo grafico non esiste per tutti.
 function cardScopri(t) {
   const film = t.tipo_tmdb === "movie" || t.tipo === "film";
@@ -916,7 +923,7 @@ async function proteggiTitolo(m) {
 // Il server riceve «visto» solo dopo qualche secondo: annullando, il punto di ripresa non è mai stato toccato.
 const ATTESA_VISTO = 8000;
 function ridisegnaAttese() { const radice = $("#continua-home"); if (radice) applicaStatoFila(radice, "continua"); }
-function segnaVistoDaHome(dati, nome) {
+function segnaVistoDaHome(dati, nome, ripristina) {
   const chiave = chiaveVisione(dati);
   if (VISTI_IN_ATTESA.has(chiave)) return;
   const el = document.createElement("div");
@@ -924,7 +931,7 @@ function segnaVistoDaHome(dati, nome) {
   el.innerHTML = `${ICONE.ok}<span>${esc(tr("home.marked_watched", "{title}: watched").replace("{title}", nome))}</span><button type="button">${esc(tr("home.undo", "Undo"))}</button>`;
   $("button", el).onclick = () => annullaVisto(chiave);
   $("#avvisi").appendChild(el);
-  VISTI_IN_ATTESA.set(chiave, { dati, nome, el, timer: setTimeout(() => confermaVisto(chiave), ATTESA_VISTO) });
+  VISTI_IN_ATTESA.set(chiave, { dati, nome, el, ripristina, timer: setTimeout(() => confermaVisto(chiave), ATTESA_VISTO) });
   ridisegnaAttese();
 }
 function annullaVisto(chiave) {
@@ -932,6 +939,7 @@ function annullaVisto(chiave) {
   if (!v || v.confermato) return false;
   clearTimeout(v.timer); v.el.remove();
   VISTI_IN_ATTESA.delete(chiave);
+  v.ripristina?.();
   ridisegnaAttese();
   return true;
 }
@@ -947,6 +955,7 @@ async function confermaVisto(chiave) {
   } catch (e) { /* gestito sotto */ }
   if (!ok) {
     VISTI_IN_ATTESA.delete(chiave);
+    v.ripristina?.();
     ridisegnaAttese();
     avviso(tr("home.mark_failed", "{title}: not saved, try again").replace("{title}", v.nome), "errore");
     return;
@@ -1480,7 +1489,7 @@ async function paginaFilm(id) {
   if (f.errore) return errorePagina(new Error(f.errore));
   sfondoApp(f.poster || f.sfondo);
   const saga = f.saga && f.saga.parti.length ? `<section class="fila" style="margin-top:28px">
-      <div class="fila-testa"><h2>${esc(f.saga.nome)}</h2><span class="conta">${tr("web.saga_library_count", "{owned} of {total} in library").replace("{owned}", f.saga.parti.filter((p) => p.hai).length).replace("{total}", f.saga.parti.length)}${f.saga.parti.some((p) => p.visto) ? ` · ${tr("web.saga_watched_count", "{count} watched").replace("{count}", f.saga.parti.filter((p) => p.visto).length)}` : ""}</span>
+      <div class="fila-testa"><h2>${esc(f.saga.nome)}</h2><span class="conta conta-saga">${testoSaga(f.saga)}</span>
         ${f.saga.parti.some((p) => !p.hai && !p.visto && !p.questo) ? `<a href="#" id="b-saga-lista">+ ${tr("web.missing_in_list", "Missing in “To catch up”")}</a>` : ""}</div>
       <div class="scorri">${f.saga.parti.map((p) => `<${p.questo ? "div" : `a href="${linkTitolo("film", p.voce.tmdb_id)}"`} class="card" style="${p.hai || p.visto || p.questo ? "" : "opacity:.45"}">
         <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? `<span class="badge nuovo">${tr("web.this_title", "This title")}</span>` : (p.visto ? `<span class="badge visto">${tr("web.visto", "Watched")}</span>` : (p.hai ? "" : `<span class="badge">${tr("web.non_sul_pc", "Not on your PC")}</span>`))}</div>
@@ -1520,18 +1529,31 @@ async function paginaFilm(id) {
     bottoneVisto.innerHTML = ICONE.spunta + (f.visto ? tr("web.watched", "Watched") : tr("web.mark_watched", "Mark as watched"));
     etichettaTipo.textContent = `${tr("web.film", "Film")}${f.visto ? " · " + tr("web.watched_lower", "watched") : ""}`;
   };
-  bottoneVisto.addEventListener("click", async () => {
-    const precedente = f.visto;
-    f.visto = !precedente;
-    bottoneVisto.disabled = true;
+  const contaSaga = $(".conta-saga");
+  const mostraVisto = (v) => {
+    f.visto = v;
     aggiornaStatoVisto();
+    const parte = f.saga?.parti.find((p) => p.questo);
+    if (!parte || !contaSaga) return;
+    parte.visto = v;
+    contaSaga.textContent = testoSaga(f.saga);
+  };
+  bottoneVisto.addEventListener("click", async () => {
+    // Come dalla Home: il server lo sa dopo qualche secondo, così Annulla non tocca il punto di ripresa.
+    if (!f.visto) {
+      mostraVisto(true);
+      segnaVistoDaHome({ film: f.id }, f.titolo, () => { if (bottoneVisto.isConnected) mostraVisto(false); });
+      return;
+    }
+    if (annullaVisto(chiaveVisione({ film: f.id }))) return;
+    bottoneVisto.disabled = true;
+    mostraVisto(false);
     try {
-      await api("/api/visto", { film: f.id, visto: f.visto });
-      avviso(f.visto ? tr("web.film_marked_watched", "Film marked as watched") : tr("web.film_marked_unwatched", "Film marked as unwatched"));
+      await api("/api/visto", { film: f.id, visto: false });
+      avviso(tr("web.film_marked_unwatched", "Film marked as unwatched"));
       HOME = null;
     } catch (e) {
-      f.visto = precedente;
-      aggiornaStatoVisto();
+      mostraVisto(true);
       avviso(tr("web.save_failed", "Could not save"), "errore");
     } finally {
       bottoneVisto.disabled = false;
@@ -1588,7 +1610,7 @@ async function paginaElenco(tipo) {
   const rigaGeneri = generi.length ? `<div class="generi-elenco"><b id="generi-elenco-nome">${tr("web.genres", "Genres")}</b><div class="chip-generi" role="group" aria-labelledby="generi-elenco-nome">${generi.map((g) =>
     `<button type="button" class="${g.scelto ? "attivo" : ""}" aria-pressed="${g.scelto}" data-genere-elenco="${esc(g.nome)}"${g.n || g.scelto ? "" : " disabled"}>${esc(g.nome)} <span class="mini">${g.n}</span></button>`).join("")}</div>${
     filtrato ? `<button type="button" class="b b-vetro b-piccolo" data-filtro-reset>${tr("web.genre_reset_filters", "Reset filters")}</button>` : ""}</div>` : "<div class=\"generi-elenco\" hidden></div>";
-  const sottotitolo = !filtrato ? `${sulPc.length} ${tr("web.sul_pc", "on PC")}${ex.length ? ` · ${ex.length} ${tr("web.stato_visto_pc", "watched, no longer on PC")}` : ""}` : `${lista.length} ${tr("web.di", "of")} ${tutti.length}`;
+  const sottotitolo = !filtrato ? `${sulPc.length} ${tr("web.list_on_pc", "on PC")}${ex.length ? ` · ${ex.length} ${ex.length === 1 ? tr("web.list_gone_one", "watched, no longer on PC") : tr("web.list_gone", "watched, no longer on PC")}` : ""}` : `${lista.length} ${tr("web.di", "of")} ${tutti.length}`;
   const bottoni = filtri.map(([k, n]) => `<button type="button" class="${k === filtro ? "attivo" : ""}" aria-pressed="${k === filtro}" data-filtro="${k}">${n}</button>`).join("");
   const risultati = lista.length ? `<div class="griglia">${lista.map((t) => cardTitolo(t)).join("")}</div>` : `<div class="vuoto" role="status"><h2>${tutti.length ? tr("web.nessun_titolo_filtro", "No titles match this filter") : tr("web.libreria_vuota", "Your library is empty")}</h2>${tutti.length ? `${tr("web.prova_altro_filtro", "Try another filter.")}${filtrato ? ` <button type="button" class="b b-vetro b-piccolo" data-filtro-reset>${tr("web.mostra_tutti", "Show all")}</button>` : ""}` : tr("web.quando_aggiungerai", "When you add movies or TV shows, they will appear here.")}</div>`;
   let radice = contenuto.querySelector(".pagina-elenco[data-elenco]");
@@ -1863,7 +1885,7 @@ async function cercaOnline(testo, revisione = revisioneCerca) {
   }
   // saghe: quante ne hai e quali mancano
   for (const s of d.saghe || []) {
-    parti.push(`<section class="cerca-saga">${fila(`${s.nome}`, s.parti, (t, i) => cardOnline(t, `s${s.id}-${i}`), { descrizione: `${tr("web.saga_have_count", "You own {owned} of {total}").replace("{owned}", s.hai).replace("{total}", s.parti.length)}${s.parti.some((x) => x.visto) ? ` · ${tr("web.saga_watched_count", "{count} watched").replace("{count}", s.parti.filter((x) => x.visto).length)}` : ""}${s.hai < s.parti.length ? tr("web.saga_missing_hint", ": add the titles you don’t own to “To catch up”") : " · " + tr("web.saga_complete", "complete collection")}` })}</section>`);
+    parti.push(`<section class="cerca-saga">${fila(`${s.nome}`, s.parti, (t, i) => cardOnline(t, `s${s.id}-${i}`), { descrizione: `${tr("web.saga_have_count", "You own {owned} of {total}").replace("{owned}", s.hai).replace("{total}", s.parti.length)}${s.parti.some((x) => x.visto) ? ` · ${visteSaga(s.parti.filter((x) => x.visto).length)}` : ""}${s.hai < s.parti.length ? tr("web.saga_missing_hint", ": add the titles you don’t own to “To catch up”") : " · " + tr("web.saga_complete", "complete collection")}` })}</section>`);
   }
   if ((d.titoli || []).length) {
     parti.push(`<h2 class="titolo-sezione">${tr("web.other_online_titles", "Other titles online")} <span class="mini">${d.titoli.length}</span></h2>
@@ -1979,6 +2001,18 @@ const PIC = {
   sole: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
   volume: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
 };
+// «Italian - AAC - Stereo - Default» diventa «Italiano · AAC · Stereo»: Jellyfin scrive la lingua in inglese.
+function nomeTraccia(t) {
+  let lingua = "";
+  try { lingua = t.lingua && t.lingua !== "und" ? new Intl.DisplayNames([LINGUA_WEB], { type: "language", fallback: "none" }).of(t.lingua) || "" : ""; } catch (e) { /* codice sconosciuto */ }
+  if (!lingua) return t.nome + (t.lingua ? " · " + t.lingua : "");
+  let inglese = "";
+  try { inglese = new Intl.DisplayNames(["en"], { type: "language" }).of(t.lingua) || ""; } catch (e) { /* basta la lingua */ }
+  const uguali = [lingua, inglese, t.lingua].map((x) => x.toLowerCase());
+  const parti = String(t.nome || "").split(" - ").map((x) => x.trim())
+    .filter((x) => x && !uguali.includes(x.toLowerCase()) && !/^(default|predefinito)$/i.test(x));
+  return [lingua[0].toUpperCase() + lingua.slice(1), ...parti].join(" · ");
+}
 function caricaHlsLocale() {
   if (window.Hls) return Promise.resolve(window.Hls);
   if (HLS_SCRIPT) return HLS_SCRIPT;
@@ -2365,7 +2399,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     for (const traccia of audio) {
       const opzione = document.createElement("option");
       opzione.value = String(traccia.indice);
-      opzione.textContent = traccia.nome + (traccia.lingua ? " · " + traccia.lingua : "");
+      opzione.textContent = nomeTraccia(traccia);
       audioSelect.appendChild(opzione);
     }
     audioWrap.hidden = audio.length < 2;
@@ -3643,6 +3677,15 @@ async function vai({ ridisegna = false } = {}) {
   }
 }
 if (!contenitoreMisuraMobile()) window.addEventListener("hashchange", vai);
+// Alt+Freccia sinistra e il tasto «indietro» del mouse: nella finestra del PC il browser non li gestisce.
+function tornaIndietro(ev) {
+  if (PLAYER && !PLAYER.mini || $("#modale:not([hidden])")) return;
+  ev.preventDefault();
+  const indietro = $(".scheda-indietro", contenuto);
+  if (indietro) indietro.click(); else history.back();
+}
+document.addEventListener("keydown", (ev) => { if (ev.altKey && ev.key === "ArrowLeft" && !ev.target.matches?.("input,textarea,select")) tornaIndietro(ev); });
+document.addEventListener("mouseup", (ev) => { if (ev.button === 3) tornaIndietro(ev); });
 contenuto.addEventListener("scroll", () => $("#testata").classList.toggle("scura", contenuto.scrollTop > 40));
 document.addEventListener("click", (ev) => {
   const g = ev.target.closest("[data-guarda]");
@@ -3891,7 +3934,7 @@ function menuTelefono() {
   if ("ResizeObserver" in window && !window.osservaMenu) {
     window.osservaMenu = new ResizeObserver(misuraMenu);
     window.osservaMenu.observe($(".voci", barra));
-    window.addEventListener("resize", misuraMenu);
+    window.addEventListener("resize", () => { misuraMenu(); segnaAltro(); });
   }
   // Trascinando il pannello verso il basso si chiude (dalla maniglia, o dal contenuto quando è in cima).
   const corpo = $(".foglio-corpo", foglio);

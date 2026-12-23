@@ -4,7 +4,6 @@ import unittest
 from unittest.mock import patch
 
 from core import identificazioni, streaming, visti
-from prove.difetti_noti import difetto_noto
 
 
 def episodio(id_item, visto):
@@ -183,9 +182,22 @@ class ProveStoricoJellyfin(unittest.TestCase):
                 self.assertEqual(tolti, int(anno == 2008))
                 self.assertEqual(k in dati["film"], anno != 2008)
 
-    @difetto_noto("F25.04")
     def test_f25_04_snapshot_ripristinato_conserva_la_visione(self):
         self._snapshot_ripristinato(conserva=True)
+
+    def test_f25_04_da_vedere_scelto_su_jellyfin_resta_valido(self):
+        # Jellyfin clears the position when a title is marked unwatched: without one the choice still counts.
+        from copy import deepcopy
+        from core import catalogo
+        episodio = {"tipo": "episodio", "serie": "Serie", "stagione": 1, "episodio": 2}
+        storico = {"serie": {"serie": {"nome": "Serie", "episodi": {"1x2": "2026-12-22T09:00:00Z"}}},
+                   "film": {catalogo.chiave("Film"): {"nome": "Film", "anno": 2008, "data": "2026-12-22T09:00:00Z"}}, "tolti": {}}
+        for posizione, restano in ((0, False), (900, True)):
+            d = deepcopy(storico)
+            visti._tolti_da_jellyfin(d, {"visti": [], "non_visti": [
+                dict(episodio, posizione_s=posizione), {"tipo": "film", "titolo": "Film", "anno": 2008, "posizione_s": posizione}]}, {})
+            with self.subTest(posizione=posizione):
+                self.assertEqual((bool(d["film"]), bool(d["serie"]["serie"]["episodi"])), (restano, restano))
 
     def test_f25_04_snapshot_contraddittorio_conserva_la_visione(self):
         self._snapshot_ripristinato(conserva=False)

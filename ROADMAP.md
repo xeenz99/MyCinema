@@ -239,31 +239,31 @@ Observed on the owner PC, maximized window. Corrections first, by priority. "Ver
 - CK26.02 Duplicate search finds the Hulk pair, but both copies say "similar quality: keeping the current one". Say which copy stays, or ask for a choice. **Implemented (wording).**
 - CK26.03 Player on PC: "Next episode" is visible for movies. The code sets `hidden`, but the button style overrides it. **Implemented.**
 - CK26.04 Movie genre filter omits owned titles: Avengers: Age of Ultron shows Adventure on its page but not under the filter; Iron Man 3 has no genres in Home. Fill missing library genres from the identified title. **Implemented.**
-- CK26.05 Collection: 37 pending items. Dan Da Dan (owner clarification): files are S02E01–12, while the provider lists all 24 episodes in one season; map S02Exx to S01E(12+xx) when verifiable, also when season 1 is already owned. Solo Leveling S01/S02: series not found online; the library copy exists only because the owner confirmed one episode by hand. Fix the lookup and reuse a confirmed identity. Verify also Captain America: The Winter Soldier (2014), "no unique TMDB match". **Implemented: second cour mapped from official air dates (pause of at least 60 days, blocks of at least 6 episodes); homonyms resolved by the Anime folder. The Solo Leveling cause (live-action series with the same title) is inferred, not observed on the owner PC. Captain America still open.**
+- CK26.05 Collection: 37 pending items. Dan Da Dan (owner clarification): files are S02E01–12, while the provider lists all 24 episodes in one season; map S02Exx to S01E(12+xx) when verifiable, also when season 1 is already owned. Solo Leveling S01/S02: series not found online; the library copy exists only because the owner confirmed one episode by hand. Fix the lookup and reuse a confirmed identity. Verify also Captain America: The Winter Soldier (2014), "no unique TMDB match". **Implemented: second cour mapped from official air dates (pause of at least 60 days, blocks of at least 6 episodes); homonyms resolved by the Anime folder. The Solo Leveling cause (live-action series with the same title) is inferred, not observed on the owner PC. Captain America: cause unknown; the reason now distinguishes no match, several matches and TMDB not answering.**
 - CK26.06 Mr. Robot is "Not started" in Calendar and "Popular in your library" but in progress in Series and Continue watching. Use one state source. **Implemented for series.**
-- CK26.07 Activity reported "Full-screen game" with only MyCinema and the remote-control overlay in front. It holds backup and previews. Verify without remote control; ignore overlays and MyCinema itself.
-- CK26.08 The Incredible Hulk (2160p Dolby Vision) started with oversaturated colours; Iron Man 3 looked normal. Verify tone mapping.
+- CK26.07 Activity reported "Full-screen game" with only MyCinema and the remote-control overlay in front. It holds backup and previews. Verify without remote control; ignore overlays and MyCinema itself. **Implemented: when Windows reports a full-screen app, the foreground window is checked; MyCinema, click-through or non-activating overlays and the desktop are ignored. Physical check left.**
+- CK26.08 The Incredible Hulk (2160p Dolby Vision) started with oversaturated colours; Iron Man 3 looked normal. Verify tone mapping. **Cause unproven: the player converts to H.264 with Jellyfin tone mapping and the opening may be stylized. Compare a later scene physically.**
 
 **Normal**
 - CK26.09 Home banner says "Watch" for a partly seen movie. It does resume at the right point: only the label is wrong. **Implemented.**
-- CK26.10 Group pending Collection items by series/season with one confirmation for all.
-- CK26.11 Marking a movie watched immediately sends the "already watched files" notification, even if reverted seconds later. Delay it and drop it on undo.
-- CK26.12 "Mark as watched" on the movie page has no Undo (Home has it) and the collection count does not update.
+- CK26.10 Group pending Collection items by series/season with one confirmation for all. **Implemented: three or more episodes with the same season and reason; every file keeps its own revision check.**
+- CK26.11 Marking a movie watched immediately sends the "already watched files" notification, even if reverted seconds later. Delay it and drop it on undo. **Implemented: the notice waits 5 minutes from the latest mark and disappears on undo.**
+- CK26.12 "Mark as watched" on the movie page has no Undo (Home has it) and the collection count does not update. **Implemented: same delayed save as Home, so Undo keeps the resume point.**
 - CK26.13 Plots are cut mid-word with no ellipsis (episode dialog, To catch up): fixed 300/400-character limits. Show the whole text or cut at a word. **Implemented; text saved earlier is corrected at the next refresh.**
 - CK26.14 An anime page highlights "Series" in the menu instead of "Anime". **Implemented for library titles.**
-- CK26.15 Calendar and all pages under "More" use about three quarters of the width.
-- CK26.16 TV page: tabs move down when the check ends, so a click can miss.
-- CK26.17 Player settings: "Skip intro automatically" uses an unstyled native checkbox above its label; audio names mix languages ("Italian - ... - ita").
-- CK26.18 The first click on a player control after the controls hide seemed ignored. Verify.
+- CK26.15 Calendar and all pages under "More" use about three quarters of the width. **Implemented: up to 2200 px.**
+- CK26.16 TV page: tabs move down when the check ends, so a click can miss. **Implemented: space reserved during the check.**
+- CK26.17 Player settings: "Skip intro automatically" uses an unstyled native checkbox above its label; audio names mix languages ("Italian - ... - ita"). **Implemented.**
+- CK26.18 The first click on a player control after the controls hide seemed ignored. Verify. **Closed, not a defect: automated clicks do not move the mouse; a real movement shows the controls first.**
 
 **Low**
 - CK26.19 Statistics: days with 0 minutes still show a bar (minimum 2%). **Implemented.**
-- CK26.20 Overlapping genres: Azione / Azione e avventura, Fantasy / Fantascienza e fantasy, "Anime" as a genre.
-- CK26.21 Italian wording: "1 visti", "22/87 visto", "8 Sul PC · 6 Visto, non è più sul PC".
-- CK26.22 Calendar: "0 episodes of your series" is highlighted like a warning.
-- CK26.23 Search and collection cards: rows misaligned when some cards have a button; "Remove from list" wraps.
-- CK26.24 Recent plays: title repeated ("DAN DA DAN - s01e01 - DAN DA DAN - S01E01 - ..."). Cast names mix Latin and Japanese scripts.
-- CK26.25 Alt+Left does not go back.
+- CK26.20 Overlapping genres: Azione / Azione e avventura, Fantasy / Fantascienza e fantasy, "Anime" as a genre. **Implemented for series: one set of names for every provider.**
+- CK26.21 Italian wording: "1 visti", "22/87 visto", "8 Sul PC · 6 Visto, non è più sul PC". **Implemented.**
+- CK26.22 Calendar: "0 episodes of your series" is highlighted like a warning. **Implemented.**
+- CK26.23 Search and collection cards: rows misaligned when some cards have a button; "Remove from list" wraps. **Implemented: one-line button, and every card reserves two title lines.**
+- CK26.24 Recent plays: title repeated ("DAN DA DAN - s01e01 - DAN DA DAN - S01E01 - ..."). Cast names mix Latin and Japanese scripts. **Implemented for titles. Japanese cast names come from the provider: closed.**
+- CK26.25 Alt+Left does not go back. **Implemented, also for the mouse back button; ignored while the player or a dialog is open.**
 
 Fixed on the branch, not yet in CI: Home posters and banner cropped, Jellyfin status cut on narrow windows, "1 stagioni", window-button outline.
 Passed: resume at the exact point, Undo from Home keeping the resume position, pause, 10-second buttons, full screen and exit, mini player, card order after playback, return to the same Home position, season selector, grouped search, notification panel, all pages under "More" open, daily backup.

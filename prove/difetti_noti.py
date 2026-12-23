@@ -7,9 +7,7 @@ Errors other than an assertion (broken fixture, missing symbol) always fail.
 import functools
 import os
 
-DIFETTI = {
-    "F25.04": "Restored Jellyfin snapshot removes a confirmed completion",
-}
+DIFETTI = {}   # code -> what is wrong; empty means no reproduced defect is open
 
 
 def difetto_noto(codice):

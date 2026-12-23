@@ -202,6 +202,17 @@ class Prova:
         crea(film / "Iron Man 3 (2013).mkv", 20, ["-c:v", "ffv1", "-c:a", "flac"])
 
     # ---------------------------------------------------------------- the steps
+    @staticmethod
+    def telefono_pronto():
+        """Old images never finish their own first setup: its moving notification keeps the screen from being read."""
+        adb("shell", "settings", "put", "global", "device_provisioned", "1")
+        adb("shell", "settings", "put", "secure", "user_setup_complete", "1")
+        presenti = set(re.findall(r"pkg=([\w.]+)", adb("shell", "dumpsys", "notification")))
+        for pacchetto in sorted(p for p in presenti if re.search("setup|restore|partnersetup", p)):
+            print("    system setup disabled:", pacchetto, adb("shell", "pm", "disable-user", "--user", "0", pacchetto).strip())
+        for pacchetto in ("com.google.android.setupwizard", "com.google.android.apps.restore"):
+            adb("shell", "pm", "disable-user", "--user", "0", pacchetto)
+
     def wifi(self):
         """Downloads wait for it."""
         adb("shell", "svc", "wifi", "enable")
@@ -260,6 +271,7 @@ class Prova:
 
     def da_capo(self, elenco, titolo):
         """Every step starts from a cold application, so one failure does not hide the next ones."""
+        adb("shell", "cmd", "statusbar", "collapse")
         adb("shell", "am", "force-stop", APP)
         self.t.avvia()
         self.t.attendi(TESTI["home"], secondi=60, esatto=True)
@@ -315,9 +327,11 @@ class Prova:
         t.tasto("KEYCODE_MEDIA_PLAY")
         t.in_riproduzione(dopo + 1)
         adb("shell", "cmd", "statusbar", "expand-notifications")
-        t.attendi("Thor")
-        t.foto("notifica")
-        adb("shell", "cmd", "statusbar", "collapse")
+        try:
+            t.attendi("Thor")
+            t.foto("notifica")
+        finally:
+            adb("shell", "cmd", "statusbar", "collapse")
         time.sleep(1)
         t.tasto("KEYCODE_MEDIA_PAUSE")
         t.fermo()
@@ -433,6 +447,7 @@ class Prova:
         punto, fallite = 0, []
         adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")   # the hint covers the first video
         try:
+            self.telefono_pronto()
             self.wifi()
             for nome, passo in (("update over the previous version", self.aggiornamento), ("connection and PIN", self.accesso), ("a movie played by the phone, point on the PC", self.film),
                                 ("resume and return to the app", lambda: self.ripresa(punto)), ("player commands", self.comandi), ("an episode and the next one", self.serie),

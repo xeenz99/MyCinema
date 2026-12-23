@@ -1,5 +1,5 @@
 # Beta 26 — test system audit (23 Dec 2026)
-Read-only baseline for Q26.01–07 at `aff872c`. No test, selector, workflow or gate changed; no CI started. Nothing proposed below is active.
+Read-only baseline for Q26.01–07 at `aff872c`. The baseline was measured before any change. Implementation, authorized by the owner on 23 Dec, is reported at the end.
 
 ## Measured baseline
 - 996 unittest cases in 66 modules, plus 14 standalone scripts, Edge measurements and the classic UI tour. CI log: 996 run, 4 skipped.
@@ -30,3 +30,25 @@ Read-only baseline for Q26.01–07 at `aff872c`. No test, selector, workflow or 
 4. **Independence (gate, needs approval):** simulated ntfy/TVmaze in the mandatory run, real services in a separate non-blocking check.
 5. Compare before and after: test IDs, coverage, mutation sample, duration. Any loss reverts the step.
 Not proposed: removing tests, lowering thresholds, automatic exclusions.
+
+## Implementation (23 Dec, authorized by the owner)
+Validated by [complete run 51212759102](https://github.com/xeenz99/MyCinema/actions/runs/51212759102) at `9ce0886`: all executed jobs green, installer and Android skipped (main branch only). First attempt [51211284081](https://github.com/xeenz99/MyCinema/actions/runs/51211284081) red: the new test left its synthetic database open on Windows; fixed, no product defect.
+
+| Measure | Before | After |
+|---|---|---|
+| Complete run, start to end | 6m40s–8m38s (five runs) | 4m59s (one run) |
+| Unit tests | 996 | 1019 |
+| Page captures / responsive measures | 41 + 2 player / 60 | identical inventory, enforced by the merge |
+| Same 160 mutants detected | 107 (67%) | 114 (71%) |
+| Checkup defects reproduced automatically | 0 of 25 | 7 of 25, plus F25.04 |
+
+- AP26.01: `prove/difetti_noti.py`. A known defect stays green but listed; once fixed, its test fails until the entry is removed; fixture errors always fail. The Hulk and F25.04 printed diagnostics are now assertions.
+- AP26.02: list for manual deletion, version return, personal preferences, phone overwrite ownership, ignored files.
+- AP26.03: computed visibility of every hidden player control, PC and phone.
+- AP26.05: bilingual owned movie, missing genres, partly watched episode, split season with negative cases, long plots.
+- AP26.06: local ntfy, TVmaze and rejected TMDB key; unknown requests fail. Real services: `servizi-esterni.yml`, manual, usable once it is on the default branch. `funzioni` still downloads the real Jellyfin.
+- AP26.07: unmeasured player now reports its phase; the original intermittent cause remains unknown.
+- AP26.08/09: recent files classified; seven groups in three parallel parts; live output gives time per page.
+- Q26.02: `prove/audit_mutazioni.py`, opt-in.
+
+Open: 18 checkup findings without an automatic reproduction (visual, native or cause not established); AP26.04 conversion of source-text tests; 46 surviving mutants of the sample, some equivalent; AP26.10 duplicate workflows kept. No test removed, no threshold lowered.

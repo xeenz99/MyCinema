@@ -914,7 +914,7 @@ class ProvePlayer(unittest.TestCase):
         server._player = None
         creati = []
         class PlayerFinto:
-            def __init__(self, alla_fine=None):
+            def __init__(self, alla_fine=None, al_punto=None):
                 time.sleep(0.02)  # rende osservabile la finestra read-then-create se manca il lock
                 creati.append(self)
         risultati = []

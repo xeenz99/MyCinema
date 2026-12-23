@@ -1,9 +1,10 @@
-# Active checkpoint — beta.27 in development, beta.26 published
+# Active checkpoint — beta.27 published
 Superseded checkpoint with full session 0 history: https://github.com/xeenz99/MyCinema/blob/0b723c18e6a9450238b56ea02f8ddd3df07ad98f/docs/STATO_LAVORI.md
 
 
 ## Beta.27 (started 23 Dec 2026, owner approved)
 - Branch `chatgpt/beta25-correzioni`, base main `d9cc10c`. Closed by the owner; merge to main and release as `v1.8.0-beta.27` authorized 23 Dec 2026. The owner pushes the tag.
+- Published: main and tag `v1.8.0-beta.27` at `cb36d0a`; full main run [51341608151](https://github.com/xeenz99/MyCinema/actions/runs/51341608151), release run [51343807510](https://github.com/xeenz99/MyCinema/actions/runs/51343807510), both green. Downloaded installer and APK match the SHA-256 listed by GitHub.
 - Release preparation: installer [51339987684](https://github.com/xeenz99/MyCinema/actions/runs/51339987684) and APK [51339992935](https://github.com/xeenz99/MyCinema/actions/runs/51339992935) built at `89b7b8e`; launcher, lifecycle and data checks green at `2b9729b`.
 - Audits first (owner request): application, then tests ([report](AUDIT_PROVE_BETA27.md)). Stronger tests validated alone on the beta.26 code: CI [51333021689](https://github.com/xeenz99/MyCinema/actions/runs/51333021689) at `afaa334`, green with ten registered defects.
 - Then corrected: one card per movie with content comparison and choice (`Dati.film_uniti`, `p_copie_film`), late answers, guided first start (`#/inizio`), calendar older gaps, genres of removed movies, backup disk row, Collection recheck note, .nfo follows the quarantine, dialog focus and skip link, cleanup retried and reconsidered when set to "immediately", commands for a replaced window. No registered defect left.

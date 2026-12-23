@@ -7,7 +7,7 @@ Separate roadmaps: [tests](ROADMAP-PROVE.md), [security and personal data S1–S
 | Version | Scope | State |
 |---|---|---|
 | beta.21–26 | Corrections, Home 2.0, calendar and series, backup, one interface, player picture | Released; physical checks below |
-| beta.27 | Single-user stabilization | Closed by the owner (23 Dec), release being prepared |
+| beta.27 | Single-user stabilization | Published 23 Dec 2026, physical checks open |
 | Next, number to confirm | Native Android app, then the Samsung TV app | Requested by the owner, not started |
 | beta.28 | Multiprofile: P1.04–06, device part of P1.07; inactive profiles, account identity, isolated sessions, simultaneous use, revocation, separate backup/restore | Planned |
 | beta.29 | General stabilization: remaining 1.8.0 risks, performance, accessibility, security, updates | Planned |

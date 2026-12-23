@@ -276,7 +276,7 @@ def _banda(p):
     return 40 if larghezza > 2600 else 16 if larghezza > 1400 else 8
 
 
-def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella):
+def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella, pezzi=None):
     """FFmpeg da [da] secondi: pezzi numerati da [primo], che finiscono ai [tempi]; l'ultimo tempo è la fine del giro."""
     c = [ffmpeg, "-v", "error", "-nostdin", "-y"]
     if modo == "cuda":
@@ -341,7 +341,7 @@ def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella):
                         os.path.join(cartella, f"s{indice}_{primo}.vtt")]
     return c + ["-to", f"{tempi[-1]:.3f}", "-avoid_negative_ts", "disabled", "-output_ts_offset", f"{SCARTO:g}", "-max_muxing_queue_size", "4096", "-muxdelay", "0", "-muxpreload", "0",
                 "-f", "segment", "-segment_format", "mpegts", "-segment_time_delta", "0.03", *(fine or ["-segment_time", "99999"]),
-                "-segment_start_number", str(primo), os.path.join(cartella, "%d.ts"), *sottotitoli]
+                "-segment_start_number", str(primo), os.path.join(pezzi or cartella, "%d.ts"), *sottotitoli]
 
 
 def _sospendi(processo, fermo):
@@ -406,6 +406,9 @@ class Conversione:
         self.tagli = tagli(self.durata, chiave)
         togli_avanzi()
         self.cartella = tempfile.mkdtemp(prefix="mycinema-video-")
+        # Ogni giro di FFmpeg scrive in una cartella sua: su Windows un pezzo vecchio può non cancellarsi subito (l'antivirus lo
+        # tiene aperto) e sembrerebbe quello nuovo, già finito. [salvi]: i pezzi interi dei giri passati.
+        self.giro, self.pezzi_giro, self.salvi = 0, self.cartella, {}
         self.blocco = threading.RLock()
         self.processo = None
         self.primo = self.ultimo = 0       # pezzi del giro in corso
@@ -430,7 +433,9 @@ class Conversione:
         return "\n".join([*righe, "#EXT-X-ENDLIST", ""])
 
     def _file(self, n):
-        return os.path.join(self.cartella, f"{n}.ts")
+        if self.giro and self.primo <= n <= self.ultimo:
+            return os.path.join(self.pezzi_giro, f"{n}.ts")
+        return self.salvi.get(n) or os.path.join(self.cartella, f"{n}.ts")   # il secondo non esiste mai
 
     def _finito(self, n):
         """Un pezzo è intero quando FFmpeg è passato al successivo, o ha finito bene."""
@@ -442,10 +447,13 @@ class Conversione:
 
     def _avvia(self, n):
         self._ferma()
-        self.primo, self.ultimo = n, min(n + GIRO, self.pezzi) - 1
-        for vecchio in range(n, self.ultimo + 1):   # un pezzo di un giro precedente farebbe credere finito quello prima
+        for vecchio in [k for k in self.salvi if k >= n]:   # li rifà questo giro
             self._togli(vecchio)
-        c = comando(self.ffmpeg, self.percorso, self.piano, self.modi[0], self.tagli[n], self.tagli[n + 1:self.ultimo + 2], n, self.cartella)
+        self.giro += 1
+        self.primo, self.ultimo = n, min(n + GIRO, self.pezzi) - 1
+        self.pezzi_giro = os.path.join(self.cartella, f"g{self.giro}")
+        os.makedirs(self.pezzi_giro)
+        c = comando(self.ffmpeg, self.percorso, self.piano, self.modi[0], self.tagli[n], self.tagli[n + 1:self.ultimo + 2], n, self.cartella, self.pezzi_giro)
         self.registro = tempfile.TemporaryFile()
         self.processo = subprocess.Popen(c, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=self.registro,
                                          creationflags=controllo_file.NO_WINDOW | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
@@ -455,20 +463,25 @@ class Conversione:
         p, self.processo = self.processo, None
         if not p:
             return
+        intero = p.poll() == 0
         if p.poll() is None:
             if self.fermo:
                 _sospendi(p, False)
             p.kill()
             p.wait(10)
-            # Quello che stava scrivendo è a metà.
-            scritti = [n for n in range(self.primo, self.ultimo + 1) if os.path.exists(self._file(n))]
-            if scritti:
-                self._togli(scritti[-1])
+        scritti = {n: self._file(n) for n in range(self.primo, self.ultimo + 1) if os.path.exists(self._file(n))}
+        if scritti and not intero:
+            ultimo = max(scritti)   # stava scrivendo questo: è a metà
+            self._togli(ultimo)
+            del scritti[ultimo]
+        self.salvi.update(scritti)
         self.registro.close()
 
     def _togli(self, n):
+        file = self._file(n)
+        self.salvi.pop(n, None)
         try:
-            os.remove(self._file(n))
+            os.remove(file)
         except OSError:
             pass
 

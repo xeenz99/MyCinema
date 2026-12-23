@@ -80,6 +80,16 @@ class Motore(unittest.TestCase):
         v.pezzo(2)
         self.pezzi_giusti(v, range(3, 10))
 
+    def test_pezzo_vecchio_che_non_si_cancella(self):
+        """An antivirus may hold a file of the round before a jump back: it must never pass for the new one."""
+        v = self.apri(taglio="bande")
+        v.pezzo(3)
+        with patch("os.remove", side_effect=PermissionError):
+            v.pezzo(1)
+            for n in (3, 1, 0, 5):
+                self.assertEqual(Path(v.pezzo(n)).parent.name, f"g{v.giro}")
+        self.pezzi_giusti(v, (0, 4, 2))
+
     def test_ricodifica_con_salti(self):
         info = dict(self.info, video=dict(self.info["video"], codec="vc1"))
         with patch.object(conversione, "capacita", lambda _f: {"codificatori": ["libx264"], "filtri": set()}):

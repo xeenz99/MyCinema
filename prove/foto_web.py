@@ -1319,7 +1319,7 @@ def verifica_impostazioni_dom():
           const attesa = new Promise(ok => { libera = ok; });
           try {
             api = async (url, ...args) => {
-              if (url === "/api/dispositivi") return {dispositivi:[{nome:"Fixture", sessione:"fixture"}]};
+              if (String(url).startsWith("/api/dispositivi")) return {dispositivi:[{nome:"Fixture", sessione:"fixture"}]};
               if (url === "/api/guarda") { richieste++; await attesa; return {ok:false, errore:"fixture"}; }
               return originale(url, ...args);
             };

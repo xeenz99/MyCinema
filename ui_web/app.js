@@ -2009,30 +2009,184 @@ function ritaglioZoom(larghezza, altezza, spazioL, spazioA, z) {
   const taglio = (spazio, misura) => Math.max(0, (1 - spazio / (misura * scala)) / 2) * 100;
   return [taglio(spazioA, altezza), taglio(spazioL, larghezza)];
 }
+// Dove finisce ogni punto dello schermo (da -1 a 1) dentro il video: scala lineare, e curva per l'allungamento graduale.
+function vistaFormato(tipo, larghezza, altezza, spazioL, spazioA, zoom = 1, centro = 1) {
+  if (!(larghezza > 0 && altezza > 0 && spazioL > 0 && spazioA > 0)) return { scala: [1, 1], curva: [1, 1] };
+  const s = Math.min(spazioL / larghezza, spazioA / altezza);
+  const parte = [larghezza * s / spazioL, altezza * s / spazioA], minima = Math.min(...parte);   // quanto schermo copre intera
+  if (tipo === "graduale") return { scala: [1, 1], curva: parte.map((p) => Math.min(1.7, 1 + (1 / p - 1) * centro)) };
+  const scala = tipo === "allunga" ? [1, 1] : parte.map((p) => tipo === "riempi" ? minima / p : 1 / (p * (tipo === "zoom" ? zoom : 1)));
+  return { scala, curva: [1, 1] };
+}
+// Ridisegna il video con la scheda grafica: ingrandimento più pulito, nitidezza che si adatta al contrasto, allungamento
+// graduale. Nessun file cambia e il server non lavora di più. Se la scheda non ce la fa si torna al video normale.
+const SHADER_VIDEO = `#version 300 es
+precision highp float;
+in vec2 p; out vec4 colore;
+uniform sampler2D video; uniform vec2 misura, scala, curva; uniform float nitidezza;
+vec3 ingrandito(vec2 uv) {   // Catmull-Rom con 9 letture
+  vec2 q = uv * misura, c = floor(q - .5) + .5, f = q - c;
+  vec2 w0 = f * (-.5 + f * (1. - .5 * f)), w1 = 1. + f * f * (-2.5 + 1.5 * f), w2 = f * (.5 + f * (2. - 1.5 * f)), w3 = f * f * (-.5 + .5 * f);
+  vec2 w12 = w1 + w2, a = (c - 1.) / misura, b = (c + w2 / w12) / misura, d = (c + 2.) / misura;
+  vec3 r = texture(video, vec2(a.x, a.y)).rgb * w0.x * w0.y + texture(video, vec2(b.x, a.y)).rgb * w12.x * w0.y + texture(video, vec2(d.x, a.y)).rgb * w3.x * w0.y
+    + texture(video, vec2(a.x, b.y)).rgb * w0.x * w12.y + texture(video, b).rgb * w12.x * w12.y + texture(video, vec2(d.x, b.y)).rgb * w3.x * w12.y
+    + texture(video, vec2(a.x, d.y)).rgb * w0.x * w3.y + texture(video, vec2(b.x, d.y)).rgb * w12.x * w3.y + texture(video, d).rgb * w3.x * w3.y;
+  return clamp(r, 0., 1.);
+}
+void main() {
+  vec2 s = p * scala; s = curva * s + (1. - curva) * s * abs(s);
+  if (max(abs(s.x), abs(s.y)) > 1.) { colore = vec4(0., 0., 0., 1.); return; }
+  vec2 uv = vec2(s.x, -s.y) * .5 + .5, t = 1. / misura;
+  vec3 c = ingrandito(uv);
+  if (nitidezza > 0.) {
+    vec3 n = texture(video, uv - vec2(0., t.y)).rgb, g = texture(video, uv + vec2(0., t.y)).rgb;
+    vec3 o = texture(video, uv - vec2(t.x, 0.)).rgb, e = texture(video, uv + vec2(t.x, 0.)).rgb;
+    vec3 basso = min(c, min(min(n, g), min(o, e))), alto = max(c, max(max(n, g), max(o, e)));
+    // dove il contrasto è già forte aggiungo poco: niente aloni attorno ai bordi e ai volti
+    vec3 peso = -sqrt(clamp(min(basso, 1. - alto) / max(alto, .001), 0., 1.)) * nitidezza;
+    c = clamp((c + (n + g + o + e) * peso) / (1. + 4. * peso), 0., 1.);
+  }
+  colore = vec4(c, 1.);
+}`;
+function creaMotoreVideo(video, seFallisce, suMisura) {
+  const canvas = document.createElement("canvas"), testo = document.createElement("div");
+  canvas.className = "player-tela"; testo.className = "player-sottotitoli-tela"; testo.setAttribute("aria-hidden", "true");
+  canvas.hidden = true;
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "high-performance" });
+  if (!gl) return null;
+  const programma = gl.createProgram();
+  for (const [tipo, codice] of [[gl.VERTEX_SHADER, `#version 300 es
+out vec2 p; void main() { p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(p, 0., 1.); }`], [gl.FRAGMENT_SHADER, SHADER_VIDEO]]) {
+    const parte = gl.createShader(tipo);
+    gl.shaderSource(parte, codice); gl.compileShader(parte); gl.attachShader(programma, parte);
+  }
+  gl.linkProgram(programma);
+  if (!gl.getProgramParameter(programma, gl.LINK_STATUS)) return null;
+  gl.useProgram(programma);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  const dove = Object.fromEntries(["misura", "scala", "curva", "nitidezza"].map((n) => [n, gl.getUniformLocation(programma, n)]));
+  let opzioni = {}, richiesta = 0, vivo = true, presentati = 0, contati = 0, persi = 0, lente = 0, righe = "";
+  const ascolti = new AbortController(), opz = { signal: ascolti.signal };
+  const ferma = () => {
+    if (!vivo) return;
+    vivo = false;
+    ascolti.abort();
+    video.cancelVideoFrameCallback(richiesta);
+    canvas.remove(); testo.remove();
+    for (const t of video.textTracks) if (t.mode === "hidden") t.mode = "showing";
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+  };
+  const rinuncia = () => { ferma(); seFallisce(); };
+  // La tela copre i sottotitoli del browser: li riscrivo sopra.
+  const scriviSottotitoli = () => {
+    if (!vivo) return;
+    const attivi = [];
+    for (const t of video.textTracks) {
+      if (t.mode === "showing") t.mode = "hidden";
+      if (t.mode === "hidden") attivi.push(...(t.activeCues || []));
+    }
+    const nuove = attivi.map((c) => c.text).join("\n");
+    if (nuove === righe) return;
+    righe = nuove;
+    testo.replaceChildren(...attivi.map((c) => { const r = document.createElement("div"), s = document.createElement("span"); s.append(c.getCueAsHTML()); r.append(s); return r; }));
+  };
+  const disegna = () => {
+    if (!vivo || video.readyState < 2 || !video.videoWidth || !video.clientWidth) return;
+    const densita = Math.min(window.devicePixelRatio || 1, 3840 / video.clientWidth);
+    const l = Math.round(video.clientWidth * densita), a = Math.round(video.clientHeight * densita);
+    if (canvas.width !== l || canvas.height !== a) { canvas.width = l; canvas.height = a; }
+    for (const el of [canvas, testo]) Object.assign(el.style, { left: video.offsetLeft + "px", top: video.offsetTop + "px", width: video.clientWidth + "px", height: video.clientHeight + "px" });
+    testo.style.fontSize = Math.max(12, video.clientHeight * .05) + "px";
+    const v = vistaFormato(opzioni.tipo, video.videoWidth, video.videoHeight, video.clientWidth, video.clientHeight, opzioni.zoom, opzioni.centro);
+    try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video); } catch (e) { return rinuncia(); }
+    gl.viewport(0, 0, l, a);
+    gl.uniform2f(dove.misura, video.videoWidth, video.videoHeight);
+    gl.uniform2f(dove.scala, ...v.scala); gl.uniform2f(dove.curva, ...v.curva);
+    gl.uniform1f(dove.nitidezza, opzioni.nitidezza);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    canvas.hidden = false;
+    suMisura();
+    scriviSottotitoli();
+  };
+  const fotogramma = (_ora, dati) => {
+    if (!vivo) return;
+    richiesta = video.requestVideoFrameCallback(fotogramma);
+    // Più di un fotogramma su quattro saltato per due gruppi di fila: la scheda non sta al passo.
+    if (presentati && dati.presentedFrames - presentati > 1) persi++;
+    presentati = dati.presentedFrames;
+    if (++contati === 150) {
+      lente = persi > 37 ? lente + 1 : 0;
+      contati = persi = 0;
+      if (lente >= 2) return rinuncia();
+    }
+    disegna();
+  };
+  canvas.addEventListener("webglcontextlost", () => { if (vivo) rinuncia(); }, opz);
+  video.addEventListener("emptied", () => { canvas.hidden = true; }, opz);
+  for (const ev of ["addtrack", "removetrack", "change"]) video.textTracks.addEventListener(ev, scriviSottotitoli, opz);
+  video.after(canvas, testo);
+  richiesta = video.requestVideoFrameCallback(fotogramma);
+  return { ferma, disegna, imposta: (o) => { opzioni = o; disegna(); } };
+}
 function collegaFormato(root, video) {
-  const scelta = $("[data-player-formato]", root), zoom = $("[data-player-zoom]", root), zona = $("[data-player-zoom-wrap]", root);
+  const scelta = $("[data-player-formato]", root), zoom = $("[data-player-zoom]", root), centro = $("[data-player-centro]", root);
+  const nitido = $("[data-player-nitidezza]", root), stato = $("[data-player-immagine]", root);
   const conZoom = window.CSS?.supports?.("object-view-box", "inset(1% 1%)") === true;   // Safari non lo sa fare
+  const conMotore = Boolean(window.WebGL2RenderingContext && video.requestVideoFrameCallback);
   if (!conZoom) $('option[value="zoom"]', scelta).remove();
+  if (!conMotore) { $('option[value="graduale"]', scelta).remove(); $("[data-player-nitidezza-wrap]", root).remove(); }
   try {
     const salvato = JSON.parse(localStorage.getItem("mycinema-formato") || "{}");
-    if ([...scelta.options].some((o) => o.value === salvato.tipo)) scelta.value = salvato.tipo;
+    for (const [campo, v] of [[scelta, salvato.tipo], [nitido, salvato.nitidezza]]) if ([...campo.options].some((o) => o.value === v)) campo.value = v;
     if (salvato.zoom >= 100 && salvato.zoom <= 200) zoom.value = salvato.zoom;
+    if (salvato.centro >= 0 && salvato.centro <= 100) centro.value = salvato.centro;
   } catch (e) { /* resta l'originale */ }
+  let motore = null;
+  const mostraStato = () => {
+    const w = video.videoWidth, h = video.videoHeight;
+    stato.hidden = !w;
+    if (!w) return;
+    const densita = window.devicePixelRatio || 1, l = video.clientWidth, a = video.clientHeight;
+    const s = Math.min(l / w, a / h), bande = scelta.value === "originale";   // le bande nere non sono immagine
+    const testo = `${w}×${h} → ${Math.round((bande ? w * s : l) * densita)}×${Math.round((bande ? h * s : a) * densita)} · `
+      + (motore ? tr("player.engine_mycinema", "drawn by MyCinema on the graphics card") : tr("player.engine_browser", "standard drawing"));
+    if (stato.textContent !== testo) stato.textContent = testo;
+  };
+  const nonRegge = () => {
+    motore = null;
+    nitido.value = "0";
+    if (scelta.value === "graduale") scelta.value = "originale";
+    applica();
+    avviso(tr("player.engine_off", "Picture processing turned off: this device cannot keep up"), "errore");
+  };
   const applica = () => {
-    zona.hidden = scelta.value !== "zoom";
+    if (!video.isConnected) { motore?.ferma(); motore = null; return; }
+    $("[data-player-zoom-wrap]", root).hidden = scelta.value !== "zoom";
+    $("[data-player-centro-wrap]", root).hidden = scelta.value !== "graduale";
     $("[data-player-zoom-valore]", root).textContent = zoom.value + "%";
+    $("[data-player-centro-valore]", root).textContent = centro.value + "%";
     video.style.objectFit = { riempi: "cover", allunga: "fill" }[scelta.value] || "";
-    if (!conZoom) return;
-    const [sopra, lato] = scelta.value === "zoom"
-      ? ritaglioZoom(video.videoWidth, video.videoHeight, video.clientWidth, video.clientHeight, zoom.value / 100) : [0, 0];
-    video.style.setProperty("object-view-box", sopra || lato ? `inset(${sopra.toFixed(3)}% ${lato.toFixed(3)}%)` : "none");
+    if (conZoom) {
+      const [sopra, lato] = scelta.value === "zoom"
+        ? ritaglioZoom(video.videoWidth, video.videoHeight, video.clientWidth, video.clientHeight, zoom.value / 100) : [0, 0];
+      video.style.setProperty("object-view-box", sopra || lato ? `inset(${sopra.toFixed(3)}% ${lato.toFixed(3)}%)` : "none");
+    }
+    if (conMotore && (scelta.value === "graduale" || Number(nitido.value) > 0)) {
+      if (!motore) {
+        motore = creaMotoreVideo(video, nonRegge, mostraStato);
+        if (!motore) return nonRegge();
+      }
+      motore.imposta({ tipo: scelta.value, zoom: zoom.value / 100, centro: centro.value / 100, nitidezza: Number(nitido.value) });
+    } else { motore?.ferma(); motore = null; }
+    if (!motore) mostraStato();
   };
   const cambia = () => {
     applica();
-    try { localStorage.setItem("mycinema-formato", JSON.stringify({ tipo: scelta.value, zoom: Number(zoom.value) })); } catch (e) { /* vale per ora */ }
+    try { localStorage.setItem("mycinema-formato", JSON.stringify({ tipo: scelta.value, zoom: Number(zoom.value), centro: Number(centro.value), nitidezza: nitido.value })); } catch (e) { /* vale per ora */ }
   };
-  scelta.addEventListener("change", cambia);
-  zoom.addEventListener("input", cambia);
+  for (const campo of [scelta, nitido]) campo.addEventListener("change", cambia);
+  for (const campo of [zoom, centro]) campo.addEventListener("input", cambia);
   for (const ev of ["loadedmetadata", "resize"]) video.addEventListener(ev, applica);
   if (window.ResizeObserver) new ResizeObserver(applica).observe(video);
   applica();
@@ -2257,8 +2411,11 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       <label class="player-traccia" data-player-sottotitoli-wrap hidden>${tr("player.subtitles", "Subtitles")} <select data-player-sottotitoli aria-label="${tr("player.subtitles", "Subtitles")}"></select></label>
       <label class="player-traccia player-interruttore"><input type="checkbox" data-player-salta-auto> ${tr("player.auto_skip", "Skip intros automatically")}</label>
       <label class="player-traccia">${tr("player.speed", "Speed")} <select data-player-velocita aria-label="${tr("player.speed_label", "Playback speed")}"><option value="0.75">0.75×</option><option value="1" selected>${tr("player.speed_normal", "Normal")}</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>
-      <label class="player-traccia">${tr("player.picture", "Picture format")} <select data-player-formato><option value="originale">${tr("player.picture_original", "Original")}</option><option value="riempi">${tr("player.picture_fill", "Fill, cropping the edges")}</option><option value="allunga">${tr("player.picture_stretch", "Stretch to fill")}</option><option value="zoom">${tr("player.picture_zoom", "Manual zoom")}</option></select></label>
+      <label class="player-traccia">${tr("player.picture", "Picture format")} <select data-player-formato><option value="originale">${tr("player.picture_original", "Original")}</option><option value="riempi">${tr("player.picture_fill", "Fill, cropping the edges")}</option><option value="allunga">${tr("player.picture_stretch", "Stretch to fill")}</option><option value="graduale">${tr("player.picture_gradual", "Stretch the edges only")}</option><option value="zoom">${tr("player.picture_zoom", "Manual zoom")}</option></select></label>
       <label class="player-traccia" data-player-zoom-wrap hidden><span>${tr("player.picture_zoom", "Manual zoom")} <b data-player-zoom-valore></b></span> <input type="range" min="100" max="200" step="5" value="115" data-player-zoom></label>
+      <label class="player-traccia" data-player-centro-wrap hidden><span>${tr("player.picture_center", "Protect the center")} <b data-player-centro-valore></b></span> <input type="range" min="0" max="100" step="10" value="100" data-player-centro></label>
+      <label class="player-traccia" data-player-nitidezza-wrap>${tr("player.sharpness", "Sharpness")} <select data-player-nitidezza><option value="0">${tr("player.sharpness_off", "Off")}</option><option value="0.08">${tr("player.sharpness_light", "Light")}</option><option value="0.14">${tr("player.sharpness_medium", "Medium")}</option><option value="0.19">${tr("player.sharpness_strong", "Strong")}</option></select></label>
+      <p class="player-immagine" data-player-immagine hidden></p>
       <button type="button" class="player-pannello-voce" data-azione="guarda-tv">${PIC.tv}<span>${tr("player.watch_tv", "Watch on TV…")}</span></button>
     </div>
     <div class="player-pip-barra" aria-hidden="true"><i></i></div>

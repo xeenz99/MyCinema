@@ -716,8 +716,8 @@ window.addEventListener("load", async () => {
     const pannello = $(".player-pannello", root);
     $("[data-player-audio-wrap]", root).hidden = false;
     $("[data-player-sottotitoli-wrap]", root).hidden = false;
-    // il caso più alto: anche il cursore dello zoom, che compare solo con quel formato
-    $("[data-player-zoom-wrap]", root).hidden = false;
+    // il caso più alto: anche i cursori che compaiono solo con il loro formato
+    $("[data-player-zoom-wrap]", root).hidden = $("[data-player-centro-wrap]", root).hidden = false;
     pannello.hidden = false;
     await assesta();
     const p = pannello.getBoundingClientRect(), c = comandi.getBoundingClientRect();

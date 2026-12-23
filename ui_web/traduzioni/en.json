@@ -1310,5 +1310,15 @@
   "player.picture_original": "Original",
   "player.picture_fill": "Fill, cropping the edges",
   "player.picture_stretch": "Stretch to fill",
-  "player.picture_zoom": "Manual zoom"
+  "player.picture_zoom": "Manual zoom",
+  "player.picture_gradual": "Stretch the edges only",
+  "player.picture_center": "Protect the center",
+  "player.sharpness": "Sharpness",
+  "player.sharpness_off": "Off",
+  "player.sharpness_light": "Light",
+  "player.sharpness_medium": "Medium",
+  "player.sharpness_strong": "Strong",
+  "player.engine_mycinema": "drawn by MyCinema on the graphics card",
+  "player.engine_browser": "standard drawing",
+  "player.engine_off": "Picture processing turned off: this device cannot keep up"
 }

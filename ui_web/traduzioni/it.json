@@ -1310,5 +1310,15 @@
   "player.picture_original": "Originale",
   "player.picture_fill": "Riempi, tagliando i bordi",
   "player.picture_stretch": "Allunga a tutto schermo",
-  "player.picture_zoom": "Zoom manuale"
+  "player.picture_zoom": "Zoom manuale",
+  "player.picture_gradual": "Allunga solo i bordi",
+  "player.picture_center": "Proteggi il centro",
+  "player.sharpness": "Nitidezza",
+  "player.sharpness_off": "Spenta",
+  "player.sharpness_light": "Leggera",
+  "player.sharpness_medium": "Media",
+  "player.sharpness_strong": "Forte",
+  "player.engine_mycinema": "disegnato da MyCinema con la scheda grafica",
+  "player.engine_browser": "disegno normale",
+  "player.engine_off": "Elaborazione dell'immagine spenta: questo dispositivo non sta al passo"
 }

@@ -336,6 +336,45 @@ console.log(JSON.stringify([[1920,1080,1920,1080,1],[1920,1080,1920,1080,2],[240
   .map(a => ritaglioZoom(...a).map(x => Math.round(x * 10) / 10))))""")
         self.assertEqual(tagli, [[0, 0], [25, 25], [0, 0], [0, 16.7], [0, 0]])
 
+    def _motore(self, codice):
+        app = (ROOT / "ui_web" / "app.js").read_text(encoding="utf-8")
+        return self._node(app[app.index("function vistaFormato("):app.index("function collegaFormato(")] + codice)
+
+    def test_formati_senza_deformare_quello_che_promettono(self):
+        esiti = self._motore("""
+const punto = (v, p) => v.scala.map((s, i) => { const x = p[i] * s; return v.curva[i] * x + (1 - v.curva[i]) * x * Math.abs(x); });
+// quanto è larga rispetto all'alta una piccola forma quadrata disegnata in quel punto dello schermo (1 = non deformata)
+const forma = (t, [w, h], p, z, c) => { const v = vistaFormato(t, w, h, 1600, 900, z, c), e = .001;
+  const dx = punto(v, [p[0] + e, p[1]])[0] - punto(v, [p[0] - e, p[1]])[0], dy = punto(v, [p[0], p[1] + e])[1] - punto(v, [p[0], p[1] - e])[1];
+  return Math.round(100 * (dy * h / 900) / (dx * w / 1600)) / 100; };
+const q = [400, 300], cine = [2400, 1000], bordo = (t, m, z, c) => punto(vistaFormato(t, ...m, 1600, 900, z, c), [1, 1]).map(x => Math.round(100 * x) / 100);
+let cresce = true; for (const m of [q, cine, [300, 900]]) { let prima = [-9, -9]; for (let p = -1; p <= 1.001; p += .05) { const s = punto(vistaFormato("graduale", ...m, 1600, 900, 1, 1), [p, p]); cresce &&= s[0] > prima[0] && s[1] > prima[1]; prima = s; } }
+console.log(JSON.stringify({originale: [forma("originale", q, [0, 0]), forma("originale", q, [.5, .5]), bordo("originale", q)],
+  riempi: [forma("riempi", cine, [.9, .9]), bordo("riempi", cine)], zoom: [forma("zoom", cine, [.3, .3], 1.5), bordo("zoom", cine, 1)],
+  allunga: [forma("allunga", q, [0, 0]), bordo("allunga", q)],
+  graduale: [forma("graduale", q, [0, 0], 1, 1), forma("graduale", cine, [0, 0], 1, 1), forma("graduale", q, [0, 0], 1, 0), bordo("graduale", q, 1, 1), bordo("graduale", cine, 1, 1)],
+  cresce, vuoto: vistaFormato("riempi", 0, 0, 10, 10)}))""")
+        self.assertEqual(esiti, {
+            "originale": [1, 1, [1.33, 1]], "riempi": [1, [0.74, 1]], "zoom": [1, [1, 1.35]], "allunga": [1.33, [1, 1]],
+            "graduale": [1, 1, 1.33, [1, 1], [1, 1]], "cresce": True, "vuoto": {"scala": [1, 1], "curva": [1, 1]}})
+
+    def test_elaborazione_si_spegne_solo_se_il_dispositivo_non_regge(self):
+        esiti = self._motore("""
+const nodo = () => ({style: {}, setAttribute() {}, addEventListener() {}, remove() { this.tolto = true; }, replaceChildren() {}});
+const gl = new Proxy({}, {get: (_, n) => typeof n === "string" && n === n.toUpperCase() ? 1 : () => ({loseContext() {}})});
+globalThis.document = {createElement: () => Object.assign(nodo(), {getContext: () => gl})}; globalThis.window = {devicePixelRatio: 1};
+const giro = (salto) => { let chiama, rinunce = 0, tele = [];
+  const tracce = Object.assign([{mode: "showing", activeCues: []}], {addEventListener() {}});
+  const video = {readyState: 4, videoWidth: 640, videoHeight: 360, clientWidth: 1280, clientHeight: 720, offsetLeft: 0, offsetTop: 0, textTracks: tracce,
+    addEventListener() {}, after(...x) { tele = x; }, requestVideoFrameCallback(f) { chiama = f; return 1; }, cancelVideoFrameCallback() { chiama = null; }};
+  const m = creaMotoreVideo(video, () => rinunce++, () => {}); m.imposta({tipo: "originale", nitidezza: .1});
+  const nascosta = tracce[0].mode; let n = 1;
+  for (let i = 0; i < 1000 && chiama; i++) chiama(0, {presentedFrames: n += salto(i)});
+  const durante = tracce[0].mode; m.ferma(); return [rinunce, nascosta, durante, tracce[0].mode, tele.every(x => x.tolto)]; };
+console.log(JSON.stringify([giro(() => 1), giro(i => i % 10 ? 1 : 2), giro(i => i < 100 ? 2 : 1), giro(() => 2)]))""")
+        bene = [0, "hidden", "hidden", "showing", True]
+        self.assertEqual(esiti, [bene, bene, bene, [1, "hidden", "showing", "showing", True]])
+
     def test_nomi_delle_tracce_in_una_lingua_sola(self):
         app = (ROOT / "ui_web" / "app.js").read_text(encoding="utf-8")
         funzione = app[app.index("function nomeTraccia("):app.index("function caricaHlsLocale(")]

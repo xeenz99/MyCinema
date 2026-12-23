@@ -45,7 +45,7 @@
 - Se togli "visto" da Jellyfin a un film appena sostituito, MyCinema lo tiene come visto: toglilo da MyCinema.
 - "Continua a guardare" riceve da Jellyfin al massimo 12 titoli per profilo.
 
-# Novità della versione 1.8.0-beta.26
+## Novità della versione 1.8.0-beta.26
 
 ## Novità
 

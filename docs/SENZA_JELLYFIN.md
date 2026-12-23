@@ -1,0 +1,27 @@
+# MyCinema without Jellyfin
+Owner request, 23 Dec 2026: nothing in MyCinema should need Jellyfin. Census of the code the same day, then the lots. Each lot is complete by itself; Jellyfin stays usable until the last one and its data is never deleted.
+
+## What still needs it
+| Use | Where | Without Jellyfin today |
+|---|---|---|
+| Conversion: every video on PC and web app, files the phone or TV cannot read (DTS only, old codecs) | `core/player.py` | No video on the PC; phone and TV play only original files |
+| FFmpeg and ffprobe, taken from its folder | `core/controllo_file.py` | No track reading, so no direct play either |
+| Login: a MyCinema profile is a Jellyfin account | `core/profili.py`, `core/streaming.py` | Only the main profile |
+| Watched marks and resume points made in Jellyfin apps | `core/compiti.py`, `core/visti.py` | Own registers already work; only the Jellyfin apps stay out |
+| Intro and credits (Intro Skipper) | `core/streaming.py`, `core/player.py` | No skip buttons |
+| Playback statistics (Playback Reporting) | `core/ui_web_pagine.py` | Watched marks only |
+| "Watch on another device", sleep mode, move playback | `core/streaming.py` | Missing |
+| Seek previews, collections, themes, server care | `core/streaming.py`, `core/pc_leggero.py`, `core/tema_jellyfin.py` | Not needed any more |
+
+## Lots, in order
+1. **Own FFmpeg in the installer**: pinned build, checksum, licence notice; the one from Jellyfin only as a fallback.
+2. **Own conversion**: segments made on request from the file (copy when the device reads the video, NVIDIA/Intel/AMD or CPU otherwise), audio choice, subtitles, HDR to SDR, stop when nobody watches. First beside Jellyfin with a choice in Settings, then default after the owner check.
+3. **PC, web app, phone and TV on lot 2**: same session rules, limits and resume points.
+4. **Intro and credits**: chapters first, then audio comparison between episodes of a season, at night and only on new files.
+5. **Statistics** from MyCinema's own views; past data copied once from Jellyfin.
+6. **Profiles** with a name and a PIN of MyCinema; existing ones keep their data.
+7. **Watch on another device** between MyCinema apps (TV, phone, PC), sleep mode included.
+8. **Jellyfin optional**: guided setup, texts and pages without it; import once for who comes from there.
+
+## Risks to check
+4K HDR conversion speed on the owner PC, seeking in copied video (cuts only on key frames), licences of the codecs in the FFmpeg build, installer size, updates from every version still supported.

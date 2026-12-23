@@ -114,6 +114,8 @@ jobs:
           Verifica ((Attiva $i) -eq "2.0,1.0") "manifest invariato"
           Verifica (Select-String -Path "$env:LOCALAPPDATA\MyCinema\launcher\launcher.log" -Pattern "avvio lento" -Quiet) "avvio lento registrato"
           "Tutti gli scenari superati"
+      - name: Licenze dei componenti inclusi
+        run: python strumenti/raccogli_licenze.py dist/LICENZE_TERZE_PARTI.txt
       - name: Installer vero in una cartella temporanea (per utente)
         shell: pwsh
         run: |

@@ -1,4 +1,5 @@
 """Il file delle licenze nell'installer: completo, o la costruzione si ferma."""
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -33,8 +34,14 @@ class ProveLicenze(unittest.TestCase):
             self._componi({"a": Dist("a", ["b"], License="MIT"), "b": Dist("b")})
 
     def test_l_installer_lo_costruisce_e_lo_include(self):
-        flusso = (RADICE / ".github" / "workflows" / "installer.yml").read_text(encoding="utf-8")
-        self.assertLess(flusso.index("raccogli_licenze.py dist"), flusso.index("ISCC.exe"))
+        costruiscono = 0
+        for f in (RADICE / ".github" / "workflows").glob("*.yml"):   # ogni flusso che costruisce l'installer
+            testo = f.read_text(encoding="utf-8")
+            if re.search(r"ISCC\.exe.*|MyCinema\.iss", testo) and "ISCC" in testo:
+                costruiscono += 1
+                self.assertIn("raccogli_licenze.py dist", testo, f.name)
+                self.assertLess(testo.index("raccogli_licenze.py dist"), testo.index("ISCC"), f.name)
+        self.assertGreaterEqual(costruiscono, 2)
         self.assertIn("raccogli_licenze.py dist", (RADICE / "crea_installer.bat").read_text(encoding="utf-8"))
         self.assertIn(r'Source: "..\dist\LICENZE_TERZE_PARTI.txt"', (RADICE / "installer" / "MyCinema.iss").read_text(encoding="utf-8-sig"))
 

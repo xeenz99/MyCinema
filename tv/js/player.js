@@ -9,7 +9,7 @@ const Player = {
     this.audioNumero = opzioni.audioNumero;
     if (chi(cosa) !== (this.bandeDi || {}).chiave) this.bandeDi = undefined;
     if (!this.aperto) this.ritorno = Fuoco.attivo();
-    Object.assign(this, { aperto: true, cosa, nome, video: null, pronto: false, finito: false, errore: "", pos: 0, scarto: 0, inPausa: false, tracce: null, conto: 0, annullato: false, saltate: [], sub: -1, vtt: null, testoSub: "", pannello: false, chiede: null, offriProssimo: false, salta: null, cerca: null, sequenza: 0, puntoDetto: undefined, disegnato: "" });
+    Object.assign(this, { aperto: true, cosa, nome, video: null, pronto: false, finito: false, errore: "", pos: 0, scarto: 0, inPausa: false, tracce: null, conto: 0, annullato: false, saltate: [], sub: -1, vtt: null, testoSub: "", pannello: false, chiede: null, dorme: false, offriProssimo: false, salta: null, cerca: null, sequenza: 0, puntoDetto: undefined, disegnato: "" });
     document.body.classList.add("in-video");
     $("#player").hidden = false;
     Fuoco.ambito = $("#player");
@@ -256,6 +256,7 @@ const Player = {
     if (!this.video || !this.pronto || !this.durata()) return Promise.resolve();
     const v = this.video;
     if (v.sessione && aperto) Pc.chiedi("/api/video/ping?sid=" + v.sessione + "&pos=" + this.pos.toFixed(1) + "&pausa=" + (this.inPausa ? 1 : 0) + "&seq=" + (++this.sequenza), {}).catch(() => {});
+    if (this.dorme) return Promise.resolve();
     // Fermi sullo stesso punto non è una visione nuova: un film lasciato in pausa qui non copre chi intanto va avanti altrove.
     if (this.puntoDetto === undefined || Math.abs(this.puntoDetto - this.pos) >= .5) { this.puntoDetto = this.pos; this.quandoDetto = Date.now() / 1000; }
     const ora = Date.now() / 1000;
@@ -293,6 +294,9 @@ const Player = {
   },
   /** Qualunque tasto vuol dire che c'è qualcuno. */
   risposto() {
+    // Era sveglio: gli episodi passati intanto li ha visti davvero.
+    ((this.chiede && this.chiede.segno && this.chiede.segno.avanti) || []).forEach((x) => Pc.chiedi("/api/visto", Object.assign({ visto: true }, x)).catch(() => {}));
+    this.dorme = false;
     this.chiede = null;
     clearTimeout(this.viaDomanda);
     Ascolto.sveglio = true;
@@ -324,7 +328,7 @@ const Player = {
         <div class="p-basso ${entrano ? "entra" : ""}"><div class="p-tempo"><span id="p-pos"></span><button class="f barra-punto" data-p="barra" aria-label="${tr("posizione")}"><span class="barra"><i id="p-barra"></i></span><b id="p-pallino"></b></button><span>${orologio(this.durata())}</span></div>
           <div class="p-tasti">${icona("indietro", tr("indietro_10"))}${icona(this.inPausa ? "play" : "pausa", tr(this.inPausa ? "play" : "pausa"))}${icona("avanti", tr("avanti_10"))}${icona("tracce", tr("audio_sottotitoli"))}${icona("formato", tr("formato"))}${this.haProssimo() ? icona("prossimo", tr("prossimo")) : ""}</div></div>` : ""}
         <div id="p-offerta"></div>
-        ${this.chiede ? `<div class="p-domanda" role="alertdialog"><div><h2>${esc(this.chiede.titolo)}</h2><p>${esc(this.chiede.testo)}</p><div class="azioni">${pulsante(this.chiede.tasto, 'data-p="sveglio"', "pieno")}</div></div></div>` : ""}
+        ${this.chiede ? `<div class="p-domanda" role="alertdialog"><div><h2>${esc(this.chiede.titolo)}</h2><p>${esc(this.chiede.testo)}</p><div class="azioni" data-riga>${this.chiede.segno ? pulsante(tr("sonno_torna", (this.chiede.segno.nome.split(" · ")[1] || this.chiede.segno.nome) + " · " + orologio(this.chiede.segno.posizione)), 'data-p="torna"', "pieno") : ""}${pulsante(this.chiede.tasto, 'data-p="sveglio"', this.chiede.segno ? "" : "pieno")}</div></div></div>` : ""}
         ${this.pannello === "formato" ? `<aside class="p-pannello"><h3>${tr("formato")}</h3>${Regole.FORMATI.map((x) => { const si = x === (Memoria.leggi("formato") || "originale"); return `<button class="f scelta ${si ? "si" : ""}" aria-pressed="${si}" data-p="f-${x}">${{ originale: tr("f_originale"), meta: tr("f_meta"), allunga: tr("f_allunga"), riempi: tr("f_riempi") }[x]}</button>`; }).join("")}${this.bandeDi === undefined || this.taglio || Regole.haBande(...this.misure()) || (this.bandeDi.bande || []).some(Boolean) ? "" : `<p class="nota">${tr("f_niente")}</p>`}</aside>` : this.pannello ? `<aside class="p-pannello">${scelte(tr("audio"), t.audio, "audio")}<button class="f scelta ${this.voci ? "si" : ""}" aria-pressed="${Boolean(this.voci)}" data-p="voci">${tr("voci_chiare")}<small>${tr("voci_spiega")}</small></button>${scelte(tr("sottotitoli"), t.sub, "sub", `<button class="f scelta ${this.sub < 0 ? "si" : ""}" aria-pressed="${this.sub < 0}" data-p="sub-no">${tr("spenti")}</button>`)}</aside>` : ""}`;
     }
     Fuoco.ambito = (this.chiede && $(".p-domanda", el)) || (this.pannello && $(".p-pannello", el)) || el;
@@ -371,12 +375,18 @@ const Player = {
     if (chiave === "salta") { const s = this.salta; if (s) { this.salta = null; this.vai(s.fine); } return undefined; }
     if (chiave === "voci") return this.cambiaVoci();
     if (chiave === "sveglio") return this.risposto();
+    if (chiave === "torna") {   // dov'era l'ultima volta che ha fatto qualcosa: il PC l'ha già rimesso da riprendere
+      const s = this.chiede.segno;
+      this.termina();
+      return this.apri(s.film ? { film: s.film } : { serie: s.serie, st: s.st, ep: s.ep }, s.nome, { da: s.posizione });
+    }
     if (chiave === "sub-no") return this.scegliSub(null);
     const m = /^(audio|sub)(\d+)$/.exec(chiave || "");
     return m ? (m[1] === "audio" ? this.scegliAudio(t.audio[m[2]]) : this.scegliSub(t.sub[m[2]])) : undefined;
   },
   /** true se il tasto è stato usato. */
   tasto(nome, ripetizioni) {
+    if (this.chiede && this.chiede.segno && nome !== "stop") return nome === "indietro" ? (this.chiudi(), true) : false;   // due scelte: decide il fuoco
     if (this.chiede) { if (nome === "stop") this.chiudi(); else if (!ripetizioni) this.risposto(); return true; }
     if (nome === "indietro") { if (this.pannello) { this.pannello = false; this.mostra(); } else if (this.comandi && this.pronto && !this.inPausa && !this.errore) { this.comandi = false; this.disegna(); } else this.chiudi(); return true; }
     if (nome === "stop") { this.chiudi(); return true; }

@@ -138,6 +138,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         nome = titolo
         riprovato = false
         sigleSaltate.clear()
+        dorme = false
         apri(posizione, null)
     }
 
@@ -349,7 +350,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         val c = cosa ?: return
         val pos = posizione()
         // Fermi sullo stesso punto non è una visione nuova: chi intanto è andato avanti altrove ha ragione lui.
-        if (annotato?.let { (chi, dove) -> chi == c.chiave && kotlin.math.abs(dove - pos) < .5 } != true) {
+        if (!dorme && annotato?.let { (chi, dove) -> chi == c.chiave && kotlin.math.abs(dove - pos) < .5 } != true) {
             visioni.annota(c, pos, durata())
             annotato = c.chiave to pos
         }
@@ -365,6 +366,8 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         }
     }
     private var sessioneScaduta: Double? = null
+    /** Il PC ha rimesso il punto di quando era sveglio: finché non risponde, quello di adesso non deve coprirlo. */
+    private var dorme = false
     private var annotato: Pair<String, Double>? = null
 
     /** Chiude il video in corso e poi continua. La posizione parte prima di toccare il player. */
@@ -405,12 +408,28 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
             "riprendi" -> player.playWhenReady = true
             "sonno" -> if (iniziato) {
                 val chiedi = o.optString("tipo") == "chiedi"
+                val segno = o.optJSONObject("segno")
+                val sveglio = segno?.let { s -> Cosa.da(if (s.testo("film").isNotEmpty()) "film/" + s.testo("film") else "serie/${s.testo("serie")}/${s.intero("st")}/${s.intero("ep")}") }
+                dorme = sveglio != null
                 if (!chiedi) player.playWhenReady = false
                 domanda?.dismiss()
-                val rispondi = { Ascolto.sveglio = true; if (chiedi) Ascolto.novita() else player.playWhenReady = true }
+                val rispondi = {
+                    // Era sveglio: gli episodi passati intanto li ha visti davvero.
+                    if (dorme) pc?.let { p -> CHIUSURE.launch { segno?.oggetti("avanti").orEmpty().forEach { v -> runCatching { p.segna(v.put("visto", true)) } } } }
+                    dorme = false
+                    Ascolto.sveglio = true; if (chiedi) Ascolto.novita() else player.playWhenReady = true }
                 domanda = AlertDialog.Builder(this).setTitle(if (o.optString("tipo") == "pausa") R.string.sleep_asleep else R.string.sleep_awake)
                     .setMessage(when (o.optString("tipo")) { "film" -> getString(R.string.sleep_movie, o.optInt("quarto")); "chiedi" -> getString(R.string.sleep_ask); else -> getString(R.string.sleep_paused) })
-                    .setPositiveButton(if (chiedi) R.string.sleep_yes else R.string.sleep_continue) { _, _ -> rispondi() }.show()
+                    .setPositiveButton(if (chiedi) R.string.sleep_yes else if (sveglio != null) R.string.sleep_stay else R.string.sleep_continue) { _, _ -> rispondi() }
+                    .apply {
+                        if (segno == null || sveglio == null) return@apply
+                        val da = segno.optDouble("posizione", 0.0)
+                        val dove = segno.testo("nome").substringAfterLast(" · ")
+                        setNegativeButton(getString(R.string.sleep_back, dove + " · " + orologio(da.toInt()))) { _, _ ->
+                            // Il punto di adesso non si annota: lascia() lo farebbe prima di ripartire.
+                            lascia { apriDa(sveglio.chiave, segno.testo("nome"), da) }
+                        }
+                    }.show()
             }
         }
     }

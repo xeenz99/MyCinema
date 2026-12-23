@@ -33,6 +33,47 @@ class Preparazione(Base):
         self.ora = time.time()
 
 
+class ArrivatoQui(Preparazione):
+    def setUp(self):
+        super().setUp()
+        self.archivio.analisi = [{"nome": "Dark", "locale": {1: {n: f"a{n}.mkv" for n in range(1, 6)}, 2: {n: f"b{n}.mkv" for n in range(1, 4)}}, "info": {}, "stagioni": {}}]
+        self.sid = self.dati._id_serie(self.archivio.analisi[0])
+
+    def stato(self):
+        d = visti.carica()
+        punti = {(v["stagione"], v["episodio"]): v["posizione_s"] for v in self.dati._attivita().get("continua", []) if v["tipo"] == "episodio"}
+        return sorted(visti.episodi_visti(d, "Dark")), punti
+
+    def punto(self, st, ep, pos, prima=50):
+        riprese.registra([dict(self.dati._voce_ripresa({"serie": self.sid, "st": st, "ep": ep}), posizione_s=pos, durata_s=2400, quando=self.ora - prima)], "TV")
+
+    def test_avanti_e_indietro_con_annulla(self):
+        """The owner fell asleep: episodes went on by themselves and one is half way."""
+        visti.segna_episodi("Dark", 1, [1, 2, 4, 5], True)
+        visti.segna_episodi("Dark", 2, [1], True)
+        self.punto(2, 2, 900)
+        self.punto(1, 3, 300, 60)
+        prima = self.stato()
+        r = self.dati.arrivato_qui({"serie": self.sid, "st": 1, "ep": 4})
+        self.assertTrue(r["ok"])
+        self.assertEqual(self.stato(), ([(1, 1), (1, 2), (1, 3)], {}))
+        self.assertTrue(self.dati.arrivato_qui({"serie": self.sid, "annulla": r["annulla"]})["ok"])
+        self.assertEqual(self.stato(), prima)
+        self.assertFalse(self.dati.arrivato_qui({"serie": self.sid, "annulla": r["annulla"]})["ok"])   # only once
+
+    def test_rifiuta(self):
+        for corpo in ({"serie": "x", "st": 1, "ep": 1}, {"serie": self.sid}, {"serie": self.sid, "st": "a", "ep": 1}, {"serie": self.sid, "st": 9, "ep": 9}):
+            self.assertFalse(self.dati.arrivato_qui(corpo)["ok"])
+        self.assertEqual(self.stato(), ([], {}))
+
+    def test_togliere_un_visto_azzera_i_punti_dopo(self):
+        visti.segna_episodi("Dark", 1, [1, 2, 3], True)
+        self.punto(2, 2, 900)
+        self.punto(1, 1, 400)
+        self.dati._azzera_dopo({"serie": self.sid}, 1, 3)
+        self.assertEqual(self.stato()[1], {(1, 1): 400.0})
+
+
 class ProveRiprese(Preparazione):
     def manda(self, *voci, adesso=None, **altro):
         return self.dati.posizioni(dict({"adesso": self.ora if adesso is None else adesso, "dispositivo": "S24", "voci": list(voci)}, **altro))

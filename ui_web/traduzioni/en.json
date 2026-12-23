@@ -1384,5 +1384,9 @@
   "web.add_profile_button": "Add",
   "senza.conferma": "I copy watched marks, resume points, history and intros from Jellyfin, then MyCinema does everything on its own. Jellyfin stays installed and you can go back.",
   "senza.conferma_senza_copia": "Jellyfin is not responding: I switch without copying anything from it. Watched marks and points already in MyCinema stay. To copy the rest, cancel and start Jellyfin first.",
-  "player.ends_at": "Ends at {time}"
+  "player.ends_at": "Ends at {time}",
+  "server.annulla_scaduto": "This can no longer be undone.",
+  "web.arrived_here": "I am here",
+  "web.arrived_here_desc": "The episodes before become watched, this one and the next ones do not",
+  "web.arrived_here_done": "You are at {episode}"
 }

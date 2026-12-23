@@ -31,9 +31,10 @@ const Ascolto = {
       Player.apri(cosa, o.nome || "", o.posizione === undefined ? {} : { da: o.posizione });
     } else if (o.ordine === "ferma") { App.via(); Player.chiudi(); } else if (o.ordine === "pausa" || o.ordine === "riprendi") Player.pausa(o.ordine === "pausa");
     else if (o.ordine === "sonno" && Player.aperto && Player.pronto) {
+      Player.dorme = Boolean(o.segno);   // il PC ha rimesso il punto di quando era sveglio: questo non deve coprirlo
       if (o.tipo !== "chiedi") Player.pausa(true);
       const testo = o.tipo === "film" ? tr("sonno_film", o.quarto + "/4") : tr(o.tipo === "chiedi" ? "sonno_chiedi" : "sonno_pausa");
-      Player.domanda({ titolo: tr(o.tipo === "pausa" ? "sonno_dormivi" : "sonno_sveglio"), testo, tasto: tr(o.tipo === "chiedi" ? "sonno_si" : "play") });
+      Player.domanda({ titolo: tr(o.tipo === "pausa" ? "sonno_dormivi" : "sonno_sveglio"), testo, tasto: tr(o.tipo === "chiedi" ? "sonno_si" : o.segno ? "sonno_resta" : "play"), segno: o.segno || null });
     }
   },
 };

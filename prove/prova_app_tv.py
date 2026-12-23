@@ -65,7 +65,8 @@ class App(Prova):
         for tasto in tasti * volte:
             codice = TASTI[tasto]
             # Samsung codes such as 10009 have no name in Chrome: the page only looks at keyCode.
-            self.b.js(f"const e=new KeyboardEvent('keydown',{{keyCode:{codice},repeat:{str(tenuto).lower()},bubbles:true,cancelable:true}});(document.activeElement||document.body).dispatchEvent(e)")
+            for tipo in ("keydown",) if tenuto else ("keydown", "keyup"):
+                self.b.js(f"const e=new KeyboardEvent('{tipo}',{{keyCode:{codice},repeat:{str(tenuto).lower()},bubbles:true,cancelable:true}});(document.activeElement||document.body).dispatchEvent(e)")
             time.sleep(.06)
 
     def attendi(self, condizione, cosa=None, secondi=15):
@@ -295,6 +296,20 @@ class App(Prova):
         self.premi("su", volte=12)
         time.sleep(.5)
         self.verifica(self.b.js("return Math.round(document.querySelector('#foglio').getBoundingClientRect().top)") == 0, "back to the top")
+        self.b.js("Fuoco.metti(document.querySelectorAll('[data-altro]')[1])")   # hold OK on an episode: I am here, and back
+        for _ in range(4):
+            self.premi("ok", tenuto=_ > 0) if _ else self.b.js("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{keyCode:13,bubbles:true,cancelable:true}))")
+            time.sleep(.3)
+        self.testo("I am here", "The ones before become watched")
+        self.verifica(not self.b.js("return Player.aperto"), "holding does not play")
+        self.foto("9b-sono-qui")
+        self.b.js("document.dispatchEvent(new KeyboardEvent('keyup',{keyCode:13,bubbles:true}))")
+        self.verifica(self.b.js("return !!document.querySelector('.finestra')"), "letting go chooses nothing")
+        self.premi("ok")
+        self.testo("You are at S01E02", "Watch S01E02")
+        self.b.js("Pc.chiedi('/api/arrivato',{serie:JSON.parse(document.querySelector('[data-altro]').dataset.altro).serie,st:1,ep:4}).then(()=>App.riletti())")
+        self.testo("Watch S01E04")
+        self.b.js("Fuoco.primo()")
         self.arriva("Watch S01E04", "sinistra", 3)
         self.foto("9-serie")
         self.b.js("SIM.durata=20000")
@@ -359,6 +374,17 @@ class App(Prova):
         self.attendi("SIM.stato==='PAUSED'&&document.querySelector('.p-domanda')", "paused with the message")
         self.premi("ok")
         self.attendi("SIM.stato==='PLAYING'", "resumes with OK")
+        # Asleep: two answers, and the point of now does not cover the one put back by the PC.
+        self.b.js("window.C_=corpo(Player.cosa);Ascolto.esegui({ordine:'sonno',tipo:'pausa',segno:Object.assign({posizione:31,nome:'Thor',avanti:[]},C_)})")
+        self.testo("Back to Thor · 0:31", "Continue from here")
+        self.foto("16-dove-riprendere")
+        self.verifica(self.b.js("return Player.dorme"), "the point is not saved while asleep")
+        self.premi("destra", "ok")
+        self.attendi("SIM.stato==='PLAYING'&&!Player.dorme", "continues from here")
+        self.b.js("Ascolto.esegui({ordine:'sonno',tipo:'pausa',segno:Object.assign({posizione:31,nome:'Thor',avanti:[]},C_)})")
+        self.testo("Back to Thor")
+        self.premi("ok")
+        self.attendi("Player.pronto&&SIM.stato==='PLAYING'&&Player.pos>=30&&Player.pos<45&&!Player.chiede", "back to where he was awake", 40)
         self.b.js("Ascolto.esegui({ordine:'ferma'})")
         self.attendi("!Player.aperto", "stopped from elsewhere")
 

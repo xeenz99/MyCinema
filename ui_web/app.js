@@ -1397,14 +1397,37 @@ function schedaEpisodio(st, e, s = SERIE) {
     <div class="piede">
       ${e.hai ? `<button type="button" class="bp" data-apri-pc='${esc(JSON.stringify(dati))}'>${ICONE.pc}${tr("web.apri_sul_pc", "Open on PC")}</button>` : ""}
       ${!e.arrivo && !s.ex ? `<button type="button" class="bp" id="ep-visto">${ICONE.spunta}${e.visto ? tr("web.segna_non_visto", "Mark as unwatched") : tr("web.segna_visto", "Mark as watched")}</button>` : ""}
+      ${!e.arrivo && !s.ex ? `<button type="button" class="bp" id="ep-qui" title="${esc(tr("web.arrived_here_desc", "The episodes before become watched, this one and the next ones do not"))}">${tr("web.arrived_here", "I am here")}</button>` : ""}
       ${e.hai ? `<button type="button" class="bp primario" id="ep-guarda">${ICONE.play}${tr("web.guarda", "Watch")}</button><button type="button" class="bp" id="ep-guarda-su">${tr("web.guarda_su", "Play on…")}</button>` : ""}
     </div>`, true);
   const bv = $("#ep-visto");
   if (bv) bv.onclick = () => { chiudiModale(); segnaVisto(st.n, [e.n], !e.visto); };
+  const bq = $("#ep-qui");
+  if (bq) bq.onclick = () => { chiudiModale(); arrivatoQui(dati, s, sxey(st.n, e.n)); };
   const bg = $("#ep-guarda");
   if (bg) bg.onclick = () => { chiudiModale(); apriPlayer(dati, s.titolo + " " + sxey(st.n, e.n)); };
   const bt = $("#ep-guarda-su");
   if (bt) bt.onclick = () => { chiudiModale(); guardaSu(dati, s.titolo + " " + sxey(st.n, e.n)); };
+}
+// Tutto in un tocco: prima visti, da qui in poi no, e niente punti a metà più avanti.
+async function arrivatoQui(dati, serie, sigla) {
+  const rileggi = async () => { HOME = null; if (rotta().pagina === "serie" && rotta().arg === String(serie.id)) await paginaSerie(serie.id, { silenziosa: true }); };
+  const chiama = async (corpo) => { try { return await api("/api/arrivato", corpo); } catch (e) { return { ok: false }; } };
+  REVISIONE_VISTI++;
+  const r = await chiama({ serie: dati.serie, st: dati.st, ep: dati.ep });
+  if (!r.ok) return avviso(r.errore || tr("web.episode_save_failed", "Could not save episode status: previous values were restored"), "errore");
+  const el = document.createElement("div");
+  el.className = "avviso ok avviso-annulla";
+  el.innerHTML = `${ICONE.ok}<span>${esc(tr("web.arrived_here_done", "You are at {episode}").replace("{episode}", sigla))}</span><button type="button">${esc(tr("home.undo", "Undo"))}</button>`;
+  const via = setTimeout(() => el.remove(), 12000);
+  $("button", el).onclick = async () => {
+    clearTimeout(via); el.remove();
+    const x = await chiama({ serie: dati.serie, annulla: r.annulla });
+    if (!x.ok) avviso(x.errore || tr("web.episode_save_failed", "Could not save episode status: previous values were restored"), "errore");
+    await rileggi();
+  };
+  $("#avvisi").appendChild(el);
+  await rileggi();
 }
 async function segnaVisto(stN, eps, visto) {
   const serie = SERIE;

@@ -69,6 +69,25 @@ const App = {
   },
   finestra(html) { const f = document.createElement("div"); f.className = "finestra"; f.innerHTML = `<div>${html}</div>`; this.ritorno = Fuoco.attivo(); document.body.appendChild(f); Fuoco.ambito = f; Fuoco.primo(); },
   via() { const f = $(".finestra"); if (!f) return false; f.remove(); Fuoco.ambito = null; Fuoco.metti(this.ritorno) || Fuoco.primo(); return true; },
+  /** Le altre scelte di un episodio, tenendo premuto OK. */
+  altro(e) {
+    const a = JSON.parse(e.dataset.altro);
+    this.episodio = { c: { serie: a.serie, st: a.st, ep: a.ep }, visto: a.visto, sigla: a.sigla };
+    this.finestra(`<h2>${esc(a.sigla)}</h2><div class="azioni colonna">${pulsante(tr("sono_qui"), 'data-fatto="sonoQui"', "pieno")}<p class="nota">${tr("sono_qui_spiega")}</p>${pulsante(tr(a.visto ? "segna_non_visto" : "segna_visto"), 'data-fatto="segnaEpisodio"')}${pulsante(tr("annulla"), 'data-fatto="via"')}</div>`);
+  },
+  async sonoQui() {
+    if (lungo) return;   // il dito è ancora sul tasto che ha aperto la finestra
+    const x = this.episodio;
+    this.via();
+    try { const r = await Pc.chiedi("/api/arrivato", x.c); this.avviso(r.ok ? tr("sei_a", x.sigla) : tr("non_salvato")); } catch (e) { this.avviso(tr("non_salvato")); }
+    this.riletti();
+  },
+  async segnaEpisodio() {
+    const x = this.episodio;
+    this.via();
+    try { await Pc.chiedi("/api/visto", Object.assign({ visto: !x.visto }, x.c)); } catch (e) { this.avviso(tr("non_salvato")); }
+    this.riletti();
+  },
   esci() { try { tizen.application.getCurrentApplication().exit(); } catch (e) { this.via(); } },
 
   // ---------------------------------------------------------------- collegamento
@@ -116,7 +135,16 @@ const App = {
 };
 
 const TASTI = { 37: "sinistra", 38: "su", 39: "destra", 40: "giu", 13: "ok", 10009: "indietro", 27: "indietro", 415: "play", 19: "pausa", 10252: "playpausa", 413: "stop", 412: "indietroveloce", 417: "avanti" };
-let ripetizioni = 0;
+let ripetizioni = 0, premuto = null, lungo = false;
+document.addEventListener("keyup", (ev) => {
+  if (TASTI[ev.keyCode] !== "ok") return;
+  lungo = false;
+  if (!premuto) return;
+  const { ora, fra } = premuto;
+  premuto = null;
+  clearTimeout(fra);
+  if (ora.isConnected) App.premi(ora);
+});
 document.addEventListener("keydown", (ev) => {
   const nome = TASTI[ev.keyCode], a = Fuoco.attivo(), campo = a && a.tagName === "INPUT";
   ripetizioni = ev.repeat ? ripetizioni + 1 : 0;
@@ -127,7 +155,14 @@ document.addEventListener("keydown", (ev) => {
   if (campo && ev.keyCode === 13) { invia(a); return; }
   ev.preventDefault();
   if (Player.aperto && Player.tasto(nome, ripetizioni)) return;
-  if (nome === "ok") { const ora = Fuoco.attivo(); if (ora && !ev.repeat) App.premi(ora); return; }   // i comandi del player sono appena stati ridisegnati
+  if (nome === "ok") {   // i comandi del player sono appena stati ridisegnati
+    const ora = Fuoco.attivo();
+    if (!ora || ev.repeat || premuto) return;
+    if (!ora.dataset.altro) { App.premi(ora); return; }
+    // Un episodio: un tocco lo guarda, tenendo premuto ci sono le altre scelte.
+    premuto = { ora, fra: setTimeout(() => { premuto = null; App.altro(ora); lungo = true; }, 600) };
+    return;
+  }
   if (nome === "indietro") {
     if (App.via()) return;
     if (App.pila.length > 1) { App.pila.pop(); App.disegna(); return; }

@@ -216,4 +216,11 @@
     <string name="sleep_yes">Sì, sto guardando</string>
     <string name="sleep_continue">Continua</string>
     <string name="ends_at">Finisce alle %1$s</string>
+    <string name="arrived_here">Sono arrivato qui</string>
+    <string name="arrived_here_help">Quelli prima diventano visti, questo e i successivi no.</string>
+    <string name="arrived_at">Sei a %1$s</string>
+    <string name="more_choices">Altre scelte</string>
+    <string name="hold_episode">Tieni premuto un episodio per altre scelte.</string>
+    <string name="sleep_back">Torna a %1$s</string>
+    <string name="sleep_stay">Continua da qui</string>
 </resources>

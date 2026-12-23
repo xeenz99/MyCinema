@@ -48,18 +48,19 @@ const Schermate = {
     const [id, scelta] = parametro.split("|");
     const [grezza, h] = await Promise.all([Pc.chiedi("/api/serie?id=" + encodeURIComponent(id)), App.libreria()]);
     const s = Object.assign({}, grezza, grezza.visualizzazione_stagioni || {}), p = s.prossimo_da_vedere;
-    const codici = (st, e) => ({ serie: id, st: e.st_file === undefined ? st : e.st_file, ep: e.ep_file === undefined ? e.n : e.ep_file });
+    const codici = (st, e) => ({ serie: id, st: e.st_canonica === undefined ? st : e.st_canonica, ep: e.ep_canonico === undefined ? e.n : e.ep_canonico });
     const punto = (c) => ((h.continua || []).find((x) => x.serie === id && x.st === c.st && x.ep === c.ep) || {}).punto_s || 0;
     const attuale = s.stagioni.find((x) => String(x.n) === scelta) || s.stagioni.find((x) => p && x.n === p.st) || s.stagioni[0] || { n: 0, episodi: [] };
-    const da = p && codici(p.st, { n: p.ep, st_file: p.st_file, ep_file: p.ep_file }), quando = da && punto(da);
+    const da = p && codici(p.st, { n: p.ep, st_canonica: p.st_canonica, ep_canonico: p.ep_canonico }), quando = da && punto(da);
     const stagioni = s.stagioni.length > 1 ? `<div class="stagioni" data-riga>${s.stagioni.map((x) => `<button class="f gettone ${x === attuale ? "si" : ""}" aria-pressed="${x === attuale}" data-stagione="${x.n}">${x.n ? tr("stagione", x.n) : tr("speciali")}</button>`).join("")}</div>` : "";
     const episodi = attuale.episodi.map((e) => {
       const c = codici(attuale.n, e), q = punto(c), nome = e.titolo || tr("episodio", e.n);
-      return `<button class="f episodio ${e.hai ? "" : "manca"}" ${e.hai ? `data-guarda='${esc(JSON.stringify(c))}' data-nome="${esc(s.titolo + " · " + sigla(attuale.n, e.n))}"` : 'data-niente=""'}>${img(e.immagine, "panorama", String(e.n))}${q && e.durata ? barra(100 * q / (e.durata * 60)) : ""}<span class="corpo"><span class="t">${e.n}. ${esc(nome)} ${e.visto ? `<em class="visto">${tr("visto")}</em>` : ""}</span><span class="s">${esc(e.hai ? (e.durata ? tr("minuti", e.durata) : "") : e.arrivo ? e.data || "" : tr("non_sul_pc"))}</span><span class="d">${esc(e.trama || "")}</span></span></button>`;
+      return `<button class="f episodio ${e.hai ? "" : "manca"}" ${e.hai ? `data-guarda='${esc(JSON.stringify(c))}' data-nome="${esc(s.titolo + " · " + sigla(attuale.n, e.n))}"` : 'data-niente=""'} ${e.arrivo || s.ex ? "" : `data-altro='${esc(JSON.stringify(Object.assign({ sigla: sigla(attuale.n, e.n), hai: e.hai, visto: e.visto }, c)))}'`}>${img(e.immagine, "panorama", String(e.n))}${q && e.durata ? barra(100 * q / (e.durata * 60)) : ""}<span class="corpo"><span class="t">${e.n}. ${esc(nome)} ${e.visto ? `<em class="visto">${tr("visto")}</em>` : ""}</span><span class="s">${esc(e.hai ? (e.durata ? tr("minuti", e.durata) : "") : e.arrivo ? e.data || "" : tr("non_sul_pc"))}</span><span class="d">${esc(e.trama || "")}</span></span></button>`;
     }).join("");
+    const aiuto = s.ex || !attuale.episodi.length ? "" : `<p class="nota suggerimento">${tr("tieni_ok")}</p>`;
     const tutti = attuale.episodi.filter((e) => e.hai), visti = tutti.length && tutti.every((e) => e.visto), gruppi = {};
     tutti.forEach((e) => { const c = codici(attuale.n, e); (gruppi[c.st] = gruppi[c.st] || []).push(c.ep); });
-    return { html: testa(s, 0, `${da ? pulsante(segno("play") + (quando ? tr("riprendi", sigla(p.st, p.ep) + " · " + orologio(quando)) : tr("guarda") + " " + sigla(p.st, p.ep)), `data-guarda='${esc(JSON.stringify(da))}' data-nome="${esc(s.titolo + " · " + sigla(p.st, p.ep))}"`, "pieno") : ""}${tutti.length ? pulsante(tr(visti ? "segna_non_visto" : "segna_visto") + " · " + (attuale.n ? tr("stagione", attuale.n) : tr("speciali")), `data-visto='${esc(JSON.stringify(Object.keys(gruppi).map((st) => ({ serie: id, st: Number(st), episodi: gruppi[st], visto: !visti }))))}'`) : ""}`) + stagioni + `<div class="episodi">${episodi}</div>`, fuoco: scelta === undefined ? ".pieno" : ".gettone.si" };
+    return { html: testa(s, 0, `${da ? pulsante(segno("play") + (quando ? tr("riprendi", sigla(p.st, p.ep) + " · " + orologio(quando)) : tr("guarda") + " " + sigla(p.st, p.ep)), `data-guarda='${esc(JSON.stringify(da))}' data-nome="${esc(s.titolo + " · " + sigla(p.st, p.ep))}"`, "pieno") : ""}${tutti.length ? pulsante(tr(visti ? "segna_non_visto" : "segna_visto") + " · " + (attuale.n ? tr("stagione", attuale.n) : tr("speciali")), `data-visto='${esc(JSON.stringify(Object.keys(gruppi).map((st) => ({ serie: id, st: Number(st), episodi: gruppi[st], visto: !visti }))))}'`) : ""}`) + stagioni + aiuto + `<div class="episodi">${episodi}</div>`, fuoco: scelta === undefined ? ".pieno" : ".gettone.si" };
   },
   async impostazioni() {
     const s = await Pc.chiedi("/api/stato").catch(() => ({}));

@@ -305,6 +305,69 @@ class Dati:
         if fine:
             self._dopo_visione(accettate, True)
 
+    def _azzera_dopo(self, corpo, st, ep):
+        """I punti a metà degli episodi dopo questo: tornando indietro non valgono più. Ritorna quelli tolti."""
+        from core import riprese
+        s = self._trova_serie(corpo.get("serie"))
+        if not s:
+            return []
+        voci = [v for v in riprese.unisci(self._attivita()).get("continua") or [] if v.get("tipo") == "episodio" and v.get("posizione_s")
+                and catalogo.chiave(v.get("serie") or "") == catalogo.chiave(s["nome"]) and v.get("stagione") and (v["stagione"], v.get("episodio") or 0) > (st, ep)]
+        riprese.dimentica([dict(self._voce_ripresa({"serie": corpo["serie"], "st": v["stagione"], "ep": v["episodio"]}) or v) for v in voci], False)
+        return voci
+
+    def arrivato_qui(self, corpo):
+        """«Sono arrivato qui»: gli episodi prima sono visti, questo e i successivi no, e i punti a metà da qui in poi spariscono.
+
+        Con «annulla» torna tutto com'era: per qualche minuto si ricorda l'ultima volta di ogni serie."""
+        from core import riprese, visti
+        sid, s = corpo.get("serie"), self._trova_serie(corpo.get("serie"))
+        if not hasattr(self, "_arrivi"):
+            self._arrivi = {}
+        if not s:
+            return {"ok": False}
+        if corpo.get("annulla"):
+            prima = self._arrivi.pop(sid, None)
+            if not prima or prima["id"] != corpo["annulla"] or time.time() - prima["quando"] > 600:
+                return {"ok": False, "errore": lingua.t("server.annulla_scaduto")}
+            cambi = [(st, eps, not visto) for st, eps, visto in prima["cambi"]]
+            punti = prima["punti"]
+        else:
+            try:
+                qui = int(corpo["st"]), int(corpo["ep"])
+            except (KeyError, TypeError, ValueError):
+                return {"ok": False}
+            cambi, tutti = {}, []
+            for stagione in self.serie(sid).get("stagioni") or []:
+                n = stagione["n"]
+                if (n == 0) != (qui[0] == 0):   # gli speciali non fanno parte dell'ordine
+                    continue
+                for e in stagione["episodi"]:
+                    tutti.append((n, e["n"]))
+                    visto = (n, e["n"]) < qui
+                    if bool(e["visto"]) != visto and not (visto and e["arrivo"]):
+                        cambi.setdefault((n, visto), []).append(e["n"])
+            if qui not in tutti:
+                return {"ok": False}
+            cambi = [(n, eps, visto) for (n, visto), eps in cambi.items()]
+            note = [(v, riprese.di(v)) for st, ep in tutti if (v := self._voce_ripresa({"serie": sid, "st": st, "ep": ep}))]
+            jellyfin = [dict(self._voce_ripresa({"serie": sid, "st": v["stagione"], "ep": v["episodio"]}) or v, posizione_s=v["posizione_s"], durata_s=v.get("durata_s") or 0, dispositivo="Jellyfin", finito=False)
+                        for v in self._attivita().get("continua") or [] if v.get("id") and v.get("tipo") == "episodio" and catalogo.chiave(v.get("serie") or "") == catalogo.chiave(s["nome"])]
+            punti = [dict(nota) for _, nota in note if nota and nota.get("posizione_s")] + jellyfin
+            ident = secrets.token_hex(8)
+            self._arrivi[sid] = {"id": ident, "quando": time.time(), "cambi": cambi, "punti": punti}
+            riprese.dimentica([v for v in punti if (v["stagione"], v["episodio"]) >= qui], False)
+            riprese.dimentica([v for v in punti if (v["stagione"], v["episodio"]) < qui], True)
+        for st, eps, visto in cambi:
+            visti.segna_episodi(s["nome"], st, eps, visto)
+            visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": st, "episodio": ep, "percorso": self.percorso({"serie": sid, "st": st, "ep": ep})} for ep in eps], visto)
+        if corpo.get("annulla") and punti:
+            ora = time.time()
+            for p in punti:
+                riprese.registra([dict(p, quando=ora)], p.get("dispositivo") or "")
+        self.app.after(0, lambda: self.arc().dopo_segna())
+        return {"ok": True, **({} if corpo.get("annulla") else {"annulla": ident})}
+
     def torna_dove_eri(self, seg):
         """Dopo un sonno su un'app MyCinema: gli episodi andati avanti non sono visti, l'ultimo punto sveglio torna da riprendere."""
         from core import riprese, sonno, visti
@@ -2126,8 +2189,13 @@ class Server:
             visti.rifletti([{"tipo": "episodio", "serie": s["nome"], "stagione": int(corpo["st"]), "episodio": int(ep),
                             "percorso": d.percorso({"serie": corpo["serie"], "st": corpo["st"], "ep": ep})}
                             for ep in eps], bool(corpo.get("visto")), poi=dopo_jellyfin)
+            if not corpo.get("visto"):
+                numeri = [int(ep) for ep in eps]
+                d._azzera_dopo(corpo, int(corpo["st"]), max(numeri))
             app.after(0, lambda: d.arc().dopo_segna())
             return {"ok": True}
+        if percorso == "/api/arrivato":
+            return d.arrivato_qui(corpo)
         if percorso == "/api/posizioni":
             return d.posizioni(corpo)
         if percorso == "/api/segmenti":

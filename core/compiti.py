@@ -671,7 +671,10 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                 continue
             try:
                 if sid.startswith(sonno.PREFISSO):
-                    dispositivi.ordina(sid[3:], {"ordine": "sonno", "tipo": "pausa"})
+                    qui = sonno.titolo_di(seg["item"])
+                    dispositivi.ordina(sid[3:], {"ordine": "sonno", "tipo": "pausa", "segno": dict(
+                        qui, posizione=round(seg["posizione"], 1), nome=app.ui.nome_video(qui),
+                        avanti=[sonno.titolo_di(i) for i in dict.fromkeys(seg["andati_avanti"][:-1])])})
                 else:
                     streaming.pausa_sonno(sid)
             except Exception:

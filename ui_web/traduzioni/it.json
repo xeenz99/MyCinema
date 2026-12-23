@@ -1384,5 +1384,9 @@
   "web.add_profile_button": "Aggiungi",
   "senza.conferma": "Copio da Jellyfin visti, punti di ripresa, storico e sigle, poi MyCinema fa tutto da solo. Jellyfin resta installato e puoi tornare indietro.",
   "senza.conferma_senza_copia": "Jellyfin non risponde: passo a MyCinema senza copiare niente da lui. I visti e i punti già in MyCinema restano. Se vuoi copiare anche il resto, annulla e avvia prima Jellyfin.",
-  "player.ends_at": "Finisce alle {time}"
+  "player.ends_at": "Finisce alle {time}",
+  "server.annulla_scaduto": "Non si può più annullare.",
+  "web.arrived_here": "Sono arrivato qui",
+  "web.arrived_here_desc": "Quelli prima diventano visti, questo e i successivi no",
+  "web.arrived_here_done": "Sei a {episode}"
 }

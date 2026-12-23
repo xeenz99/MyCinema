@@ -259,6 +259,7 @@ class AppActivity : ComponentActivity() {
         guardaEpisodio = { serie, st, ep, nome -> guarda(Cosa.Episodio(serie, st, ep), nome + " · " + sigla(st, ep)) },
         scarica = { cosa, titolo, sotto, poster -> scarica(cosa, titolo, sotto, poster) }, scaricati = { vai("scaricati") },
         segui = { serie, quanti -> scarichi.segui(serie, quanti); pc?.let { p -> ambito.launch { preparaEpisodi(p) } } },
+        arrivato = ::arrivato,
         guardaSu = { cosa -> guardaSu = cosa; dispositivi = null; pc?.let { p -> ambito.launch { dispositivi = runCatching { p.dispositivi() }.getOrDefault(emptyList()) } } },
     )
 
@@ -326,6 +327,21 @@ class AppActivity : ComponentActivity() {
                 inSospeso = null
                 chiavi.forEach { segni.remove(it) }
             } else conferma()
+        }
+    }
+
+    private fun arrivato(cosa: Cosa.Episodio, sigla: String) {
+        val p = pc ?: return
+        inSospeso?.invoke()
+        suspend fun rileggi() { if (p === pc) { leggiHome(p); pila.lastOrNull()?.let { leggiPagina(p, it) } } }
+        ambito.launch {
+            val codice = runCatching { p.arrivato(cosa) }.getOrNull()
+            if (codice == null) return@launch avviso(getString(R.string.not_saved))
+            segni.keys.filter { it.startsWith("serie/${cosa.serie}/") }.forEach { segni.remove(it) }
+            launch { rileggi() }
+            avvisi.currentSnackbarData?.dismiss()
+            if (avvisi.showSnackbar(getString(R.string.arrived_at, sigla), getString(R.string.undo), duration = SnackbarDuration.Long) != SnackbarResult.ActionPerformed) return@launch
+            if (runCatching { p.annullaArrivato(cosa.serie, codice) }.getOrDefault(false)) rileggi() else avviso(getString(R.string.not_saved))
         }
     }
 

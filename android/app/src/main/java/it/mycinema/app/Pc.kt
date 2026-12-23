@@ -77,6 +77,11 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
 
     suspend fun segna(corpo: JSONObject): Boolean = chiedi("/api/visto", corpo).optBoolean("ok")
 
+    /** «Sono arrivato qui»: prima visti, da qui in poi no. Ritorna il codice per annullare, null se non è riuscito. */
+    suspend fun arrivato(cosa: Cosa.Episodio): String? =
+        chiedi("/api/arrivato", JSONObject().put("serie", cosa.serie).put("st", cosa.st).put("ep", cosa.ep)).let { if (it.optBoolean("ok")) it.testo("annulla") else null }
+    suspend fun annullaArrivato(serie: String, codice: String): Boolean = chiedi("/api/arrivato", JSONObject().put("serie", serie).put("annulla", codice)).optBoolean("ok")
+
     /** null se il PIN è giusto, altrimenti il messaggio del PC. */
     suspend fun accedi(pin: String): String? {
         val r = chiedi("/api/accedi", JSONObject().put("pin", pin))

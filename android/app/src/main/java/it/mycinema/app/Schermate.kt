@@ -6,6 +6,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -90,6 +93,7 @@ class Gesti(
     /** Quanti episodi di una serie tenere pronti sul telefono; 0 per smettere. */
     val segui: (serie: String, quanti: Int) -> Unit = { _, _ -> },
     val guardaSu: (Cosa) -> Unit = {},
+    val arrivato: (Cosa.Episodio, sigla: String) -> Unit = { _, _ -> },
     val url: (String) -> Unit = {},
 )
 
@@ -379,6 +383,7 @@ fun SchermataSerie(s: SchedaSerie, punto: (st: Int, ep: Int) -> Int, visto: (Epi
                 }
             }
         }
+        if (!s.archiviata && usciti.isNotEmpty()) item(key = "aiuto") { Text(stringResource(R.string.hold_episode), Modifier.padding(horizontal = bordoPagina, vertical = 6.dp), color = Colori.debole, fontSize = 13.sp) }
         items(stagione?.episodi.orEmpty(), key = { "${it.st}x${it.ep}" }) { e -> RigaEpisodio(e, visto(e), s, gesti, scarico(e), segna) }
         val assenti = usciti.filter { !it.hai && !visto(it) }
         if (mancanti != null && assenti.isNotEmpty()) item(key = "mancanti") { Pulsante(stringResource(R.string.add_missing, assenti.size), modifier = Modifier.fillMaxWidth().padding(horizontal = bordoPagina, vertical = 10.dp)) { mancanti(assenti) } }
@@ -393,7 +398,19 @@ private fun nomeStagione(n: Int) = if (n == 0) stringResource(R.string.specials)
 private fun RigaEpisodio(e: Episodio, visto: Boolean, s: SchedaSerie, gesti: Gesti, scarico: Scaricato?, segna: (List<Episodio>, Boolean) -> Unit) {
     val nome = e.titolo.ifEmpty { stringResource(R.string.episode, e.n) }
     val giocabile = e.hai && !s.archiviata
-    Row(Modifier.fillMaxWidth().then(if (giocabile) Modifier.clickable(role = Role.Button) { gesti.guardaEpisodio(s.base.id, e.st, e.ep, s.base.titolo) } else Modifier)
+    val segnabile = !s.archiviata && !e.arrivo
+    var altro by remember { mutableStateOf(false) }
+    Box {
+    if (segnabile) DropdownMenu(altro, { altro = false }) {
+        val numero = sigla(s.stagioni.firstOrNull { x -> e in x.episodi }?.n ?: e.st, e.n)
+        DropdownMenuItem({ Column {
+            Text(stringResource(R.string.arrived_here), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.arrived_here_help), color = Colori.debole, fontSize = 13.sp)
+        } }, { altro = false; gesti.arrivato(Cosa.Episodio(s.base.id, e.st, e.ep), numero) })
+    }
+    Row(Modifier.fillMaxWidth().then(if (giocabile || segnabile) Modifier.combinedClickable(role = Role.Button, onLongClickLabel = stringResource(R.string.more_choices), onLongClick = { altro = segnabile }) {
+        if (giocabile) gesti.guardaEpisodio(s.base.id, e.st, e.ep, s.base.titolo) else altro = segnabile
+    } else Modifier)
         .padding(start = bordoPagina, end = 8.dp, top = 9.dp, bottom = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Box(Modifier.width(132.dp).aspectRatio(16 / 9f).clip(RoundedCornerShape(10.dp))) {
             Copertina(e.immagine, nome, Modifier.fillMaxSize(), conTitolo = false)
@@ -432,6 +449,7 @@ private fun RigaEpisodio(e: Episodio, visto: Boolean, s: SchedaSerie, gesti: Ges
                 }
             }
         }
+    }
     }
 }
 

@@ -1,4 +1,4 @@
-# Active checkpoint — beta.26 release in progress (authorized by the owner on 23 Dec)
+# Active checkpoint — beta.26 published, physical acceptance pending
 Superseded checkpoint with full session 0 history: https://github.com/xeenz99/MyCinema/blob/0b723c18e6a9450238b56ea02f8ddd3df07ad98f/docs/STATO_LAVORI.md
 
 - **Branch/HEAD/base:** `chatgpt/beta25-correzioni`; validated code HEAD `7d0ec4d`; session 0 closed at `e9a43f4`; session 1 base `ec90b0f`; main `hardening/stabilita-1.7.x`. Target Beta 25. No merge, tag or release authorized.
@@ -107,3 +107,4 @@ Beta.26 session 1: remaining checkup defects and F25.04 (a Jellyfin "not watched
 ## Release beta.26 (authorized by the owner on 23 Dec)
 
 - Version 1.8.0-beta.26, fast-forward of `hardening/stabilita-1.7.x`. The push run and a complete run on the same main commit are required by the release workflow. Physical acceptance not started: list in `NOVITA.md`.
+- **Published 23 Dec 2026 (12:32 Rome)**: prerelease [v1.8.0-beta.26](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.26) on `d9cc10c`, gate run [51319167455](https://github.com/xeenz99/MyCinema/actions/runs/51319167455) and release workflow [51321497405](https://github.com/xeenz99/MyCinema/actions/runs/51321497405) green, installer and APK attached. Tag pushed by the owner. Next action: owner physical list in `NOVITA.md`; then beta.27, guided first start.

@@ -13,7 +13,7 @@ Do not enable ads or paid features yet. The blocking item is TMDB: free access c
 | Jellyfin software | GPL, commercial use not prevented; the project is openly anti-commercial ([policy](https://jellyfin.org/docs/general/community-standards/commercial-support)) | MyCinema talks to it over HTTP. Review whether installing it on the user's behalf counts as redistribution |
 | OpenSubtitles, ntfy, Tailscale | Not reviewed | Open |
 | Repository license | No LICENSE file: others have no explicit right to reuse the public code | Owner decision |
-| Python packages | Read from package metadata: customtkinter (metadata says both CC0 and MIT), Pillow MIT-CMU, numpy BSD and others, OpenCV Apache 2.0, psutil BSD, **pystray LGPLv3** | Installer ships no third-party notices. pystray inside a frozen build carries extra obligations. pywebview, pythonnet, PyInstaller and Android libraries still to inventory |
+| Python packages | Read from package metadata: Pillow MIT-CMU, numpy BSD and others, OpenCV Apache 2.0, psutil BSD, **pystray LGPLv3** | Installer ships no third-party notices. pystray inside a frozen build carries extra obligations. pywebview, pythonnet, PyInstaller and Android libraries still to inventory |
 | hls.js | License file shipped in `ui_web/vendor` | Done |
 | Player sharpness | Own shader, no third-party code or model | Done |
 

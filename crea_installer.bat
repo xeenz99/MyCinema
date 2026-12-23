@@ -8,7 +8,7 @@ python -m pip install --upgrade -r requisiti.txt || goto errore
 echo.
 echo  [2/3] Creo il programma...
 python -m PyInstaller --noconfirm --onedir --windowed --name MyCinema --icon mycinema.ico ^
-  --add-data "mycinema.ico;." --add-data "ui_web;ui_web" --collect-all webview --collect-all clr_loader --hidden-import clr --collect-data customtkinter --collect-all pillow_heif ^
+  --add-data "mycinema.ico;." --add-data "ui_web;ui_web" --collect-all webview --collect-all clr_loader --hidden-import clr --collect-all pillow_heif ^
   --hidden-import pystray._win32 MyCinema.py || goto errore
 
 echo.

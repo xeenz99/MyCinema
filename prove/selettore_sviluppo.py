@@ -45,7 +45,7 @@ _registra(PROFILI,
     "core/impostazioni.py", "prove/prove_autenticazione_profili.py",
     "prove/prove_credenziali.py", "prove/prove_profili.py",
     "prove/prove_percorsi_profili.py", "prove/prove_profili_web.py",
-    "prove/prove_ui_profili.py", "prove/prove_impostazioni_profili.py",
+    "prove/prove_impostazioni_profili.py",
     "prove/prove_sicurezza_telefono_link.py",
     "prove/prove_impostazioni.py", "prove/prove_ciclo_vita.py",
     "core/ciclo_vita.py")
@@ -55,11 +55,11 @@ _registra(WEB_CLIENT, "ui_web/app.js",
 _registra(GRAFICA | {"web_generi"}, "ui_web/app.css", "ui_web/tema_jellyfin.css",
     "prove/prove_accessibilita_web.py", "prove/foto_web.py",
     "prove/unisci_foto_web.py", "prove/prove_unisci_foto_web.py")
-_registra(GRAFICA, "prove/schermo.py", "ui/finestra.py", "ui/tema.py",
+_registra(GRAFICA, "prove/schermo.py", "core/giro_di_prova.py",
     "core/cornice_web.py", "prove/prove_cornice_web.py", "prove/prove_schermo_intero_pc.py")
-_registra(LIBRERIA | GRAFICA, "ui/pagine_media.py")
-_registra(PROFILI | GRAFICA, "ui/impostazioni.py", "MyCinema.py")
-_registra(ANDROID | GRAFICA, "ui/sincronizza_ui.py")
+_registra(LIBRERIA | GRAFICA, "core/compiti.py")
+_registra(PROFILI | GRAFICA, "MyCinema.py")
+_registra(ANDROID | GRAFICA, "core/telefono_sync.py")
 _registra(DATI | {"lifecycle"},
     "prove/prove_backup.py", "prove/prove_ripristino.py",
     "prove/prove_archivio_db.py", "core/backup.py", "core/archivio_db.py",
@@ -121,7 +121,7 @@ _registra(set(), "prove/prove_sintassi.py", "prove/prove_selettore_sviluppo.py",
 SCRIPT_GRUPPI = {
     "tecnico": {"prove_rollback", "prove_tecnico_beta3"},
     "adb": {"prove_android"},
-    "lifecycle": {"prove_ciclo_vita", "prove_ui_profili", "prove_profili", "prove_percorsi_profili"},
+    "lifecycle": {"prove_ciclo_vita", "prove_profili_web", "prove_profili", "prove_percorsi_profili"},
     "backup": {"prove_backup"}, "restore": {"prove_ripristino"},
     "settings": {"prove_impostazioni"}, "cleanup": {"prove_pulizia_visti"},
     "collection": {"prove_raccolta"}, "sqlite": {"prove_archivio_db"},
@@ -260,7 +260,7 @@ def prove_selezionate(percorsi, piano, radice):
     script già eseguiti da uno step di integrazione sono contati una sola volta.
     """
     radice = Path(radice)
-    sorgenti = [*radice.glob("core/*.py"), *radice.glob("ui/*.py"),
+    sorgenti = [*radice.glob("core/*.py"),
                 *radice.glob("prove/*.py"), *radice.glob("*.py")]
     testi = {_modulo(f.relative_to(radice).as_posix()): f.read_text(encoding="utf-8-sig")
              for f in sorgenti}
@@ -787,7 +787,7 @@ def dipendenze_moduli_git(base, head, percorsi):
                 parti = PurePosixPath(p).parts
                 if not _percorso_valido(p) or not p.endswith(".py"):
                     continue
-                if not (len(parti) == 1 or (len(parti) == 2 and parti[0] in {"core", "ui", "prove"})):
+                if not (len(parti) == 1 or (len(parti) == 2 and parti[0] in {"core", "prove"})):
                     continue
                 modulo = _modulo(p)
                 if modulo in snapshot or "\n" in p or "\r" in p:

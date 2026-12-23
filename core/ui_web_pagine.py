@@ -1,8 +1,7 @@
-"""Nuova grafica: i dati e le azioni di tutte le pagine oltre a Home e schede (Uscite, Consigliati, Da recuperare,
+"""I dati e le azioni di tutte le pagine oltre a Home e schede (Uscite, Consigliati, Da recuperare,
 Statistiche, Raccolta, Controllo file, TV e streaming, Cinema in tasca, Cosa sta facendo, Impostazioni).
 
-La logica resta quella di sempre (moduli core e, per «Cinema in tasca», la pagina classica che tiene il ciclo
-automatico): qui la si prepara per la pagina web. I lavori lunghi girano in sottofondo e la pagina ne legge
+La logica è nei moduli core (per «Cinema in tasca» core/telefono_sync.py, che tiene il ciclo automatico): qui la si prepara per la pagina web. I lavori lunghi girano in sottofondo e la pagina ne legge
 l'avanzamento («lavori»).
 """
 import datetime as dt
@@ -87,7 +86,7 @@ def coordinatore_basso():
 
 
 def principale(app, fn, attesa=30):
-    """Esegue fn nel thread della grafica classica (tkinter) e ne restituisce il risultato."""
+    """Esegue fn nel thread principale del programma e ne restituisce il risultato."""
     if threading.current_thread() is threading.main_thread():
         return fn()
     fatto, box = threading.Event(), {}
@@ -1579,8 +1578,7 @@ class Pagine:
                 attese.append(f"Raccolta: ricontrollo fra {attivita.durata(max(0, oss.ricontrolla_alle - ora))}")
             attese.append(f"Raccolta: parte da sola quando arriva un file; controllo completo fra "
                           f"{attivita.durata(max(0, oss.prossimo_completo - ora))}")
-        tel = self.app.pagine.get("sincronizza") if hasattr(self.app, "pagine") and hasattr(self.app.pagine, "get") \
-            else None
+        tel = getattr(self.app, "sincronia", None)
         if tel is not None and getattr(tel, "auto", None) is not None and self._var(tel.auto):
             if getattr(tel, "ultimo_giro", 0):
                 attese.append(f"Telefono: ultima copia {attivita.durata(ora - tel.ultimo_giro)} fa")
@@ -1709,7 +1707,7 @@ class Pagine:
         return self.lavori.avvia("streaming", "Controllo TV e streaming", fn, silenzioso=silenzioso)
 
     def _streaming_passi(self, st):
-        """Gli stessi passi della pagina classica, come dati da disegnare."""
+        """I passi per TV e streaming, come dati da disegnare."""
         from core import streaming, tmdb
         imp = impostazioni.carica()
         info = st["info"]
@@ -1916,7 +1914,7 @@ class Pagine:
 
     # ------------------------------------------------------------------ al telefono
     def _tel(self):
-        return principale(self.app, lambda: self.app.pagine["sincronizza"])
+        return principale(self.app, self.app.telefono)
 
     @staticmethod
     def _var(v):
@@ -2452,10 +2450,10 @@ class Pagine:
 
     def _raccogli(self, fn_core, titolo):
         def fn(log):
-            from ui.pagine_media import accoda_home_raccolta
+            from core.compiti import accoda_home_raccolta
             fatti = fn_core(log, lambda voci: accoda_home_raccolta(self.app, voci)) or []
             if fatti:
-                from ui.pagine_media import dopo_raccolta
+                from core.compiti import dopo_raccolta
                 self.app.after(0, lambda: dopo_raccolta(self.app, fatti, avvisa=False))
             return (f"Fatto: {len(fatti)} file portati nella cartella dei film." if fatti else
                     "Niente di nuovo da portare.")
@@ -3040,7 +3038,7 @@ class Pagine:
 
     # ------------------------------------------------------------------ al telefono
     def a_tel_imposta(self, c):
-        """Cambia una casella o una cartella e salva, come nella pagina classica."""
+        """Cambia una casella o una cartella e salva."""
         k, v = c.get("chiave"), c.get("valore")
         if k == "chiedi_visto":
             impostazioni.imposta("tel_chiedi_visto", bool(v))
@@ -3507,7 +3505,7 @@ class Pagine:
             self._riavvio_richiesto = True
         def annullato():
             self._riavvio_richiesto = False
-            self.app.stato(errore)
+            self.app.notifica("MyCinema", errore)
         self._riavvia_dopo(lambda: None, "riavvio MyCinema",
                            consenti=self._riavvio_compatibile, annullato=annullato)
         return {"ok": True, "testo": lingua.t("settings.restart_requested")}

@@ -3894,8 +3894,6 @@ document.addEventListener("click", (ev) => {
       .then((r) => avviso(r.ok ? tr("web.opening_on_pc", "Opening on the PC") : (r.errore || tr("web.cannot_open", "Could not open it")), r.ok ? "ok" : "errore"));
     return;
   }
-  const v = ev.target.closest("[data-vecchia]");
-  if (v) { api("/api/pagina_vecchia", { pagina: v.dataset.vecchia }); avviso("Si apre nella grafica classica"); }
 });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("#modale").hidden) chiudiModale(); });
 

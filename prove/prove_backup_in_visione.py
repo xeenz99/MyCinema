@@ -137,7 +137,7 @@ class ProveRitmo(Base):
         filo.start()
         pause = []
         ritmo = backup._Ritmo(lambda: 1)
-        ritmo.LAVORO_DB_S = 0.002
+        ritmo.LAVORO_DB_S = 0   # a ogni controllo, anche su una macchina velocissima
         vera = ritmo._attendi
         ritmo._attendi = lambda s: (pause.append(s), vera(0.05))
         try:

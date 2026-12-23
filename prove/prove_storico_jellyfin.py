@@ -110,7 +110,7 @@ class ProveStoricoJellyfin(unittest.TestCase):
 
     def test_archivio_non_pubblica_attivita_di_profilo_cambiato(self):
         from types import SimpleNamespace
-        from ui.pagine_media import Archivio
+        from core.compiti import Archivio
         archivio = SimpleNamespace(attivita={"continua": []})
         prima = archivio.attivita
         with patch.object(streaming.profili, "contesto_attivo", side_effect=[("A", 1), ("B", 2)]), \
@@ -123,7 +123,7 @@ class ProveStoricoJellyfin(unittest.TestCase):
 
     def test_archivio_conserva_ultima_attivita_durante_errore_di_rete(self):
         from types import SimpleNamespace
-        from ui.pagine_media import Archivio
+        from core.compiti import Archivio
         prima = {"continua": [episodio("vista", True)]}
         archivio = SimpleNamespace(attivita=prima)
         with patch.object(streaming.profili, "contesto_attivo", return_value=("A", 1)), \
@@ -226,7 +226,7 @@ class ProveStoricoJellyfin(unittest.TestCase):
 
     def test_f25_04_riavvio_con_marcatura_locale_pendente(self):
         from types import SimpleNamespace
-        from ui.pagine_media import Archivio
+        from core.compiti import Archivio
         manuale = {"serie": {"animediprova": {"nome": "Anime di prova",
                                              "episodi": {"1x1": "manuale"}}},
                    "film": {}, "tolti": {}}
@@ -272,7 +272,7 @@ class ProveStoricoJellyfin(unittest.TestCase):
 
     def test_archivio_non_pubblica_attivita_se_il_registro_non_si_salva(self):
         from types import SimpleNamespace
-        from ui.pagine_media import Archivio
+        from core.compiti import Archivio
         prima = {"continua": [episodio("vista", True)]}
         archivio = SimpleNamespace(attivita=prima)
         chiave = ("server", "A", "uid")
@@ -289,9 +289,9 @@ class ProveStoricoJellyfin(unittest.TestCase):
     def test_aggiornamento_in_background_senza_riavvio_e_senza_doppie_richieste(self):
         import threading
         from types import SimpleNamespace
-        from ui import pagine_media
+        from core import compiti
         app = SimpleNamespace(_chiusura=threading.Event(), after=lambda *_: None)
-        archivio = pagine_media.Archivio(app)
+        archivio = compiti.Archivio(app)
         archivio.analisi = []
         revisione = archivio.revisione_visione
         lavori = []
@@ -305,11 +305,11 @@ class ProveStoricoJellyfin(unittest.TestCase):
             archivio.attivita = {"continua": [{"serie": "Mr. Robot", "posizione_s": 900}]}
             return 0
 
-        with patch.object(pagine_media.ciclo_vita, "avvia_thread", side_effect=avvia), \
+        with patch.object(compiti.ciclo_vita, "avvia_thread", side_effect=avvia), \
                 patch.object(archivio, "_leggi_jellyfin", side_effect=leggi), \
-                patch.object(pagine_media.media, "applica_visti") as applica, \
-                patch.object(pagine_media, "controlla_pulizia"), \
-                patch.object(pagine_media.time, "monotonic_ns", return_value=revisione):
+                patch.object(compiti.media, "applica_visti") as applica, \
+                patch.object(compiti, "controlla_pulizia"), \
+                patch.object(compiti.time, "monotonic_ns", return_value=revisione):
             self.assertTrue(archivio.aggiorna_visti(intervallo=10))
             self.assertFalse(archivio.aggiorna_visti(intervallo=10))
             lavori[0]()
@@ -830,19 +830,19 @@ class ProveRegistroIndipendente(unittest.TestCase):
 
     def test_pulizia_bloccata_backup_non_indipendente(self):
         from core import backup, pulizia_visti
-        from ui import pagine_media
+        from core import compiti
         from types import SimpleNamespace
         from unittest.mock import patch
         for esito in (False, None):
             with patch.object(backup, "indipendenza_fisica", return_value=esito), \
-                 patch.object(pagine_media.impostazioni, "carica", return_value={"auto_cancella": True}), \
+                 patch.object(compiti.impostazioni, "carica", return_value={"auto_cancella": True}), \
                  patch.object(pulizia_visti, "da_cancellare_in_automatico") as candidati:
-                pagine_media._cancella_in_automatico(SimpleNamespace())
+                compiti._cancella_in_automatico(SimpleNamespace())
                 candidati.assert_not_called()
 
     def test_pulizia_integrata_reset_e_cambio_profilo(self):
         from core import pulizia_visti, identificazioni, streaming, backup
-        from ui import pagine_media
+        from core import compiti
         from types import SimpleNamespace
         from unittest.mock import patch
         for cambio in ("reset", "profilo", "cestino"):
@@ -861,15 +861,15 @@ class ProveRegistroIndipendente(unittest.TestCase):
                     preferenze["pulizia_cestino"] = True
                 return [voce]
             with patch.object(backup, "indipendenza_fisica", return_value=True), \
-                 patch.object(pagine_media, "cartella_media", return_value=str(self.root)), \
-                 patch.object(pagine_media.impostazioni, "carica", side_effect=lambda: dict(preferenze)), \
+                 patch.object(compiti, "cartella_media", return_value=str(self.root)), \
+                 patch.object(compiti.impostazioni, "carica", side_effect=lambda: dict(preferenze)), \
                  patch.object(pulizia_visti, "da_cancellare_in_automatico", side_effect=candidati), \
                  patch.object(pulizia_visti, "residui_serie_finite", return_value=[]), \
                  patch.object(identificazioni, "percorsi_protetti", return_value=set()), \
                  patch.object(pulizia_visti, "stato", return_value={"tieni": []}), \
                  patch.object(pulizia_visti, "salva"), \
                  patch.object(streaming, "aggiorna_librerie") as aggiorna:
-                pagine_media._cancella_in_automatico(SimpleNamespace())
+                compiti._cancella_in_automatico(SimpleNamespace())
                 aggiorna.assert_not_called()
             self.assertEqual(p.read_bytes(), b"fixture")
 

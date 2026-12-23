@@ -20,6 +20,6 @@ Navigation index, not a dependency contract. Verified file headers/imports on ha
 | Backup/restore/migration | core/backup.py; core/archivio_db.py; core/migrazione.py; MyCinema.py (startup recovery before migration) |
 | Updates/rollback | core/aggiornamenti.py; core/recupero_aggiornamento.py; launcher.py; core/versione.py; installer/ (locate build files) |
 | Diagnostics | core/diagnostica.py (rotating/redacted logs); core/attivita.py |
-| Classic UI | ui/pagine_media.py; ui/impostazioni.py; MyCinema.py; distinguish from shared web UI |
+| Background app (no own UI) | MyCinema.py (hidden Tk loop, tray, updates); core/compiti.py (library, cleanup, collection, sleep guard); core/telefono_sync.py; core/giro_di_prova.py (packaged-app check) |
 ## Maintenance
 Update affected rows in the same batch when paths, ownership or entry points change. Keep concise; no line numbers, full symbol dumps or duplicate roadmap/test rules. Missing paths: use git ls-files/rg, verify before adding. Native Android internals, installer internals and complete call graphs are not indexed yet. Test selection remains per AGENTS.md; separate test map pending.

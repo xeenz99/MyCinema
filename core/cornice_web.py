@@ -1,6 +1,6 @@
 """Barra del titolo integrata per la finestra della nuova grafica (pywebview, Windows 10/11).
 
-Come nella grafica classica: la finestra resta una normale finestra di Windows (bordi, ombra, Snap, Win+frecce,
+La finestra resta una normale finestra di Windows (bordi, ombra, Snap, Win+frecce,
 ridimensionamento), ma la barra del titolo bianca viene tolta intercettando WM_NCCALCSIZE. La pagina arriva fino
 in cima e la parte alta dell'app fa da barra: trascinandola si chiede a Windows di spostare la finestra.
 Se qualcosa non va resta la barra di Windows, colorata scura come l'app.

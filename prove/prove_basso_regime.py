@@ -254,7 +254,7 @@ class ProveGioco(unittest.TestCase):
 
     def test_guardiano_ferma_le_anteprime_mentre_giochi(self):
         from pathlib import Path
-        sorgente = (Path(__file__).resolve().parent.parent / "ui" / "pagine_media.py").read_text(encoding="utf-8")
+        sorgente = (Path(__file__).resolve().parent.parent / "core" / "compiti.py").read_text(encoding="utf-8")
         self.assertIn('modo = "gioco" if app.gioco else ("guarda" if app.guardando else None)', sorgente)
         # mentre giochi niente «basso regime»: le anteprime (scheda video) si fermano del tutto
         self.assertIn('basso = coordinatore.basso_regime() and modo == "guarda"', sorgente)

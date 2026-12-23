@@ -31,7 +31,7 @@ class ProveSintassi(unittest.TestCase):
 
     def test_controlla_davvero_i_file_principali(self):
         nomi = {str(p.relative_to(RADICE)).replace("\\", "/") for p in file_python()}
-        for atteso in ("MyCinema.py", "launcher.py", "core/backup.py", "core/ui_web_pagine.py", "ui/pagine_media.py"):
+        for atteso in ("MyCinema.py", "launcher.py", "core/backup.py", "core/ui_web_pagine.py", "core/compiti.py"):
             self.assertIn(atteso, nomi)
 
 

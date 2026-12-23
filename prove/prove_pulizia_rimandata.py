@@ -12,8 +12,8 @@ sys.path.insert(0, str(RADICE))
 
 
 def funzione(nome):
-    """La funzione vera da ui/pagine_media.py, senza importare la grafica (vuole Tk)."""
-    albero = ast.parse((RADICE / "ui" / "pagine_media.py").read_text(encoding="utf-8"))
+    """La funzione vera da core/compiti.py, senza importare la grafica (vuole Tk)."""
+    albero = ast.parse((RADICE / "core" / "compiti.py").read_text(encoding="utf-8"))
     nodo = next(n for n in albero.body if isinstance(n, ast.FunctionDef) and n.name == nome)
     return nodo
 
@@ -35,7 +35,7 @@ class ProvePuliziaRimandata(unittest.TestCase):
         spazio = {"impostazioni": SimpleNamespace(carica=lambda: dict(self.preferenze)),
                   "logging": logging, "cartella_media": lambda: "F:/Film"}
         attive = [funzione("cancella_in_automatico"), funzione("_cancella_in_automatico")]
-        exec(compile(ast.Module(body=attive, type_ignores=[]), "pagine_media", "exec"), spazio)
+        exec(compile(ast.Module(body=attive, type_ignores=[]), "compiti", "exec"), spazio)
         self.f = spazio["cancella_in_automatico"]
 
     def test_mentre_guardi_aspetta(self):
@@ -237,7 +237,7 @@ class ProvePuliziaRimandata(unittest.TestCase):
                 self.pulizia.cancella.return_value = (1, [])
                 tel = SimpleNamespace(in_corso=False)
                 app = SimpleNamespace(guardando=True, after=MagicMock(),
-                                      pagine={"sincronizza": tel})
+                                      sincronia=tel)
                 self.f(app)
                 self.assertTrue(app._pulizia_in_attesa)
                 app.guardando = False
@@ -285,7 +285,7 @@ class ProvePuliziaRimandata(unittest.TestCase):
             app.after.assert_not_called()
 
     def test_il_guardiano_la_fa_partire(self):
-        sorgente = (RADICE / "ui" / "pagine_media.py").read_text(encoding="utf-8")
+        sorgente = (RADICE / "core" / "compiti.py").read_text(encoding="utf-8")
         self.assertIn('if not modo and getattr(app, "_pulizia_in_attesa", False) and not stop.is_set():', sorgente)
 
 

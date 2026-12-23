@@ -8,7 +8,6 @@ on:
     paths:
       - "android/**"
       - "core/**"
-      - "ui/**"
       - "ui_web/**"
       - "lingue/**"
       - "MyCinema.py"
@@ -122,7 +121,7 @@ jobs:
       - name: Compilazione e riservatezza dei registri
         if: needs.piano.outputs.full == 'true'
         run: |
-          python -m compileall -q core ui MyCinema.py launcher.py
+          python -m compileall -q core MyCinema.py launcher.py
           if ($LASTEXITCODE) { throw "Compilazione fallita" }
           python prove/prove_diagnostica.py
       - name: Prove unitarie Windows selezionate
@@ -176,11 +175,11 @@ jobs:
         id: lifecycle
         if: needs.piano.outputs.lifecycle == 'true'
         run: |
-          python -m py_compile MyCinema.py core/ciclo_vita.py core/streaming.py ui/pagine_media.py ui/impostazioni.py prove/prove_ciclo_vita.py prove/prove_ui_profili.py
+          python -m py_compile MyCinema.py core/ciclo_vita.py core/streaming.py core/compiti.py core/telefono_sync.py prove/prove_ciclo_vita.py prove/prove_profili_web.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python prove/prove_ciclo_vita.py -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python prove/prove_ui_profili.py -v
+          python prove/prove_profili_web.py -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -m py_compile core/profili.py core/percorsi_profili.py core/visti.py core/da_vedere.py prove/prove_profili.py prove/prove_percorsi_profili.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -207,7 +206,7 @@ jobs:
         id: collection
         if: needs.piano.outputs.collection == 'true'
         run: |
-          python -m py_compile core/raccolta.py ui/pagine_media.py MyCinema.py prove/prove_raccolta.py
+          python -m py_compile core/raccolta.py core/compiti.py MyCinema.py prove/prove_raccolta.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python prove/prove_raccolta.py
       - name: Prove di integrità SQLite
@@ -363,7 +362,7 @@ jobs:
         if: needs.piano.outputs.screen == 'true'
         continue-on-error: true
         run: python prove/schermo.py
-      - name: Giro delle pagine con screenshot
+      - name: Programma vero (finestra, pagine, una sola grafica, chiusura)
         id: giro
         if: needs.piano.outputs.giro == 'true'
         continue-on-error: true
@@ -379,6 +378,8 @@ jobs:
           Copy-Item "$env:LOCALAPPDATA\MyCinema\mycinema.log" risultati\ -ErrorAction SilentlyContinue
           Get-Content risultati\stderr.txt -ErrorAction SilentlyContinue
           if (Get-Content risultati\schermate\errori.txt -ErrorAction SilentlyContinue) { throw "Errori nel giro delle pagine" }
+          $fasi = Get-Content risultati\schermate\fasi.txt -Raw; $fasi
+          if ("$fasi" -notmatch "una_sola_grafica:ok" -or "$fasi" -notmatch "shutdown:ok") { throw "Giro del programma incompleto" }
       - uses: actions/upload-artifact@v6
         if: always()
         with:

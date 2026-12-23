@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ("rollback", "tecnico_beta3", "android", "ciclo_vita",
-           "ui_profili", "profili", "percorsi_profili", "backup", "ripristino")
+           "profili", "percorsi_profili", "backup", "ripristino")
 MODULES = tuple("prove.prove_" + name for name in MODULES)
 
 

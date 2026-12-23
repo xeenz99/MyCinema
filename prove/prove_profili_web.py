@@ -38,7 +38,7 @@ class ProveProfiliWeb(unittest.TestCase):
         pag = P.__new__(P)
         passi = []
         pag.app = SimpleNamespace(guardando=True, ui=None, after=lambda ms, f: passi.append(f),
-                                  prima_di_aggiornare=lambda: True, stato=lambda *_: None)
+                                  prima_di_aggiornare=lambda: True, notifica=lambda *_: None)
         pag.lavori = ui_web_pagine.Lavori()
         with patch.object(streaming, "sta_guardando", return_value=False), \
                 patch.object(aggiornamenti, "avvia_e_chiudi") as riapri:

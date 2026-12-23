@@ -62,7 +62,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           python -m unittest discover -s prove -p "prove_avvio_windows.py" -v
           if ($LASTEXITCODE -ne 0) { exit 1 }
-      - run: python -m PyInstaller --noconfirm --onedir --windowed --name MyCinema --icon mycinema.ico --add-data "mycinema.ico;." --add-data "ui_web;ui_web" --collect-all webview --collect-all clr_loader --hidden-import clr --collect-data customtkinter --hidden-import pystray._win32 MyCinema.py
+      - run: python -m PyInstaller --noconfirm --onedir --windowed --name MyCinema --icon mycinema.ico --add-data "mycinema.ico;." --add-data "ui_web;ui_web" --collect-all webview --collect-all clr_loader --hidden-import clr --hidden-import pystray._win32 MyCinema.py
       - name: Compila l'avviatore stabile
         # Finestra-less (nessuna console) e --onedir: niente estrazione in %TEMP% a ogni avvio. La cartella
         # interna ha un nome proprio per non toccare la «_internal» di un'eventuale installazione piatta.
@@ -191,10 +191,14 @@ jobs:
             if (Get-Process -Id $p.Id -ErrorAction SilentlyContinue) { Stop-Process -Id $p.Id -Force }
             throw "MyCinema.exe non si è chiuso entro 180 secondi; diagnostica allegata"
           }
-          $foto = @(Get-ChildItem "$env:MYCINEMA_FOTO\*.png" -ErrorAction SilentlyContinue)
+          $foto = @(Get-ChildItem "$env:MYCINEMA_FOTO\finestra.png" -ErrorAction SilentlyContinue)
+          $pagine = @(Get-ChildItem "$env:MYCINEMA_FOTO\pagina_*.json" -ErrorAction SilentlyContinue)
+          $fasi = Get-Content "$env:MYCINEMA_FOTO\fasi.txt" -Raw -ErrorAction SilentlyContinue
           $err = Get-Content "$env:MYCINEMA_FOTO\errori.txt" -Raw -ErrorAction SilentlyContinue
-          "schermate: $($foto.Count)"; $err
-          if ($foto.Count -lt 7) { throw "il programma compilato non ha aperto tutte le pagine" }
+          "finestra: $($foto.Count), pagine: $($pagine.Count)"; $fasi; $err
+          if ($foto.Count -ne 1) { throw "il programma compilato non ha aperto la sua finestra" }
+          if ($pagine.Count -lt 14) { throw "il programma compilato non ha aperto tutte le pagine" }
+          if ("$fasi" -notmatch "una_sola_grafica:ok" -or "$fasi" -notmatch "shutdown:ok") { throw "controllo del programma compilato incompleto" }
           if ($err) { throw "errori nel programma compilato" }
       - run: choco install innosetup -y --no-progress
       - run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSIONE" "/DVersionInfoVersion=$env:VERSIONE_WINDOWS" installer\MyCinema.iss'

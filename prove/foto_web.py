@@ -108,16 +108,10 @@ class Finta:
         if fn:
             threading.Timer(ms / 1000, fn).start()
 
-    def stato(self, testo):
-        print(testo)
-
     def notifica(self, *a):
         pass
 
     def controlla_aggiornamenti(self, manuale=False):
-        pass
-
-    def mostra_vecchia(self, pagina=None):
         pass
 
 
@@ -133,7 +127,7 @@ class V:
 
 
 class TelFinto:
-    """La pagina classica «Al telefono» (tiene il ciclo automatico): qui solo i suoi valori."""
+    """La copia sul telefono (tiene il ciclo automatico): qui solo i suoi valori."""
     def __init__(self):
         import collections
         self.pc, self.tel = V(cart), V("/sdcard/Movies/MyCinema")
@@ -201,7 +195,8 @@ for _s in app.archivio_media.analisi:
         "Frieren": ["Fantasy", "Avventura"], "Spy x Family": ["Animazione", "Commedia"],
         "Chernobyl": ["Dramma", "Storia"], "Lost": ["Dramma", "Avventura"],
     }.get(_s["nome"], ["Dramma"])
-app.pagine = {"sincronizza": TelFinto()}
+app.sincronia = TelFinto()
+app.telefono = lambda: app.sincronia
 # dati finti per le altre pagine
 from core import attivita, da_vedere, raccolta, sonno  # noqa: E402
 scaricati = tempfile.mkdtemp()

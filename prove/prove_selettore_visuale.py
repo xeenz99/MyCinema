@@ -73,7 +73,7 @@ class ProveSelettoreVisuale(unittest.TestCase):
     def test_historical_change_inventories_keep_full(self):
         # Actual repository commits: 46acbb5, fee99ad, 4f0d6e6, 47642a4.
         inventories = (
-            ["MAPPA_PROGETTO.md","ROADMAP.md","core/player.py","docs/MAPPA_PROVE.md","docs/STATO_LAVORI.md","prove/prove_ciclo_vita.py","prove/prove_player.py","ui/pagine_media.py"],
+            ["MAPPA_PROGETTO.md","ROADMAP.md","core/player.py","docs/MAPPA_PROVE.md","docs/STATO_LAVORI.md","prove/prove_ciclo_vita.py","prove/prove_player.py","core/compiti.py"],
             ["CHANGELOG.md","NOVITA.md","ROADMAP.md","core/ciclo_vita.py","core/raccolta.py","core/versione.py","docs/BETA23-AUDIT.md","docs/MAPPA_PROVE.md","docs/STATO_LAVORI.md","prove/prove_ciclo_vita.py"],
             ["ROADMAP.md","docs/MAPPA_PROVE.md","docs/STATO_LAVORI.md","prove/foto_web.py","prove/prove_player_sessione_web.py","ui_web/app.css","ui_web/app.js","ui_web/pagine.js"],
             ["ROADMAP.md","docs/STATO_LAVORI.md"],

@@ -66,7 +66,7 @@ class Dati:
     def arc(self):
         a = getattr(self.app, "archivio_media", None)
         if a is None:
-            from ui.pagine_media import archivio
+            from core.compiti import archivio
             a = archivio(self.app)
         # dopo un errore non riprovo a ogni richiesta della pagina: ci pensa «Riprova» (o un minuto di pausa)
         if a.analisi is None and not a.in_corso and (not a.errore or time.time() - a.ultimo_tentativo > 60):
@@ -1611,20 +1611,13 @@ class Server:
             return {"ok": True}
         if percorso == "/api/fai":
             return self.pagine.fai(corpo)
-        if corpo.get("_remoto") and percorso in ("/api/apri", "/api/vecchia", "/api/pagina_vecchia", "/api/ricarica"):
+        if corpo.get("_remoto") and percorso in ("/api/apri", "/api/ricarica"):
             return {"ok": False, "errore": lingua.t("server.solo_pc")}
         if percorso == "/api/apri":
             import webbrowser
             url = str(corpo.get("url") or "")
             if url.startswith(("https://", "http://")):
                 webbrowser.open(url)
-            return {"ok": True}
-        if percorso == "/api/vecchia":
-            app.after(0, app.mostra_vecchia)
-            return {"ok": True}
-        if percorso == "/api/pagina_vecchia":
-            chiave = str(corpo.get("pagina") or "")
-            app.after(0, lambda: app.mostra_vecchia(chiave))
             return {"ok": True}
         if percorso == "/api/ricarica":
             app.after(0, lambda: d.arc().carica(forza=bool(corpo.get("forza"))))

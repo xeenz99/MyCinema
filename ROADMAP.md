@@ -231,6 +231,10 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 - "Back up now" must start during playback, at normal priority with a limited copy rate; keep the automatic daily backup waiting. Do not reuse Windows background I/O priority: it once left backups stuck for hours. Verify no stalls when the backup disk also holds the movies, and a consistent copy of the Jellyfin database while it plays. **Implemented: 8 MB/s while watching or gaming, full speed otherwise, re-evaluated during the copy; database copied in short turns only when it uses WAL, so Jellyfin can keep writing; refusals state the reason and, when the running job reports progress, the time left. Left: check on the owner PC that playback does not stall.**
 - When a job is refused, say why and how long is left (5 minutes after playback ends). **Implemented.**
 
+### Beta 26 — Classic interface removed (owner request, 23 Dec)
+- Cause of the old window appearing: it was built at every start and then hidden, it came back when the new window did not start, and update dialogs still used it. `ui/` and customtkinter removed. `MyCinema.py` keeps a hidden Tk loop only for timers and system dialogs; background work moved to `core/compiti.py`, phone copy to `core/telefono_sync.py`. If the window cannot start, the same pages open in the browser. **Implemented.** The real-app CI job and the installer check now open the actual window, request every page, fail if the main process ever shows a window of its own, and require a clean shutdown (`core/giro_di_prova.py`).
+- Left: start with Windows, tray menu, "Sincronizza ora", folder picker and update from beta.25 on the owner PC.
+
 ### Beta 26 — Items carried over from earlier betas (reviewed 23 Dec)
 - P2.13 (`61e279e`), P5.05 (`61e279e`), P1.09 (`3792c12`, official APK signature in beta.23), P1.10 (`d317f52`) and P2.01 (`e4cfcc7`) are already in the released code with automated tests: only physical checks are left, no new work.
 - P2.16 **implemented**, off by default (Settings > Playback > Jellyfin on the TV): plots over 200/300/400 characters are shortened in Jellyfin at a sentence or word end; originals kept locally and put back when switched off; newer edits and locked plots untouched; it stops while watching. It needs a Jellyfin administrator account. To check on the owner TV.
@@ -275,6 +279,7 @@ Not exercised: replace and quarantine/restore (they move real files), snapped wi
 
 ### Beta 26 — Load priorities (owner request, 23 Dec)
 - Report: torrents download slowly during streaming with FFmpeg reading about 31 MB/s and the disk apparently underused. Cause not established. MyCinema has no torrent limiter; Jellyfin starts FFmpeg.
+- `strumenti/misura_dischi.cmd` (read-only, tested on the Windows runner) sent to the owner; waiting for its report during torrent plus playback.
 - First measure active time, latency and queue per disk, not MB/s alone; identify the FFmpeg job (conversion, previews, intro analysis). Then consider limiting Jellyfin read-ahead during conversion and moving previews/analysis to idle hours. Playback must not stall; no change to qBittorrent without consent.
 
 ### Beta 26 — Intelligent video upscaling and picture formats (user-approved; moved from beta.25 by owner decision, 23 Dec)

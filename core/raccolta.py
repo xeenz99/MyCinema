@@ -1831,16 +1831,6 @@ def gestisci_risposte(risposte, dopo=None, app=None, stop=None):
             if not ignora(v, verifica_revisione=True):
                 gestite -= 1
     impostazioni.imposta("racc_da_confermare", attesa)
-    def aggiorna_pendenti():
-        if app is None or _interrotto(stop):
-            return
-        from core import ciclo_vita
-        pagina = getattr(app, "pagine", {}).get("raccolta")
-        if pagina is not None:
-            ciclo_vita.programma(pagina, stop, 0, pagina.mostra)
-
-    if gestite:
-        aggiorna_pendenti()
     if da_portare:
         from core import coordinatore
 
@@ -1864,7 +1854,6 @@ def gestisci_risposte(risposte, dopo=None, app=None, stop=None):
                         return
                     if riusciti and dopo and not _interrotto(stop):
                         dopo(riusciti)
-                    aggiorna_pendenti()
                 except InterruptedError:
                     return
                 except Exception:

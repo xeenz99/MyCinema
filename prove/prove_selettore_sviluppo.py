@@ -84,7 +84,7 @@ class ProveSelettoreSviluppo(unittest.TestCase):
 
     def test_ui_e_lingue_conservano_grafica(self):
         for file in ("ui_web/app.js", "ui_web/pagine.js", "ui_web/app.css",
-                     "ui_web/traduzioni/en.json", "core/lingua.py", "ui/finestra.py"):
+                     "ui_web/traduzioni/en.json", "core/lingua.py", "core/compiti.py"):
             with self.subTest(file=file):
                 p = seleziona([file])
                 self.assertFalse(p["full"])
@@ -104,7 +104,7 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assertEqual(p, seleziona(["prove/prove_raccolta.py", "core/visti.py"]))
 
     def test_ignoto_anche_misto(self):
-        for file in ("core/nuovo.py", "prove/prove_nuovo.py", "ui/nuova.py",
+        for file in ("core/nuovo.py", "prove/prove_nuovo.py", "strumenti/nuovo.py",
                      "requisiti.txt", "lingue/nuova.json", "prove/selettore_sviluppo.py"):
             with self.subTest(file=file):
                 self.assert_full(seleziona([file]))

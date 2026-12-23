@@ -11,8 +11,8 @@ sys.path.insert(0, os.path.dirname(QUI))
 from core.ciclo_vita import programma, programma_timer, annulla_timer, avvia_thread, attendi_thread
 from core import streaming, aggiornamenti, media, notifiche_tel
 from core import ui_web, fuori_casa, sfondo, osserva, raccolta, attivita
-from ui import pagine_media
-from ui.pagine_media import _programma_pagina, avvia_guardiano_streaming
+from core import compiti
+from core.compiti import avvia_guardiano_streaming
 
 
 class WidgetFinto:
@@ -50,9 +50,6 @@ class AppFinto:
 class ProvePendentiRaccolta(unittest.TestCase):
     def test_phone_ignore_rejected_at_mutation_is_not_counted(self):
         app = AppFinto()
-        pagina = WidgetFinto()
-        pagina.mostra = mock.Mock()
-        app.pagine["raccolta"] = pagina
         voce = {"sorgente": "episode.mkv", "revisione": "rev"}
         with (mock.patch.object(raccolta.impostazioni, "carica", return_value={
                     "racc_da_confermare": {"code": voce}}),
@@ -62,7 +59,6 @@ class ProvePendentiRaccolta(unittest.TestCase):
               mock.patch.object(raccolta, "ignora", return_value=False) as ignore):
             self.assertEqual(raccolta.gestisci_risposte(["racc:no:code"], app=app), 0)
             ignore.assert_called_once_with(voce, verifica_revisione=True)
-        self.assertIsNone(getattr(pagina, "callback", None))
 
     def test_atomic_rename_rejects_replaced_pending_revision(self):
         old = {"sorgente": "episode.mkv", "rel": "episode.mkv", "revisione": "old"}
@@ -107,25 +103,6 @@ class ProvePendentiRaccolta(unittest.TestCase):
             app.ui.tailscale_stato.return_value = {"nome_https": "https://pc.example.ts.net"}
             settings["web_telefono"] = False
             self.assertIsNone(raccolta._link_pendenti_telefono(app))
-
-    def test_phone_ignore_refreshes_pending_view(self):
-        app = AppFinto()
-        pagina = WidgetFinto()
-        pagina.mostra = mock.Mock()
-        app.pagine["raccolta"] = pagina
-        voce = {"sorgente": "episode.mkv", "revisione": "rev"}
-        with mock.patch.object(raccolta.impostazioni, "carica", return_value={
-                "racc_da_confermare": {"code": voce}}), \
-                mock.patch.object(raccolta.impostazioni, "imposta"), \
-                mock.patch.object(raccolta, "stato", return_value={
-                    "da_controllare": {"episode.mkv": voce}}), \
-                mock.patch.object(raccolta, "ignora", return_value=True) as ignora:
-            self.assertEqual(raccolta.gestisci_risposte(["racc:no:code"], app=app), 1)
-        ignora.assert_called_once_with(voce, verifica_revisione=True)
-        self.assertIsNotNone(pagina.callback)
-        pagina.callback()
-        pagina.mostra.assert_called_once()
-
 
     def test_stale_phone_decision_does_not_refresh_or_ignore(self):
         app = AppFinto()
@@ -186,30 +163,6 @@ class ProvePendentiRaccolta(unittest.TestCase):
                          {"rev-" + str(i) for i in range(100)})
         self.assertTrue(all(not v["confermabile"] for v in result["dubbi"]))
         self.assertEqual(result["storico"][0]["nuovo"], "completed.mkv")
-
-    def test_pending_view_displays_more_than_sixty_entries(self):
-        pagina = mock.Mock()
-        pagina.winfo_exists.return_value = True
-        pending = {str(i): {"sorgente": str(i), "rel": str(i)}
-                   for i in range(75)}
-        with mock.patch.object(raccolta, "stato", return_value={
-                "da_controllare": pending, "storico": []}), \
-                mock.patch.object(raccolta, "destinazione", return_value=""), \
-                mock.patch.object(raccolta, "destinazione_scelta", return_value=False), \
-                mock.patch.object(raccolta, "cartelle", return_value=[]), \
-                mock.patch.object(raccolta, "suggerite", return_value=[]), \
-                mock.patch.object(pagine_media, "cartella_media", return_value=""), \
-                mock.patch.object(pagine_media.os.path, "exists", return_value=True), \
-                mock.patch.object(pagine_media, "svuota"), \
-                mock.patch.object(pagine_media, "card"), \
-                mock.patch.object(pagine_media, "etichetta"), \
-                mock.patch.object(pagine_media, "pillola") as pillola, \
-                mock.patch.object(pagine_media, "bottone_c"), \
-                mock.patch.object(pagine_media.ctk, "CTkFrame"):
-            pagine_media.PaginaRaccolta.mostra(pagina)
-        self.assertEqual(pagina._riga_dubbio.call_count, 75)
-        self.assertEqual(pillola.call_args.args[1], "75")
-
 
 class ProveArrestoWebRaccolta(unittest.TestCase):
     def test_web_job_is_registered_and_blocks_shutdown_until_finished(self):
@@ -317,7 +270,6 @@ class ProveNuovoTentativoChiusura(unittest.TestCase):
                       if isinstance(n, ast.FunctionDef) and n.name == "_ferma_lavori")
         salva = mock.Mock(return_value={"ok": salvataggio})
         spazio = dict(ciclo_vita=ciclo_vita, logging=logging, sfondo=mock.Mock(),
-                      chiudi_lavori_media=mock.Mock(return_value=True),
                       archivio_db=SimpleNamespace(salva_tutti=salva))
         exec(compile(ast.Module(body=[metodo], type_ignores=[]), "MyCinema.py", "exec"), spazio)
         ferma = spazio["_ferma_lavori"]
@@ -343,86 +295,77 @@ class ProveNuovoTentativoChiusura(unittest.TestCase):
             self.assertFalse(self.prova_arresto(True, salvataggio=False))
 
 
-class ProveDiagnosticaGiro(unittest.TestCase):
-    def test_phase_is_persisted_before_navigation_and_after_return(self):
+class ProveGiroDiProva(unittest.TestCase):
+    """The packaged-app check must not pass when it saw nothing."""
+
+    def test_sentinella_ricorda_anche_un_lampo(self):
+        from core import giro_di_prova
+        giri = iter([[], [("Vecchia", 1320, 840)], []])
+        s = giro_di_prova.Sentinella(lambda pid: next(giri, [])).avvia()
+        while s.giri < 4:
+            threading.Event().wait(0.01)
+        self.assertEqual(s.ferma(), [("Vecchia", 1320, 840)])
+
+    def test_sentinella_cieca_non_vale_come_esito_buono(self):
+        from core import giro_di_prova
+        rotta = giro_di_prova.Sentinella(mock.Mock(side_effect=OSError("denied"))).avvia()
+        with self.assertRaises(RuntimeError):
+            rotta.ferma()
+
+    def test_il_programma_non_ha_piu_una_grafica_propria(self):
         import ast
-        import tempfile
         from pathlib import Path
-        sorgente = (Path(QUI).parent / "MyCinema.py").read_text(encoding="utf-8")
-        metodo = next(n for n in ast.parse(sorgente).body
-                      if isinstance(n, ast.FunctionDef) and n.name == "giro_di_prova")
-        spazio = dict(os=os, sys=sys)
-        exec(compile(ast.Module(body=[metodo], type_ignores=[]), "MyCinema.py", "exec"), spazio)
-        app = mock.Mock()
-        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"MYCINEMA_FOTO_RAPIDO": "1"}):
-            fasi = Path(d) / "fasi.txt"
-            def naviga(_):
-                self.assertIn("1:pagina:start", fasi.read_text(encoding="utf-8"))
-                self.assertNotIn("returned", fasi.read_text(encoding="utf-8"))
-            app.vai.side_effect = naviga
-            spazio["giro_di_prova"](app, d)
-            passo = app.after.call_args.args[1]
-            passo()
-            self.assertIn("1:pagina:returned", fasi.read_text(encoding="utf-8"))
-            # Close the real error stream captured by the callback.
-            next(c.cell_contents for c in app.report_callback_exception.__closure__
-                 if hasattr(c.cell_contents, "close")).close()
+        radice = Path(QUI).parent
+        self.assertFalse((radice / "ui").exists())
+        for f in [radice / "MyCinema.py", *(radice / "core").glob("*.py")]:
+            testo = f.read_text(encoding="utf-8")
+            importati = {a.name for n in ast.walk(ast.parse(testo)) if isinstance(n, ast.Import) for a in n.names} | \
+                {n.module for n in ast.walk(ast.parse(testo)) if isinstance(n, ast.ImportFrom)}
+            self.assertFalse({"customtkinter", "ui"} & {(x or "").split(".")[0] for x in importati}, f.name)
+            chiamate = {n.func.attr for n in ast.walk(ast.parse(testo))
+                        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)}
+            self.assertNotIn("deiconify", chiamate, f.name)
+
+
+class ProveTelefonoSenzaGrafica(unittest.TestCase):
+    def _nuovo(self, **imp):
+        from core import telefono_sync
+        self.addCleanup(mock.patch.stopall)
+        mock.patch.object(telefono_sync.sincronizza, "carica_impostazioni", return_value=imp).start()
+        self.salva = mock.patch.object(telefono_sync.sincronizza, "salva_impostazioni").start()
+        self.thread = mock.patch.object(telefono_sync.ciclo_vita, "avvia_thread").start()
+        self.programma = mock.patch.object(telefono_sync.ciclo_vita, "programma").start()
+        return telefono_sync.SincronizzaTelefono(AppFinto())
+
+    def test_scelte_salvate_e_giro_automatico_programmato(self):
+        t = self._nuovo(cartella_pc="E:/x", auto=True, wifi=["a"])
+        self.assertEqual((t.pc.get(), t.auto.get(), t.prossimi.get(), t.specchio.get()), ("E:/x", True, True, False))
+        self.programma.assert_called_once_with(t.app, t.app._chiusura, 3000, t._ciclo_auto)
+        t.specchio.set(True)
+        t.salva()
+        self.assertEqual({k: self.salva.call_args.args[0][k] for k in ("cartella_pc", "auto", "specchio", "wifi")},
+                         {"cartella_pc": "E:/x", "auto": True, "specchio": True, "wifi": ["a"]})
+
+    def test_avvio_una_volta_sola_e_libero_dopo_il_rifiuto(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            t = self._nuovo(cartella_pc=d)
+            t.avvia()
+            t.avvia()
+            self.assertEqual((self.thread.call_count, t.in_corso), (1, True))
+            t.in_corso = False
+            self.thread.return_value = None   # il programma sta chiudendo
+            t.avvia()
+            self.assertFalse(t.in_corso)
+
+    def test_cartella_non_valida_scritta_nel_registro(self):
+        t = self._nuovo(cartella_pc="/non/esiste")
+        t.avvia()
+        self.thread.assert_not_called()
+        self.assertIn("Scegli una cartella del PC valida.", t.righe)
 
 
 class ProveCicloVita(unittest.TestCase):
-    def test_annulla_ui_worker_error_and_shutdown(self):
-        for errore, chiudi in ((None, False), (OSError("collision"), False),
-                               (None, True)):
-            pagina = mock.Mock()
-            pagina.app = AppFinto()
-            pagina.app.stato = mock.Mock()
-            pagina.lavorando = False
-            pagina.winfo_exists.return_value = True
-            with (mock.patch.object(pagine_media.ciclo_vita, "avvia_thread") as avvia,
-                  mock.patch.object(raccolta, "annulla", side_effect=errore) as annulla,
-                  mock.patch.object(pagine_media.messagebox, "showerror") as dialogo,
-                  mock.patch.object(pagine_media, "archivio")):
-                op = {"nuovo": "episode.mkv"}
-                pagine_media.PaginaRaccolta._annulla(pagina, op)
-                annulla.assert_not_called()
-                pagine_media.PaginaRaccolta._annulla(pagina, op)
-                avvia.assert_called_once()
-                avvia.call_args.args[2]()
-                annulla.assert_called_once_with(op, stop=pagina.app._chiusura, app=pagina.app)
-                callback = pagina.after.call_args.args[1]
-                if chiudi:
-                    pagina.app._chiusura.set()
-                callback()
-                self.assertEqual(dialogo.call_count, int(errore is not None and not chiudi))
-                self.assertEqual(pagina.app.stato.call_count, int(errore is None and not chiudi))
-                self.assertEqual(pagina.mostra.call_count, int(not chiudi))
-
-    def test_raccolta_occupata_libera_pagina_e_mostra_motivo(self):
-        from core import coordinatore
-        pagina = mock.Mock()
-        pagina.app = AppFinto()
-        pagina.lavorando = False
-        pagina._finito = lambda fatti, errore: pagine_media.PaginaRaccolta._finito(
-            pagina, fatti, errore)
-        with (mock.patch.object(pagine_media.ciclo_vita, "avvia_thread") as avvia,
-              mock.patch.object(raccolta, "_raccogli") as giro):
-            with coordinatore.lavoro("Backup: simulated"):
-                pagine_media.PaginaRaccolta._lavora(
-                    pagina, lambda: raccolta.raccogli("dest", app=pagina.app,
-                                                      stop=pagina.app._chiusura),
-                    "Cerco file nuovi")
-                avvia.assert_called_once()
-                self.assertTrue(pagina.lavorando)
-                with self.assertLogs(level="ERROR"):
-                    avvia.call_args.args[2]()
-                giro.assert_not_called()
-            # Run the deferred callback after the worker's exception scope ended.
-            pagina.after.call_args.args[1]()
-            self.assertFalse(pagina.lavorando)
-            pagina.l_stato.configure.assert_called_with(
-                text="Errore: Riprova più tardi: Backup: simulated")
-            pagina.mostra.assert_called_once()
-
     def test_notifica_non_invia_se_app_chiusa(self):
         stop = threading.Event()
         stop.set()
@@ -491,19 +434,19 @@ class ProveCicloVita(unittest.TestCase):
         app = AppFinto()
         callback = []
         app.after = lambda ms, fn: callback.append(fn)
-        with mock.patch.object(pagine_media, "archivio") as arc:
-            pagine_media.accoda_home_raccolta(app, [{"destinazione": "uno.mkv"}])
-            pagine_media.accoda_home_raccolta(app, [{"destinazione": "due.mkv"}])
+        with mock.patch.object(compiti, "archivio") as arc:
+            compiti.accoda_home_raccolta(app, [{"destinazione": "uno.mkv"}])
+            compiti.accoda_home_raccolta(app, [{"destinazione": "due.mkv"}])
             self.assertEqual(len(callback), 2)
             arc.assert_not_called()  # il worker non chiama direttamente la UI
             callback[0]()
             arc.return_value.carica.assert_called_once_with()
             callback[1]()
             self.assertEqual(arc.return_value.carica.call_count, 2)
-            pagine_media.accoda_home_raccolta(app, [{"destinazione": "tre.mkv"}])
+            compiti.accoda_home_raccolta(app, [{"destinazione": "tre.mkv"}])
             app._chiusura.set()
             callback[2]()
-            pagine_media.accoda_home_raccolta(app, [{"destinazione": "quattro.mkv"}])
+            compiti.accoda_home_raccolta(app, [{"destinazione": "quattro.mkv"}])
             self.assertEqual(len(callback), 3)
             self.assertEqual(arc.return_value.carica.call_count, 2)
 
@@ -523,8 +466,8 @@ class ProveCicloVita(unittest.TestCase):
             self.assertEqual(len(callback), 2)
             return [v1, v2]
 
-        with mock.patch.object(pagine_media, "archivio") as arc, \
-                mock.patch.object(pagine_media, "dopo_raccolta") as finale:
+        with mock.patch.object(compiti, "archivio") as arc, \
+                mock.patch.object(compiti, "dopo_raccolta") as finale:
             self.assertIn("2 file", pagine._raccogli(core, "Raccolta"))
             self.assertEqual(len(callback), 3)
             for fn in callback:
@@ -567,94 +510,30 @@ class ProveCicloVita(unittest.TestCase):
         httpd.shutdown.assert_called_once_with()
         httpd.server_close.assert_called_once_with()
 
-    def test_chiusura_ferma_la_coda_locandine(self):
-        class PoolFinto:
-            def __init__(self):
-                self.chiusure = []
-
-            def shutdown(self, **kwargs):
-                self.chiusure.append(kwargs)
-
-        pool = PoolFinto()
-        pagine_media._locandine_stop.clear()
-        pagine_media._pool_locandine = pool
-        try:
-            self.assertTrue(pagine_media.chiudi_lavori_media(timeout=0.1))
-            self.assertTrue(pagine_media.chiudi_lavori_media(timeout=0.1))
-            self.assertTrue(pagine_media._locandine_stop.is_set())
-            self.assertEqual(pool.chiusure, [{"wait": False, "cancel_futures": True},
-                                             {"wait": False, "cancel_futures": True}])
-        finally:
-            pagine_media._pool_locandine = None
-            pagine_media._locandine_futures.clear()
-            pagine_media._locandine_stop.clear()
-
-    def test_chiusura_attende_worker_locandine_e_segnala_timeout(self):
-        from concurrent.futures import Future
-        futuro = Future()
-        pagine_media._locandine_stop.clear()
-        pagine_media._locandine_futures = {futuro}
-        pagine_media._pool_locandine = None
-        try:
-            self.assertFalse(pagine_media.chiudi_lavori_media(timeout=0.01))
-            futuro.set_result(None)
-            self.assertTrue(pagine_media.chiudi_lavori_media(timeout=0.1))
-        finally:
-            pagine_media._locandine_futures.clear()
-            pagine_media._locandine_stop.clear()
-
-    def test_locandina_non_accoda_lavori_dopo_chiusura(self):
-        class Widget:
-            def __init__(self):
-                self.bind_chiamate = 0
-
-            def bind(self, *args, **kwargs):
-                self.bind_chiamate += 1
-
-        widget = Widget()
-        pagine_media._locandine_stop.set()
-        pagine_media._pool_locandine = None
-        try:
-            pagine_media.mostra_locandina(widget, "https://example.invalid/locandina.jpg")
-            self.assertIsNone(pagine_media._pool_locandine)
-            self.assertEqual(widget.bind_chiamate, 0)
-        finally:
-            pagine_media._locandine_stop.clear()
-
     def test_crea_saghe_non_avvia_lavoro_se_app_chiusa(self):
         app = AppFinto()
         app._chiusura.set()
-        with mock.patch.object(pagine_media, "archivio") as archivio_mock, \
-             mock.patch.object(pagine_media.threading, "Thread") as thread_mock:
-            pagine_media.crea_saghe(app)
+        with mock.patch.object(compiti, "archivio") as archivio_mock, \
+             mock.patch.object(compiti.threading, "Thread") as thread_mock:
+            compiti.crea_saghe(app)
         archivio_mock.assert_not_called()
         thread_mock.assert_not_called()
 
-    def test_crea_saghe_non_aggiorna_ui_dopo_chiusura(self):
+    def test_crea_saghe_interrotta_dalla_chiusura_non_segnala_errori(self):
         app = AppFinto()
-        app.stati = []
-        app.stato = lambda testo: app.stati.append(testo)
-        class ArchivioFinto:
-            film = ["film"]
 
-        def accoda_e_chiudi(ms, callback):
-            app.callback = callback
-            app._chiusura.set()
-            return "after-id"
-
-        app.after = accoda_e_chiudi
-        with mock.patch.object(pagine_media, "archivio", return_value=ArchivioFinto()), \
-             mock.patch.object(pagine_media.tmdb, "attivo", return_value=True), \
-             mock.patch.object(pagine_media.impostazioni, "carica", return_value={"jellyfin_token": "token"}), \
-             mock.patch("core.streaming.crea_collezioni", return_value=2), \
-             mock.patch.object(pagine_media.media, "saghe_libreria", return_value=["saga"]), \
-             mock.patch.object(pagine_media.threading, "Thread") as thread_mock:
-            thread_mock.return_value.start.side_effect = lambda: thread_mock.call_args.kwargs["target"]()
-            pagine_media.crea_saghe(app)
-        self.assertIsNotNone(app.callback)
-        app.callback()
-        self.assertEqual(app.stati, [])
-
+        def chiude(*_, stop, **__):
+            stop.set()
+            raise OSError("Jellyfin closed")
+        with mock.patch.object(compiti, "archivio", return_value=mock.Mock(film=["film"])), \
+             mock.patch.object(compiti.tmdb, "attivo", return_value=True), \
+             mock.patch("core.streaming.token_disponibile", return_value="t"), \
+             mock.patch("core.streaming.crea_collezioni", side_effect=chiude) as crea, \
+             mock.patch.object(compiti.media, "saghe_libreria", return_value=["saga"]), \
+             mock.patch.object(compiti.ciclo_vita, "avvia_thread", side_effect=lambda _a, _s, f, **k: f()), \
+             self.assertNoLogs(level="ERROR"):
+            compiti.crea_saghe(app)
+        crea.assert_called_once()
 
     def test_precisione_sigle_non_avvia_rete_se_chiuso(self):
         stop = threading.Event()
@@ -733,7 +612,7 @@ class ProveCicloVita(unittest.TestCase):
     def test_termina_processo_attende_la_chiusura_normale(self):
         processo = mock.Mock()
         processo.poll.side_effect = [None, 0]
-        self.assertTrue(pagine_media.ciclo_vita.termina_processo(processo, timeout=2))
+        self.assertTrue(compiti.ciclo_vita.termina_processo(processo, timeout=2))
         processo.terminate.assert_called_once_with()
         processo.wait.assert_called_once_with(timeout=2)
         processo.kill.assert_not_called()
@@ -743,13 +622,13 @@ class ProveCicloVita(unittest.TestCase):
         processo = mock.Mock()
         processo.poll.side_effect = [None, 0]
         processo.wait.side_effect = [subprocess.TimeoutExpired("grafica", 1), None]
-        self.assertTrue(pagine_media.ciclo_vita.termina_processo(processo, timeout=1))
+        self.assertTrue(compiti.ciclo_vita.termina_processo(processo, timeout=1))
         processo.terminate.assert_called_once_with()
         processo.kill.assert_called_once_with()
         self.assertEqual(processo.wait.call_count, 2)
 
     def test_termina_processo_non_esistente(self):
-        self.assertTrue(pagine_media.ciclo_vita.termina_processo(None))
+        self.assertTrue(compiti.ciclo_vita.termina_processo(None))
 
     def test_attendi_thread_rispetta_il_limite_di_tempo(self):
         app = AppFinto()
@@ -888,7 +767,7 @@ class ProveCicloVita(unittest.TestCase):
         app._chiusura.set()
         widget = WidgetFinto()
         chiamate = []
-        self.assertIsNone(_programma_pagina(widget, app, lambda: chiamate.append(True)))
+        self.assertIsNone(compiti.ciclo_vita.programma(widget, app._chiusura, 0, lambda: chiamate.append(True)))
         self.assertEqual(widget.chiamate, 0)
         self.assertEqual(chiamate, [])
 
@@ -896,7 +775,7 @@ class ProveCicloVita(unittest.TestCase):
         app = AppFinto()
         widget = WidgetFinto()
         chiamate = []
-        self.assertEqual(_programma_pagina(widget, app, lambda: chiamate.append(True)), "after-id")
+        self.assertEqual(compiti.ciclo_vita.programma(widget, app._chiusura, 0, lambda: chiamate.append(True)), "after-id")
         app._chiusura.set()
         widget.callback()
         self.assertEqual(chiamate, [])
@@ -905,7 +784,7 @@ class ProveCicloVita(unittest.TestCase):
         app = AppFinto()
         widget = WidgetFinto()
         chiamate = []
-        _programma_pagina(widget, app, lambda: chiamate.append(True))
+        compiti.ciclo_vita.programma(widget, app._chiusura, 0, lambda: chiamate.append(True))
         widget.esistente = False
         widget.callback()
         self.assertEqual(chiamate, [])
@@ -914,7 +793,7 @@ class ProveCicloVita(unittest.TestCase):
         app = AppFinto()
         widget = WidgetFinto()
         chiamate = []
-        self.assertEqual(_programma_pagina(widget, app, lambda: chiamate.append(True)), "after-id")
+        self.assertEqual(compiti.ciclo_vita.programma(widget, app._chiusura, 0, lambda: chiamate.append(True)), "after-id")
         widget.callback()
         self.assertEqual(chiamate, [True])
 
@@ -923,10 +802,10 @@ class ProveCicloVita(unittest.TestCase):
         app.ui = mock.Mock()
         app.ui._player.in_uso.return_value = True
         with mock.patch.object(streaming, "sospendi") as suspend:
-            pagine_media._programma_sospensione(app, app._chiusura)
+            compiti._programma_sospensione(app, app._chiusura)
             self.assertIsNone(app.callback)
             app.ui._player.in_uso.return_value = False
-            pagine_media._programma_sospensione(app, app._chiusura)
+            compiti._programma_sospensione(app, app._chiusura)
             self.assertIsNotNone(app.callback)
             app.ui._player.in_uso.return_value = True
             app.callback()
@@ -940,11 +819,11 @@ class ProveCicloVita(unittest.TestCase):
         app.ui = mock.Mock()
         app.ui._player.in_uso.side_effect = RuntimeError("player unavailable")
         with mock.patch.object(streaming, "sospendi") as suspend:
-            pagine_media._programma_sospensione(app, app._chiusura)
+            compiti._programma_sospensione(app, app._chiusura)
             self.assertIsNone(app.callback)
             app.ui._player.in_uso.side_effect = None
             app.ui._player.in_uso.return_value = False
-            pagine_media._programma_sospensione(app, app._chiusura)
+            compiti._programma_sospensione(app, app._chiusura)
             app._chiusura.set()
             app.callback()
             suspend.assert_not_called()
@@ -961,15 +840,15 @@ class ProveCicloVita(unittest.TestCase):
         lavori = []
         imp = {"torna_a_dormire": True, "torna_a_dormire_min": "1 min", "sospendi_da_solo": False}
         with (mock.patch("core.sonno.Guardiano", return_value=object()),
-              mock.patch.object(pagine_media.time, "time", return_value=1000) as clock,
-              mock.patch.object(pagine_media.impostazioni, "carica", return_value=imp),
+              mock.patch.object(compiti.time, "time", return_value=1000) as clock,
+              mock.patch.object(compiti.impostazioni, "carica", return_value=imp),
               mock.patch.object(streaming, "token_disponibile", return_value=False),
               mock.patch.object(streaming, "secondi_inattivo", return_value=9999),
               mock.patch.object(streaming, "qualcuno_su_jellyfin", return_value=False),
               mock.patch.object(streaming, "fotografia_visione", side_effect=FineCiclo),
               mock.patch("core.riepilogo.da_mandare", return_value=False),
               mock.patch("core.visti_telefono.gestisci_risposte", return_value=0),
-              mock.patch.object(pagine_media.ciclo_vita, "avvia_thread",
+              mock.patch.object(compiti.ciclo_vita, "avvia_thread",
                                 side_effect=lambda app, stop, fn, **kw: lavori.append(fn))):
             avvia_guardiano_streaming(app, primo=10)
             def giro(ora):
@@ -987,7 +866,7 @@ class ProveCicloVita(unittest.TestCase):
         with mock.patch("core.sonno.Guardiano", return_value=object()):
             avvia_guardiano_streaming(app, primo=10)
         app._chiusura.set()
-        with mock.patch("ui.pagine_media.threading.Thread") as thread:
+        with mock.patch("core.compiti.threading.Thread") as thread:
             app.callback()
             thread.assert_not_called()
 
@@ -1001,7 +880,7 @@ class ProveCicloVita(unittest.TestCase):
             lavori.append(funzione)
             return object()
 
-        with mock.patch.object(pagine_media.ciclo_vita, "avvia_thread", side_effect=avvia_finto):
+        with mock.patch.object(compiti.ciclo_vita, "avvia_thread", side_effect=avvia_finto):
             app.callback()  # primo ciclo: il worker resta in attesa
             app.callback()  # non deve partire un secondo worker
             self.assertEqual(len(lavori), 1)
@@ -1525,8 +1404,8 @@ class ProvePianificatoreNotificheSerie(unittest.TestCase):
         entry = {"tipo": "episodio", "serie": "Alpha", "stagione": 1, "episodio": 1}
         with (mock.patch.object(raccolta, "stato", return_value=state),
               mock.patch.object(raccolta.time, "time", return_value=200),
-              mock.patch.object(pagine_media.ciclo_vita, "programma_timer") as timer,
-              mock.patch.object(pagine_media.ciclo_vita, "avvia_thread") as worker):
+              mock.patch.object(compiti.ciclo_vita, "programma_timer") as timer,
+              mock.patch.object(compiti.ciclo_vita, "avvia_thread") as worker):
             scheduler.aggiorna()
             timer.assert_not_called()
             raccolta.accoda_notifica_serie(state, entry, 100)
@@ -1553,8 +1432,8 @@ class ProvePianificatoreNotificheSerie(unittest.TestCase):
         scheduler = raccolta.PianificatoreNotificheSerie(app, mock.Mock(), retry=60)
         with (mock.patch.object(raccolta, "stato", return_value=state),
               mock.patch.object(raccolta.time, "time", return_value=900) as clock,
-              mock.patch.object(pagine_media.ciclo_vita, "programma_timer") as timer,
-              mock.patch.object(pagine_media.ciclo_vita, "avvia_thread") as worker,
+              mock.patch.object(compiti.ciclo_vita, "programma_timer") as timer,
+              mock.patch.object(compiti.ciclo_vita, "avvia_thread") as worker,
               mock.patch.object(raccolta, "invia_gruppo_serie", return_value=False) as deliver):
             scheduler.aggiorna()
             self.assertEqual(timer.call_args.args[2], 1)
@@ -1585,8 +1464,8 @@ class ProvePianificatoreNotificheSerie(unittest.TestCase):
         scheduler = raccolta.PianificatoreNotificheSerie(app, mock.Mock(), retry=60)
         with (mock.patch.object(raccolta, "stato", return_value=state),
               mock.patch.object(raccolta.time, "time", return_value=900) as clock,
-              mock.patch.object(pagine_media.ciclo_vita, "programma_timer") as timer,
-              mock.patch.object(pagine_media.ciclo_vita, "avvia_thread") as worker,
+              mock.patch.object(compiti.ciclo_vita, "programma_timer") as timer,
+              mock.patch.object(compiti.ciclo_vita, "avvia_thread") as worker,
               mock.patch.object(raccolta, "invia_gruppo_serie") as deliver):
             def send(key, *args):
                 if key == "alpha":

@@ -915,19 +915,19 @@ class ProveIdentificazione(unittest.TestCase):
         self.assertEqual(streaming._numeri_episodio(dict(item, IndexNumber=6)), (None, 6))
 
     def test_pulizia_automatica_rispetta_preferenza_e_non_opera_durante_ripristino(self):
-        from ui import pagine_media
+        from core import compiti
         from core import impostazioni, pulizia_visti
         app = SimpleNamespace()
         with (patch.object(identificazioni, "spostamento_in_corso", return_value={"tipo": "serie"}),
               patch.object(pulizia_visti, "cancella") as cancella,
               patch.object(impostazioni, "carica") as preferenze):
-            pagine_media.cancella_in_automatico(app)
+            compiti.cancella_in_automatico(app)
             cancella.assert_not_called()
             preferenze.assert_not_called()
         with (patch.object(impostazioni, "carica", return_value={"auto_cancella": False}),
               patch.object(impostazioni, "imposta") as imposta,
               patch.object(pulizia_visti, "da_cancellare_in_automatico") as calcola):
-            pagine_media.cancella_in_automatico(app)
+            compiti.cancella_in_automatico(app)
             calcola.assert_not_called()
             imposta.assert_not_called()
 

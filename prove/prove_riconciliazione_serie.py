@@ -88,7 +88,7 @@ class ProveRiconciliazione(unittest.TestCase):
         return out
 
     def scansiona(self, lookup):
-        with patch.object(media, "scheda_serie", side_effect=lookup):
+        with patch.object(media, "scheda_serie", side_effect=lambda *a, anime=False, **k: lookup(*a, **k)):
             return media.analizza_libreria(str(self.radice))[0]
 
     def _dati(self, serie, voci=()):

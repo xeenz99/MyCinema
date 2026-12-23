@@ -8,13 +8,6 @@ import functools
 import os
 
 DIFETTI = {
-    "CK26.01": "Movie owned under a bilingual name: filed again without asking, second card without artwork or history",
-    "CK26.03": "Next episode visible for movies in the player",
-    "CK26.04": "Known genres of owned movies missing from the library list",
-    "CK26.05": "Dan Da Dan: second season files not mapped to the single online season",
-    "CK26.06": "Series with a partly watched episode reported as not started",
-    "CK26.13": "Plots cut in the middle of a word",
-    "CK26.19": "Zero minutes drawn as a bar",
     "F25.04": "Restored Jellyfin snapshot removes a confirmed completion",
 }
 

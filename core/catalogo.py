@@ -40,6 +40,15 @@ RE_CARTELLA_STAGIONE = re.compile(r"(?:^|[ ._-])(?:stagione|season|serie|st\.?|s
 RE_NUMERO_INIZIALE = re.compile(r"^(\d{1,3})(?![0-9])[ ._-]*")
 
 # cartelle che contengono tante serie: non sono il nome di una serie
+def accorcia(testo, massimo):
+    """Taglia a fine parola, con i puntini. Un testo già salvato tagliato a metà parola resta com'è."""
+    testo = (testo or "").strip()
+    if len(testo) <= massimo:
+        return testo
+    intero = re.match(r"(?s).*(?=\s)", testo[:massimo])
+    return (intero[0].rstrip(" ,;:.-–—\n") if intero and intero[0].strip() else testo[:massimo - 1]) + "…"
+
+
 CONTENITORI = {"serie", "serie tv", "serietv", "series", "tv", "tv shows", "show", "shows", "anime", "cartoni",
                "cartoni animati", "film", "films", "movies", "movie", "video", "videos", "download", "downloads",
                "torrent", "torrents", "nuovi", "nuove", "da vedere", "visti", "completed", "complete", "media",

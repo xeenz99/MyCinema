@@ -296,19 +296,33 @@ def _identificativi():
             if f.get("id")}
 
 
+def _stesso_nome_in_due_lingue(a, b):
+    """«Titolo - Title (2008)» e «Titolo (2008)»: stesso anno e una delle due metà uguale."""
+    from core import tmdb
+    pezzi = [re.fullmatch(r"(.+?)\s*\(((?:19|20)\d\d)\)", x.strip()) for x in (a, b)]
+    if not all(pezzi) or pezzi[0][2] != pezzi[1][2]:
+        return False
+    meta = [{catalogo.chiave(x) for x in tmdb.RE_DUE_TITOLI.split(m[1]) if x.strip()} for m in pezzi]
+    return sorted(map(len, meta)) == [1, 2] and bool(meta[0] & meta[1])
+
+
 def altre_copie(destinazione, percorso, id_tmdb):
-    """File in libreria che sono lo stesso film: stesso nome (anche con un'altra estensione) o stesso ID di TMDB."""
+    """File in libreria che sono lo stesso film: stesso nome (anche con un'altra estensione), stesso ID di TMDB, o
+    nome in due lingue («italiano - inglese») che contiene quello nuovo, con lo stesso anno e nessun altro ID."""
     from core import media
     from core.identificazioni import percorso_canonico
-    trovati = {}
+    trovati, noti = {}, _identificativi()
     cartella, base = os.path.split(percorso)
     base = os.path.splitext(base)[0].casefold()
     try:
         for n in os.listdir(cartella):
             b, est = os.path.splitext(n)
-            if est.lower() in catalogo.VIDEO and b.casefold() == base:
-                p = os.path.join(cartella, n)
-                trovati[percorso_canonico(p)] = p
+            if est.lower() not in catalogo.VIDEO:
+                continue
+            p = os.path.join(cartella, n)
+            k = percorso_canonico(p)
+            if b.casefold() == base or (_stesso_nome_in_due_lingue(b, base) and noti.get(k) in (None, id_tmdb)):
+                trovati[k] = p
     except OSError:
         pass
     radice = percorso_canonico(destinazione) + os.sep
@@ -368,7 +382,9 @@ def doppioni(cartella, stop=None, avanzamento=None):
             verdetti = [(altra, *confronta(altra["scheda"], c["scheda"])) for altra in copie if altra is not c]
             meglio = next((a for a, v, _ in verdetti if v == MIGLIORE), None)
             c["superata_da"] = meglio["percorso"] if meglio else None
-            c["motivi"] = [] if meglio else list(dict.fromkeys(m for _, v, ms in verdetti if v in (DUBBIO, UGUALE) for m in ms))
+            c["motivi"] = [] if meglio else list(dict.fromkeys(
+                "qualità simile: scegli tu quale tenere" if v == UGUALE else m
+                for _, v, ms in verdetti if v in (DUBBIO, UGUALE) for m in ms))
         if all(c["superata_da"] for c in copie):
             for c in copie:
                 c["superata_da"] = None

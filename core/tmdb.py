@@ -14,7 +14,7 @@ import urllib.parse
 import urllib.request
 import unicodedata
 
-from core import android, impostazioni
+from core import android, catalogo, impostazioni
 
 API = "https://api.themoviedb.org/3"
 IMG = "https://image.tmdb.org/t/p/w342"
@@ -144,6 +144,8 @@ def _anime(d):
     return 16 in generi and ("JP" in paesi or "JA" in paesi)
 
 
+PAUSA_TRA_STAGIONI = 60      # giorni senza episodi tra due blocchi: più di una pausa per le feste
+EPISODI_MINIMI_BLOCCO = 6
 STATI = {"Returning Series": "In corso", "Ended": "Conclusa", "Canceled": "Cancellata", "In Production": "In produzione",
          "Planned": "Annunciata", "Pilot": "Episodio pilota"}
 
@@ -177,7 +179,7 @@ def risultati_identificazione(tipo, nome, anno=None, esatto=False):
                 "id": r["id"], "titolo": r.get(titolo) or r.get("original_" + titolo) or "",
                 "originale": r.get("original_" + titolo) or "", "anno": (r.get(data) or "")[:4],
                 "immagine": IMG + r["poster_path"] if r.get("poster_path") else None,
-                "trama": (r.get("overview") or "")[:230], "anime": _anime(r), "nomi": set(),
+                "trama": catalogo.accorcia(r.get("overview") or "", 230), "anime": _anime(r), "nomi": set(),
             })
             voce["nomi"].update(filter(None, (_nome_identificazione(r.get(titolo)),
                                                _nome_identificazione(r.get("original_" + titolo)))))
@@ -210,14 +212,18 @@ def dettaglio_identificazione(tipo, identificativo):
                          for st in d.get("seasons") or [] if st.get("season_number") is not None],
             "anime": _anime(d)}
 
-def cerca_serie(nome, anno=None):
-    """Accetta un nome esatto. Un prefisso può identificare uno spin-off."""
+def cerca_serie(nome, anno=None, anime=False):
+    """Accetta un nome esatto. Un prefisso può identificare uno spin-off.
+    Tra omonimi decide solo un fatto certo: da una cartella «Anime» conta l'unico anime (Solo Leveling ha anche
+    una serie dal vivo con lo stesso titolo). Altrimenti resta da controllare."""
     chiave = _nome_identificazione(nome)
     if not chiave:
         return None
     risultati = risultati_identificazione("tv", nome, anno, esatto=True)
-    esatti = [v["id"] for v in risultati if chiave in v["nomi"] and (not anno or v["anno"] == str(anno))]
-    return esatti[0] if len(esatti) == 1 else None
+    esatti = [v for v in risultati if chiave in v["nomi"] and (not anno or v["anno"] == str(anno))]
+    if len(esatti) > 1 and anime:
+        esatti = [v for v in esatti if v["anime"]]
+    return esatti[0]["id"] if len(esatti) == 1 else None
 
 
 def _verification_data(path, **params):
@@ -284,7 +290,7 @@ def episodi_stagione(sid, n):
         raise RuntimeError("Stagione non disponibile su TMDB")
     voci = _completa_da_inglese(percorso, _season_episodes(s, {"season_number": n}))
     return [{"n": e["episode_number"], "titolo": _official_title(e), "data": e.get("air_date") or "",
-             "durata": e.get("runtime"), "trama": (e.get("overview") or "")[:300],
+             "durata": e.get("runtime"), "trama": catalogo.accorcia(e.get("overview") or "", 300),
              "immagine": SFONDO + e["still_path"] if e.get("still_path") else None}
             for e in sorted(voci, key=lambda e: e["episode_number"])]
 
@@ -423,6 +429,29 @@ def _verified_alternate_order(sid, canonical, requested):
     return {f"{st}x{ep}": list(matches[0][(st, ep)]) for st, ep in wanted}
 
 
+def _order_from_broadcast_pauses(episodes, requested):
+    """Two cours listed by the provider as one season: the official air dates show where the second one starts.
+    Only whole blocks separated by a long pause count, and every requested episode must exist in its block."""
+    if any(e["season"] != 1 for e in episodes):
+        return {}
+    dates = []
+    for number, e in enumerate(sorted(episodes, key=lambda e: e["number"]), 1):
+        try:
+            dates.append(dt.date.fromisoformat(e["airdate"] or ""))
+        except ValueError:
+            return {}
+        if e["number"] != number or (number > 1 and dates[-1] < dates[-2]):
+            return {}
+    starts = [1] + [i + 1 for i in range(1, len(dates)) if (dates[i] - dates[i - 1]).days >= PAUSA_TRA_STAGIONI]
+    sizes = [b - a for a, b in zip(starts, starts[1:] + [len(dates) + 1])]
+    if len(starts) < 2 or min(sizes) < EPISODI_MINIMI_BLOCCO:
+        return {}
+    wanted = {(st, ep) for st, numbers in requested.items() for ep in numbers if st != 1}
+    if not wanted or any(not 1 <= st <= len(starts) or not 1 <= ep <= sizes[st - 1] for st, ep in wanted):
+        return {}
+    return {f"{st}x{ep}": [1, starts[st - 1] + ep - 1] for st, ep in wanted}
+
+
 def _verified_visual_order(sid, canonical):
     """A unique explicit split of one canonical season, without reordering episodes."""
     if len({st for st, _ in canonical}) != 1:
@@ -434,11 +463,11 @@ def _verified_visual_order(sid, canonical):
     return {f"{st}x{ep}": list(original) for (st, ep), original in matches[0].items()}
 
 
-def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=None, titoli_richiesti=False, verifica_ordine_visuale=False):
+def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=None, titoli_richiesti=False, verifica_ordine_visuale=False, anime=False):
     """Serie e stagioni nel formato usato dall’analisi della libreria."""
     datazione = re.fullmatch(r"(.+?)\s+\(((?:19|20)[0-9]{2})\)", nome)
     sid = id_tmdb if id_tmdb is not None else (
-        cerca_serie(datazione[1], datazione[2]) if datazione else cerca_serie(nome))
+        cerca_serie(datazione[1], datazione[2], anime=anime) if datazione else cerca_serie(nome, anime=anime))
     if not sid:
         return None
     d = chiama(f"/tv/{sid}")
@@ -494,6 +523,8 @@ def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=N
                             "still": SFONDO + e["still_path"] if e.get("still_path") else None})
     verified_order = canonical_complete and _identities_agree([], seasons, "season_number")
     alternate_order = _verified_alternate_order(sid, canonical, requested) if verified_order and alternate_needed else {}
+    if verified_order and alternate_needed and not alternate_order and not _verified_episode_groups(sid, canonical):
+        alternate_order = _order_from_broadcast_pauses(episodi, requested)
     visual_order = _verified_visual_order(sid, canonical) if verified_order and visual_needed else {}
     prossimo = d.get("next_episode_to_air") or None
     reti = d.get("networks") or []
@@ -555,7 +586,10 @@ def cerca_film(titolo, anno=None):
               and k and k in (_nome_identificazione(r.get("title")), _nome_identificazione(r.get("original_title")))
               and (not anno or (r.get("release_date") or "")[:4] == str(anno))}
     if len(esatti) == 1:
-        return _film(next(iter(esatti.values())))
+        r = next(iter(esatti.values()))
+        nomi = generi("movie") if r.get("genre_ids") else {}
+        noti = [nomi[g] for g in r.get("genre_ids") or [] if nomi.get(g)]
+        return dict(_film(r), **({"generi": noti} if noti else {}))
     doppio = None if esatti else _film_bilingue(titolo, anno)
     trovato = film_per_id(doppio["id"]) if doppio else None
     # il nome del file resta agganciato: con quello può essere già stato segnato come visto

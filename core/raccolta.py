@@ -310,8 +310,8 @@ def esamina(destinazione, s=None, adesso=None, stop=None, app=None):
                     voce.update(stato=media.CONTROLLARE, motivo="c'è già un file con lo stesso nome (ma diverso)")
                     if v["tipo"] == "film" and not v.get("sottotitolo"):
                         _valuta_sostituzione(voce, v, trovato, destinazione, app, stop)
-            elif (voce["stato"] == media.SICURO and v["tipo"] == "film" and not v.get("sottotitolo") and trovato
-                    and qualita.automatica()):
+            elif voce["stato"] == media.SICURO and v["tipo"] == "film" and not v.get("sottotitolo") and trovato:
+                # anche con un altro nome: due schede dello stesso film non devono nascere senza chiedere
                 _valuta_sostituzione(voce, v, trovato, destinazione, app, stop)
             (pronti if voce["stato"] == media.SICURO else dubbi).append(voce)
     return pronti, dubbi
@@ -340,6 +340,9 @@ def _valuta_sostituzione(voce, v, trovato, destinazione, app=None, stop=None):
     noti = qualita._identificativi().get(identificazioni.percorso_canonico(vecchio))
     if id_tmdb and noti and noti != id_tmdb:
         esito, motivi = qualita.DUBBIO, ["il nome è lo stesso ma sembrano due film diversi"]
+    stesso_nome = os.path.splitext(vecchio)[0].casefold() == os.path.splitext(voce["destinazione"])[0].casefold()
+    if not stesso_nome and not noti:
+        esito, motivi = qualita.DUBBIO, ["la copia attuale ha un nome diverso e non è ancora identificata"]
     if not os.path.lexists(voce["destinazione"]) and identificazioni.leggi("film", vecchio):
         esito, motivi = qualita.DUBBIO, ["la copia attuale l'hai identificata tu a mano"]
     voce["sostituisce"] = {"percorso": vecchio, "identita": identita, "esito": esito,

@@ -1619,6 +1619,8 @@ a.mini-poster { display: block; flex-shrink: 0; }
 
 /* Rifinitura grafica del player: icone SVG, pulsanti in vetro scuro, voce «Guarda su TV» discreta */
 .player-web button svg { width: 22px; height: 22px; display: block; flex: none; }
+/* hidden always wins over the display rules of the controls (next episode on movies) */
+.player-web [hidden] { display: none !important; }
 .player-comandi button, .player-centro button { display: inline-flex; align-items: center; justify-content: center; }
 .player-comandi button { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #fff;
   transition: background .15s, transform .1s; }

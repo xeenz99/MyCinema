@@ -745,7 +745,7 @@ function avviaHero(ev) {
       ${t.online ? `<div class="hero-assente">${tr("home.not_on_pc", "Not on your PC")}</div>` : ""}
       <p class="trama">${esc(t.trama || "")}</p>
       <div class="azioni">
-        ${guarda ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}">${ICONE.play}${t.azione && t.azione.st ? (t.azione.nuovo ? tr("home.watch_episode", "Watch {episode}") : tr("home.resume_episode", "Resume {episode}")).replace("{episode}", sxey(t.azione.st_visuale ?? t.azione.st, t.azione.ep_visuale ?? t.azione.ep)) : tr("web.watch", "Watch")}</button>` : ""}
+        ${guarda ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}">${ICONE.play}${t.azione && t.azione.st ? (t.azione.nuovo ? tr("home.watch_episode", "Watch {episode}") : tr("home.resume_episode", "Resume {episode}")).replace("{episode}", sxey(t.azione.st_visuale ?? t.azione.st, t.azione.ep_visuale ?? t.azione.ep)) : etichettaRipresa({ pct: t.percentuale })}</button>` : ""}
         ${t.online ? `<button type="button" class="b b-primario" data-hero-lista ${t.in_lista ? "disabled" : ""}>${t.in_lista ? tr("web.in_lista", "In list") : tr("home.add_to_catch_up", "Add to To Catch Up")}</button>` : ""}
         <a class="b b-vetro" href="${t.online ? linkTitolo(t.tipo, t.tmdb) : (t.tipo === "film" ? "#/film/" : "#/serie/") + encodeURIComponent(t.id)}">${ICONE.info}${tr("web.dettagli", "Dettagli")}</a>
       </div>`;
@@ -1183,6 +1183,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
   const y = contenuto.scrollTop;
   const precedente = SERIE;
   SERIE = s;
+  if (s.tipo === "anime") segnaMenu("anime");
   const prossimo = s.prossimo_da_vedere;
   STAGIONE = STAGIONE && s.stagioni.some((x) => x.n === STAGIONE.n && STAGIONE.id === s.id) ? STAGIONE
     : { id: s.id, n: prossimo ? prossimo.st : (s.stagioni[0] || {}).n };
@@ -3559,6 +3560,26 @@ document.addEventListener("click", ev => {
   if (link && contenuto.contains(link)) ULTIMO_LINK = link.tabIndex >= 0 ? link : $$("a[href]", link.closest(".card") || link).find(a => a.tabIndex >= 0) || link;
 }, true);
 
+// Voce accesa nel menu. Una scheda dice solo dopo la lettura se è un anime: allora la richiama.
+function segnaMenu(voceAttiva) {
+  $$("#barra a[data-pagina]").forEach((a) => {
+    const attiva = a.dataset.pagina === voceAttiva;
+    a.classList.toggle("attiva", attiva);
+    if (attiva) {
+      a.setAttribute("aria-current", "page");
+      // Su smartphone porta in vista la voce attiva nella barra orizzontale.
+      if (window.matchMedia?.("(max-width: 640px)").matches) {
+        const nav = a.closest(".voci");
+        if (nav) {
+          const voce = a.getBoundingClientRect();
+          const area = nav.getBoundingClientRect();
+          if (voce.left < area.left) nav.scrollBy({ left: voce.left - area.left, behavior: "auto" });
+          else if (voce.right > area.right) nav.scrollBy({ left: voce.right - area.right, behavior: "auto" });
+        }
+      }
+    } else a.removeAttribute("aria-current");
+  });
+}
 async function vai({ ridisegna = false } = {}) {
   PAGINA_T = Date.now();
   clearInterval(timerHero);
@@ -3601,23 +3622,7 @@ async function vai({ ridisegna = false } = {}) {
     : pagina === "serie" ? "serie"
     : pagina;
   setTimeout(() => { if (typeof segnaAltro === "function") segnaAltro(); }, 0);
-  $$("#barra a[data-pagina]").forEach((a) => {
-    const attiva = a.dataset.pagina === voceAttiva;
-    a.classList.toggle("attiva", attiva);
-    if (attiva) {
-      a.setAttribute("aria-current", "page");
-      // Su smartphone porta in vista la voce attiva nella barra orizzontale.
-      if (window.matchMedia?.("(max-width: 640px)").matches) {
-        const nav = a.closest(".voci");
-        if (nav) {
-          const voce = a.getBoundingClientRect();
-          const area = nav.getBoundingClientRect();
-          if (voce.left < area.left) nav.scrollBy({ left: voce.left - area.left, behavior: "auto" });
-          else if (voce.right > area.right) nav.scrollBy({ left: voce.right - area.right, behavior: "auto" });
-        }
-      }
-    } else a.removeAttribute("aria-current");
-  });
+  segnaMenu(voceAttiva);
   if (!stessoGenere) contenuto.scrollTop = 0;
   // Dopo il cambio pagina porta il focus al titolo principale: tastiera e lettori
   // di schermo ricevono subito il contesto della nuova schermata.

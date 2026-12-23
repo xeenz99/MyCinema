@@ -1004,7 +1004,7 @@ class Pagine:
             out.append({"tipo": tipo, "nome": nome, "ids": [v["id"] for v in lista], "poster": _img(primo.get("immagine")),
                         "sotto": {"episodio": f"{len(lista)} episod{'io' if len(lista) == 1 else 'i'}",
                                   "serie": "Serie da iniziare", "film": f"Film · {primo.get('anno') or ''}"}.get(tipo, ""),
-                        "episodi": episodi, "trama": (primo.get("trama") or "")[:400],
+                        "episodi": episodi, "trama": catalogo.accorcia(primo.get("trama") or "", 400),
                         "tmdb": primo.get("tmdb_id"), "tipo_tmdb": "movie" if tipo == "film" else "tv",
                         "url": primo.get("url")})
         return {"voci": out}
@@ -1120,7 +1120,7 @@ class Pagine:
                                 "motivo": "Anime in onda" if anime else "Popolare",
                                 "voto": round(det.get("vote_average") or 0, 1) or None,
                                 "immagine": tmdb.IMG + det["poster_path"] if det.get("poster_path") else None,
-                                "trama": (det.get("overview") or "")[:300], "nuova": pr.get("episode_number") == 1,
+                                "trama": catalogo.accorcia(det.get("overview") or "", 300), "nuova": pr.get("episode_number") == 1,
                                 "_priorita_lingua": int(nessun_visto and det.get("original_language") not in ("it", "en")),
                                 "_popolarita": i.get("popularity") or 0})
                 f = tmdb.chiama("/discover/movie", durata=6 * 3600, sort_by="popularity.desc", page=pagina - 1,
@@ -1129,7 +1129,7 @@ class Pagine:
                     out.append({"tipo": "film", "tmdb": i["id"], "titolo": i.get("title") or "", "iso": data,
                                 "motivo": "Al cinema", "voto": round(i.get("vote_average") or 0, 1) or None,
                                 "immagine": tmdb.IMG + i["poster_path"] if i.get("poster_path") else None,
-                                "trama": (i.get("overview") or "")[:300],
+                                "trama": catalogo.accorcia(i.get("overview") or "", 300),
                                 "_priorita_lingua": int(nessun_visto and i.get("original_language") not in ("it", "en")),
                                 "_popolarita": i.get("popularity") or 0})
                 if nessun_visto:
@@ -1213,7 +1213,7 @@ class Pagine:
                          "ep_titolo": prossimo.get("name") or "", "motivo": motivo,
                          "anime": tmdb._anime(d), "voto": round(d.get("vote_average") or 0, 1) or None,
                          "immagine": tmdb.IMG + d["poster_path"] if d.get("poster_path") else None,
-                         "trama": (d.get("overview") or "")[:300], "nuova": prossimo.get("episode_number") == 1,
+                         "trama": catalogo.accorcia(d.get("overview") or "", 300), "nuova": prossimo.get("episode_number") == 1,
                          "_priorita_lingua": int(nessun_visto and motivo == "Popolare" and
                                                  d.get("original_language") not in ("it", "en"))})
         # film in uscita in Italia
@@ -1233,7 +1233,7 @@ class Pagine:
             voci.append({"tipo": "film", "tmdb": f["id"], "titolo": titolo, "anno": str(g.year), "iso": g.isoformat(),
                          "motivo": "Al cinema", "voto": round(f.get("vote_average") or 0, 1) or None,
                          "immagine": tmdb.IMG + f["poster_path"] if f.get("poster_path") else None,
-                         "trama": (f.get("overview") or "")[:300],
+                         "trama": catalogo.accorcia(f.get("overview") or "", 300),
                          "_priorita_lingua": int(nessun_visto and f.get("original_language") not in ("it", "en"))})
             if sum(1 for v in voci if v["tipo"] == "film") >= 20:
                 break
@@ -1250,7 +1250,7 @@ class Pagine:
         visti, totale = breve["visti"], breve["totale"]
         produzione, prossima = media.produzione_serie(s)
         if not visti:
-            visione = "non_iniziata"
+            visione = "in_visione" if breve.get("in_riproduzione") else "non_iniziata"
         elif s.get("trovata") and totale and visti >= totale:
             visione = "completata" if produzione in ("conclusa", "cancellata") else "in_pari"
         else:

@@ -68,7 +68,7 @@ function barre(voci, vuoto = "Ancora niente da mostrare.") {
   if (!voci || !voci.length) return `<div class="mini-vuoto">${esc(vuoto)}</div>`;
   const max = Math.max(...voci.map((v) => v.valore), 1);
   return `<div class="barre">${voci.map((v) => `<div class="b-riga"><span class="n" title="${esc(v.nome)}">${esc(v.nome)}</span>
-    <span class="barra-av"><i style="width:${Math.max(2, Math.round(100 * v.valore / max))}%"></i></span><span class="v">${esc(v.testo)}</span></div>`).join("")}</div>`;
+    <span class="barra-av"><i style="width:${v.valore > 0 ? Math.max(2, Math.round(100 * v.valore / max)) : 0}%"></i></span><span class="v">${esc(v.testo)}</span></div>`).join("")}</div>`;
 }
 function miniPoster(url, titolo) { return `<span class="mini-poster">${immagine(url, titolo)}</span>`; }
 

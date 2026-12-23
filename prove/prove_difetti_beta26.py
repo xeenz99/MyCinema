@@ -1,4 +1,5 @@
 """Checkup defects reproduced on data shaped like a real library, plus safety gaps found by mutation."""
+import datetime as dt
 import glob
 import json
 import os
@@ -57,15 +58,15 @@ class ProveRegistroDifetti(unittest.TestCase):
 
     def test_decoratore_non_nasconde_correzioni_o_errori(self):
         class Finta(unittest.TestCase):
-            @difetto_noto("CK26.19")
+            @difetto_noto("F25.04")
             def presente(self):
                 self.assertEqual(1, 2)
 
-            @difetto_noto("CK26.19")
+            @difetto_noto("F25.04")
             def corretto(self):
                 self.assertEqual(1, 1)
 
-            @difetto_noto("CK26.19")
+            @difetto_noto("F25.04")
             def rotta(self):
                 raise KeyError("fixture")
 
@@ -80,7 +81,6 @@ class ProveRegistroDifetti(unittest.TestCase):
 
 
 class ProveLibreriaReale(Base):
-    @difetto_noto("CK26.01")
     def test_raccolta_chiede_se_il_film_c_e_gia_con_un_altro_nome(self):
         arrivi, libreria = self.radice / "arrivi", self.radice / "libreria"
         (libreria / "Film").mkdir(parents=True)
@@ -90,21 +90,41 @@ class ProveLibreriaReale(Base):
         gia.write_bytes(b"owned copy")
         nuovo.write_bytes(b"new copy, different bytes")
         film = {"id": 1724, "titolo": "L'incredibile Hulk", "anno": "2008"}
+        for identificata in (True, False):   # with the library not analysed yet, the bilingual name is enough to ask
+            with self.subTest(identificata=identificata):
+                self._arrivo_doppio(arrivi, libreria, gia, nuovo, film, identificata)
+
+    def _arrivo_doppio(self, arrivi, libreria, gia, nuovo, film, identificata):
         with (patch.object(raccolta, "nuovi", return_value={str(arrivi): {nuovo.name: (nuovo.stat().st_size, str(nuovo))}}),
-              patch.object(raccolta, "stato", return_value={}), patch.object(raccolta, "cartelle", return_value=[]),
+              patch.object(raccolta, "stato", return_value={"storico": []}), patch.object(raccolta, "cartelle", return_value=[]),
               patch.object(raccolta, "controlla_contenuto", return_value=None),
               patch.object(tmdb, "attivo", return_value=True), patch.object(tmdb, "cerca_film", return_value=film),
               patch.object(tmdb, "film_per_rinomina", return_value=film), patch.object(tmdb, "salva_cache"),
-              patch.object(qualita, "automatica", return_value=False),
+              patch.object(qualita, "automatica", return_value=not identificata),
+              patch.object(qualita, "scheda", return_value={}), patch.object(qualita, "descrivi", return_value="copia"),
+              patch.object(qualita, "confronta", return_value=(qualita.MIGLIORE, [])),
+              patch.object(pulizia_visti, "identita_file", return_value=(1, 2, 3)),
               patch.object(qualita, "_identificativi", return_value={
-                  identificazioni.percorso_canonico(str(gia)): 1724})):
+                  identificazioni.percorso_canonico(str(gia)): 1724} if identificata else {})):
             pronti, dubbi = raccolta.esamina(str(libreria))
-        self.assertEqual(len(pronti) + len(dubbi), 1)
-        if not pronti and not dubbi[0].get("sostituisce"):
-            raise RuntimeError(f"fixture: {dubbi}")   # held back for an unrelated reason
-        self.assertEqual([v["rel"] for v in pronti], [])
+        self.assertEqual((pronti, [v["rel"] for v in dubbi]), ([], [nuovo.name]))
+        self.assertEqual(dubbi[0]["sostituisce"]["percorso"], str(gia))
+        self.assertIn("il film c'è già", dubbi[0]["motivo"])
+        # Even with automatic replacement on, a name alone never authorizes touching the owned copy.
+        self.assertEqual((dubbi[0]["sostituisce"]["esito"], "autorizzata" in dubbi[0]["sostituisce"]),
+                         (qualita.MIGLIORE if identificata else qualita.DUBBIO, False))
 
-    @difetto_noto("CK26.04")
+    def test_nome_in_due_lingue_solo_per_lo_stesso_film(self):
+        cartella = self.radice / "Film"
+        cartella.mkdir()
+        gia = cartella / "L'Incredibile Hulk - The Incredible Hulk (2008).mkv"
+        gia.write_bytes(b"x")
+        for nome, ids, atteso in (("L'incredibile Hulk (2008).mkv", {}, 1), ("The Incredible Hulk (2008).mkv", {}, 1),
+                                  ("L'incredibile Hulk (2003).mkv", {}, 0), ("Hulk (2008).mkv", {}, 0),
+                                  ("L'incredibile Hulk (2008).mkv", {identificazioni.percorso_canonico(str(gia)): 99}, 0)):
+            with self.subTest(nome=nome, ids=ids), patch.object(qualita, "_identificativi", return_value=ids):
+                self.assertEqual(len(qualita.altre_copie(str(self.radice), str(cartella / nome), 1724)), atteso)
+
     def test_generi_gia_noti_compaiono_nell_elenco(self):
         percorso = str(self.radice / "Avengers - Age of Ultron (2015).mkv")
         a = SimpleNamespace(analisi=[], film=[("Avengers Age of Ultron", 2015, percorso)], in_corso=False,
@@ -120,9 +140,18 @@ class ProveLibreriaReale(Base):
             [film] = dati.home()["film"]
         self.assertEqual(film["generi"], ["Avventura"])
 
-    def _verifica_dandadan(self, ultimo, locali=range(1, 13)):
+    def test_generi_letti_gia_nella_ricerca_del_film(self):
+        trovato = {"id": 99861, "title": "Avengers: Age of Ultron", "release_date": "2015-04-22", "genre_ids": [28, 12, 5]}
+        risposte = {"/search/movie": {"results": [trovato]},
+                    "/genre/movie/list": {"genres": [{"id": 28, "name": "Azione"}, {"id": 12, "name": "Avventura"}]}}
+        with patch.object(tmdb, "chiama", side_effect=lambda p, **_: risposte[p]):
+            self.assertEqual(tmdb.cerca_film("Avengers Age of Ultron", 2015)["generi"], ["Azione", "Avventura"])
+
+    def _verifica_dandadan(self, ultimo, pausa=196, locali=None, inizio=13, con_date=True):
         stagione = {"id": 10, "season_number": 1, "episode_count": 24}
-        episodi = [{"id": 1000 + n, "season_number": 1, "episode_number": n, "name": f"Titolo {n}", "runtime": 24}
+        episodi = [{"id": 1000 + n, "season_number": 1, "episode_number": n, "name": f"Titolo {n}", "runtime": 24,
+                     "air_date": (dt.date(2024, 10, 3) + dt.timedelta(
+                         days=7 * (n - 1) + (pausa if n >= inizio else 0))).isoformat() if con_date else None}
                    for n in range(1, 25)]
 
         def api(percorso, **_):
@@ -131,26 +160,67 @@ class ProveLibreriaReale(Base):
                     "/tv/240411/episode_groups": {"results": []}}[percorso]
 
         libreria = [{"nome": "Dan Da Dan", "info": {"fonte": "tmdb", "id": 240411},
-                     "locale": {1: {n: f"{n}.mkv" for n in locali}}}]
+                     "locale": locali or {1: {n: f"{n}.mkv" for n in range(1, 13)}}}]
         file = [f"Dan Da Dan S02E{n:02d}.mkv" for n in range(1, ultimo + 1)]
         with (patch.object(tmdb, "chiama", side_effect=api), patch.object(tmdb, "attivo", return_value=True),
               patch.object(tmdb, "salva_cache"), patch.object(tmdb, "lingua_tmdb", return_value="en-US"),
               patch.object(media, "_carica_cache", return_value={}), patch.object(media, "_salva_cache")):
             return media.verifica_nomi(str(self.radice), file, serie_verificate=libreria)
 
-    @difetto_noto("CK26.05")
     def test_seconda_stagione_dentro_la_stagione_unica(self):
         voci = self._verifica_dandadan(12)
         self.assertEqual([(v["stato"], v["stagione"], v["episodio"]) for v in voci],
                          [(media.SICURO, 1, n) for n in range(13, 25)])
 
     def test_numerazione_non_dimostrabile_resta_da_controllare(self):
-        # Without a complete first half, or beyond the known episodes, any mapping would be a guess.
-        for ultimo, locali in ((13, range(1, 13)), (12, range(1, 12)), (12, ())):
-            with self.subTest(ultimo=ultimo, locali=len(locali)):
-                self.assertEqual({v["stato"] for v in self._verifica_dandadan(ultimo, locali)}, {media.CONTROLLARE})
+        # No long pause, a short holiday break, a tiny block, missing dates, an episode beyond the block,
+        # or a library already using season 2: any mapping would be a guess.
+        for nome, caso in {"senza pausa": {"pausa": 0}, "pausa breve": {"pausa": 45}, "blocco minuscolo": {"inizio": 22},
+                           "senza date": {"con_date": False}, "libreria diversa": {"locali": {2: {1: "x.mkv"}}}}.items():
+            with self.subTest(nome):
+                self.assertEqual({v["stato"] for v in self._verifica_dandadan(3, **caso)}, {media.CONTROLLARE})
+        self.assertEqual({v["stato"] for v in self._verifica_dandadan(13)}, {media.CONTROLLARE})
 
-    @difetto_noto("CK26.06")
+    def test_solo_leveling_anime_tra_omonimi(self):
+        anime = {"id": 127532, "name": "Solo Leveling", "first_air_date": "2024-01-07", "genre_ids": [16],
+                 "original_language": "ja", "origin_country": ["JP"]}
+        coreana = {"id": 9001, "name": "Solo Leveling", "first_air_date": "", "genre_ids": [18],
+                   "original_language": "ko", "origin_country": ["KR"]}
+        altra = dict(anime, id=9002)
+        with patch.object(tmdb, "lingua_tmdb", return_value="it-IT"):
+            for risultati, da_anime, atteso in (
+                    ([coreana, anime], True, 127532), ([coreana, anime], False, None),
+                    ([anime, altra], True, None), ([coreana, dict(coreana, id=9003)], True, None), ([coreana], True, 9001)):
+                with self.subTest(ids=[r["id"] for r in risultati], anime=da_anime), \
+                        patch.object(tmdb, "chiama", return_value={"results": risultati}):
+                    self.assertEqual(tmdb.cerca_serie("Solo Leveling", anime=da_anime), atteso)
+
+    def test_raccolta_usa_la_cartella_anime_per_riconoscere_solo_leveling(self):
+        stagioni = {1: 12, 2: 13}
+        elenco = [{"id": 20 + s, "season_number": s, "episode_count": n} for s, n in stagioni.items()]
+        anime = {"id": 127532, "name": "Solo Leveling", "first_air_date": "2024-01-07", "genre_ids": [16],
+                 "original_language": "ja"}
+
+        def api(percorso, **_):
+            if percorso == "/search/tv":
+                return {"results": [dict(anime, id=9001, genre_ids=[18], original_language="ko", first_air_date=""), anime]}
+            if percorso == "/tv/127532":
+                return {"id": 127532, "name": "Solo Leveling", "seasons": elenco, "genres": [{"id": 16, "name": "Animazione"}],
+                        "original_language": "ja"}
+            s = int(percorso.rsplit("/", 1)[1])
+            return dict(elenco[s - 1], episodes=[{"id": s * 100 + n, "season_number": s, "episode_number": n,
+                                                  "name": f"Titolo {n}"} for n in range(1, stagioni[s] + 1)])
+
+        # The library entry comes from the other provider, as on the owner PC.
+        libreria = [{"nome": "Solo Leveling", "info": {"fonte": "tvmaze", "id": 5}, "locale": {1: {5: "x.mkv"}}}]
+        file = ["Anime/Solo Leveling/S01/Episode 1 S01E01 [1080p].mp4", "Anime/Solo Leveling/S02/Episode 13 S02E13 [1080p].mp4"]
+        with (patch.object(tmdb, "chiama", side_effect=api), patch.object(tmdb, "attivo", return_value=True),
+              patch.object(tmdb, "salva_cache"), patch.object(tmdb, "lingua_tmdb", return_value="en-US"),
+              patch.object(media, "_carica_cache", return_value={}), patch.object(media, "_salva_cache")):
+            voci = media.verifica_nomi(str(self.radice), file, serie_verificate=libreria)
+        self.assertEqual([(v["stato"], v["stagione"], v["episodio"]) for v in voci],
+                         [(media.SICURO, 1, 1), (media.SICURO, 2, 13)], voci)
+
     def test_episodio_a_meta_vale_in_visione(self):
         serie = {"nome": "Mr. Robot", "trovata": True, "locale": {1: {1: "x.mkv"}}, "stagioni": {}, "mancanti": 0,
                  "info": {"nome": "Mr. Robot"}}
@@ -159,12 +229,12 @@ class ProveLibreriaReale(Base):
              "posizione_s": 900}]})
         app = SimpleNamespace(archivio_media=a)
         dati = Dati(app)
-        breve = {"titolo": "Mr. Robot", "id": "mrrobot", "poster": None, "visti": 0, "totale": 10}
-        with (patch.object(dati, "_serie_breve", return_value=breve),
-              patch.object(visti, "attivita_profilo", side_effect=lambda x: x)):
-            self.assertEqual(Pagine(app, dati)._serie_mini(serie)["visione"], "in_visione")
+        self.assertEqual((dati._serie_breve(serie)["in_riproduzione"], Pagine(app, dati)._serie_mini(serie)["visione"]),
+                         (True, "in_visione"))
+        a.attivita = {"continua": []}
+        self.assertEqual((dati._serie_breve(serie)["in_riproduzione"], Pagine(app, dati)._serie_mini(serie)["visione"]),
+                         (False, "non_iniziata"))
 
-    @difetto_noto("CK26.13")
     def test_trama_mai_tagliata_a_meta_parola(self):
         trama = "Storia inspiegabilmente lunga " * 30
         voce = {"id": "v1", "tipo": "film", "nome": "Film", "anno": "2020", "immagine": None, "url": None, "trama": trama,
@@ -177,25 +247,44 @@ class ProveLibreriaReale(Base):
 
 
 class ProveInterfacciaVisibile(unittest.TestCase):
-    @difetto_noto("CK26.19")
-    def test_zero_minuti_senza_barra(self):
-        js = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
-        barre = js[js.index("function barre("):js.index("function miniPoster(")]
+    def _node(self, codice):
         node = shutil.which("node")
         if not node:
             self.skipTest("Node.js non disponibile")
-        uscita = subprocess.run([node, "-e", "const esc=String;" + barre + """
-console.log(JSON.stringify([...barre([{nome:"a",valore:0,testo:"0"},{nome:"b",valore:1,testo:"1"},
-{nome:"c",valore:200,testo:"200"}]).matchAll(/width:([\\d.]+)%/g)].map(m => Number(m[1]))))"""],
-                                capture_output=True, text=True, timeout=20)
-        if uscita.returncode:
-            raise RuntimeError(uscita.stderr)
-        zero, piccola, piena = json.loads(uscita.stdout)
-        if piena != 100 or piccola <= 0:
-            raise RuntimeError(f"fixture: {uscita.stdout}")
-        self.assertEqual(zero, 0)
+        r = subprocess.run([node, "-e", codice], capture_output=True, text=True, encoding="utf-8", timeout=20)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
 
-    @difetto_noto("CK26.03")
+    def test_vetrina_film_iniziato_dice_riprendi(self):
+        app = (ROOT / "ui_web" / "app.js").read_text(encoding="utf-8")
+        etichetta = app[app.index("function puntoRipresa("):app.index("// Titoli presi da internet")]
+        a = app.index('        ${guarda ? `<button type="button" class="b b-primario b-play" data-guarda=', app.index('$("#hero-testi").innerHTML'))
+        pulsante = app[a:app.index("\n", a)]
+        testi = self._node("const tr=(k,f)=>f,esc=String,ICONE={play:''},sxey=(s,e)=>`S${s}E${e}`,guarda={film:1};" + etichetta
+                           + "const f=t=>`" + pulsante + "`.replace(/<[^>]*>/g,'').trim();"
+                           + "console.log(JSON.stringify([f({percentuale:21}),f({}),f({azione:{st:1,ep:3}})]))")
+        self.assertEqual(testi, ["Resume", "Watch", "Resume S1E3"])
+
+    def test_scheda_anime_accende_anime_nel_menu(self):
+        app = (ROOT / "ui_web" / "app.js").read_text(encoding="utf-8")
+        funzione = app[app.index("function segnaMenu("):app.index("async function vai(")]
+        accese = self._node("""const voci = ["home","serie","anime"].map(p => ({dataset:{pagina:p}, on:false, aria:null,
+  classList:{toggle(_, v) { this.o.on = v; }}, setAttribute(_, v) { this.aria = v; }, removeAttribute() { this.aria = null; }}));
+voci.forEach(v => v.classList.o = v); const $$ = () => voci, window = {};""" + funzione + """
+const stato = () => voci.filter(v => v.on && v.aria === "page").map(v => v.dataset.pagina).join();
+segnaMenu("serie"); const prima = stato(); segnaMenu("anime"); console.log(JSON.stringify([prima, stato()]));""")
+        self.assertEqual(accese, ["serie", "anime"])
+        scheda = app[app.index("async function paginaSerie("):]
+        self.assertIn('if (s.tipo === "anime") segnaMenu("anime");', scheda[:scheda.index("contenuto.innerHTML = `<div class=\"pagina\">")])
+
+    def test_zero_minuti_senza_barra(self):
+        js = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
+        barre = js[js.index("function barre("):js.index("function miniPoster(")]
+        larghezze = self._node("const esc=String;" + barre + """
+console.log(JSON.stringify([...barre([{nome:"a",valore:0,testo:"0"},{nome:"b",valore:1,testo:"1"},
+{nome:"c",valore:200,testo:"200"}]).matchAll(/width:([\\d.]+)%/g)].map(m => Number(m[1]))))""")
+        self.assertEqual(larghezze, [0, 2, 100])
+
     def test_comandi_nascosti_del_player_non_si_vedono(self):
         """Every player control marked hidden must have no box, on PC and phone. `hidden` alone proves nothing."""
         browser = browser_chromium()

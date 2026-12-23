@@ -132,7 +132,7 @@ def italiano():
     return tmdb.attivo() and impostazioni.carica().get("nomi_italiani", True)
 
 
-def scheda_serie(nome, cache, forza=False, stop=None):
+def scheda_serie(nome, cache, forza=False, stop=None, anime=False):
     """Dati della serie con tutti gli episodi. None se non trovata o senza internet e senza cache.
     Con la chiave TMDB i testi sono in italiano; altrimenti TVmaze (in inglese)."""
     _controlla_stop(stop)
@@ -146,7 +146,7 @@ def scheda_serie(nome, cache, forza=False, stop=None):
         return dict(sc, identificazione_manuale=True) if sc else None
     if tmdb.attivo():
         try:
-            sc = tmdb.scheda_serie(nome, verifica_ordine_visuale=True)
+            sc = tmdb.scheda_serie(nome, verifica_ordine_visuale=True, **({"anime": True} if anime else {}))
             _controlla_stop(stop)
             if sc:
                 return sc
@@ -222,7 +222,7 @@ def info(scheda):
             "To Be Determined": "In attesa di rinnovo", "In Development": "In sviluppo"}.get(scheda.get("status"),
                                                                                             scheda.get("status", "")),
             "generi": scheda.get("genres") or [], "voto": rating, "rete": rete, "anno": (scheda.get("premiered") or "")[:4],
-            "trama": _testo(scheda.get("summary"))[:600], "immagine": (scheda.get("image") or {}).get("medium"),
+            "trama": catalogo.accorcia(_testo(scheda.get("summary")), 600), "immagine": (scheda.get("image") or {}).get("medium"),
             "sfondo": scheda.get("sfondo"),
             "url": scheda.get("url"), "tipo": scheda.get("type", ""), "lingua": scheda.get("language", ""),
             "anime": bool(scheda.get("anime")), "fonte": "tmdb" if scheda.get("stato_it") is not None else "tvmaze",
@@ -454,7 +454,7 @@ def analizza_libreria(cartella, avanzamento=None, forza=False):
     for i, (nome, stagioni) in enumerate(serie.items(), 1):
         if avanzamento:
             avanzamento(nome, i, len(serie))
-        sc = scheda_serie(nome, cache, forza)
+        sc = scheda_serie(nome, cache, forza, **({"anime": True} if nome in libreria.anime else {}))
         out.append(descrivi_serie(nome, stagioni, sc, nome in libreria.anime, inventario.get(nome)))
     _salva_cache(cache)
     out = riconcilia_serie(out)
@@ -970,6 +970,8 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None, 
                 elif sid or tmdb.attivo():
                     try:
                         kwargs = {"episodi_richiesti": requested.get(serie, {})} if collect else {}
+                        if a.get("anime") and not sid:
+                            kwargs["anime"] = True
                         if collect and titoli and italiano():
                             kwargs["titoli_richiesti"] = True
                         schede[serie] = tmdb.scheda_serie(serie, id_tmdb=sid, **kwargs)

@@ -10,7 +10,6 @@ from unittest.mock import patch
 from core import archivio, catalogo, identificazioni, media, rinomina_identificazione as nomi, streaming, tmdb, visti
 from core.ui_web import Dati
 from core.ui_web_pagine import Pagine
-from prove.difetti_noti import difetto_noto
 
 
 class ProveIdentificazione(unittest.TestCase):
@@ -525,7 +524,6 @@ class ProveIdentificazione(unittest.TestCase):
     def test_hulk_post_collection_approval_and_jellyfin_history(self):
         self._hulk_dopo_approvazione()
 
-    @difetto_noto("CK26.01")
     def test_hulk_post_collection_approval_single_card_with_history(self):
         ex, breve = self._hulk_dopo_approvazione()
         self.assertEqual((ex, breve["visto"], bool(breve["poster"])), ([], True, True))

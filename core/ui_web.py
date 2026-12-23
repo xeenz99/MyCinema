@@ -110,6 +110,23 @@ class Dati:
             id(serie): self._calcola_aggiunto_serie(serie) for serie in (analisi or [])
         }
 
+    def _serie_iniziata(self, s):
+        """La stessa risposta in ogni pagina: c'è un episodio iniziato e non finito, secondo Jellyfin."""
+        from core import visti
+        a = getattr(self.app, "archivio_media", None)
+        attivita = visti.attivita_profilo(getattr(a, "attivita", None)) or {}
+        analisi = getattr(a, "analisi", None) or []
+        continua = attivita.get("continua") or []
+        if not continua:
+            return False
+        nota = getattr(self, "_iniziate", None)
+        if nota is None or nota[0] is not continua or nota[1] is not analisi:
+            indice = self._indice_serie_per_ripresa(analisi)
+            trovate = (self._serie_della_ripresa(indice, v) for v in continua
+                       if v.get("tipo") == "episodio" and (v.get("percentuale") or v.get("posizione_s")))
+            nota = self._iniziate = (continua, analisi, {id(x) for x in trovate if x})
+        return id(s) in nota[2]
+
     def _serie_breve(self, s):
         i = s.get("info") or {}
         prossimo = i.get("prossimo")
@@ -166,15 +183,22 @@ class Dati:
                 "episodi": eps, "totale": totale, "visti": visti, "disponibili_da_vedere": disponibili, "aggiunto": aggiunto,
                 "mancanti": mancanti, "riconciliazione_incerta": bool(s.get("riconciliazione_incerta")), "stagioni": len(per_stagione) or len(s["locale"]),
                 "per_stagione": per_stagione, "da_vedere": da_vedere,
-                "tmdb": i.get("id") if i.get("fonte") == "tmdb" else None,
+                "tmdb": i.get("id") if i.get("fonte") == "tmdb" else None, "in_riproduzione": self._serie_iniziata(s),
                 "prossimo": ({"st": prossimo[0], "ep": prossimo[1], "titolo": prossimo[2],
                               "data": _data(prossimo[3]), "quando": _fmt_data(prossimo[3]),
                               **({"st_visuale": prossimo_visuale[0], "ep_visuale": prossimo_visuale[1]}
                                  if prossimo_visuale != tuple(prossimo[:2]) else {})} if prossimo else None)}
 
-    def _film_breve(self, titolo, anno, percorso, info_film, d):
-        from core import visti
+    def _film_breve(self, titolo, anno, percorso, info_film, d, schede=None):
+        from core import archivio, visti
         fi = info_film.get(percorso) or {}
+        if not fi.get("immagine") or not fi.get("generi"):
+            # La scansione può non averli: valgono quelli già salvati per lo stesso film (stesso ID, o stesso anno).
+            schede = archivio.carica()["film"] if schede is None else schede
+            for k in sorted(visti.chiavi_film(titolo), key=lambda k: k != catalogo.chiave(titolo)):
+                nota = schede.get(k) or {}
+                if not fi.get("id") and str(nota.get("anno")) == str(anno) or fi.get("id") and nota.get("tmdb") == fi["id"]:
+                    fi = dict(fi, **{c: nota[c] for c in ("immagine", "generi") if nota.get(c) and not fi.get(c)})
         try:
             aggiunto = os.path.getmtime(percorso) if os.path.isfile(percorso) else 0
         except OSError:
@@ -267,7 +291,7 @@ class Dati:
         return out
 
     def home(self):
-        from core import media, raccolta, visti
+        from core import archivio, media, raccolta, visti
         a = self.arc()
         if a.analisi is None:
             if a.errore and not a.in_corso:
@@ -279,7 +303,8 @@ class Dati:
         self._prepara_aggiunti_serie(a.analisi)
         serie = [self._serie_breve(s) for s in a.analisi]
         per_id = {x["id"]: x for x in serie}
-        film = [self._film_breve(t, an, p, info_film, d) for t, an, p in a.film or []]
+        schede = archivio.carica()["film"]
+        film = [self._film_breve(t, an, p, info_film, d, schede) for t, an, p in a.film or []]
         film_per_chiave = {}
         for (titolo, _, _), film_breve in zip(a.film or [], film):
             film_per_chiave[catalogo.chiave(titolo)] = film_breve
@@ -725,7 +750,7 @@ class Dati:
                                                                     or (e.get("image") or {}).get("medium")), "hai": hai, "visto": visto,
                         "data_iso": _data(data),
                         "arrivo": bool((data and data > oggi) or (data is None and not hai and not visto)),
-                        "trama": (e.get("overview") or media._testo(e.get("summary")))[:300]}
+                        "trama": catalogo.accorcia(e.get("overview") or media._testo(e.get("summary")), 300)}
                 eps.append(voce)
                 if st != 0 and hai and not visto and not voce["arrivo"] and prossimo_da_vedere is None:
                     prossimo_da_vedere = {"st": st, "ep": n, "titolo": voce["titolo"]}

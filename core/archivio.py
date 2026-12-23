@@ -56,7 +56,7 @@ def scheda_serie(s, totale):
     i = s.get("info") or {}
     return {"tipo": "anime" if s.get("anime") else "serie", "titolo": i.get("nome") or s["nome"],
             "anno": str(i.get("anno") or ""), "immagine": i.get("immagine"), "voto": i.get("voto"),
-            "trama": (i.get("trama") or "")[:400], "totale": totale,
+            "trama": catalogo.accorcia(i.get("trama") or "", 400), "totale": totale,
             "tmdb": i.get("id") if i.get("fonte") == "tmdb" else None,
             "identificazione_manuale": bool(i.get("identificazione_manuale"))}
 
@@ -64,7 +64,7 @@ def scheda_serie(s, totale):
 def scheda_film(titolo, anno, fi):
     fi = fi or {}
     return {"tipo": "film", "titolo": titolo, "anno": str(anno or ""), "immagine": fi.get("immagine"),
-            "voto": fi.get("voto"), "trama": (fi.get("trama") or "")[:400], "tmdb": fi.get("id"),
+            "voto": fi.get("voto"), "trama": catalogo.accorcia(fi.get("trama") or "", 400), "tmdb": fi.get("id"),
             "identificazione_manuale": bool(fi.get("identificazione_manuale"))}
 
 
@@ -224,7 +224,7 @@ def completa_da_tmdb(serie, film, log=logging.info):
                               "titolo": r.get("name") or x["nome"], "anno": (r.get("first_air_date") or "")[:4],
                               "immagine": tmdb.IMG + r["poster_path"] if r.get("poster_path") else None,
                               "voto": round(r.get("vote_average") or 0, 1) or None,
-                              "trama": (r.get("overview") or "")[:400],
+                              "trama": catalogo.accorcia(r.get("overview") or "", 400),
                               "totale": sum(pubblicati.values()) if pubblicati is not None else (prima or {}).get("totale", 0),
                               "tmdb": sid} if r else None
                     if scheda is not None and pubblicati is not None:
@@ -232,7 +232,7 @@ def completa_da_tmdb(serie, film, log=logging.info):
                 else:
                     f = tmdb.cerca_film(x["nome"], x.get("anno"))
                     scheda = {"tipo": "film", "titolo": f["titolo"], "anno": f["anno"], "immagine": f["immagine"],
-                              "voto": f["voto"], "trama": (f["trama"] or "")[:400], "tmdb": f["id"]} if f else None
+                              "voto": f["voto"], "trama": catalogo.accorcia(f["trama"] or "", 400), "tmdb": f["id"]} if f else None
             except Exception:
                 logging.exception("archivio: ricerca TMDB di %s", x["nome"])
                 continue

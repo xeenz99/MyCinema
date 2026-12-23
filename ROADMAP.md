@@ -235,29 +235,29 @@ After Beta 23 release and before graphical test optimization/Beta 24 feature dev
 Observed on the owner PC, maximized window. Corrections first, by priority. "Verify" means cause not established.
 
 **High**
-- CK26.01 Collection filed a second copy of The Incredible Hulk although the library already had it under a bilingual name: two identical cards in Home and Film. Recognize the owned movie before filing and ask. Checklist point 4 failed.
-- CK26.02 Duplicate search finds the Hulk pair, but both copies say "similar quality: keeping the current one". Say which copy stays, or ask for a choice.
-- CK26.03 Player on PC: "Next episode" is visible for movies. The code sets `hidden`, but the button style overrides it.
-- CK26.04 Movie genre filter omits owned titles: Avengers: Age of Ultron shows Adventure on its page but not under the filter; Iron Man 3 has no genres in Home. Fill missing library genres from the identified title.
-- CK26.05 Collection: 37 pending items. Dan Da Dan (owner clarification): files are S02E01–12, while the provider lists all 24 episodes in one season; map S02Exx to S01E(12+xx) when verifiable, also when season 1 is already owned. Solo Leveling S01/S02: series not found online; the library copy exists only because the owner confirmed one episode by hand. Fix the lookup and reuse a confirmed identity. Verify also Captain America: The Winter Soldier (2014), "no unique TMDB match".
-- CK26.06 Mr. Robot is "Not started" in Calendar and "Popular in your library" but in progress in Series and Continue watching. Use one state source.
+- CK26.01 Collection filed a second copy of The Incredible Hulk although the library already had it under a bilingual name: two identical cards in Home and Film. Recognize the owned movie before filing and ask. Checklist point 4 failed. **Implemented: Collection asks before filing a movie owned under another name, also without a TMDB ID; card, artwork and history follow the file recognized by Jellyfin. Existing duplicate stays: owner choice.**
+- CK26.02 Duplicate search finds the Hulk pair, but both copies say "similar quality: keeping the current one". Say which copy stays, or ask for a choice. **Implemented (wording).**
+- CK26.03 Player on PC: "Next episode" is visible for movies. The code sets `hidden`, but the button style overrides it. **Implemented.**
+- CK26.04 Movie genre filter omits owned titles: Avengers: Age of Ultron shows Adventure on its page but not under the filter; Iron Man 3 has no genres in Home. Fill missing library genres from the identified title. **Implemented.**
+- CK26.05 Collection: 37 pending items. Dan Da Dan (owner clarification): files are S02E01–12, while the provider lists all 24 episodes in one season; map S02Exx to S01E(12+xx) when verifiable, also when season 1 is already owned. Solo Leveling S01/S02: series not found online; the library copy exists only because the owner confirmed one episode by hand. Fix the lookup and reuse a confirmed identity. Verify also Captain America: The Winter Soldier (2014), "no unique TMDB match". **Implemented: second cour mapped from official air dates (pause of at least 60 days, blocks of at least 6 episodes); homonyms resolved by the Anime folder. The Solo Leveling cause (live-action series with the same title) is inferred, not observed on the owner PC. Captain America still open.**
+- CK26.06 Mr. Robot is "Not started" in Calendar and "Popular in your library" but in progress in Series and Continue watching. Use one state source. **Implemented for series.**
 - CK26.07 Activity reported "Full-screen game" with only MyCinema and the remote-control overlay in front. It holds backup and previews. Verify without remote control; ignore overlays and MyCinema itself.
 - CK26.08 The Incredible Hulk (2160p Dolby Vision) started with oversaturated colours; Iron Man 3 looked normal. Verify tone mapping.
 
 **Normal**
-- CK26.09 Home banner says "Watch" for a partly seen movie. It does resume at the right point: only the label is wrong.
+- CK26.09 Home banner says "Watch" for a partly seen movie. It does resume at the right point: only the label is wrong. **Implemented.**
 - CK26.10 Group pending Collection items by series/season with one confirmation for all.
 - CK26.11 Marking a movie watched immediately sends the "already watched files" notification, even if reverted seconds later. Delay it and drop it on undo.
 - CK26.12 "Mark as watched" on the movie page has no Undo (Home has it) and the collection count does not update.
-- CK26.13 Plots are cut mid-word with no ellipsis (episode dialog, To catch up): fixed 300/400-character limits. Show the whole text or cut at a word.
-- CK26.14 An anime page highlights "Series" in the menu instead of "Anime".
+- CK26.13 Plots are cut mid-word with no ellipsis (episode dialog, To catch up): fixed 300/400-character limits. Show the whole text or cut at a word. **Implemented; text saved earlier is corrected at the next refresh.**
+- CK26.14 An anime page highlights "Series" in the menu instead of "Anime". **Implemented for library titles.**
 - CK26.15 Calendar and all pages under "More" use about three quarters of the width.
 - CK26.16 TV page: tabs move down when the check ends, so a click can miss.
 - CK26.17 Player settings: "Skip intro automatically" uses an unstyled native checkbox above its label; audio names mix languages ("Italian - ... - ita").
 - CK26.18 The first click on a player control after the controls hide seemed ignored. Verify.
 
 **Low**
-- CK26.19 Statistics: days with 0 minutes still show a bar (minimum 2%).
+- CK26.19 Statistics: days with 0 minutes still show a bar (minimum 2%). **Implemented.**
 - CK26.20 Overlapping genres: Azione / Azione e avventura, Fantasy / Fantascienza e fantasy, "Anime" as a genre.
 - CK26.21 Italian wording: "1 visti", "22/87 visto", "8 Sul PC · 6 Visto, non è più sul PC".
 - CK26.22 Calendar: "0 episodes of your series" is highlighted like a warning.

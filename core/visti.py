@@ -621,6 +621,7 @@ def unisci_jellyfin(attivita, *, profilo_id=None, valida=None):
         if contesto is not None and contesto != profili.contesto_attivo():
             return 0
         from core import identificazioni
+        _ricorda_nomi_jellyfin([*(attivita.get("visti") or []), *(attivita.get("non_visti") or [])])
         indice = identificazioni.indice_gruppi_serie()
         d = carica(rigorosa=True) if profilo_id is None else carica(profilo_id)
         migrati = _data_reset_legacy(d)
@@ -694,9 +695,26 @@ def imposta_nomi_doppi(coppie):
     _nomi_doppi = nuovi
 
 
+_nomi_jellyfin = {}   # chiave del nome del file in due lingue -> titolo che Jellyfin dà proprio a quel file
+
+
+def _ricorda_nomi_jellyfin(voci):
+    """TMDB può non rispondere, ma Jellyfin ha già riconosciuto lo stesso file: vale solo con percorso, anno e una
+    delle due metà del nome uguali."""
+    from core import tmdb
+    for v in voci:
+        if v.get("tipo") != "film" or not v.get("percorso") or not v.get("titolo"):
+            continue
+        a = catalogo.analizza(os.path.basename(str(v["percorso"]).replace("\\", "/")))
+        file, ufficiale = catalogo.chiave(a.get("titolo") or ""), catalogo.chiave(v["titolo"])
+        if (a.get("tipo") == "film" and file != ufficiale and a.get("anno") and str(a["anno"]) == str(v.get("anno"))
+                and ufficiale in {catalogo.chiave(x) for x in tmdb.RE_DUE_TITOLI.split(a["titolo"])}):
+            _nomi_jellyfin[file] = ufficiale
+
+
 def chiavi_film(titolo):
     k = catalogo.chiave(titolo)
-    return {k} | _nomi_doppi.get(k, set())
+    return {k} | _nomi_doppi.get(k, set()) | ({_nomi_jellyfin[k]} if k in _nomi_jellyfin else set())
 
 
 def film_visto(d, titolo):

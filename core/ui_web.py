@@ -305,6 +305,26 @@ class Dati:
         if fine:
             self._dopo_visione(accettate, True)
 
+    def torna_dove_eri(self, seg):
+        """Dopo un sonno su un'app MyCinema: gli episodi andati avanti non sono visti, l'ultimo punto sveglio torna da riprendere."""
+        from core import riprese, sonno, visti
+        tolti = []
+        for item in dict.fromkeys(seg["andati_avanti"]):
+            voce = self._voce_ripresa(sonno.titolo_di(item)) if str(item).startswith(sonno.PREFISSO) else None
+            if voce is None:
+                continue
+            if voce["tipo"] == "film":
+                visti.segna_film(voce["titolo"], False, voce["anno"])
+            else:
+                visti.segna(voce["serie"], voce["stagione"], voce["episodio"], False)
+                tolti.append((voce["percorso"], voce["serie"], voce["stagione"], voce["episodio"]))
+            riprese.dimentica([voce], False)
+        voce = self._voce_ripresa(sonno.titolo_di(seg["item"]))
+        if voce:
+            nota = riprese.di(voce) or {}
+            riprese.registra([dict(voce, posizione_s=seg["posizione"], durata_s=nota.get("durata_s") or seg.get("durata") or 0, quando=time.time() + .01)], "a mano")
+        return tolti
+
     def _dopo_visione(self, accettate, chiuso):
         """Un titolo finito diventa visto; a video chiuso lo sa anche Jellyfin, se c'è."""
         from core import profili, riprese, visti
@@ -1029,13 +1049,15 @@ class Dati:
 
         def calcola():
             try:
-                in_corso = streaming.in_riproduzione() if streaming.token_disponibile() else []
+                ui = getattr(self.app, "ui", None)
+                in_corso = ui.in_visione() if ui else []
                 jf = True
             except Exception:
                 in_corso, jf = [], False
             a = self.arc()
             agg = getattr(self.app, "ui", None) and getattr(self.app.ui, "pagine", None)
             return {"aggiornamento": (agg.agg_info or {}).get("versione") if agg else None,
+                    "senza_jellyfin": bool(impostazioni.carica().get("senza_jellyfin")),
                     "jellyfin": jf and bool(streaming.token_disponibile()),
                     "visione": [{"titolo": x["titolo"], "dove": x["nome"]} for x in in_corso],
                     "caricamento": bool(a.in_corso)}
@@ -1440,7 +1462,7 @@ class Server:
             logging.debug("avviso per la TV", exc_info=True)
 
     def motore_mycinema(self):
-        """Chi prepara i video: MyCinema se è stato scelto, o se Jellyfin non c'è o è spento."""
+        """Chi prepara i video: MyCinema se è stato scelto, o se Jellyfin non c'è, è spento o non si usa più."""
         from core import controllo_file, streaming
         if not controllo_file._strumento("ffmpeg"):
             return False
@@ -1499,7 +1521,7 @@ class Server:
                         arg("serie") and not all(re.fullmatch(r"\d{1,6}", n) for n in numeri)):
                     return self._manda(400, {"errore": "parametri non validi"})
                 corpo = {"film": arg("film")} if arg("film") else {"serie": arg("serie"), "st": int(numeri[0]), "ep": int(numeri[1])}
-                if arg("taglio"):
+                if arg("taglio") or arg("sottotitolo"):
                     return self._con_mycinema(corpo, dispositivo, arg)
                 pronto = None if arg("converti") else server.dati.riproduci(corpo, dispositivo)
                 if pronto:
@@ -1529,7 +1551,7 @@ class Server:
                 try:
                     posizione = float(arg("posizione") or server.dati.punto_avvio(corpo) or 0)
                     pronto = server._gestore_player().info_propria(server.dati, corpo, percorso, info, dispositivo, arg("audio"), max(0, posizione),
-                                                                   arg("larghezza"), arg("taglio"), self._suffisso())
+                                                                   arg("larghezza"), arg("taglio"), self._suffisso(), arg("sottotitolo"))
                 except ValueError:
                     return self._manda(400, {"errore": "parametri non validi"})
                 except ErrorePlayer as exc:
@@ -1826,6 +1848,8 @@ class Server:
                 try:
                     n = int(self.headers.get("Content-Length") or 0)
                     corpo = json.loads(self.rfile.read(n).decode("utf-8") or "{}") if n else {}
+                    if u.path == "/api/comandi":   # resta aperta a lungo: non passa dalle azioni, che la chiusura aspetta
+                        return self._manda(200, server.comandi(corpo if isinstance(corpo, dict) else {}, self.remoto))
                     if self.remoto:
                         corpo["_remoto"] = True
                         server.ultimo_telefono = time.monotonic()
@@ -1862,7 +1886,7 @@ class Server:
                         return self._manda(403, {"errore": "origine"})
                     from core.player import ErrorePlayer, leggi_dispositivo
                     parametri = {
-                        "/api/video/info": {"id", "tipo", "st", "ep", "bitrate", "audio", "posizione", "larghezza", "dispositivo", "t", "_remoto"},
+                        "/api/video/info": {"id", "tipo", "st", "ep", "bitrate", "audio", "posizione", "larghezza", "dispositivo", "sottotitolo", "t", "_remoto"},
                         "/api/video/flusso": {"sid", "t", "_remoto"},
                         "/api/video/risorsa": {"sid", "r", "t", "_remoto"},
                     }
@@ -1940,11 +1964,7 @@ class Server:
                 if percorso == "/api/pagina":
                     return self._manda(200, server.pagine.pagina(arg("nome"), q))
                 if percorso == "/api/dispositivi":
-                    try:
-                        return self._manda(200, {"dispositivi": streaming.dispositivi_jellyfin()})
-                    except Exception:
-                        logging.exception("dispositivi Jellyfin dalla web app")
-                        return self._manda(200, {"dispositivi": [], "errore": lingua.t("server.dispositivi_non_disponibili")})
+                    return self._manda(200, server.dispositivi(arg("io")))
                 return self._manda(404, {"errore": "non trovato"})
 
         self._gestore = Gestore
@@ -1999,20 +2019,74 @@ class Server:
             return self._azione(percorso, corpo)
 
     def _segmenti(self, corpo):
-        """Sigla e titoli di coda, chiesti a parte: con Jellyfin spento il video è già partito."""
-        from core import streaming
+        """Sigla e titoli di coda: quelli già noti a MyCinema, poi Jellyfin se c'è (e si ricordano), infine i capitoli del file."""
+        from core import segmenti, streaming
         p = self.dati.percorso(corpo)
-        if not p or not streaming.token_disponibile():
+        if not p:
             return []
+        noti = segmenti.noti(p)
+        if noti or not streaming.token_disponibile():
+            return noti or segmenti.di(p)
 
         def calcola():
             item = streaming._id_di({"percorso": p})
-            return self._gestore_player()._segmenti(item, streaming.token_attivo()) if item else []
+            trovati = self._gestore_player()._segmenti(item, streaming.token_attivo()) if item else []
+            if trovati:
+                segmenti.ricorda(p, trovati, "jellyfin")
+            return trovati or segmenti.di(p)
         try:
             return self.dati._cache("segmenti:" + p, 600, calcola)
         except Exception as exc:
             logging.info("segmenti non disponibili (%s)", type(exc).__name__)
-            return []
+            return segmenti.di(p)
+
+    # ------------------------------------------------------------------ altri dispositivi
+    def dispositivi(self, escluso=""):
+        """Dove si può guardare: le app MyCinema aperte e, finché c'è, quelle di Jellyfin."""
+        from core import dispositivi, streaming
+        fuori = [{"sessione": "mc:" + d["id"], "nome": d["nome"], "app": d["app"], "sta_guardando": self.titolo_video(d["video"])}
+                 for d in dispositivi.elenco() if d["id"] != escluso]
+        errore = ""
+        if streaming.token_disponibile():
+            try:
+                fuori += streaming.dispositivi_jellyfin()
+            except Exception:
+                logging.info("dispositivi Jellyfin non disponibili")
+                errore = "" if fuori else lingua.t("server.dispositivi_non_disponibili")
+        return dict({"dispositivi": fuori}, **({"errore": errore} if errore else {}))
+
+    def titolo_video(self, video):
+        voce = self.dati._voce_ripresa(video) if video else None
+        if voce is None:
+            return "Video" if video else None
+        return f"{voce['serie']} S{voce['stagione']:02d}E{voce['episodio']:02d}" if voce["tipo"] == "episodio" else voce["titolo"]
+
+    def nome_video(self, video):
+        """Il titolo come lo scrivono i player: «Serie · S01E02»."""
+        voce = self.dati._voce_ripresa(video)
+        return "" if voce is None else f"{voce['serie']} · S{voce['stagione']:02d}E{voce['episodio']:02d}" if voce["tipo"] == "episodio" else voce["titolo"]
+
+    def in_visione(self):
+        """Che cosa si guarda adesso e dove, nella forma di streaming.in_riproduzione."""
+        from core import dispositivi, streaming
+        fuori = [{"sessione": "mc:" + d["id"], "nome": d["nome"], "titolo": self.titolo_video(d["video"]), "item": "", "posizione": int(d["video"]["pos"] * 1e7)}
+                 for d in dispositivi.elenco() if d["video"]]
+        if streaming.token_disponibile():
+            fuori += streaming.in_riproduzione()
+        return fuori
+
+    def comandi(self, corpo, remoto):
+        """La richiesta che ogni app tiene aperta per ricevere ordini. Non conta come uso: il PC può andare a riposo."""
+        from core import dispositivi
+        ident = corpo.get("dispositivo")
+        if corpo.get("chiuso") is True:
+            dispositivi.saluta(ident)
+            return {"ok": True, "ordini": []}
+        try:
+            return {"ok": True, "ordini": dispositivi.ascolta(ident, corpo.get("nome"), corpo.get("app"), corpo.get("video"), corpo.get("attesa", dispositivi.ATTESA),
+                                                              getattr(self.app, "_chiusura", None), corpo.get("sveglio") is True)}
+        except ValueError as exc:
+            return {"ok": False, "errore": str(exc), "ordini": []}
 
     def _azione(self, percorso, corpo):
         from core import streaming, visti
@@ -2057,6 +2131,13 @@ class Server:
             p = d.percorso(corpo)
             if not p:
                 return {"ok": False, "errore": lingua.t("server.episodio_non_in_libreria")}
+            if str(corpo.get("sessione")).startswith("mc:"):
+                from core import dispositivi
+                try:
+                    dispositivi.guarda(corpo["sessione"][3:], corpo, nome=self.nome_video(corpo))
+                except RuntimeError as exc:
+                    return {"ok": False, "errore": str(exc)}
+                return {"ok": True}
             streaming.riproduci_su(corpo["sessione"], p)
             return {"ok": True}
         if percorso == "/api/fai":

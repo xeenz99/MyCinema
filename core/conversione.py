@@ -281,7 +281,8 @@ def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella):
     if da:
         # Copiando si parte dal fotogramma chiave: FFmpeg cerca un po' prima del punto chiesto e finirebbe su quello precedente.
         c += ["-ss", f"{da + (.2 if modo == 'copia' else 0):.3f}"]
-    c += ["-copyts", "-i", percorso, "-map", "0:v:0"]
+    incidi = p.get("incidi")
+    c += ["-copyts", "-i", percorso, "-map", "0:v:0" if incidi is None else "[pronto]"]
     if p["audio"]:
         c += ["-map", f"0:{p['audio']['indice']}"]
     c += ["-dn", "-map_metadata", "-1", "-map_chapters", "-1"]
@@ -305,7 +306,15 @@ def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella):
             if p["hdr"] and p.get("colori", True):
                 filtri.append("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv")
             filtri.append("format=yuv420p")
-        c += ["-vf", ",".join(filtri)]
+        if incidi is None:
+            c += ["-vf", ",".join(filtri)]
+        else:
+            # I sottotitoli fatti di immagini (Blu-ray, DVD) si disegnano sul video. Allineati in basso: su un film senza
+            # bande la loro tela è più alta dell'immagine e le scritte finirebbero fuori.
+            if modo == "cuda":
+                filtri.append("hwdownload,format=yuv420p")
+            c += ["-filter_complex", f"[0:v:0]{','.join(filtri)}[v];[0:{incidi}]scale={largo or p['larghezza_video']}:-2[s];"
+                  "[v][s]overlay=x=(W-w)/2:y=H-h:eof_action=pass,format=yuv420p[pronto]"]
         m = _banda(p)
         codificatore = "h264_nvenc" if modo == "cuda" else modo
         c += ["-c:v", codificatore, *{"h264_nvenc": ["-preset", "p4", "-rc", "vbr", "-cq", "22", "-forced-idr", "1"], "h264_qsv": ["-preset", "veryfast", "-global_quality", "22", "-forced_idr", "1"],
@@ -353,7 +362,7 @@ def togli_avanzi(ore=6):
 class Conversione:
     """Un film aperto da un dispositivo."""
 
-    def __init__(self, percorso, info, dispositivo=None, audio=None, larghezza=None, taglio=None):
+    def __init__(self, percorso, info, dispositivo=None, audio=None, larghezza=None, taglio=None, incidi=None):
         self.ffmpeg = controllo_file._strumento("ffmpeg")
         if not self.ffmpeg:
             raise ErroreConversione("FFmpeg non trovato")
@@ -362,6 +371,11 @@ class Conversione:
         if self.durata <= 0:
             raise ErroreConversione("Durata del video sconosciuta")
         self.piano = piano(info, dispositivo, audio, larghezza)
+        if incidi not in (None, ""):
+            voce = next((s for s in info.get("sottotitoli") or [] if str(s["indice"]) == str(incidi) and s["codec"] in controllo_file.SUB_GRAFICI), None)
+            if voce is None or taglio:
+                raise ErroreConversione("Sottotitoli non disponibili")
+            self.piano.update(incidi=voce["indice"], copia_video=False)
         chiave = fotogrammi_chiave(percorso) if self.piano["copia_video"] else None
         if self.piano["copia_video"] and not chiave:
             self.piano["copia_video"] = False   # senza un indice i pezzi non combacerebbero

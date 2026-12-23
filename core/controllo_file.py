@@ -24,6 +24,13 @@ LINGUA_ITA = {"ita", "it", "italian", "italiano"}
 
 
 # --------------------------------------------------------------------------- ffprobe / ffmpeg
+def proprio(nome):
+    """True se lo strumento non è quello dentro la cartella di Jellyfin, che sparisce disinstallandolo."""
+    from core import streaming
+    p, j = _strumento(nome), streaming.percorso_jellyfin()
+    return bool(p) and not (j and os.path.normcase(os.path.abspath(p)).startswith(os.path.normcase(os.path.dirname(os.path.abspath(j))) + os.sep))
+
+
 def _strumento(nome):
     """Percorso di ffprobe/ffmpeg: quello installato con MyCinema, poi quello di Jellyfin, poi quello nel PATH."""
     from core import streaming
@@ -49,7 +56,7 @@ def leggi(percorso):
     """Tracce del file: {"video": {...}|None, "audio": [...], "sottotitoli": [...], "durata": minuti}."""
     ffprobe = _strumento("ffprobe")
     if not ffprobe:
-        raise RuntimeError("ffprobe non trovato: installa Jellyfin dalla pagina TV e streaming")
+        raise RuntimeError("ffprobe non trovato: reinstalla MyCinema")
     r = subprocess.run([ffprobe, "-v", "error", "-print_format", "json", "-show_streams", "-show_format", percorso],
                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
                        creationflags=NO_WINDOW)
@@ -212,7 +219,7 @@ def sistema_audio(percorso, log=print, avanzamento=None):
     e sottotitoli così come sono (veloce, nessuna perdita di qualità). L'originale va nel Cestino."""
     ffmpeg = _strumento("ffmpeg")
     if not ffmpeg:
-        raise RuntimeError("ffmpeg non trovato: installa Jellyfin dalla pagina TV e streaming")
+        raise RuntimeError("ffmpeg non trovato: reinstalla MyCinema")
     info = leggi(percorso)
     da_convertire = [i for i, a in enumerate(info["audio"]) if a["codec"] in AUDIO_NO_TV]
     if not da_convertire:

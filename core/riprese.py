@@ -11,7 +11,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from core import catalogo, percorsi_profili, profili
+from core import catalogo, percorsi_profili, profili, visioni
 
 FINITO = 0.9          # come Jellyfin: oltre questa parte il titolo è visto
 MASSIMO = 400         # voci tenute: le più recenti
@@ -78,24 +78,36 @@ def registra(voci, dispositivo=""):
 
     Ritorna quelle accettate: una visione più vecchia di quella già nota non cambia niente."""
     global _revisione
-    accettate = []
+    accettate, guardati, ora = [], [], time.time()
     with profili.mantieni_attivo(), _blocco:
         registro = _carica()
+        try:
+            visioni.recupera(list(registro.values()))
+        except Exception:
+            logging.exception("visioni: vecchi punti non recuperati")
         for v in voci:
             k = chiave(v)
             if v["quando"] <= (registro.get(k) or {}).get("quando", 0):
                 continue
+            prima = registro.get(k)
             durata = float(v.get("durata_s") or 0)
             finito = bool(v.get("finito")) or durata > 0 and v["posizione_s"] >= durata * FINITO
             registro[k] = dict({c: v.get(c) for c in ("tipo", "titolo", "anno", "serie", "stagione", "episodio", "percorso")},
                                posizione_s=round(float(v["posizione_s"]), 1), durata_s=round(durata, 1), quando=v["quando"],
                                dispositivo=str(dispositivo)[:60], finito=finito)
             accettate.append(registro[k])
+            if dispositivo not in visioni.SENZA_VISIONE:
+                guardati.append((registro[k], visioni.da_avanzamento(prima, registro[k], ora)))
         if accettate:
             if len(registro) > MASSIMO:
                 registro = dict(sorted(registro.items(), key=lambda x: -x[1]["quando"])[:MASSIMO])
             _salva(registro)
             _revisione += 1
+        for voce, secondi in guardati:
+            try:
+                visioni.aggiungi(voce, secondi, voce["quando"], voce["dispositivo"], subito=voce["finito"])
+            except Exception:   # lo storico non deve mai far perdere un punto di ripresa
+                logging.exception("visioni: non annotata")
     return accettate
 
 
@@ -218,3 +230,17 @@ def rifletti_su_jellyfin(accettate, poi=None):
         except Exception as exc:
             logging.info("riprese: Jellyfin non aggiornato (%s)", type(exc).__name__)
     threading.Thread(target=lavora, daemon=True, name="riprese-jellyfin").start()
+
+
+def importa(continua):
+    """I punti di ripresa che sapeva solo Jellyfin. Quelli di MyCinema più recenti restano."""
+    from core import visti
+    voci = []
+    for v in continua or []:
+        quando, posizione = _istante(v.get("ultima_visione")), v.get("posizione_s") or 0
+        if not quando or posizione < 30 or v.get("tipo") not in ("film", "episodio"):
+            continue
+        if not v.get("durata_s"):
+            v = dict(v, durata_s=(v.get("durata_min") or 0) * 60)
+        voci.append(dict(v, serie=visti.nome_serie(v) if v["tipo"] == "episodio" else "", posizione_s=posizione, quando=quando))
+    return len(registra(voci, "Jellyfin"))

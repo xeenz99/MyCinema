@@ -636,12 +636,12 @@ class GestorePlayer:
                         per_url.pop(url_rimossa, None)
             return "/api/video/risorsa?sid=" + sid + "&r=" + rid + sessione.get("access_suffix", "")
 
-    def info_propria(self, dati, corpo, percorso, info, dispositivo=None, audio=None, posizione=0, larghezza=None, taglio=None, access_suffix=""):
+    def info_propria(self, dati, corpo, percorso, info, dispositivo=None, audio=None, posizione=0, larghezza=None, taglio=None, access_suffix="", incidi=None):
         """Il video preparato da MyCinema (core/conversione.py): stesse sessioni, stessi limiti, nessun Jellyfin."""
         from core import conversione, diretto
         inizio = time.monotonic()
         try:
-            lavoro = conversione.Conversione(percorso, info, dispositivo, audio, larghezza, taglio)
+            lavoro = conversione.Conversione(percorso, info, dispositivo, audio, larghezza, taglio, incidi)
         except (conversione.ErroreConversione, OSError) as exc:
             raise ErrorePlayer(str(exc), 503) from exc
         sid, film = uuid.uuid4().hex, bool(corpo.get("film"))
@@ -664,6 +664,7 @@ class GestorePlayer:
                 "posizione_secondi": posizione, "posizione_ticks": int(posizione * 1e7), "misure": list(lavoro.misure),
                 "audio": [dict(traccia(a, n), attiva=a["indice"] == scelta) for a, n in zip(info["audio"], nomi["audio"])], "audio_selezionato": scelta,
                 "sottotitoli": [dict(traccia(s, n), url=risorsa + f"s{s['indice']}" + access_suffix) for s, n in zip(info["sottotitoli"], nomi["sottotitoli"]) if not n["immagine"]],
+                "da_disegnare": [traccia(s, n) for s, n in zip(info["sottotitoli"], nomi["sottotitoli"]) if n["immagine"]], "disegnato": lavoro.piano.get("incidi"),
                 "segmenti": [], "prossimo": None if film else self._next(dati, corpo["serie"], corpo["st"], corpo["ep"])}
 
     def _apri_propria(self, sid, sessione, resource):

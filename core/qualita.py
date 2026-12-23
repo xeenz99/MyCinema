@@ -191,7 +191,7 @@ def riproducibile(percorso, durata=None, stop=None):
     Ritorna "" se va bene, altrimenti il motivo."""
     ffmpeg = controllo_file._strumento("ffmpeg")
     if not ffmpeg:
-        return "manca ffmpeg: installa Jellyfin dalla pagina TV e streaming"
+        return "manca ffmpeg: reinstalla MyCinema"
     if durata is None:
         try:
             durata = controllo_file.leggi(percorso).get("durata")

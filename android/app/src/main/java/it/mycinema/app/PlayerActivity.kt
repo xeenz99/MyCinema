@@ -2,6 +2,7 @@
 
 package it.mycinema.app
 
+import android.app.AlertDialog
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -66,11 +67,12 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
+import org.json.JSONObject
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /** Il player: legge i file come sono quando il telefono può, dal PC o dalla memoria del telefono. */
-class PlayerActivity : ComponentActivity() {
+class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     private val prefs by lazy { getSharedPreferences(Preferenze.FILE, MODE_PRIVATE) }
     private val scarichi by lazy { Scarichi.di(this) }
     private val visioni by lazy { Visioni.di(this) }
@@ -107,6 +109,7 @@ class PlayerActivity : ComponentActivity() {
         volumeControlStream = AudioManager.STREAM_MUSIC
         pc = prefs.getString(Preferenze.INDIRIZZO, null)?.let { runCatching { Pc(it, versioneApp()) }.getOrNull() }
         creaPlayer()
+        Ascolto.player(this)
         setContent {
             Tema {
                 BackHandler { if (stato.pannello) stato = stato.copy(pannello = false) else if (stato.bloccato) mostraComandi() else esci() }
@@ -117,15 +120,16 @@ class PlayerActivity : ComponentActivity() {
             }
         }
         val quale = savedInstanceState ?: intent.extras
-        apriDa(quale?.getString(COSA), quale?.getString(NOME).orEmpty(), savedInstanceState?.getDouble(POSIZIONE, -1.0)?.takeIf { it >= 0 })
+        apriDa(quale?.getString(COSA), quale?.getString(NOME).orEmpty(), quale?.getDouble(POSIZIONE, -1.0)?.takeIf { it >= 0 })
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val nuova = intent.getStringExtra(COSA) ?: return   // tocco sulla notifica
-        if (Cosa.da(nuova) == cosa && stato.errore == null) return
+        val da = intent.getDoubleExtra(POSIZIONE, -1.0).takeIf { it >= 0 }
+        if (Cosa.da(nuova) == cosa && stato.errore == null) { if (da != null && iniziato) vai(da); return }
         setIntent(intent)
-        lascia { apriDa(nuova, intent.getStringExtra(NOME).orEmpty(), null) }
+        lascia { apriDa(nuova, intent.getStringExtra(NOME).orEmpty(), da) }
     }
 
     private fun apriDa(chiave: String?, titolo: String, posizione: Double?) {
@@ -201,7 +205,7 @@ class PlayerActivity : ComponentActivity() {
         override fun onIsPlayingChanged(inCorso: Boolean) {
             vista.keepScreenOn = inCorso
             aggiorna()
-            if (iniziato) manda()
+            if (iniziato) { manda(); Ascolto.novita() }
             if (inCorso) mostraComandi()
             aggiornaRiquadro()
         }
@@ -374,6 +378,36 @@ class PlayerActivity : ComponentActivity() {
 
     private fun esci() = lascia { finish() }
 
+    // ------------------------------------------------------------ ordini da altri dispositivi
+    override fun videoOra(): JSONObject? {
+        if (!iniziato || isFinishing) return null
+        val o = JSONObject().put("pos", posizione()).put("durata", durata()).put("pausa", !player.playWhenReady)
+        when (val c = cosa ?: return null) {
+            is Cosa.Film -> o.put("film", c.id)
+            is Cosa.Episodio -> o.put("serie", c.serie).put("st", c.st).put("ep", c.ep)
+        }
+        return o
+    }
+
+    private var domanda: AlertDialog? = null
+
+    override fun ordine(o: JSONObject) {
+        when (o.optString("ordine")) {
+            "ferma" -> esci()
+            "pausa" -> player.playWhenReady = false
+            "riprendi" -> player.playWhenReady = true
+            "sonno" -> if (iniziato) {
+                val chiedi = o.optString("tipo") == "chiedi"
+                if (!chiedi) player.playWhenReady = false
+                domanda?.dismiss()
+                val rispondi = { Ascolto.sveglio = true; if (chiedi) Ascolto.novita() else player.playWhenReady = true }
+                domanda = AlertDialog.Builder(this).setTitle(if (o.optString("tipo") == "pausa") R.string.sleep_asleep else R.string.sleep_awake)
+                    .setMessage(when (o.optString("tipo")) { "film" -> getString(R.string.sleep_movie, o.optInt("quarto")); "chiedi" -> getString(R.string.sleep_ask); else -> getString(R.string.sleep_paused) })
+                    .setPositiveButton(if (chiedi) R.string.sleep_yes else R.string.sleep_continue) { _, _ -> rispondi() }.show()
+            }
+        }
+    }
+
     private fun vaiAlProssimo() {
         val p = prossimo() ?: return
         val c = cosa as? Cosa.Episodio ?: return
@@ -544,6 +578,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        domanda?.dismiss()
+        Ascolto.senzaPlayer(this)
         if (video != null || locale != null) lascia {}
         notifica?.setPlayer(null)
         sessioneMedia?.release()
@@ -561,8 +597,8 @@ class PlayerActivity : ComponentActivity() {
         /** Sopravvive alla schermata: l'ultima posizione deve arrivare al PC. */
         private val CHIUSURE = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-        fun intento(contesto: Context, cosa: Cosa, nome: String): Intent =
-            Intent(contesto, PlayerActivity::class.java).putExtra(COSA, cosa.chiave).putExtra(NOME, nome)
+        fun intento(contesto: Context, cosa: Cosa, nome: String, da: Double? = null): Intent =
+            Intent(contesto, PlayerActivity::class.java).putExtra(COSA, cosa.chiave).putExtra(NOME, nome).apply { if (da != null) putExtra(POSIZIONE, da) }
     }
 }
 

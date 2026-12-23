@@ -372,7 +372,7 @@ async function spostaSu(sessione, titolo) {
   const altri = v ? v.altri : [];
   apriModale(tr("page.sposta_su", "Move to…"), `<p class="nota">${tr("page.sposta_stesso_punto", "{title}: playback resumes from the same position.").replace("{title}", esc(titolo))}</p>` + (altri.length ? altri.map((d) => `
     <button type="button" class="dispositivo" data-a="${esc(d.sessione)}"><span class="ic">${ICONE.tv}</span><span><b>${esc(d.nome)}</b></span></button>`).join("")
-    : `<div class="vuoto" style="padding:20px 0">${tr("page.open_jellyfin_device", "Open Jellyfin on the other device (TV or phone) and try again.")}</div>`));
+    : `<div class="vuoto" style="padding:20px 0">${tr("page.open_jellyfin_device", "Open MyCinema on the other device (TV or phone) and try again.")}</div>`));
   $$("#modale-corpo [data-a]").forEach((b) => b.onclick = async () => {
     chiudiModale();
     const r = await fai("sposta", { da: sessione, a: b.dataset.a });
@@ -879,9 +879,9 @@ P.statistiche = () => apri(async () => {
   const disco = d.disco ? `<section class="riquadro"><div class="r-testa"><h3>${tr("stats.library_disk", "Library disk")}</h3><span class="etic">${esc(d.disco.libero)} ${tr("stats.free_of", "free of")} ${esc(d.disco.totale)}</span></div>
       <div class="barra-av ${d.disco.usato > .9 ? "bad" : d.disco.usato > .8 ? "warn" : "ok"}" style="height:14px;margin-top:14px"><i style="width:${Math.round(d.disco.usato * 100)}%"></i></div></section>` : "";
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("stats.title", "Statistics"), tr("stats.description", "How much you watch and how much space your library uses."), az, tr("menu.strumenti", "Tools"))}
-    <div class="kpi-fila">${d.jellyfin ? kpi(d.ore, d.totale_esatto ? tr("stats.hours_total", "total hours watched") : tr("stats.estimate", "overall estimate")) : kpi("—", tr("stats.requires_jellyfin", "hours watched: Jellyfin must be running"), true)}
+    <div class="kpi-fila">${d.jellyfin ? kpi(d.ore, d.totale_esatto ? tr("stats.hours_total", "total hours watched") : tr("stats.estimate", "overall estimate")) : kpi("—", tr("stats.requires_jellyfin", "hours watched"), true)}
       ${kpi(d.episodi_visti, tr("stats.episodes_watched", "episodes watched"))}${kpi(d.film_visti, tr("stats.movies_watched", "movies watched"))}</div>
-    ${d.periodi_disponibili ? `<section class="riquadro"><div class="r-testa"><h3>${tr("stats.attivita", "Your viewing activity")}</h3>${etic(tr("stats.real_jellyfin", "Jellyfin data"), "ok")}</div>
+    ${d.periodi_disponibili ? `<section class="riquadro"><div class="r-testa"><h3>${tr("stats.attivita", "Your viewing activity")}</h3>${etic(tr("stats.real_jellyfin", "real viewing time"), "ok")}</div>
       <div class="kpi-fila" style="margin-top:14px">${kpi(d.ore_oggi, tr("stats.today", "today"))}${kpi(d.ore_7, tr("stats.last_7", "last 7 days"))}${kpi(d.ore_30, tr("stats.last_30", "last 30 days"))}</div>
       <div class="colonne" style="margin-top:12px">
         <div><b>${tr("stats.compare_7", "7-day comparison")}</b><div class="nota">${tr("stats.previous_period", "Previous period: {value}").replace("{value}", esc(d.ore_7_precedenti))}</div></div>
@@ -889,7 +889,7 @@ P.statistiche = () => apri(async () => {
       </div>
       <div style="margin-top:18px"><b>${tr("stats.daily", "Daily activity · last 30 days")}</b><div style="margin-top:12px">${barre(d.per_giorno)}</div></div>
     </section>` : `<section class="riquadro"><div class="r-testa"><h3>${tr("stats.detailed", "Detailed statistics")}</h3>${etic(tr("stats.unavailable", "unavailable"), "warn")}</div>
-      <p class="nota">${tr("stats.plugin_needed", "The Jellyfin Playback Reporting plugin is required for accurate daily and period statistics.")}</p></section>`}
+      <p class="nota">${tr("stats.plugin_needed", "They fill up by themselves while you watch with MyCinema.")}</p></section>`}
     ${d.cronologia && d.cronologia.length ? `<section class="riquadro"><div class="r-testa"><h3>${tr("stats.last_playbacks", "Recent playback")}</h3>${etic(tr("stats.registered", "{count} recorded").replace("{count}", d.cronologia.length), "info")}</div>
       <div class="righe" style="margin-top:12px">${d.cronologia.map((x) => `<div class="riga"><span class="riga-copertina">${immagine(x.poster, (x.titolo || "").split(" - ")[0])}</span>
         <div class="corpo"><div class="t">${esc(x.titolo)}</div><div class="s">${esc(x.tipo)} · ${esc(x.data)} · ${esc(x.dispositivo)}</div></div><div class="fine">${esc(x.durata)}</div></div>`).join("")}</div>
@@ -1209,7 +1209,8 @@ async function azioneStreaming(b) {
     return;
   }
   if (b.azione === "precisione") return finestraPrecisione();
-  const r = await fai(b.azione);
+  if (b.azione === "senza_jellyfin" && !(await conferma(tr(b.senza_copia ? "senza.conferma_senza_copia" : "senza.conferma", "Switch to MyCinema without Jellyfin?"), tr("senza.titolo", "MyCinema without Jellyfin")))) return;
+  const r = await fai(b.azione, b.senza_copia ? { senza_copia: true } : {});
   if (r.ok && !r.lavoro) setTimeout(P.streaming, 400);
 }
 async function oraStreaming() {
@@ -1234,14 +1235,14 @@ async function oraStreaming() {
       (aSpazio.file_grandi.length ? `<h4 style="margin-top:14px">${tr("streaming.largest_files", "Largest files")}</h4><div class="righe">` +
         aSpazio.file_grandi.map(x => `<div class="riga"><div class="corpo"><div class="t">${esc(x.nome)}</div><div class="s">${esc(x.percorso)}</div></div><div class="fine">${gb(x.byte)}</div></div>`).join("") + '</div>' : '')) :
       `<p class="spiega" style="margin-top:12px">${tr("streaming.space_scan_prompt", "Run a scan to see how much space your library uses, which folders are largest and the biggest files. The scan does not change your content.")}</p>`}</section>`;
-  const pannelloDiagnostica = o.diagnosi ? `<section class="riquadro"><div class="r-testa"><h3>${tr("streaming.server_diagnostics", "Server diagnostics")}</h3><span class="etic info">${tr("streaming.status_check", "Status check")}</span></div><div class="righe" style="margin-top:10px">` +
+  const pannelloDiagnostica = o.diagnosi && !o.senza_jellyfin ? `<section class="riquadro"><div class="r-testa"><h3>${tr("streaming.server_diagnostics", "Server diagnostics")}</h3><span class="etic info">${tr("streaming.status_check", "Status check")}</span></div><div class="righe" style="margin-top:10px">` +
     o.diagnosi.map((d) => `<div class="riga"><span class="ic-riga">${d.ok ? IC.live : IC.ferma}</span><div class="corpo"><div class="t">${esc(d.nome)} · ${esc(d.stato)}</div><div class="s">${esc(d.dettaglio)}</div></div></div>`).join("") + '</div></section>' : "";
   const n = o.rete || {};
   const pannelloRete = `<section class="riquadro"><div class="r-testa"><h3>${tr("streaming.network_devices", "Network and devices")}</h3>` +
     etic(n.profilo || tr("streaming.not_detected", "Not detected"), n.profilo === "Privata" ? "ok" : "warn") + '</div>' +
-    `<div class="kpi-fila" style="margin-top:12px">${kpi(esc(n.ip || "—"), tr("streaming.local_ip", "Local IP"))}${kpi(String(n.conteggio || 0), tr("streaming.connected_devices", "Connected Jellyfin devices"))}</div>
+    `<div class="kpi-fila" style="margin-top:12px">${kpi(esc(n.ip || "—"), tr("streaming.local_ip", "Local IP"))}${kpi(String(n.conteggio || 0), tr("streaming.connected_devices", "Connected devices"))}</div>
     <p class="spiega" style="margin-top:10px">${tr("streaming.adapter", "Adapter")}: ${esc(n.scheda || tr("streaming.not_detected", "Not detected"))}${n.velocita ? " · " + esc(n.velocita) : ""}
-    <br>${tr("streaming.active_sessions_note", "The devices shown have an active Jellyfin session; no network scan is performed.")}${n.ip && n.ip !== "Non rilevato" ? `<br>${tr("streaming.try_tv", "Try from your TV or another device on the same network: open")} http://${esc(n.ip)}:8096. ${tr("streaming.jellyfin_connection_works", "If the Jellyfin page opens, the network connection works.")}` : ''}
+    <br>${tr("streaming.active_sessions_note", "Only the devices with the app open are shown; no network scan is performed.")}${n.ip && n.ip !== "Non rilevato" && !o.senza_jellyfin ? `<br>${tr("streaming.try_tv", "Try from your TV or another device on the same network: open")} http://${esc(n.ip)}:8096. ${tr("streaming.jellyfin_connection_works", "If the Jellyfin page opens, the network connection works.")}` : ''}
     </p></section>`;
   const pannelloErrori = `<section class="riquadro"><div class="r-testa"><h3>${tr("streaming.error_history", "Error history")}</h3>` +
     etic((o.errori || []).length ? tr("streaming.recent_errors", "{count} recent").replace("{count}", o.errori.length) : tr("streaming.no_errors", "No errors"), (o.errori || []).length ? "warn" : "ok") + '</div>' +
@@ -1253,10 +1254,10 @@ async function oraStreaming() {
           <div class="corpo"><div class="t">${esc(x.titolo)}</div><div class="s">${tr("streaming.on_device", "on")} ${esc(x.dove)} · ${tr("streaming.at_minute", "at minute")} ${x.minuto}</div></div>
           <div class="fine">${x.altri.map((d) => bp(tr("streaming.move_to", "Move to") + " " + esc(d.nome), `data-sposta-da="${esc(x.sessione)}" data-sposta-a="${esc(d.sessione)}"`, "piccolo")).join("")}</div></div>`).join("")
           : `<div class="mini-vuoto">${tr("streaming.nobody_watching", "Nobody is watching anything right now.")}</div>`}</div></section>
-      <section class="riquadro"><h3>${tr("streaming.connected_jellyfin_devices", "Devices connected to Jellyfin")}</h3>
+      <section class="riquadro"><h3>${tr("streaming.connected_jellyfin_devices", "Connected devices")}</h3>
         <div class="righe" style="margin-top:12px">${o.dispositivi.length ? o.dispositivi.map((d) => `<div class="riga"><span class="ic-riga">${/tv|tizen|samsung|webos/i.test(d.nome + d.app) ? ICONE.tv : (/iphone|android|mobile|swiftfin|findroid/i.test(d.nome + d.app) ? ICONE.tel : ICONE.pc)}</span>
           <div class="corpo"><div class="t">${esc(d.nome)}</div><div class="s">${esc(d.app)}${d.guarda ? " · " + tr("streaming.watching", "watching") : ""}</div></div></div>`).join("")
-          : `<div class="mini-vuoto">${tr("streaming.no_active_devices", "No device has an active Jellyfin session (TV, phone or browser).")}</div>`}</div>
+          : `<div class="mini-vuoto">${tr("streaming.no_active_devices", "No device has the app open (TV, phone or browser).")}</div>`}</div>
         <p class="spiega" style="margin-top:14px">${tr("streaming.start_on_device", "To start a film or episode on a device, select “Watch on…” from its card.")}</p></section>`);
   if (el.innerHTML !== html) {
     el.innerHTML = html;
@@ -1453,7 +1454,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     [["auto",tr("lingua.windows","Come Windows")],["it",tr("lingua.italiano","Italiano")],["en",tr("lingua.inglese","English")]]);
   const libreria = sez(tr("settings.libreria","Libreria"),
     voce(tr("settings.cartella_film","Cartella dei film e delle serie"), `<span class="mono">${esc(d.cartella_media || tr("settings.non_scelta","non scelta"))}</span>`, bp(IC.cartella + tr("settings.cambia","Cambia…"), `id="b-cart"`, "piccolo"))
-    + (TELEFONO ? "" : voce(tr("start.settings", "First setup"), tr("start.settings_desc", "Folder, TMDB, Jellyfin, Collection and phone, one step at a time."), `<a class="bp piccolo" href="#/inizio">${tr("start.open", "Open")}</a>`))
+    + (TELEFONO ? "" : voce(tr("start.settings", "First setup"), tr("start.settings_desc", "Folder, TMDB, TV, Collection and phone, one step at a time."), `<a class="bp piccolo" href="#/inizio">${tr("start.open", "Open")}</a>`))
     + voce(tr("settings.tutto_italiano","Tutto in italiano (TMDB)"), d.tmdb ? tr("settings.tmdb_attiva","Chiave TMDB attiva: titoli, trame e consigli in italiano, film compresi.") : tr("settings.tmdb_serve","Con la chiave gratuita di TMDB: tutto in italiano, i film e i consigli veri."), bp(d.tmdb ? TICK + tr("settings.attivo","Attivo") : IC.chiave + tr("settings.attiva","Attiva…"), 'id="b-tmdb"', d.tmdb ? "piccolo" : "primario piccolo")));
   const avvio = sez(tr("settings.avvio_sezione","Avvio e sottofondo"),
     interr("avvio", d.avvio, tr("settings.avvio","Avvia con Windows"), tr("settings.avvio_desc","Parte nascosto all'accensione, con l'icona vicino all'orologio: raccolta dei download, avvisi delle uscite e PC sveglio mentre guardi funzionano anche a finestra chiusa. Consigliato."), "data-avvio")
@@ -1467,7 +1468,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
       [["0", tr("settings.trame_tv_off", "Leave as they are")], ...[200, 300, 400].map((n) => [String(n), tr("settings.trame_tv_max", "Up to {count} characters").replace("{count}", n)])])
     + (d.jellyfin_tema && d.jellyfin_tema.errore ? `<p class="spiega tema-jellyfin-errore">${esc(d.jellyfin_tema.errore)}</p>` : "")) : "";
   const visione = sez(tr("settings.durante_visione","Durante la visione"),
-    interr("jellyfin_guardiano", d.jellyfin_guardiano, tr("settings.riavvia_jellyfin","Riavvia Jellyfin se si blocca"), tr("settings.riavvia_jellyfin_desc","Se non risponde da qualche minuto lo faccio ripartire (al massimo 3 volte all'ora) e ti avviso sul telefono."))
+    (d.senza_jellyfin ? "" : interr("jellyfin_guardiano", d.jellyfin_guardiano, tr("settings.riavvia_jellyfin","Riavvia Jellyfin se si blocca"), tr("settings.riavvia_jellyfin_desc","Se non risponde da qualche minuto lo faccio ripartire (al massimo 3 volte all'ora) e ti avviso sul telefono.")))
     + selettore(tr("settings.mentre_guardi","Mentre guardi qualcosa"), tr("settings.mentre_guardi_desc","A basso regime Raccolta, backup, anteprime e scansione continuano con la priorità più bassa e la copia sul telefono va piano (3 MB/s): la riproduzione ha sempre la precedenza. Se noti scatti, scegli la pausa."), "mentre_guardi", d.mentre_guardi === "pausa" ? "pausa" : "basso", [["basso",tr("settings.lavori_basso","Lavori a basso regime")],["pausa",tr("settings.lavori_pausa","Lavori in pausa")]]));
   const pulizia = sez(tr("settings.pulizia_auto","Pulizia automatica"),
     interr("auto_cancella", d.auto_cancella, tr("settings.auto_cancella","Cancella da solo quello che hai già visto"), tr("settings.auto_cancella_desc","Episodi: quando hai visto anche il successivo. Serie finita: anche l'ultimo. Mai quelli che hai scelto di tenere, né gli episodi andati avanti mentre dormivi."))
@@ -1661,9 +1662,9 @@ function sezProfili(p, sez) {
   if (!p || !p.elenco) return "";
   if (p.errore) return sez(tr("web.profiles_title", "Profiles"), `<p class="spiega">${esc(p.errore)}</p>`);
   const righe = p.elenco.map((v) => `<div class="riga"><span class="ic-riga">${IC.persona}</span>
-    <div class="corpo"><div class="t">${esc(v.nome)}${v.attivo ? ' <span class="etic ok">' + tr("web.profile_in_use", "in use") + '</span>' : ""}</div><div class="s">${v.account ? tr("web.jellyfin_account", "Jellyfin: {account}").replace("{account}", esc(v.account)) : tr("web.profile_pc_account", "Jellyfin account on this PC")}</div></div>
+    <div class="corpo"><div class="t">${esc(v.nome)}${v.attivo ? ' <span class="etic ok">' + tr("web.profile_in_use", "in use") + '</span>' : ""}</div><div class="s">${v.account ? tr("web.jellyfin_account", "Jellyfin: {account}").replace("{account}", esc(v.account)) : tr("web.profile_pc_account", "MyCinema profile")}</div></div>
     <div class="fine">${v.attivo ? "" : bp(tr("web.use_this", "Use this"), `data-prof-attiva="${esc(v.id)}" data-prof-nome="${esc(v.nome)}"`, "piccolo")}</div></div>`).join("");
-  return sez(tr("web.profiles_title", "Profiles"), `<p class="spiega" style="margin:0 0 10px">${tr("web.profiles_description", "Each profile has its own Jellyfin account, watched items, list and phone notifications. Folders and PC settings are shared.")}</p>
+  return sez(tr("web.profiles_title", "Profiles"), `<p class="spiega" style="margin:0 0 10px">${tr("web.profiles_description", "Each profile has its own watched items, list and phone notifications. Folders and PC settings are shared.")}</p>
     <div class="righe">${righe}</div>
     <div class="azioni" style="gap:8px;margin-top:10px">${bp(IC.piu + tr("web.add_profile", "Add profile…"), 'id="b-prof-agg"', "piccolo")}
     ${p.da_migrare && p.elenco.length > 1 ? bp(tr("web.separate_main_profile_data", "Separate main profile data…"), 'id="b-prof-migra"', "piccolo") : ""}</div>`);
@@ -1672,11 +1673,11 @@ function collegaProfili(p) {
   if (!p || !p.elenco) return;
   const agg = $("#b-prof-agg");
   if (agg) agg.onclick = async () => {
-    const v = await chiedi(tr("web.new_profile_title", "New profile"), tr("web.profile_login_instruction", "Sign in with this person's Jellyfin account. The password is encrypted by Windows and stays on this PC."),
-      [{ testo: tr("web.profile_name", "Profile name"), esempio: "Sara" }, { testo: tr("web.jellyfin_user", "Jellyfin username") }, { testo: tr("web.jellyfin_password", "Jellyfin password"), tipo: "password" }], tr("web.verify_and_add_profile", "Verify and add"));
+    const v = await chiedi(tr("web.new_profile_title", "New profile"), tr("web.profile_new_instruction", "Watched items, resume points, list and notifications of this person stay separate from yours."),
+      [{ testo: tr("web.profile_name", "Profile name"), esempio: "Sara" }], tr("web.add_profile_button", "Add"));
     if (!v) return;
-    const r = await fai("profilo_crea", { nome: v[0], utente: v[1], password: v[2] });
-    if (r.ok) avviso(tr("web.checking_account", "Checking account…"));
+    const r = await fai("profilo_crea", { nome: v[0] });
+    if (r.ok) setTimeout(P.impostazioni, 300);
   };
   $$("[data-prof-attiva]").forEach((b) => b.onclick = async () => {
     if (!(await conferma(tr("web.switch_profile_confirm", "Switch to profile “{name}”? MyCinema safely stops background jobs and restarts.").replace("{name}", b.dataset.profNome), tr("web.switch_profile_title", "Switch profile")))) return;
@@ -2088,8 +2089,8 @@ P.inizio = () => apri(async () => {
     { id: "tmdb", fatto: d.tmdb, titolo: tr("start.tmdb", "Artwork, plots and recommendations"),
       testo: tr("start.tmdb_desc", "Needs a free TMDB key. Without it, shows still work with the basic data."),
       azione: d.tmdb ? "" : bp(IC.chiave + tr("settings.attiva", "Turn on…"), 'data-passo="tmdb"', "piccolo") },
-    { id: "jellyfin", fatto: d.jellyfin, titolo: tr("start.jellyfin", "Watch on the TV and other devices"),
-      testo: tr("start.jellyfin_desc", "Installs and connects Jellyfin, the free server that sends videos to the TV and the phone."),
+    { id: "jellyfin", fatto: d.jellyfin || d.senza_jellyfin || d.telefono, titolo: tr("start.jellyfin", "Watch on the TV and other devices"),
+      testo: tr("start.jellyfin_desc", "The MyCinema apps for the TV and the phone connect directly to this PC."),
       azione: `<a class="bp piccolo" href="#/streaming">${tr("start.open", "Open")}</a>` },
     { id: "raccolta", fatto: d.raccolta > 0, titolo: tr("raccolta.title", "Collection"),
       testo: tr("start.collection_desc", "Optional: choose the download folder and new videos are filed into the library by themselves."),

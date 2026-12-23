@@ -19,7 +19,7 @@ from tkinter import messagebox
 
 from core import (aggiornamenti, android, archivio_db, ciclo_vita, coordinatore, diagnostica, impostazioni,
                   migrazione, sfondo, sincronizza)
-from core.compiti import avvia_controllo_uscite, avvia_guardiano_streaming, avvia_raccolta_automatica
+from core.compiti import avvia_controllo_uscite, avvia_guardiano_streaming, avvia_raccolta_automatica, avvia_sigle
 from core.versione import VERSIONE
 
 APP = "MyCinema"
@@ -167,6 +167,7 @@ class App(tk.Tk):
         self._avvia_sentinella()
         avvia_controllo_uscite(self, primo=t(6 * 60, 120))
         avvia_guardiano_streaming(self, primo=t(60, 30))
+        avvia_sigle(self, primo=t(10 * 60, 6 * 60))
         from core import raccolta, notifiche_tel, profili
         profilo_notifiche = profili.id_attivo()
 

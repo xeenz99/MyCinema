@@ -9,7 +9,7 @@ const Player = {
     this.audioNumero = opzioni.audioNumero;
     if (chi(cosa) !== (this.bandeDi || {}).chiave) this.bandeDi = undefined;
     if (!this.aperto) this.ritorno = Fuoco.attivo();
-    Object.assign(this, { aperto: true, cosa, nome, video: null, pronto: false, finito: false, errore: "", pos: 0, scarto: 0, inPausa: false, tracce: null, conto: 0, annullato: false, saltate: [], sub: -1, vtt: null, testoSub: "", pannello: false, cerca: null, sequenza: 0, puntoDetto: undefined, disegnato: "" });
+    Object.assign(this, { aperto: true, cosa, nome, video: null, pronto: false, finito: false, errore: "", pos: 0, scarto: 0, inPausa: false, tracce: null, conto: 0, annullato: false, saltate: [], sub: -1, vtt: null, testoSub: "", pannello: false, chiede: null, cerca: null, sequenza: 0, puntoDetto: undefined, disegnato: "" });
     document.body.classList.add("in-video");
     $("#player").hidden = false;
     Fuoco.ambito = $("#player");
@@ -17,15 +17,16 @@ const Player = {
     try {
       await Pc.apri();
       const da = opzioni.da === undefined ? "" : "&posizione=" + opzioni.da.toFixed(1);
-      const taglio = opzioni.converti || opzioni.intero ? "" : await this.serveTaglio();
+      const disegna = opzioni.disegna === undefined ? null : opzioni.disegna;   // sottotitoli fatti di immagini: li disegna il PC sul video
+      const taglio = opzioni.converti || opzioni.intero || disegna !== null ? "" : await this.serveTaglio();
       if (giro !== this.giro) return;
       this.taglio = taglio;
-      const v = await Pc.chiedi("/api/riproduci?" + chi(cosa) + "&dispositivo=" + Regole.DISPOSITIVO + "&larghezza=3840" + da + (opzioni.audio === undefined ? "" : "&audio=" + opzioni.audio) + (opzioni.converti ? "&converti=1" : "") + (taglio ? "&taglio=" + taglio : ""), null, 45000);
+      const v = await Pc.chiedi("/api/riproduci?" + chi(cosa) + "&dispositivo=" + Regole.DISPOSITIVO + "&larghezza=3840" + da + (opzioni.audio === undefined ? "" : "&audio=" + opzioni.audio) + (opzioni.converti ? "&converti=1" : "") + (taglio ? "&taglio=" + taglio : "") + (disegna === null ? "" : "&sottotitolo=" + disegna), null, 45000);
       if (giro !== this.giro) { if (v.sessione) this.chiudiSessione(v, null); return; }
       this.video = v;
       v.diretto = !v.sessione;
       this.subVoluto = opzioni.sub;
-      this.convertito = Boolean(opzioni.converti);
+      this.convertito = Boolean(opzioni.converti) || disegna !== null;
       this.pos = opzioni.da === undefined ? v.posizione_secondi || 0 : opzioni.da;
       if (!(v.segmenti || []).length) Pc.chiedi("/api/segmenti", corpo(cosa)).then((s) => { if (giro === this.giro && s.segmenti) v.segmenti = s.segmenti; }, () => {});
       this.avvia(giro);
@@ -56,7 +57,7 @@ const Player = {
         const durataFlusso = (this.av("getDuration") || 0) / 1000;
         this.scarto = Regole.scarto(v.diretto, this.pos, durataFlusso, v.durata_secondi || 0);
         if (!v.durata_secondi) v.durata_secondi = durataFlusso;
-        const via = qui(() => { this.av("play"); this.pronto = true; this.attesa = false; this.inPausa = false; this.leggiTracce(); this.formato(); this.ritrova(); this.mostra(); this.salva(true); this.battito(giro); });
+        const via = qui(() => { this.av("play"); this.pronto = true; this.attesa = false; this.inPausa = false; this.leggiTracce(); this.formato(); this.ritrova(); this.mostra(); this.salva(true); Ascolto.novita(); this.battito(giro); });
         const punto = Math.round((this.pos - this.scarto) * 1000);
         if (punto > 1000) webapis.avplay.seekTo(punto, via, via); else via();
       };
@@ -152,6 +153,7 @@ const Player = {
     this.inPausa = ferma;
     this.mostra();
     this.salva(true);
+    Ascolto.novita();
   },
   /** Le pressioni ravvicinate si sommano: la TV salta una volta sola, dove ci si ferma. */
   passo(secondi) {
@@ -166,7 +168,7 @@ const Player = {
   vai(s) {
     const giro = this.giro, fatto = () => { if (giro !== this.giro) return; this.cerca = null; this.tempo(s); this.salva(true); };
     this.conto = 0; this.finito = false; this.annullato = false;
-    if (s < this.scarto) return this.apri(this.cosa, this.nome, { da: s, converti: this.convertito });   // prima dell'inizio del flusso convertito
+    if (s < this.scarto) return this.apri(this.cosa, this.nome, Object.assign({ da: s, converti: this.convertito }, this.disegnati()));   // prima dell'inizio del flusso convertito
     try { webapis.avplay.seekTo(Math.round((s - this.scarto) * 1000), fatto, () => { this.cerca = null; }); } catch (e) { this.cerca = null; }
   },
   prossimo() { const p = this.haProssimo(); if (!p) return; const c = { serie: this.cosa.serie, st: p.st, ep: p.ep }, nome = this.nome.replace(/ · S\d+E\d+.*$/, "") + " · " + sigla(p.st, p.ep); this.termina(); this.apri(c, nome); },
@@ -183,7 +185,7 @@ const Player = {
       const v = this.video, nomi = Regole.sottotitoli(v.sottotitoli.map((s) => ({ index: s.indice, extra_info: "{}" })), v.sottotitoli);
       this.tracce = { audio: v.audio.map((a, i) => ({ id: a.indice, nome: Regole.nomeTraccia({ extra_info: JSON.stringify({ language: a.lingua, channels: a.canali }) }, i + 1), attiva: a.attiva })),
         sub: nomi.map((x, i) => ({ id: x.id, nome: x.nome, url: v.sottotitoli[i].url })) };
-      return;
+      return this.aggiungiDisegnati(v.da_disegnare);
     }
     if (!this.video.diretto) {
       this.tracce = { audio: (this.video.audio || []).map((a) => ({ id: a.indice, nome: a.nome, attiva: a.attiva || a.selezionata })), sub: (this.video.sottotitoli || []).map((s) => ({ id: s.indice, nome: s.nome, url: s.url })) };
@@ -193,14 +195,30 @@ const Player = {
     const di = (tipo) => tutte.filter((t) => t.type === tipo).map((t, i) => ({ id: t.index, nome: Regole.nomeTraccia(t, i + 1), attiva: ora.some((x) => x.type === tipo && x.index === t.index) }));
     this.tracce = { audio: di("AUDIO"), sub: Regole.sottotitoli(tutte.filter((t) => t.type === "TEXT"), (this.video.tracce || {}).sottotitoli) };
     this.av("setSilentSubtitle", true);
+    this.aggiungiDisegnati(((this.video.tracce || {}).sottotitoli || []).filter((x) => x.immagine && x.indice !== undefined));
+  },
+  /** Quelli dei Blu-ray sono immagini: la TV non li mostra, ma il PC può disegnarli sul video. */
+  aggiungiDisegnati(voci) {
+    (voci || []).forEach((x, i) => this.tracce.sub.push({ id: "d" + x.indice, disegna: x.indice, nome: [Regole.lingua(x.lingua) || (x.titolo || "").trim() || tr("traccia", i + 1), x.forzati ? tr("forzati") : "", tr("disegnati")].filter(Boolean).join(" · ") }));
+    if (this.video.disegnato !== undefined && this.video.disegnato !== null) this.sub = "d" + this.video.disegnato;
   },
   scegliAudio(t) {
-    if (!this.video.diretto) return this.apri(this.cosa, this.nome, { da: this.pos, audio: t.id, converti: this.convertito });
+    if (!this.video.diretto) return this.apri(this.cosa, this.nome, Object.assign({ da: this.pos, audio: t.id, converti: this.convertito }, this.disegnati()));
     this.av("setSelectTrack", "AUDIO", t.id);
     this.tracce.audio.forEach((x) => { x.attiva = x === t; });
     this.disegna();
   },
+  disegnati() { const d = this.video && this.video.disegnato; return d === undefined || d === null ? {} : { disegna: d, converti: false }; },
   async scegliSub(t) {
+    const disegnato = this.disegnati().disegna !== undefined;
+    if (disegnato || (t && t.disegna !== undefined)) {
+      if (t && t.id === this.sub) return undefined;
+      const audio = (this.tracce.audio.findIndex((x) => x.attiva)), file = (this.video.tracce || {}).audio || this.video.audio || [], testi = this.tracce.sub.filter((x) => x.disegna === undefined);
+      const apri = { da: this.pos, sub: t && t.disegna === undefined ? testi.indexOf(t) : undefined };
+      if (t && t.disegna !== undefined) { apri.disegna = t.disegna; if (audio >= 0 && file[audio]) apri.audio = file[audio].indice; } else if (audio >= 0) apri.audioNumero = audio;
+      this.termina();
+      return this.apri(this.cosa, this.nome, apri);
+    }
     this.sub = t ? t.id : -1; this.vtt = null; this.testoSub = "";
     if (t && t.url) {
       const giro = this.giro;
@@ -213,7 +231,7 @@ const Player = {
     this.disegna();
   },
   sottotitolo(testo, durata) {
-    if (this.sub < 0 || this.vtt) return;
+    if (this.sub < 0 || this.vtt || this.disegnati().disegna !== undefined) return;
     this.testoSub = String(testo || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/\{\\[^}]*\}/g, "").trim();
     clearTimeout(this.viaSub);
     if (durata > 0) this.viaSub = setTimeout(() => { this.testoSub = ""; this.aggiorna(); }, durata);
@@ -242,7 +260,8 @@ const Player = {
   async chiudi() {
     if (!this.aperto) return;
     const fatto = this.termina();
-    this.giro++; this.aperto = false;
+    this.giro++; this.aperto = false; this.chiede = null;
+    Ascolto.novita();
     document.body.classList.remove("in-video");
     $("#player").hidden = true; $("#player").innerHTML = "";
     this.av2(() => webapis.appcommon.setScreenSaver(webapis.appcommon.AppCommonScreenSaverState.SCREEN_SAVER_ON));
@@ -250,6 +269,21 @@ const Player = {
     if (this.ritorno && this.ritorno.isConnected) Fuoco.metti(this.ritorno);
     await fatto;
     App.riletti();
+  },
+
+  // ---------------------------------------------------------------- «Sei sveglio?»
+  domanda(d) {
+    this.chiede = d; this.pannello = false;
+    clearTimeout(this.viaDomanda);
+    if (!this.inPausa) this.viaDomanda = setTimeout(() => { this.chiede = null; this.disegna(); }, 80000);
+    this.disegna();
+  },
+  /** Qualunque tasto vuol dire che c'è qualcuno. */
+  risposto() {
+    this.chiede = null;
+    clearTimeout(this.viaDomanda);
+    Ascolto.sveglio = true;
+    if (this.inPausa) this.pausa(false); else { Ascolto.novita(); this.mostra(); }
   },
 
   // ---------------------------------------------------------------- schermo
@@ -263,7 +297,7 @@ const Player = {
     const el = $("#player"), prima = Fuoco.attivo(), chiave = prima && prima.dataset.p;
     if (!this.aperto) return;
     // Uguale a prima: niente da rifare, così il fuoco e le animazioni non ripartono a ogni tasto.
-    const com = JSON.stringify([this.errore, this.pronto, this.comandi, this.pannello, this.inPausa, this.sub, this.haProssimo(), this.tracce, this.nome, this.durata(), Memoria.leggi("formato")]);
+    const com = JSON.stringify([this.errore, this.pronto, this.comandi, this.pannello, this.inPausa, this.sub, this.haProssimo(), this.tracce, this.nome, this.durata(), Memoria.leggi("formato"), this.chiede]);
     if (com === this.disegnato) return this.aggiorna();
     const entrano = !/^\["",true,true/.test(this.disegnato);
     this.disegnato = com;
@@ -277,9 +311,10 @@ const Player = {
         <div class="p-basso ${entrano ? "entra" : ""}"><div class="p-tempo"><span id="p-pos"></span><button class="f barra-punto" data-p="barra" aria-label="${tr("posizione")}"><span class="barra"><i id="p-barra"></i></span><b id="p-pallino"></b></button><span>${orologio(this.durata())}</span></div>
           <div class="p-tasti">${icona("indietro", tr("indietro_10"))}${icona(this.inPausa ? "play" : "pausa", tr(this.inPausa ? "play" : "pausa"))}${icona("avanti", tr("avanti_10"))}${icona("tracce", tr("audio_sottotitoli"))}${icona("formato", tr("formato"))}${this.haProssimo() ? icona("prossimo", tr("prossimo")) : ""}</div></div>` : ""}
         <div id="p-offerta"></div>
+        ${this.chiede ? `<div class="p-domanda" role="alertdialog"><div><h2>${esc(this.chiede.titolo)}</h2><p>${esc(this.chiede.testo)}</p><div class="azioni">${pulsante(this.chiede.tasto, 'data-p="sveglio"', "pieno")}</div></div></div>` : ""}
         ${this.pannello === "formato" ? `<aside class="p-pannello"><h3>${tr("formato")}</h3>${Regole.FORMATI.map((x) => { const si = x === (Memoria.leggi("formato") || "originale"); return `<button class="f scelta ${si ? "si" : ""}" aria-pressed="${si}" data-p="f-${x}">${{ originale: tr("f_originale"), meta: tr("f_meta"), allunga: tr("f_allunga"), riempi: tr("f_riempi") }[x]}</button>`; }).join("")}${this.bandeDi === undefined || this.taglio || Regole.haBande(...this.misure()) || (this.bandeDi.bande || []).some(Boolean) ? "" : `<p class="nota">${tr("f_niente")}</p>`}</aside>` : this.pannello ? `<aside class="p-pannello">${scelte(tr("audio"), t.audio, "audio")}${scelte(tr("sottotitoli"), t.sub, "sub", `<button class="f scelta ${this.sub < 0 ? "si" : ""}" aria-pressed="${this.sub < 0}" data-p="sub-no">${tr("spenti")}</button>`)}</aside>` : ""}`;
     }
-    Fuoco.ambito = (this.pannello && $(".p-pannello", el)) || el;
+    Fuoco.ambito = (this.chiede && $(".p-domanda", el)) || (this.pannello && $(".p-pannello", el)) || el;
     this.offertaMostrata = "";
     this.aggiorna();
     const stesso = chiave && $(`[data-p="${chiave}"]`, Fuoco.ambito);
@@ -319,12 +354,14 @@ const Player = {
     if (chiave === "prossimo" || chiave === "vai-prossimo") return this.prossimo();
     if (chiave === "annulla-prossimo") { this.annullato = true; this.offriProssimo = false; this.conto = 0; if (this.finito) return this.chiudi(); return this.aggiorna(); }
     if (chiave === "salta") { const s = this.salta; if (s) { this.salta = null; this.vai(s.fine); } return undefined; }
+    if (chiave === "sveglio") return this.risposto();
     if (chiave === "sub-no") return this.scegliSub(null);
     const m = /^(audio|sub)(\d+)$/.exec(chiave || "");
     return m ? (m[1] === "audio" ? this.scegliAudio(t.audio[m[2]]) : this.scegliSub(t.sub[m[2]])) : undefined;
   },
   /** true se il tasto è stato usato. */
   tasto(nome, ripetizioni) {
+    if (this.chiede) { if (nome === "stop") this.chiudi(); else if (!ripetizioni) this.risposto(); return true; }
     if (nome === "indietro") { if (this.pannello) { this.pannello = false; this.mostra(); } else if (this.comandi && this.pronto && !this.inPausa && !this.errore) { this.comandi = false; this.disegna(); } else this.chiudi(); return true; }
     if (nome === "stop") { this.chiudi(); return true; }
     if (!this.pronto || this.errore) return false;

@@ -60,6 +60,38 @@ def togli_segnalibro(quando):
     _salva([s for s in segnalibri() if s["quando"] != quando])
 
 
+PREFISSO = "mc:"      # gli item delle app MyCinema: dopo c'è il titolo, scritto come lo chiedono loro
+
+
+def nostro(seg):
+    return str(seg.get("item") or "").startswith(PREFISSO)
+
+
+def titolo_di(item):
+    return json.loads(item[len(PREFISSO):])
+
+
+def sessioni_nostre(elenco, voce):
+    """I dispositivi con MyCinema nella forma delle sessioni di Jellyfin; voce(video) dà l'identità del titolo o None."""
+    from core import dispositivi
+    fuori = []
+    for d in elenco:
+        if not str(d.get("app") or "").startswith("MyCinema per "):   # TV e telefono; davanti al PC non serve
+            continue
+        v = d["video"]
+        quale = voce(v) if v else None
+        if quale is None:
+            continue
+        item = {"Id": PREFISSO + json.dumps({k: v[k] for k in dispositivi.CAMPI if k in v}, ensure_ascii=False, sort_keys=True), "RunTimeTicks": int(v["durata"] * TICK)}
+        if quale["tipo"] == "episodio":
+            item.update(Type="Episode", SeriesName=quale["serie"], ParentIndexNumber=quale["stagione"], IndexNumber=quale["episodio"])
+        else:
+            item.update(Type="Movie", Name=quale["titolo"])
+        fuori.append({"Id": PREFISSO + d["id"], "DeviceName": d["nome"], "Client": "App MyCinema", "NowPlayingItem": item,
+                      "PlayState": {"PositionTicks": int(v["pos"] * TICK), "IsPaused": v["pausa"], "Sveglio": d.get("sveglio")}})
+    return fuori
+
+
 class Guardiano:
     """Va chiamato ogni minuto con le sessioni di Jellyfin (GET /Sessions)."""
 
@@ -123,6 +155,9 @@ class Guardiano:
                 atteso = st["pos"] + (0 if st["pausa"] else trascorsi)
                 if pausa != st["pausa"] or abs(pos - atteso) > 25:   # pausa/ripresa o salto: sei sveglio
                     self._interazione(st, it["Id"], pos)
+                if ps.get("Sveglio") != st.get("sveglio"):   # ha risposto «sì» sulla TV o sul telefono
+                    st["sveglio"] = ps.get("Sveglio")
+                    self._interazione(st, it["Id"], pos)
                 st.update(pos=pos, t=adesso)
             st["pausa"] = pausa
             if st.get("chiesto_t") and adesso - st["chiesto_t"] >= attesa and not st["avvisato"]:
@@ -141,7 +176,7 @@ class Guardiano:
     def _nuovo(self, s, it, pos, adesso):
         return {"item": it["Id"], "titolo": self._titolo(it), "durata": (it.get("RunTimeTicks") or 0) / TICK,
                 "pos": pos, "t": adesso, "pausa": bool((s.get("PlayState") or {}).get("IsPaused")),
-                "automatici": [], "avvisato": False,
+                "automatici": [], "avvisato": False, "sveglio": (s.get("PlayState") or {}).get("Sveglio"),
                 "segno_item": it["Id"], "segno_titolo": self._titolo(it), "segno_pos": pos}
 
     @staticmethod

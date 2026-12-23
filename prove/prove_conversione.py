@@ -146,6 +146,36 @@ class Motore(unittest.TestCase):
             self.assertNotIn("-->", v.testo_del_pezzo(indice, 0))
             self.assertEqual(v.primo, primo)
 
+    def test_sottotitoli_di_immagini_disegnati(self):
+        """A Blu-ray subtitle made of pixels (a white bar from 10 to 20 s) is drawn on the video, also after a jump."""
+        import struct
+        def parte(t, tipo, dati):
+            return b"PG" + struct.pack(">IIBH", int(t * 90000), 0, tipo, len(dati)) + dati
+        def scena(t, n, oggetti):
+            return parte(t, 0x16, struct.pack(">HHBHBBBB", 640, 360, 0x10, n, 0x80, 0, 0, len(oggetti)) + b"".join(oggetti))
+        riga = bytes([0, 0x80 | 0x40 | (400 >> 8), 400 & 255, 1, 0, 0])
+        dati = riga * 40
+        sup = self.dir / "s.sup"
+        sup.write_bytes(scena(10, 0, [struct.pack(">HBBHH", 0, 0, 0, 120, 300)]) + parte(10, 0x17, struct.pack(">BBHHHH", 1, 0, 120, 300, 400, 40))
+                        + parte(10, 0x14, bytes([0, 0, 1, 235, 128, 128, 255])) + parte(10, 0x15, struct.pack(">HBB", 0, 0, 0xC0) + (len(dati) + 4).to_bytes(3, "big") + struct.pack(">HH", 400, 40) + dati)
+                        + parte(10, 0x80, b"") + scena(20, 1, []) + parte(20, 0x17, struct.pack(">BBHHHH", 1, 0, 120, 300, 400, 40)) + parte(20, 0x80, b""))
+        film = str(self.dir / "bluray.mkv")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-copyts", "-f", "lavfi", "-i", "color=black:s=640x360:r=24:d=40", "-i", str(sup), "-map", "0", "-map", "1", "-c:v", "libx264", "-preset", "ultrafast", "-c:s", "copy", film], check=True)
+        info = controllo_file.leggi(film)
+        indice = info["sottotitoli"][0]["indice"]
+        for partenza in (0, 2):
+            c = conversione.Conversione(film, info, TV, incidi=indice)
+            self.addCleanup(c.chiudi)
+            self.assertFalse(c.piano["copia_video"])
+            luce = {}
+            for n in (partenza, 3, 6):
+                r = subprocess.run(["ffmpeg", "-v", "error", "-i", c.pezzo(n), "-vf", "crop=400:40:120:300,scale=1:1,format=gray", "-f", "rawvideo", "-"], capture_output=True, check=True)
+                luce[n] = r.stdout[len(r.stdout) // 2]
+            self.assertGreater(luce[3], 200, luce)
+            self.assertLess(max(luce[partenza] if partenza == 0 else 0, luce[6]), 40, luce)
+        with self.assertRaises(conversione.ErroreConversione):
+            conversione.Conversione(film, info, TV, incidi=0)
+
     def test_chiuso_non_lascia_niente(self):
         v = self.apri()
         v.pezzo(0)

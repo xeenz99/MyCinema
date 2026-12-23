@@ -54,6 +54,7 @@ class MyCinemaApp : Application() {
     override fun onCreate() {
         super.onCreate()
         SessioneApp.apri(this)
+        Ascolto.apri(this)
     }
 }
 
@@ -97,6 +98,8 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
 
     /** Sigla e titoli di coda: arrivano dopo, a video già partito. */
     suspend fun segmenti(cosa: Cosa): List<Segmento> = leggiSegmenti(chiedi("/api/segmenti", corpo(cosa)))
+    /** Resta aperta finché non arriva un ordine da un altro dispositivo. */
+    suspend fun comandi(corpo: JSONObject) = chiedi(COMANDI, corpo)
     suspend fun posizioni(corpo: JSONObject) = chiedi("/api/posizioni", corpo)
     /** Le pagine secondarie, con gli stessi dati della web app. */
     suspend fun pagina(nome: String, vararg q: Pair<String, String>) = chiedi("/api/pagina?nome=$nome" + q.joinToString("") { (k, v) -> "&$k=" + Uri.encode(v) })
@@ -145,6 +148,7 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
                 if (dati.request(LIMITE)) throw RispostaInattesa("risposta troppo grande")
                 val oggetto = JSONObject(dati.buffer.readUtf8())
                 r.headers("Set-Cookie").forEach { sessione.salva(indirizzo, it) }
+                if (percorso != COMANDI) Ascolto.avvia()
                 oggetto
             }
         } catch (e: JSONException) {
@@ -155,6 +159,7 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
     }
 
     private companion object {
+        const val COMANDI = "/api/comandi"
         const val LIMITE = 32L * 1024 * 1024
         /** Un rinvio porterebbe la sessione a un altro indirizzo: non si segue mai. */
         val RETE: OkHttpClient = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)

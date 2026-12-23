@@ -100,6 +100,8 @@ def percorso_jellyfin():
 
 
 def in_esecuzione():
+    if impostazioni.carica().get("senza_jellyfin"):   # MyCinema fa da solo: non lo cerca nemmeno
+        return None
     try:
         with urllib.request.urlopen(INDIRIZZO + "/System/Info/Public", timeout=3) as r:
             return json.loads(r.read().decode("utf-8"))
@@ -233,6 +235,10 @@ def avvia_server():
 # --------------------------------------------------------------------------- Jellyfin: API
 _ricordo = {}   # risposte di GET /Sessions per pochi secondi: più controlli nello stesso minuto fanno una sola domanda
 RICORDO_S = 4
+
+
+def dimentica_risposte():
+    _ricordo.clear()
 
 
 def _richiesta(metodo, percorso, corpo=None, token=None, timeout=30, *, server=None):
@@ -506,6 +512,8 @@ def verifica_profilo(profilo_id):
 def token_disponibile():
     """Controlla localmente se il profilo ha un token salvato, senza chiamare Jellyfin."""
     try:
+        if impostazioni.carica().get("senza_jellyfin"):
+            return False
         profilo = profili.attivo()
         archivio = credenziali.carica(profilo["id"])
         if archivio is not None:
@@ -520,6 +528,8 @@ def token_disponibile():
 
 def token_attivo():
     """Legge il token del profilo attivo senza rete e senza modificare dati o credenziali."""
+    if impostazioni.carica().get("senza_jellyfin"):
+        return None
     profilo = profili.attivo()
     archivio = credenziali.carica(profilo["id"])
     if archivio is not None:

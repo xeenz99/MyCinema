@@ -106,7 +106,7 @@
     <string name="converted">Converted by the PC</string>
     <string name="track">Track %1$d</string>
     <string name="err_limit">Too many videos are open. Close one and try again.</string>
-    <string name="err_jellyfin">Jellyfin is not responding: check that it is running on the PC.</string>
+    <string name="err_jellyfin">The PC is not responding or could not prepare the video.</string>
     <string name="err_not_ready">This episode is not on Jellyfin yet: try again soon.</string>
     <string name="err_video">The video stopped. Try again.</string>
     <string name="not_started">Not started</string>
@@ -208,4 +208,11 @@
     <string name="offline_home">Meanwhile you can watch the downloaded videos.</string>
     <string name="notifications">Notifications</string>
     <string name="download_waits">%1$s downloads as soon as there is Wi-Fi.</string>
+    <string name="sleep_awake">Are you awake?</string>
+    <string name="sleep_asleep">Did you fall asleep?</string>
+    <string name="sleep_ask">The episode started by itself. If you do not answer I will pause soon.</string>
+    <string name="sleep_movie">You are at %1$d/4 of the movie: I paused it.</string>
+    <string name="sleep_paused">I paused and kept the point you had reached.</string>
+    <string name="sleep_yes">Yes, I am watching</string>
+    <string name="sleep_continue">Continue</string>
 </resources>

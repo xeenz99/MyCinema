@@ -142,6 +142,6 @@ document.addEventListener("input", (ev) => { if (ev.target.id === "testo") { cle
 document.addEventListener("click", (ev) => { const e = ev.target.closest(".f"); if (e && e.tagName !== "INPUT") App.premi(e); });   // il telecomando Samsung può anche puntare
 // App messa da parte (tasto Home della TV): il video si ferma e il punto è già salvo.
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { if (Player.aperto) { Player.salva(false); Player.av("suspend"); } } else if (Player.aperto) { Player.av("restore"); Player.inPausa = false; Player.mostra(); } else if (Pc.sessione && App.pila[0] !== "collega") App.riletti();
+  if (document.hidden) { Ascolto.saluta(); if (Player.aperto) { Player.salva(false); Player.av("suspend"); } } else if (Player.aperto) { Player.av("restore"); Player.inPausa = false; Player.mostra(); Ascolto.avvia(); } else if (Pc.sessione && App.pila[0] !== "collega") App.riletti();
 });
 window.addEventListener("load", () => App.avvia());

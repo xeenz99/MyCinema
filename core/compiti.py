@@ -520,6 +520,51 @@ def avvia_raccolta_automatica(app, primo_s=90):
         oss.start()
 
 
+def avvia_sigle(app, primo=6 * 60_000, ogni=10 * 60_000):
+    """Sigle e titoli di coda degli episodi nuovi, una stagione alla volta e mai mentre si guarda qualcosa.
+
+    Finché si usa Jellyfin le trova lui; da soli ci pensa MyCinema (core/segmenti.py)."""
+    from core import coordinatore, segmenti, streaming
+
+    def lavora():
+        try:
+            a = archivio(app)
+            if app._chiusura.is_set() or streaming.token_disponibile() or a.in_corso or not a.analisi or in_visione_ovunque(app):
+                return
+            if not segmenti.da_fare(a.analisi):
+                return
+            fermo = threading.Event()
+
+            def sorveglia():
+                while not fermo.wait(3):
+                    if app._chiusura.is_set() or in_visione_ovunque(app):
+                        fermo.set()
+            threading.Thread(target=sorveglia, daemon=True, name="sigle-sorveglia").start()
+            try:
+                from core import attivita
+                with coordinatore.lavoro("Cerco sigle e titoli di coda", app, app._chiusura) as lav:
+                    segmenti.lavora(a.analisi, fermo, lambda nome, st: attivita.dettaglio(lav, f"{nome} S{int(st):02d}"), massimo=3)
+                    segmenti.togli_persi()
+            finally:
+                fermo.set()
+        except (coordinatore.Occupato, InterruptedError):
+            return
+        except Exception:
+            logging.exception("ricerca delle sigle")
+
+    def giro():
+        if app._chiusura.is_set():
+            return
+        ciclo_vita.avvia_thread(app, app._chiusura, lavora, nome="sigle")
+        app.after(ogni, giro)
+    app.after(primo, giro)
+
+
+def in_visione_ovunque(app):
+    """Si sta guardando qualcosa, su qualunque dispositivo: i lavori pesanti aspettano."""
+    return bool(getattr(app, "guardando", False)) or _player_protegge_riposo(app)
+
+
 def _player_protegge_riposo(app):
     """Check live player sessions, including PiP and the existing short-pause grace."""
     try:
@@ -586,11 +631,16 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
     blocco_sonno = threading.Lock()
 
     def controlla_sonno(svelto=False):
-        if stop.is_set() or not streaming.token_disponibile():
+        from core import dispositivi
+        dati = getattr(getattr(app, "ui", None), "dati", None)
+        if stop.is_set() or dati is None and not streaming.token_disponibile():
             return
         try:
             with blocco_sonno:
-                azioni = sorvegliante.controlla(streaming.sessioni_complete())
+                sessioni = sonno.sessioni_nostre(dispositivi.elenco(), dati._voce_ripresa) if dati is not None else []
+                if streaming.token_disponibile():
+                    sessioni = streaming.sessioni_complete() + sessioni
+                azioni = sorvegliante.controlla(sessioni)
         except Exception:
             return
         if stop.is_set():
@@ -601,27 +651,39 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                 return
             if tipo == "film":
                 try:
-                    streaming.pausa_film(sid, seg["quarto"])
+                    if sid.startswith(sonno.PREFISSO):
+                        dispositivi.ordina(sid[3:], {"ordine": "sonno", "tipo": "film", "quarto": seg["quarto"]})
+                    else:
+                        streaming.pausa_film(sid, seg["quarto"])
                     logging.info("film a %d/4: messo in pausa per «Sei sveglio?»", seg["quarto"])
                 except Exception:
                     logging.exception("pausa film")
                 continue
             if tipo == "chiedi":
                 try:
-                    streaming.chiedi_se_sveglio(sid, seg["titolo"])
+                    if sid.startswith(sonno.PREFISSO):
+                        dispositivi.ordina(sid[3:], {"ordine": "sonno", "tipo": "chiedi", "titolo": seg["titolo"]})
+                    else:
+                        streaming.chiedi_se_sveglio(sid, seg["titolo"])
                 except Exception:
                     logging.exception("sei sveglio")
                 veloce = True
                 continue
             try:
-                streaming.pausa_sonno(sid)
+                if sid.startswith(sonno.PREFISSO):
+                    dispositivi.ordina(sid[3:], {"ordine": "sonno", "tipo": "pausa"})
+                else:
+                    streaming.pausa_sonno(sid)
             except Exception:
                 logging.exception("pausa sonno")
             # subito: il punto dov'eri torna da riprendere e niente risulta visto (né da cancellare)
             try:
                 from core import visti
-                for percorso, serie, st_, ep in streaming.torna_al_segnalibro(seg):
-                    visti.togli_da_jellyfin(percorso, serie, st_, ep)
+                if sonno.nostro(seg):
+                    dati.torna_dove_eri(seg)
+                else:
+                    for percorso, serie, st_, ep in streaming.torna_al_segnalibro(seg):
+                        visti.togli_da_jellyfin(percorso, serie, st_, ep)
                 seg["ripristinato"] = True
                 sonno.aggiorna_segnalibro(seg)
             except Exception:

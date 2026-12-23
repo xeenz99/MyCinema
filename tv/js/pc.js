@@ -26,6 +26,7 @@ const Pc = {
     } catch (e) { throw new Errore("assente"); } finally { clearTimeout(orologio_); }
     if (r.status === 403) throw new Errore("scollegata");
     if (!r.ok) throw new Errore("risposta", (dati && dati.errore) || "");
+    if (percorso !== "/api/comandi") Ascolto.avvia();
     return dati;
   },
   pagina(nome, parametri) { return this.chiedi("/api/pagina?nome=" + nome + (parametri || "")); },

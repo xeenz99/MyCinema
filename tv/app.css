@@ -124,3 +124,6 @@ dt { color: var(--debole); }
 .scelta.si { color: #fff; font-weight: 700; }
 .scelta.si::after { content: "✓"; float: right; color: var(--accento); }
 .scelta:focus { background: #fff; color: #111; }
+.p-domanda { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .72); }
+.p-domanda > div { max-width: 1100px; padding: 56px 72px; border-radius: 32px; background: var(--pannello); text-align: center; }
+.p-domanda p { margin: 20px 0 36px; }

@@ -322,6 +322,36 @@ class App(Prova):
         self.premi("indietro")
         self.attendi("!Player.aperto")
 
+    def ordini(self):
+        """Orders from another device, and the question for who may be asleep."""
+        base, chiave = self.pc.base.split("/?")
+
+        def dispositivi():
+            with urllib.request.urlopen(f"{base}/api/dispositivi?{chiave}", timeout=20) as f:
+                return [d for d in json.load(f)["dispositivi"] if d["sessione"].startswith("mc:tv-")]
+        self.attendi("Ascolto.vivo", "the TV listens")
+        tv = dispositivi()
+        self.verifica(len(tv) == 1 and tv[0]["nome"] == "TV Samsung UE50U8090F" and not tv[0]["sta_guardando"], f"TV in the list: {tv}")
+        inizio = time.time()
+        self.verifica(self.sul_pc("/api/guarda", {"sessione": tv[0]["sessione"], "film": "thor2011"})["ok"], "order accepted")
+        self.attendi("SIM.stato==='PLAYING'&&Player.nome==='Thor'", "the TV starts the film chosen elsewhere")
+        self.verifica(time.time() - inizio < 6, "at once")
+        fine = time.time() + 5
+        while (tv := dispositivi())[0]["sta_guardando"] != "Thor" and time.time() < fine:
+            time.sleep(.2)
+        self.verifica(tv[0]["sta_guardando"] == "Thor", f"the PC knows what the TV plays: {tv}")
+        self.b.js("Ascolto.esegui({ordine:'sonno',tipo:'chiedi',titolo:'x'})")
+        self.testo("Are you awake?")
+        self.foto("13-sonno")
+        self.premi("destra")
+        self.attendi("!document.querySelector('.p-domanda')&&SIM.stato==='PLAYING'", "any key answers")
+        self.b.js("Ascolto.esegui({ordine:'sonno',tipo:'pausa'})")
+        self.attendi("SIM.stato==='PAUSED'&&document.querySelector('.p-domanda')", "paused with the message")
+        self.premi("ok")
+        self.attendi("SIM.stato==='PLAYING'", "resumes with OK")
+        self.b.js("Ascolto.esegui({ordine:'ferma'})")
+        self.attendi("!Player.aperto", "stopped from elsewhere")
+
     def ricerca(self):
         self.premi("indietro", "indietro")
         self.attendi("App.pila[0]==='home'&&document.querySelector('.riga')")
@@ -365,7 +395,7 @@ class App(Prova):
         try:
             for nome, passo in (("PC found, code refused and then allowed", self.collegamento), ("second start without a code", self.riavvio), ("PC restarted with the app open", self.pc_riavviato), ("a movie from the PC", self.film),
                                 ("jumps, audio and subtitles", self.comandi), ("resume point and end of the movie", self.ripresa), ("black bars inside the video", self.bande), ("episodes one after the other", self.serie),
-                                ("file the TV cannot read", self.non_leggibile), ("search", self.ricerca), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
+                                ("file the TV cannot read", self.non_leggibile), ("orders from another device", self.ordini), ("search", self.ricerca), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
                 passo()
                 self.verifica(not self.b.errori, f"errors of the page: {self.b.errori[:3]}")
                 print("OK", nome, flush=True)

@@ -178,6 +178,21 @@ def crea(nome, jellyfin_id, jellyfin_utente):
     return copy.deepcopy(voce)
 
 
+def crea_locale(nome):
+    """Un profilo di MyCinema, senza account Jellyfin."""
+    nome = str(nome or "").strip()[:80]
+    if not nome:
+        raise ValueError("Inserisci un nome per il profilo.")
+    dati = carica()
+    if any(v["nome"].casefold() == nome.casefold() for v in dati["profili"]):
+        raise ValueError("C'è già un profilo con questo nome.")
+    voce = {"id": uuid.uuid4().hex, "nome": nome, "jellyfin_id": None, "jellyfin_utente": None,
+            "creato": datetime.now().astimezone().isoformat(timespec="seconds")}
+    dati["profili"].append(voce)
+    salva(dati)
+    return copy.deepcopy(voce)
+
+
 def aggiorna_identita(profilo_id, jellyfin_id, jellyfin_utente):
     dati = carica()
     voce = next((v for v in dati["profili"] if v["id"] == profilo_id), None)

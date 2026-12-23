@@ -92,7 +92,7 @@ _registra(ANDROID,
 _registra(ANDROID | GRAFICA, "prove/prove_app_android.py")
 _registra(ANDROID, "prove/prove_telefono_copia.py")
 _registra(LIBRERIA | GRAFICA, "prove/prove_sottotitoli_scaricati.py", "prove/prove_controllo_file.py", "prove/prove_notte_e_guardiano.py",
-    "prove/prove_jellyfin_simulato.py", "prove/prove_azioni_pagine.py")
+    "prove/prove_jellyfin_simulato.py", "prove/prove_azioni_pagine.py", "prove/prove_raccolta_dal_vivo.py")
 _registra(STORICO, "prove/prove_pulizia_regole.py")
 _registra(STORICO | ANDROID | GRAFICA, "core/riprese.py", "core/diretto.py", "prove/prove_riprese.py")
 _registra(STORICO,

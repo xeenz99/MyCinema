@@ -1,0 +1,247 @@
+"""The Collection from the arrival of a file to the library, through the pages, the automatic round and the phone buttons.
+Real files and real moves; only the online lookup of names is simulated."""
+import os
+import sys
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from core import catalogo, ciclo_vita, compiti, coordinatore, impostazioni, media, notifiche_tel, osserva, raccolta, streaming, visti_telefono  # noqa: E402
+from prove.prove_azioni_pagine import Azioni  # noqa: E402
+
+
+class Dal(Azioni):
+    def setUp(self):
+        super().setUp()
+        self.arrivi = self.radice / "arrivi"
+        self.arrivi.mkdir()
+        self.applica(patch.object(compiti, "cartella_media", return_value=str(self.lib)))
+        self.applica(patch.object(streaming, "aggiorna_librerie"))
+        self.applica(patch.object(streaming, "id_elemento", return_value=None))
+        self.applica(patch.object(coordinatore, "occupato", return_value=False))
+        self.applica(patch.object(ciclo_vita, "avvia_thread", side_effect=lambda a, s, f, args=(), kwargs=None, nome=None: f(*args, **(kwargs or {})) or True))
+        self.app._chiusura = threading.Event()
+        self.app.notifica = MagicMock()
+        self.app.archivio_media = self.archivio
+        self.archivio.carica = MagicMock()
+        self.applica(patch.object(compiti, "archivio", return_value=self.archivio))
+        self.applica(patch.object(catalogo, "nome_ufficiale", side_effect=lambda nome: "Dark" if nome.lower() == "dark" else None))
+        # Only these names are known online.
+        self.applica(patch.object(media, "scheda_serie", side_effect=lambda nome, *a, **k: {"name": "Dark", "id": 7, "_embedded": {"episodes": [{"season": 1, "number": n} for n in range(1, 11)]}} if nome.lower().startswith("dark") else None))
+        impostazioni.imposta("cartella_media", str(self.lib))
+        raccolta.aggiungi_cartella(str(self.arrivi), "sposta")
+
+    def arriva(self, nome, contenuto=b"video", eta=3600):
+        p = self.arrivi / nome
+        p.write_bytes(contenuto)
+        os.utime(p, (time.time() - eta,) * 2)
+        return p
+
+    def libreria(self):
+        return sorted(p.relative_to(self.lib).as_posix() for p in self.lib.rglob("*") if p.is_file())
+
+    def dubbi(self):
+        return raccolta.stato()["da_controllare"]
+
+
+class ProvePagina(Dal):
+    def test_quello_sicuro_va_da_solo_gli_altri_aspettano(self):
+        self.arriva("Dark.S01E01.1080p.mkv", b"uno")
+        boh = self.arriva("Boh.S01E02.mkv")
+        in_arrivo = self.arriva("Dark.S01E03.mkv", eta=5)
+        parziale = self.arriva("Dark.S01E04.mkv.crdownload")
+        self.assertIn("1 file portati", self.pagine.a_raccogli({})["testo"])
+        self.assertEqual(self.libreria(), ["Serie TV/Dark/Stagione 01/Dark - S01E01.mkv"])
+        self.assertEqual((self.lib / self.libreria()[0]).read_bytes(), b"uno")
+        self.assertEqual(sorted(p.name for p in self.arrivi.iterdir()), sorted(p.name for p in (boh, in_arrivo, parziale)))
+        self.assertEqual(list(self.dubbi()), [str(boh)])
+        self.assertTrue(self.archivio.carica.called)
+
+    def test_nome_corretto_conferma_e_annulla(self):
+        boh = self.arriva("Boh.S01E02.mkv", b"due")
+        self.pagine.a_raccogli({})
+        v = self.dubbi()[str(boh)]
+        self.assertFalse(self.pagine.a_raccolta_conferma({"sorgente": str(boh), "revisione": "vecchia"})["ok"])
+        self.assertFalse(self.pagine.a_raccolta_nome({"sorgente": str(boh), "revisione": v["revisione"], "nome": " "})["ok"])
+        self.assertTrue(self.pagine.a_raccolta_nome({"sorgente": str(boh), "revisione": v["revisione"], "nome": "Lost"})["ok"])
+        nuova = self.dubbi()[str(boh)]
+        self.assertIn("Lost", nuova["nuovo"])
+        self.assertFalse(self.pagine.a_raccolta_conferma({"sorgente": str(boh), "revisione": v["revisione"]})["ok"])   # the old proposal is no longer valid
+        self.assertIn("1 file portati", self.pagine.a_raccolta_conferma({"sorgente": str(boh), "revisione": nuova["revisione"]})["testo"])
+        self.assertEqual(self.libreria(), ["Serie TV/Lost/Stagione 01/Lost - S01E02.mkv"])
+        operazione = raccolta.stato()["storico"][-1]
+        self.assertEqual(raccolta.annulla(operazione, app=self.app), "")
+        self.assertEqual((boh.read_bytes(), self.libreria()), (b"due", []))
+        self.pagine.a_raccogli({})
+        self.assertEqual(self.libreria(), [])   # undone means: leave it there
+
+    def test_conferma_di_gruppo_e_lascia_stare(self):
+        for n in (1, 2, 3):
+            self.arriva(f"Boh.S01E0{n}.mkv", str(n).encode())
+        altro = self.arriva("Altro.S01E01.mkv")
+        self.pagine.a_raccogli({})
+        voci = {Path(k).name: {"sorgente": k, "revisione": v["revisione"]} for k, v in self.dubbi().items()}
+        self.assertFalse(self.pagine.a_raccolta_conferma_gruppo({"voci": list(voci.values())})["ok"])   # two different series
+        self.assertTrue(self.pagine.a_raccolta_ignora(voci["Boh.S01E03.mkv"])["ok"])
+        self.assertIn("2 file portati", self.pagine.a_raccolta_conferma_gruppo({"voci": [voci["Boh.S01E01.mkv"], voci["Boh.S01E02.mkv"]]})["testo"])
+        self.assertEqual([Path(p).name for p in self.libreria()], ["Boh - S01E01.mkv", "Boh - S01E02.mkv"])
+        self.assertEqual(list(self.dubbi()), [str(altro)])
+        self.assertTrue((self.arrivi / "Boh.S01E03.mkv").exists())
+
+    def test_non_sovrascrive_un_episodio_diverso(self):
+        c_e_gia = self.file("Serie TV/Dark/Stagione 01/Dark - S01E01.mkv", b"quello di prima")
+        nuovo = self.arriva("Dark.S01E01.mkv", b"un altro")
+        self.pagine.a_raccogli({})
+        self.assertEqual((Path(c_e_gia).read_bytes(), nuovo.read_bytes()), (b"quello di prima", b"un altro"))
+
+
+class ProveDaSola(Dal):
+    def setUp(self):
+        super().setUp()
+        self.applica(patch.object(osserva.Osservatore, "start"))
+        compiti.avvia_raccolta_automatica(self.app)
+        self.oss = self.app.osservatore_raccolta
+
+    def test_giro_automatico_avvisi_e_telefono(self):
+        self.applica(patch.object(notifiche_tel, "attive", return_value=True))
+        pulsanti = self.applica(patch.object(notifiche_tel, "invia_con_pulsanti"))
+        self.assertEqual(self.oss.cartelle(), [str(self.arrivi)])
+        self.arriva("Dark.S01E01.mkv")
+        boh, no = self.arriva("Boh.S01E02.mkv"), self.arriva("Mah.S01E01.mkv")
+        self.oss.quando_cambia()
+        self.assertEqual(len(self.libreria()), 1)
+        titoli = [c.args[0] for c in self.app.notifica.call_args_list]
+        self.assertIn("Raccolta: da controllare", titoli)
+        self.assertEqual(pulsanti.call_count, 2)
+        self.oss.quando_cambia()
+        self.assertEqual(pulsanti.call_count, 2)   # one notification per file
+        risposte = {}
+        for c in pulsanti.call_args_list:
+            risposte[c.args[1].splitlines()[0]] = [r for _, r in c.args[2]]
+        portati = []
+        self.assertEqual(raccolta.gestisci_risposte([risposte["Boh.S01E02.mkv"][0], risposte["Mah.S01E01.mkv"][-1], "racc:ok:falso", "ciao"], dopo=portati.extend, app=self.app), 2)
+        self.assertEqual((len(portati), boh.exists(), no.exists(), self.dubbi()), (1, False, True, {}))
+        self.assertEqual(raccolta.gestisci_risposte([risposte["Boh.S01E02.mkv"][0]], app=self.app), 0)   # the same tap twice
+
+    def test_aspetta_se_occupata_o_spenta(self):
+        self.arriva("Dark.S01E01.mkv")
+        with patch.object(coordinatore, "occupato", return_value=True):
+            self.oss.quando_cambia()
+        self.assertEqual(self.libreria(), [])
+        self.assertGreater(self.oss.ricontrolla_alle, time.time() + 200)
+        impostazioni.imposta("raccolta_auto", False)
+        self.oss.quando_cambia()
+        self.assertEqual((self.libreria(), self.oss.cartelle()), ([], []))
+        impostazioni.imposta("raccolta_auto", True)
+        self.app._chiusura.set()
+        self.oss.quando_cambia()
+        self.assertEqual(self.libreria(), [])
+
+
+class ProveOsservatore(unittest.TestCase):
+    def test_calma_scritture_continue_e_ricontrollo(self):
+        o = osserva.Osservatore(lambda: [], lambda: None, completo_s=7200, primo_s=90)
+        o.prossimo_completo = 10_000
+        o._cambiato(1000)
+        self.assertFalse(o._da_fare(1030))
+        self.assertTrue(o._da_fare(1061))   # a minute of quiet
+        self.assertFalse(o._da_fare(1100))
+        self.assertTrue(o._da_fare(1061 + osserva.DI_NUOVO_S))
+        self.assertFalse(o._da_fare(1400))
+        for t in range(2000, 2000 + osserva.MAX_ATTESA_S, 30):
+            o._cambiato(t)
+            self.assertFalse(o._da_fare(t))
+        self.assertTrue(o._da_fare(2000 + osserva.MAX_ATTESA_S))   # another download never stops: look anyway
+        o.ricontrolla_alle = None
+        self.assertTrue(o._da_fare(10_000))
+        self.assertFalse(o._da_fare(10_001))
+
+    def test_vede_un_file_nuovo_davvero(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            chiamato = threading.Event()
+            o = osserva.Osservatore(lambda: [d, "/non/esiste"], chiamato.set, primo_s=9999)
+            vera = o.ferma.wait
+            with patch.object(osserva, "CALMA_S", 0), patch.object(o.ferma, "wait", side_effect=lambda s=None: vera(min(s or .05, .05))):
+                o.start()
+                fine = time.monotonic() + 15
+                while not chiamato.is_set() and time.monotonic() < fine:
+                    Path(d, f"{time.monotonic_ns()}.mkv").write_bytes(b"x")
+                    time.sleep(.1)
+                self.assertTrue(chiamato.is_set())
+                self.assertTrue(o.chiudi())
+
+
+class ProveLibreria(Dal):
+    """The shared archive read by every page."""
+    def setUp(self):
+        super().setUp()
+        self.a = compiti.Archivio(self.app)
+        self.avvisate = []
+        self.a.ascoltatori.append(lambda: self.avvisate.append(1))
+        self.applica(patch.object(self.a, "_leggi_jellyfin", return_value=0))
+        self.applica(patch.object(compiti, "controlla_pulizia"))
+        self.applica(patch.object(streaming, "sincronizza_profili_non_attivi"))
+
+    def test_legge_avvisa_e_dice_perche_non_ci_riesce(self):
+        self.file("Serie TV/Dark/Stagione 01/Dark - S01E01.mkv"), self.file("Film/Dune (2021).mkv")
+        self.a.carica()
+        self.assertEqual(([s["nome"] for s in self.a.analisi], [t for t, _, _ in self.a.film], self.a.in_corso, len(self.avvisate)), (["Dark"], ["Dune"], False, 1))
+        with patch.object(media, "analizza_libreria", side_effect=OSError("disco staccato")):
+            self.a.carica()
+        self.assertEqual((self.a.errore, [s["nome"] for s in self.a.analisi]), ("disco staccato", ["Dark"]))   # the old data stay visible
+        with patch.object(compiti, "cartella_media", return_value=str(self.radice / "manca")):
+            self.a.carica()
+            self.assertIn("non si apre", self.a.errore)
+
+    def test_una_lettura_alla_volta_e_poi_si_rifa(self):
+        vere = []
+
+        def analizza(*_a):
+            vere.append(1)
+            if len(vere) == 1:
+                self.a.carica()   # a file disappeared while reading
+            return [], []
+        with patch.object(media, "analizza_libreria", side_effect=analizza):
+            self.a.carica()
+        self.assertEqual(len(vere), 2)
+
+    def test_arrivi_dalla_lista(self):
+        from core import da_vedere
+        da_vedere.aggiungi({"tipo": "film", "nome": "Dune", "anno": 2021})
+        self.file("Film/Dune (2021).mkv")
+        self.a.carica()
+        self.assertEqual(self.app.notifica.call_args.args, ("Arrivati dalla tua lista", "Dune"))
+        self.assertEqual(da_vedere.elenco(), [])
+
+    def test_solo_i_visti(self):
+        self.assertIsNone(self.a.aggiorna_visti())   # nothing read yet
+        self.a.carica()
+        self.avvisate.clear()
+        self.assertTrue(self.a.aggiorna_visti())
+        self.assertEqual(self.avvisate, [])   # nothing changed: the pages are left alone
+        with patch.object(self.a, "_leggi_jellyfin", return_value=2), patch.object(compiti, "cancella_in_automatico") as pulisci:
+            self.a.aggiorna_visti()
+            pulisci.assert_called_once()
+        self.assertEqual(len(self.avvisate), 1)
+
+
+class ProveRisposteDalTelefono(Dal):
+    def test_visto_dal_telefono(self):
+        self.applica(patch.object(notifiche_tel, "attive", return_value=True))
+        inviati = self.applica(patch.object(notifiche_tel, "invia_con_pulsanti"))
+        from core import visti
+        self.applica(patch.object(visti, "rifletti"))
+        self.assertTrue(visti_telefono.chiedi([("Serie TV/Dark/Stagione 01/Dark - S01E01.mkv", "x"), ("Serie TV/Dark/Stagione 01/Dark - S01E01.srt", "y")]))
+        risposta = inviati.call_args.args[2][0][1]
+        with patch.object(notifiche_tel, "risposte", return_value=[risposta, "visto:falso", "spam"]):
+            fatti = visti_telefono.gestisci_risposte(lambda _p: None, app=self.app)
+        self.assertEqual((len(fatti), visti.episodi_visti(visti.carica(), "Dark")), (1, {(1, 1)}))
+
+
+if __name__ == "__main__":
+    unittest.main()

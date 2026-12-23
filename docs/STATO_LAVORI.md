@@ -6,6 +6,8 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Native Android app complete ([state](APP_ANDROID.md)): all lots written together by owner request, then one single check on phone and PC with the same version. No merge, tag or release authorized.
 - PC: own resume registry (`core/riprese.py`), original files served without Jellyfin (`core/diretto.py`, `/api/riproduci`, `/api/scarica`).
 - The temporary web route to the player and the web container of the APK are gone.
+- Test coverage of `core/` measured locally (Linux: unit tests, scripts, web pages; Windows-only code not counted): 69% before, about 79% after the new modules (`prove_pulizia_regole`, `prove_notte_e_guardiano`, `prove_jellyfin_simulato`, `prove_azioni_pagine`, `prove_raccolta_dal_vivo`, `prove_telefono_copia`, `prove_controllo_file`, `prove_sottotitoli_scaricati`). Still low by nature: window, Windows credentials, startup, graphics card.
+- Defects found by the new tests and corrected: audio repair could overwrite another file and leave the original renamed; an unreadable file was reported as "without subtitles"; the resume point of a downloaded copy; the APK number depended on the workflow; the PIN session on old Android.
 - Next: validation, owner check, then the Samsung TV app and the iPhone.
 
 ## Beta.28 (started 23 Dec 2026, owner approved)

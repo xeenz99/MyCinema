@@ -211,6 +211,9 @@ jobs:
           $env:PATH = "$PWD\dist\ffmpeg;$env:PATH"
           python prove/prove_conversione.py
           if ($LASTEXITCODE -ne 0) { throw "Il motore video non funziona con questo FFmpeg" }
+          if (((& dist\ffmpeg\ffmpeg.exe -hide_banner -muxers) -join "`n") -notmatch " chromaprint ") { throw "Manca Chromaprint, che trova le sigle" }
+          python prove/prove_segmenti.py
+          if ($LASTEXITCODE -ne 0) { throw "La ricerca delle sigle non funziona con questo FFmpeg" }
           $filtri = (& dist\ffmpeg\ffmpeg.exe -hide_banner -filters) -join "`n"
           foreach ($f in "tonemap_cuda", "scale_cuda", "zscale", "cropdetect") { if ($filtri -notmatch " $f ") { throw "Manca il filtro $f" } }
       - run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSIONE" "/DVersionInfoVersion=$env:VERSIONE_WINDOWS" installer\MyCinema.iss'

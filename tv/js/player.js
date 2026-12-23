@@ -9,7 +9,7 @@ const Player = {
     this.audioNumero = opzioni.audioNumero;
     if (chi(cosa) !== (this.bandeDi || {}).chiave) this.bandeDi = undefined;
     if (!this.aperto) this.ritorno = Fuoco.attivo();
-    Object.assign(this, { aperto: true, cosa, nome, video: null, pronto: false, finito: false, errore: "", pos: 0, scarto: 0, inPausa: false, tracce: null, conto: 0, annullato: false, saltate: [], sub: -1, vtt: null, testoSub: "", pannello: false, chiede: null, cerca: null, sequenza: 0, puntoDetto: undefined, disegnato: "" });
+    Object.assign(this, { aperto: true, cosa, nome, video: null, pronto: false, finito: false, errore: "", pos: 0, scarto: 0, inPausa: false, tracce: null, conto: 0, annullato: false, saltate: [], sub: -1, vtt: null, testoSub: "", pannello: false, chiede: null, offriProssimo: false, salta: null, cerca: null, sequenza: 0, puntoDetto: undefined, disegnato: "" });
     document.body.classList.add("in-video");
     $("#player").hidden = false;
     Fuoco.ambito = $("#player");

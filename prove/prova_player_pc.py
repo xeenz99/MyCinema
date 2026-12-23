@@ -39,6 +39,41 @@ class Pc(Prova):
         self.b.js("const b=[...document.querySelectorAll('#contenuto button,#contenuto a')].find(x=>/^(Watch|Guarda|Resume|Riprendi)/.test(x.innerText.trim())&&x.offsetParent);b.click()")
         self.attendi("(()=>{const v=document.querySelector('.player-video');return v&&v.readyState>=3&&!v.paused&&v.currentTime>0})()", "the video plays", 40)
 
+    def da_solo(self):
+        """The page that leaves Jellyfin, the history filled while watching, and an order from another device."""
+        self.b.js("SCHEDA_ST='Comodità';location.hash='#/streaming'")
+        self.attendi("document.querySelector('[data-st-azione*=prova_motore]')", "the card to leave Jellyfin", 60)
+        self.b.js("document.querySelector('[data-st-azione*=prova_motore]').click()")
+        self.attendi("/times faster|volte più veloce/.test(document.querySelector('#contenuto').innerText)||(clearTimeout(window.T_),window.T_=setTimeout(P.streaming,500),false)", "the videos are tried", 60)
+        self.foto("prova-motore")
+        self.b.js("document.querySelector('[data-st-azione*=senza_jellyfin]').click()")
+        self.attendi("document.querySelector('#modale .primario')&&!document.querySelector('#modale').hidden", "asks first")
+        self.b.js("document.querySelector('#modale .primario').click()")
+        fine = time.monotonic() + 20
+        while not self.chiedi("/api/stato").get("senza_jellyfin"):
+            if time.monotonic() > fine:
+                raise Fallita("still with Jellyfin")
+            time.sleep(.5)
+        self.b.js("location.hash='#/home'")
+        time.sleep(1)
+        self.b.js("location.hash='#/streaming'")
+        self.attendi("document.querySelector('[data-st-azione*=torna_jellyfin]')", "the way back is offered", 60)
+        self.foto("senza-jellyfin")
+        print("OK  MyCinema on its own, and back when wanted")
+        # Two minutes on the TV, told as the TV does.
+        self.b.js("""const i=Date.now()/1000,film=(await api('/api/home')).film.find(x=>x.titolo==='Iron Man 3').id;for(const [t,p] of [[120,20],[60,80],[0,140]])await api('/api/posizioni',{adesso:i,dispositivo:'TV di prova',voci:[{film,pos:p,durata:240,quando:i-t}]})""")
+        self.b.js("location.hash='#/statistiche'")
+        self.attendi("[...document.querySelectorAll('#contenuto .riga-copertina')].some(x=>/Iron Man 3/.test(x.closest('.riga').innerText))", "history filled while watching", 40)
+        self.foto("statistiche")
+        print("OK  history and statistics")
+        self.attendi("Ascolto.vivo", "this window listens")
+        io = self.b.js("return Ascolto.id()")
+        if not self.b.js(f"return (await api('/api/guarda',{{sessione:'mc:{io}',film:'thor2011'}})).ok"):
+            raise Fallita("order refused")
+        self.attendi("PLAYER&&PLAYER.info&&PLAYER.video.currentTime>0", "the film chosen elsewhere starts here", 30)
+        self.b.js("await chiudiPlayer()")
+        print("OK  watch on another device")
+
     def esegui(self):
         self.video_veri()
         self.accendi()
@@ -88,6 +123,7 @@ class Pc(Prova):
                     raise Fallita("the finished movie is not watched")
                 time.sleep(.5)
             print("OK  finished means watched")
+            self.da_solo()
             if self.b.errori:
                 raise Fallita(f"errors of the page: {self.b.errori[:3]}")
             return 0

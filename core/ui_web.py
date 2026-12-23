@@ -1987,6 +1987,11 @@ class Server:
             self._player = None
         if player:
             player.chiudi_tutte()
+        try:
+            from core import visioni
+            visioni.salva()   # l'ultimo minuto guardato
+        except Exception:
+            logging.exception("storico delle visioni non salvato")
         self.ferma_telefono()
         httpd, self.httpd = self.httpd, None
         if httpd is None:

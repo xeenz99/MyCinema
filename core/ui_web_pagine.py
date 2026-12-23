@@ -1933,7 +1933,7 @@ class Pagine:
         righe = [_t("senza.attivo" if da_solo else "senza.spiega")]
         for v in imp.get("prova_motore") or []:
             righe.append(("✓ " if v.get("ok") else "✗ ") + f"{v.get('caso')}: " + (
-                (_t("senza.velocita").replace("{n}", str(v["velocita"]).replace(".", ",")) if v.get("velocita") else _t("senza.funziona")) if v.get("ok") else str(v.get("errore") or "")) + f" · {v.get('titolo')}")
+                (_t("senza.velocita").replace("{n}", (str(v["velocita"]).replace(".", ",") if v["velocita"] < 10 else str(round(v["velocita"])))) if v.get("velocita") else _t("senza.funziona")) if v.get("ok") else str(v.get("errore") or "")) + f" · {v.get('titolo')}")
         altri = autonomia.altri_profili()
         if altri:
             righe.append(_t("senza.altri_profili").replace("{nomi}", ", ".join(altri)))

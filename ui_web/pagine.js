@@ -1159,7 +1159,7 @@ P.attivita = () => apri(async () => {
 // ================================================================== TV e streaming
 let SCHEDA_ST = null;
 const IC_PASSO = {
-  riposo: IC.luna, sigla: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 7 7-7 7M13 5l7 7-7 7"/></svg>',
+  riposo: IC.luna, autonomia: IC.live, sigla: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 7 7-7 7M13 5l7 7-7 7"/></svg>',
   saghe: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/></svg>',
   extra: IC.piu, leggero: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
 };

@@ -47,6 +47,23 @@ def _safe(url):
     ))
 
 
+def _limita_larghezza(url, sorgente, larghezza):
+    """Chiede a Jellyfin di convertire alla misura dello schermo: un film 4K su uno schermo Full HD parte prima.
+
+    Vale solo quando il video va comunque ricodificato: un H.264 viene copiato e il limite lo farebbe convertire."""
+    try:
+        schermo = max(1280, int(larghezza))
+    except (TypeError, ValueError):
+        return url
+    video = next((v for v in sorgente.get("MediaStreams") or [] if str(v.get("Type") or "").lower() == "video"), {})
+    if str(video.get("Codec") or "h264").lower() == "h264" or int(video.get("Width") or 0) <= schermo:
+        return url
+    parti = urllib.parse.urlsplit(url)
+    query = [(k, v) for k, v in urllib.parse.parse_qsl(parti.query, keep_blank_values=True)
+             if k.lower() not in ("maxwidth", "maxheight", "width", "height")]
+    return urllib.parse.urlunsplit(parti._replace(query=urllib.parse.urlencode(query + [("MaxWidth", schermo)])))
+
+
 def _id_normale(valore):
     """ID di Jellyfin confrontabili: senza trattini e in minuscolo (GUID «D» e «N» sono lo stesso ID)."""
     return str(valore or "").replace("-", "").lower()
@@ -233,7 +250,9 @@ class GestorePlayer:
         raise ErrorePlayer(motivo, 503)
 
 
-    def info(self, dati, ident, tipo, st="", ep="", bitrate=None, audio=None, posizione=None, access_suffix=""):
+    def info(self, dati, ident, tipo, st="", ep="", bitrate=None, audio=None, posizione=None, access_suffix="",
+             larghezza=None):
+        inizio = time.monotonic()
         try:
             profilo = streaming.profili.id_attivo()
             server = streaming.INDIRIZZO
@@ -378,6 +397,8 @@ class GestorePlayer:
         flusso = _safe(urllib.parse.urljoin(
             streaming.INDIRIZZO.rstrip("/") + "/", str(target).lstrip("/")
         ))
+        if not diretta:
+            flusso = _limita_larghezza(flusso, sorgente, larghezza)
         self._validate(flusso, item)
         dettagli = self._json(
             "GET",
@@ -417,6 +438,8 @@ class GestorePlayer:
             "avviata": False,
             "pos": None,
             "start_ticks": avvio_flusso_ticks,
+            "richiesta": inizio,
+            "preparata": time.monotonic(),
             "last": time.monotonic(),
             "in_visione": time.monotonic(),
             "resources": collections.OrderedDict(),
@@ -793,6 +816,9 @@ class GestorePlayer:
                 eventi = []
                 if not sessione.get("avviata"):
                     sessione["avviata"] = True
+                    if sessione.get("preparata"):
+                        logging.info("player: %s, preparazione %.1f s, prima immagine dopo %.1f s", sessione.get("mode"),
+                                     sessione["preparata"] - sessione["richiesta"], time.monotonic() - sessione["richiesta"])
                     eventi.append(("inizio", pausa))
                 eventi.append(("progresso", pausa))
                 avvia, _ = self._accoda(sessione, eventi)

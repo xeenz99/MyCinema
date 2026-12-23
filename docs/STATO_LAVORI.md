@@ -1,6 +1,12 @@
-# Active checkpoint — beta.27 published
+# Active checkpoint — beta.28 in development, beta.27 published
 Superseded checkpoint with full session 0 history: https://github.com/xeenz99/MyCinema/blob/0b723c18e6a9450238b56ea02f8ddd3df07ad98f/docs/STATO_LAVORI.md
 
+
+## Beta.28 (started 23 Dec 2026, owner approved)
+- Branch `chatgpt/beta25-correzioni`, base main `cb36d0a`. Merge, tag and release not authorized yet.
+- Reproduced on the owner PC with beta.27 (HEVC Main10 HDR 3840x1600 MKV, resume at 37 min): image after 15-20 s, then the controls are never painted again although they work. Opening the settings panel repaints them.
+- Controls: matches [WebView2Feedback #5574](https://github.com/MicrosoftEdge/WebView2Feedback/issues/5574), a video as large as the window. The video now keeps a 3 px margin. Headless Chrome cannot reproduce it: the web test checks the margin, only the real PC confirms the fix.
+- Resume: hls.js started from segment 0 and then jumped, so Jellyfin converted twice; `startPosition` avoids it (local browser check: segments 0, 25 before, 25 after). `MaxWidth` limits the conversion to the screen, never for H.264, which is copied.
 
 ## Beta.27 (started 23 Dec 2026, owner approved)
 - Branch `chatgpt/beta25-correzioni`, base main `d9cc10c`. Closed by the owner; merge to main and release as `v1.8.0-beta.27` authorized 23 Dec 2026. The owner pushes the tag.

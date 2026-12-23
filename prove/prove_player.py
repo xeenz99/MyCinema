@@ -932,7 +932,7 @@ class ProvePlayer(unittest.TestCase):
     def test_handler_locale_usa_t_nelle_url_restituite(self):
         from core.ui_web import Server
         class PlayerFinto:
-            def info(self, *args, audio=None, posizione=None, access_suffix=""):
+            def info(self, *args, audio=None, posizione=None, access_suffix="", larghezza=None):
                 self.audio = audio
                 self.posizione = posizione
                 return {"sessione": "a" * 32,

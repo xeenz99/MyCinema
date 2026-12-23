@@ -1645,12 +1645,15 @@ def verifica_impostazioni_dom():
                 nessunAltro:!document.fullscreenElement || document.fullscreenElement === root,
                 stessoPlayer:!!PLAYER && PLAYER.root === root && root.isConnected,
                 barra:!!barra && barra.getBoundingClientRect().width>0,
+                margine:(r => Math.min(r.left, r.top, innerWidth-r.right, innerHeight-r.bottom))(root.querySelector(".player-video").getBoundingClientRect()),
                 click:d.click.slice(), eventi:d.eventi.slice(), errori:d.errori.slice(),
                 focus:document.hasFocus(), enabled:document.fullscreenEnabled,
                 appFullscreen:appSchermoIntero(), viewport:[innerWidth,innerHeight]};
             })()""")
             print("Q25.04 fullscreen phase:", json.dumps({"prima": punto, "dopo": fase}))
             assert fase and fase["pieno"] == atteso and fase["nessunAltro"] and fase["stessoPlayer"] and fase["barra"], fase
+            # A video as large as the window makes WebView2 drop the controls (WebView2Feedback #5574).
+            assert fase["margine"] >= 2, fase
             assert not fase["errori"] and fase["eventi"] == [True, False, True, False][:passo], fase
             assert len(fase["click"]) == passo and all(
                 c["trusted"] and c["activation"] and c["focus"] for c in fase["click"]), fase

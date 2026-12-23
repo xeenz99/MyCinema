@@ -2269,6 +2269,15 @@ function posizioneFinalePlayer(stato) {
 function posizioneAvvioPlayer(posizione, info) {
   return Number.isFinite(posizione) && posizione >= 0 ? posizione : (Number(info.posizione_secondi) || 0);
 }
+// Lato lungo dello schermo in punti veri: oltre questa misura Jellyfin non deve convertire.
+function larghezzaSchermo() {
+  return Math.round(Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1)) || 0;
+}
+// Un flusso convertito può avere la timeline completa del titolo oppure partire già dal punto di ripresa.
+function flussoRelativo(da, durataFlusso, durataTitolo) {
+  return da > 0 && durataTitolo > 0 && Number.isFinite(durataFlusso) &&
+    Math.abs(durataFlusso - (durataTitolo - da)) < Math.abs(durataFlusso - durataTitolo);
+}
 function prossimaSequenzaPlayer(stato) {
   stato.sequenzaPosizione = (stato.sequenzaPosizione || 0) + 1;
   return stato.sequenzaPosizione;
@@ -2681,6 +2690,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (dati.serie) { q.set("st", String(dati.st)); q.set("ep", String(dati.ep)); }
     if (stato.audioEsplicito && stato.audio !== null) q.set("audio", String(stato.audio));
     if (Number.isFinite(posizione) && posizione >= 0) q.set("posizione", String(posizione));
+    q.set("larghezza", String(larghezzaSchermo()));
     return "/api/video/info?" + q.toString();
   };
   const avviaFlusso = async (posizione, riproduci = true) => {
@@ -2738,6 +2748,12 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
             maxBufferLength: 3600, maxMaxBufferLength: 3600,
             maxBufferSize: 600 * 1000 * 1000,
             backBufferLength: 90,
+            // Si chiede subito il punto di ripresa: partendo dall'inizio Jellyfin convertirebbe due volte.
+            startPosition: stato.posizione > 0 ? stato.posizione : -1,
+          });
+          const hls = stato.hls, ripresa = stato.posizione;
+          hls.once(Hls.Events.LEVEL_LOADED, (_evento, livello) => {
+            if (corrente() && flussoRelativo(ripresa, livello.details.totalduration, Number(info.durata_secondi) || 0)) { hls.stopLoad(); hls.startLoad(0); }
           });
           stato.hls.loadSource(info.flusso);
           stato.hls.attachMedia(video);
@@ -2764,10 +2780,9 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         const durataAttesa = Number(info.durata_secondi) || 0;
         // Un flusso convertito può avere la timeline completa (tempi assoluti: si va a «da») oppure partire
         // già da «da» (tempi relativi: si somma lo scarto). Lo dice la durata del flusso rispetto a quella del titolo.
-        const relativo = info.modalita === "conversione" && da > 0 && durataAttesa > 0 && Number.isFinite(video.duration) &&
-          Math.abs(video.duration - (durataAttesa - da)) < Math.abs(video.duration - durataAttesa);
+        const relativo = info.modalita === "conversione" && flussoRelativo(da, video.duration, durataAttesa);
         stato.offset = relativo ? da : 0;
-        if (!relativo && da > 0 && da < video.duration) video.currentTime = da;
+        if (!relativo && da > 0 && da < video.duration && Math.abs(video.currentTime - da) > .5) video.currentTime = da;
         if (sottotitoliSelect.value) applicaSottotitoli();
         if (riproduci) video.play().catch(() => {});
         aggiornaTempo();
@@ -3115,6 +3130,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (video.paused) video.play().catch(() => {}); else video.pause();
   });
   video.addEventListener("play", mostraComandi);
+  video.addEventListener("playing", mostraComandi);   // i 3 secondi partono dall'immagine, non dal caricamento
   video.addEventListener("pause", () => { clearTimeout(timerComandi); root.classList.remove("comandi-nascosti"); });
 
   // --- Telefono: scorrendo in verticale a sinistra si regola la luminosità, a destra il volume ---

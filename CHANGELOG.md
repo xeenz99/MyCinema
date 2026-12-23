@@ -1,5 +1,10 @@
 # Registro delle modifiche
 
+## [1.8.0-beta.28](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.28)
+
+- Sul PC i comandi del player non spariscono più quando parte il video.
+- I film da convertire riprendono con una conversione sola, alla misura dello schermo. [Cosa provare](NOVITA.md).
+
 ## [1.8.0-beta.27](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.27)
 
 - Una sola scheda per i film con più file, con confronto del contenuto e scelta di quale tenere.

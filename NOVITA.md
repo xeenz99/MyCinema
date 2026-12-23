@@ -1,4 +1,32 @@
-# Novità della versione 1.8.0-beta.27
+# Novità della versione 1.8.0-beta.28
+
+## Correzioni
+
+- **Comandi del player sul PC:** sparivano quando partiva il video e non tornavano muovendo il mouse. Ora restano disponibili. Attorno al video c'è un bordo nero di 3 punti, che aggira un difetto di WebView2 (il motore della finestra).
+- **Ripresa più veloce:** riprendendo un film a metà, Jellyfin avviava la conversione due volte. Ora parte una volta sola, dal punto giusto.
+- **Film 4K su schermi più piccoli:** quando un film va convertito, Jellyfin lo prepara alla misura dello schermo e non più in 4K. I file originali non cambiano.
+- Il registro del programma segna quanto passa prima dell'immagine, per capire dove si perde tempo.
+
+## COSA PROVARE
+
+1. **PC**: riprendi un film a metà. Quando parte, muovi il mouse: i comandi devono comparire e sparire dopo 3 secondi.
+2. **PC**: ripeti a schermo intero e con la finestra più piccola.
+3. **PC**: riprendi un film 4K e guarda se parte prima.
+4. **Telefono**: riprendi lo stesso film e controlla che riparta dal punto giusto.
+5. **TV**: controlla che il punto di ripresa sia lo stesso.
+
+## Problemi noti
+
+- Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
+- Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
+- Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
+- "Trame più corte" richiede un account amministratore di Jellyfin.
+- Torrent lenti durante lo streaming: causa non ancora trovata.
+- La quarantena non libera spazio finché non la svuoti, e non accetta librerie raggiunte da collegamenti o cartelle montate.
+- Se togli "visto" da Jellyfin a un film appena sostituito, MyCinema lo tiene come visto: toglilo da MyCinema.
+- "Continua a guardare" riceve da Jellyfin al massimo 12 titoli per profilo.
+
+## Novità della versione 1.8.0-beta.27
 
 ## Novità
 

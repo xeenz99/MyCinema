@@ -161,6 +161,7 @@ class Prova:
     # ---------------------------------------------------------------- the steps
     def accesso(self):
         t = self.t
+        adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")   # the hint covers the first video
         adb("install", "-r", "-g", self.apk, timeout=180)
         t.avvia()
         t.attendi(TESTI["address_title"], secondi=60)
@@ -187,10 +188,10 @@ class Prova:
         t = self.t
         self.da_capo("movies", "Thor")
         t.tocca(TESTI["watch"], esatto=True)
-        t.in_riproduzione(12)
+        t.in_riproduzione(36, 70)   # under half a minute it is not a started movie
         t.foto("player")
         t.indietro()
-        return self.punto("Thor", 10)
+        return self.punto("Thor", 34)
 
     def ripresa(self, punto):
         t = self.t

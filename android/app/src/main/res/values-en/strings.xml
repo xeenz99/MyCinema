@@ -205,6 +205,6 @@
     <string name="added">Added to To catch up</string>
     <string name="download_started">Downloading %1$s</string>
     <string name="no_space">Not enough space on the phone.</string>
-    <string name="offline_home">The PC is not responding. You can watch the downloaded videos.</string>
+    <string name="offline_home">Meanwhile you can watch the downloaded videos.</string>
     <string name="notifications">Notifications</string>
 </resources>

@@ -456,7 +456,7 @@ fun SchermataAssente(sveglia: (() -> Unit)?, riprova: () -> Unit, indirizzo: () 
             }
             if (sveglia != null && !attesa) Pulsante(stringResource(R.string.wake), principale = true, modifier = Modifier.fillMaxWidth(), premi = sveglia)
             if (scaricati != null) { Text(stringResource(R.string.offline_home), color = Colori.tenue, fontSize = 14.sp, textAlign = TextAlign.Center); Pulsante(stringResource(R.string.downloads), R.drawable.ic_scarica, principale = true, modifier = Modifier.fillMaxWidth(), premi = scaricati) }
-            Pulsante(stringResource(R.string.retry), principale = sveglia == null, modifier = Modifier.fillMaxWidth(), premi = riprova)
+            Pulsante(stringResource(R.string.retry), principale = sveglia == null && scaricati == null, modifier = Modifier.fillMaxWidth(), premi = riprova)
             Pulsante(stringResource(R.string.change_address), modifier = Modifier.fillMaxWidth(), premi = indirizzo)
         }
     }

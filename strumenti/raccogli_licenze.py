@@ -88,6 +88,8 @@ def componi():
         raise SystemExit("Licenza non trovata per: " + ", ".join(mancanti))
     parti.append(f"{riga}\nhls.js (Apache-2.0)\n{riga}\n"
                  + (RADICE / "ui_web" / "vendor" / "LICENSE-hls.js.txt").read_text(encoding="utf-8").strip() + "\n")
+    from scarica_ffmpeg import NOTA
+    parti.append(f"{riga}\nFFmpeg (GPL-3.0)\n{riga}\n{NOTA}Testo completo / Full text: ffmpeg\\LICENZA_FFMPEG.txt\n")
     return "\n".join(parti)
 
 

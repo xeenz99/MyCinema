@@ -57,6 +57,8 @@ Name: "desktopicon"; Description: "{cm:DesktopIconTask}"; GroupDescription: "{cm
 [Files]
 Source: "..\dist\LICENZE_TERZE_PARTI.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\MyCinema\*"; DestDir: "{app}\versions\{#AppVersion}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Uno solo per tutte le versioni: cambia di rado e pesa più del programma.
+Source: "..\dist\ffmpeg\*"; DestDir: "{app}\ffmpeg"; Flags: ignoreversion
 Source: "..\dist\MyCinemaLauncher\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]

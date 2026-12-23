@@ -22,8 +22,8 @@ sys.path.insert(0, str(ROOT / "prove"))
 from esplora_app import Applicazione   # noqa: E402
 
 APP = "it.mycinema.app"
-TESTI = {s.get("name"): (s.text or "").replace("\\'", "'") for s in
-         ET.parse(ROOT / "android/app/src/main/res/values-en/strings.xml").getroot().iter("string")}
+TESTI, ITALIANO = ({s.get("name"): (s.text or "").replace("\\'", "'") for s in ET.parse(ROOT / f"android/app/src/main/res/{c}/strings.xml").getroot().iter("string")}
+                  for c in ("values-en", "values"))
 DURATA, EPISODIO = 240, 25
 
 
@@ -60,6 +60,12 @@ class Telefono:
                     if valore == t or not esatto and t in valore:
                         return n
         return None
+
+    def scelto(self, testo):
+        """True if the row holding this text is the selected one."""
+        lati = lambda n: list(map(int, re.findall(r"\d+", n["bounds"])))   # noqa: E731
+        x1, y1, x2, y2 = lati(self.attendi(testo))
+        return any("true" in (n.get("selected"), n.get("checked")) and a <= x1 and b <= y1 and c >= x2 and d >= y2 for n in self.nodi() for a, b, c, d in [lati(n)])
 
     def attendi(self, *testi, secondi=40, esatto=False):
         fine = time.monotonic() + secondi
@@ -233,9 +239,11 @@ class Prova:
             if apk == self.precedente:
                 self.collega()
                 time.sleep(3)
+                self.t.tasto("KEYCODE_HOME")   # leaving the app is when it saves the session
+                time.sleep(3)
                 adb("shell", "am", "force-stop", APP)
         self.t.avvia()
-        self.t.attendi(TESTI["movies"], secondi=60, esatto=True)
+        self.t.attendi(TESTI["movies"], ITALIANO["movies"], secondi=60, esatto=True)   # the old version took the language of the PC
         self.t.attendi("Dark")
         self.t.foto("aggiornata")
 
@@ -296,8 +304,8 @@ class Prova:
         t.foto("pannello")
         t.tocca("Italian")
         time.sleep(1)
-        if "true" not in {t.attendi("Italian").get(k) for k in ("selected", "checked")}:
-            raise Fallita(f"audio not changed: {t.attendi('Italian')}")
+        if not t.scelto("Italian") or t.scelto("English · Mono"):
+            raise Fallita("audio not changed")
         t.indietro()
         t.tasto("KEYCODE_MEDIA_PLAY")
         t.in_riproduzione(dopo + 1)
@@ -349,10 +357,10 @@ class Prova:
         t.tocca(TESTI["undo"], esatto=True)
         t.attendi(TESTI["mark_watched"], esatto=True)
         t.tocca(TESTI["mark_watched"], esatto=True)
-        t.attendi(TESTI["mark_unwatched"], esatto=True)
+        t.attendi(TESTI["watched"], esatto=True)
         time.sleep(14)   # after the time to undo
         self.da_capo("movies", "L'incredibile Hulk")
-        t.attendi(TESTI["mark_unwatched"], esatto=True)
+        t.attendi(TESTI["watched"], esatto=True)
 
     def schermo(self):
         """Large text and landscape: everything still reachable."""

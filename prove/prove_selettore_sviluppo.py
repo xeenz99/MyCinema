@@ -1081,7 +1081,7 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         attesi = []
         for file in (radice / "prove").glob("prove_*.py"):
             testo = file.read_text(encoding="utf-8-sig")
-            if "unittest.TestCase" in testo and '__name__ == "__main__"' in testo:
+            if ("unittest.TestCase" in testo or "unittest.main(" in testo) and '__name__ == "__main__"' in testo:
                 attesi.append(f"prove.{file.stem}")
         self.assertCountEqual(unitari, attesi)
         self.assertIn("prove.prove_backup", unitari)

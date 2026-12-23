@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core import archivio, archivio_db, identificazioni, media, qualita, raccolta, tmdb, ui_web, visti  # noqa: E402
+from core import archivio, archivio_db, backup, identificazioni, media, qualita, raccolta, tmdb, ui_web, visti  # noqa: E402
 from core.ui_web import Dati  # noqa: E402
 from core.ui_web_pagine import Pagine  # noqa: E402
 
@@ -29,6 +29,8 @@ class Base(unittest.TestCase):
         self.radice = Path(temp.name)
         self.addCleanup(self.chiudi_archivio)   # Windows cannot remove an open database
         self.applica(patch.dict(os.environ, {"LOCALAPPDATA": temp.name}))
+        # The default is a folder in the root of the media disk: tests must never write there.
+        self.applica(patch.object(backup, "destinazione_predefinita", return_value=""))
         self.applica(patch.object(identificazioni, "_file", return_value=self.radice / "identita.json"))
         self.film_dir = self.radice / "libreria" / "Film"
         self.film_dir.mkdir(parents=True)

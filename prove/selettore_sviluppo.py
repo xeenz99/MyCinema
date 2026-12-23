@@ -91,7 +91,8 @@ _registra(ANDROID,
     "prove/prove_ripresa_android.py")
 _registra(ANDROID | GRAFICA, "prove/prove_app_android.py")
 _registra(ANDROID, "prove/prove_telefono_copia.py")
-_registra(LIBRERIA | GRAFICA, "prove/prove_sottotitoli_scaricati.py", "prove/prove_controllo_file.py", "prove/prove_notte_e_guardiano.py")
+_registra(LIBRERIA | GRAFICA, "prove/prove_sottotitoli_scaricati.py", "prove/prove_controllo_file.py", "prove/prove_notte_e_guardiano.py",
+    "prove/prove_jellyfin_simulato.py", "prove/prove_azioni_pagine.py")
 _registra(STORICO, "prove/prove_pulizia_regole.py")
 _registra(STORICO | ANDROID | GRAFICA, "core/riprese.py", "core/diretto.py", "prove/prove_riprese.py")
 _registra(STORICO,
@@ -272,7 +273,7 @@ def prove_selezionate(percorsi, piano, radice):
     testi = {_modulo(f.relative_to(radice).as_posix()): f.read_text(encoding="utf-8-sig")
              for f in sorgenti}
     unitari = {m for m, t in testi.items() if m.startswith("prove.prove_")
-               and "unittest.main(" in t and '__name__ == "__main__"' in t}
+               and ("unittest.TestCase" in t or "unittest.main(" in t) and '__name__ == "__main__"' in t}
     if piano["full"]:
         return sorted(unitari), []
     cambiati = {p for p in percorsi if not _documentazione(p)}

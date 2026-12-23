@@ -16,7 +16,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core import impostazioni, sincronia_sub, sottotitoli  # noqa: E402
+from core import backup, impostazioni, sincronia_sub, sottotitoli  # noqa: E402
 
 FFMPEG = shutil.which("ffmpeg")
 
@@ -35,6 +35,8 @@ class Cartella(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.dir = Path(temp.name)
         self.applica(patch.dict(os.environ, {"LOCALAPPDATA": temp.name}))
+        # The default is a folder in the root of the media disk: tests must never write there.
+        self.applica(patch.object(backup, "destinazione_predefinita", return_value=""))
 
     def applica(self, p):
         self.addCleanup(p.stop)

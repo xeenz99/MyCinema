@@ -72,6 +72,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -254,14 +255,16 @@ fun SchedaTitolo(t: Titolo, inUscita: Boolean = false, larga: Boolean = false, p
 // ---------------------------------------------------------------- schede
 @Composable
 fun TestaScheda(t: Titolo, tipo: String, durata: Int?, gesti: Gesti, azioni: @Composable () -> Unit) {
+    // Telefono in orizzontale: titolo e pulsanti devono vedersi senza scorrere.
+    val bassa = LocalConfiguration.current.screenHeightDp < 480
     var estesa by rememberSaveable(t.id) { mutableStateOf(false) }
     Box {
-        Copertina(t.sfondo ?: t.poster, t.titolo, Modifier.fillMaxWidth().height(320.dp), conTitolo = false)
-        Box(Modifier.fillMaxWidth().height(321.dp).background(Brush.verticalGradient(0f to Colori.fondo.copy(alpha = .5f), .4f to Color.Transparent, 1f to Colori.fondo)))
+        Copertina(t.sfondo ?: t.poster, t.titolo, Modifier.fillMaxWidth().height(if (bassa) 190.dp else 320.dp), conTitolo = false)
+        Box(Modifier.fillMaxWidth().height(if (bassa) 191.dp else 321.dp).background(Brush.verticalGradient(0f to Colori.fondo.copy(alpha = .5f), .4f to Color.Transparent, 1f to Colori.fondo)))
         PulsanteIcona(R.drawable.ic_indietro, stringResource(R.string.back), Modifier.statusBarsPadding().padding(8.dp), gesti.indietro)
-        Column(Modifier.padding(horizontal = bordoPagina).padding(top = 196.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.padding(horizontal = bordoPagina).padding(top = if (bassa) 76.dp else 196.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Bottom) {
-                Copertina(t.poster, t.titolo, Modifier.width(112.dp).aspectRatio(2 / 3f).clip(RoundedCornerShape(12.dp)).border(1.dp, Colori.bordo, RoundedCornerShape(12.dp)))
+                Copertina(t.poster, t.titolo, Modifier.width(if (bassa) 72.dp else 112.dp).aspectRatio(2 / 3f).clip(RoundedCornerShape(12.dp)).border(1.dp, Colori.bordo, RoundedCornerShape(12.dp)))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(tipo.uppercase(), color = Colori.accento, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                     Text(t.titolo, Modifier.semantics { heading() }, color = Color.White, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.ExtraBold, maxLines = 4, overflow = TextOverflow.Ellipsis)
@@ -518,7 +521,8 @@ fun MenuBasso(attiva: Scheda, scegli: (Scheda) -> Unit) = Row(Modifier.fillMaxWi
         Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Tab) { scegli(s) }.semantics { selected = s == attiva }.heightIn(min = 58.dp).padding(top = 9.dp, bottom = 7.dp),
             Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally) {
             Icon(painterResource(s.icona), null, Modifier.size(23.dp), tint = colore)
-            Text(stringResource(s.nome), color = colore, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            // Con il testo molto ingrandito i nomi non starebbero nel menu: qui crescono solo un po'.
+            Text(stringResource(s.nome), color = colore, fontSize = (12f * minOf(1f, 1.15f / LocalConfiguration.current.fontScale)).sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
         }
     }
 }

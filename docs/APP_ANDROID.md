@@ -33,7 +33,7 @@ DTS and Dolby Vision support, HDR colours, 4K bitrate over Wi-Fi and away from h
 
 ## How it works now
 - `AppActivity` holds every page (navigation keys such as `film/<id>`, `serie/<id>`, `titolo/film-<tmdb>`, `calendario`), `PlayerActivity` the video. Only `AppActivity` can be opened by other apps.
-- `Pc.kt` is the only place that talks to the PC; the session cookie is sent to the chosen address only and redirects are refused.
+- `Pc.kt` is the only place that talks to the PC; the PIN session is kept by the app (`SessioneApp`, taken over once from the old WebView), sent to the chosen address only and redirects are refused.
 - Video: the phone declares its decoders to `/api/riproduci`; original file from `/api/scarica` when possible, otherwise conversion by Jellyfin. After a decoding error it asks once for a conversion.
 - `Scarichi.kt`: system DownloadManager, private folder, resumable. "Next episodes ready" removes only what it downloaded by itself and only after the PC knows it was watched.
 - `Visioni.kt`: queue of views kept on the phone, sent to `/api/posizioni`; the newest view wins, times are compared with the clock difference.

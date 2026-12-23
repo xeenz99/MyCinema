@@ -81,6 +81,20 @@ class SincroniaTest {
         assertEquals("un punto vecchio non torna indietro", 1500.0, scarichi.di(film)!!.posizione, 0.0)
     }
 
+    @Test fun sessioneDelPin() {
+        val a = "http://192.168.1.10:47672/"; val b = "https://pc.example.ts.net/"
+        SessioneApp.apri(contesto)
+        assertNull(SessioneApp.leggi(a))
+        SessioneApp.salva(a, "mc=abc; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax")
+        SessioneApp.salva(a, "altro=1; Path=/")
+        assertEquals("mc=abc", SessioneApp.leggi(a))
+        assertNull("mai a un altro indirizzo", SessioneApp.leggi(b))
+        SessioneApp.apri(contesto)   // riavvio
+        assertEquals("mc=abc", SessioneApp.leggi(a))
+        SessioneApp.esci(a)
+        assertNull(SessioneApp.leggi(a))
+    }
+
     @Test fun scaricamento() {
         scarichi.soloWifi = true
         scarichi.scarica(pc, film, "Il faro", "2021", null)

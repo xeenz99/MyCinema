@@ -2,6 +2,9 @@ package it.mycinema.app
 
 import android.net.Uri
 import android.os.Build
+import android.app.Application
+import android.content.Context
+import android.content.SharedPreferences
 import android.webkit.CookieManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,21 +23,42 @@ class PcAssente(causa: Throwable) : IOException(causa)
 /** Il telefono non è collegato, o la sessione è scaduta: serve il PIN. */
 class PinRichiesto : Exception()
 
-/** Sessione del PIN: la stessa della WebView, così pagine native e web usano un accesso solo. */
+/** Sessione del PIN, conservata sul telefono. */
 interface Sessione {
     fun leggi(indirizzo: String): String?
     fun salva(indirizzo: String, cookie: String)
 }
 
-object SessioneWeb : Sessione {
-    override fun leggi(indirizzo: String): String? = CookieManager.getInstance().getCookie(indirizzo)
+/** Nella memoria privata dell'app, una per indirizzo. L'accesso fatto con le versioni a pagine web resta valido. */
+object SessioneApp : Sessione {
+    private lateinit var prefs: SharedPreferences
+    fun apri(contesto: Context) { prefs = contesto.getSharedPreferences(Preferenze.FILE, Context.MODE_PRIVATE) }
+
+    override fun leggi(indirizzo: String): String? {
+        prefs.getString(chiave(indirizzo), null)?.let { return it.ifEmpty { null } }
+        val vecchia = runCatching { CookieManager.getInstance().getCookie(indirizzo) }.getOrNull()?.split(";")?.map { it.trim() }?.firstOrNull { it.startsWith("mc=") && it.length > 3 }
+        prefs.edit().putString(chiave(indirizzo), vecchia.orEmpty()).apply()
+        return vecchia
+    }
+
     override fun salva(indirizzo: String, cookie: String) {
-        CookieManager.getInstance().apply { setAcceptCookie(true); setCookie(indirizzo, cookie); flush() }
+        val valore = cookie.substringBefore(";").trim()
+        if (valore.startsWith("mc=")) prefs.edit().putString(chiave(indirizzo), if (valore.length > 3) valore else "").apply()
+    }
+
+    fun esci(indirizzo: String) = prefs.edit().putString(chiave(indirizzo), "").apply()
+    private fun chiave(indirizzo: String) = "sessione $indirizzo"
+}
+
+class MyCinemaApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        SessioneApp.apri(this)
     }
 }
 
 /** Le stesse interfacce della web app del telefono, con gli stessi permessi. Parla solo con l'indirizzo scelto. */
-class Pc(val indirizzo: String, private val versione: String, private val sessione: Sessione = SessioneWeb) {
+class Pc(val indirizzo: String, private val versione: String, private val sessione: Sessione = SessioneApp) {
     // Senza la porta predefinita, come la scrive il browser: il PC confronta l'origine con l'indirizzo chiamato.
     val origine: String = URL(indirizzo).let { u ->
         "${u.protocol}://${u.host}" + if (u.port == -1 || u.port == u.defaultPort) "" else ":${u.port}"

@@ -111,7 +111,8 @@ class Telefono:
         (self.cartella / f"{self.numero:02d}-{nome}.png").write_bytes(adb("exec-out", "screencap", "-p", testo=False))
 
     def avvia(self):
-        adb("shell", "am", "start", "-W", "-n", f"{APP}/.AppActivity")
+        attivita = adb("shell", "cmd", "package", "resolve-activity", "--brief", "-c", "android.intent.category.LAUNCHER", APP).split()[-1]
+        adb("shell", "am", "start", "-W", "-n", attivita)
 
     def video(self):
         """(playing, seconds) from the system media session, None without a player."""
@@ -199,11 +200,11 @@ class Prova:
         """Downloads wait for it."""
         adb("shell", "svc", "wifi", "enable")
         for _ in range(40):
-            if "WIFI" in adb("shell", "dumpsys connectivity | grep -E 'NetworkAgentInfo.*CONNECTED/CONNECTED'"):
+            if re.search(r"NetworkAgentInfo[^\n]*WIFI[^\n]*(?<!DIS)CONNECTED", adb("shell", "dumpsys", "connectivity")):
                 return
             adb("shell", "cmd", "wifi", "connect-network", "AndroidWifi", "open")
             time.sleep(2)
-        raise Fallita("the emulator has no Wi-Fi")
+        raise Fallita("the emulator has no Wi-Fi: " + adb("shell", "dumpsys connectivity | grep NetworkAgentInfo")[:600])
 
     def collega(self, sbagliato=False):
         t = self.t

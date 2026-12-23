@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.webkit.CookieManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -516,8 +515,7 @@ class AppActivity : ComponentActivity() {
             }, saltaSigle = { prefs.edit().putBoolean("player_salta_sigle", it).apply(); preferenze++ },
             indirizzo = { chiediIndirizzo = true }, sveglia = if (prefs.getString("mac", null) == null) null else ({ sveglia(); avviso(getString(R.string.waking)) }),
             esci = {
-                CookieManager.getInstance().setCookie(p.indirizzo, "mc=; Max-Age=0; Path=/")
-                CookieManager.getInstance().flush()
+                SessioneApp.esci(p.indirizzo)
                 pila.clear()
                 collega(p.indirizzo)
             },

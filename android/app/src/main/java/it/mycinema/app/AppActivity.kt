@@ -52,6 +52,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
@@ -100,6 +101,9 @@ class AppActivity : ComponentActivity() {
     private var guardaSu by mutableStateOf<Cosa?>(null)
     private var dispositivi by mutableStateOf<List<Dispositivo>?>(null)
     private var preferenze by mutableIntStateOf(0)
+    private var cavo by mutableStateOf<String?>(null)
+    /** Che cosa scaricare di una serie: si sceglie dopo aver toccato la freccia. */
+    private var sceltaScarico by mutableStateOf<SceltaScarico?>(null)
     private val avvisi = SnackbarHostState()
     private var inSospeso: (() -> Unit)? = null
     private var fermataDa = 0L
@@ -131,6 +135,7 @@ class AppActivity : ComponentActivity() {
         fermataDa = 0
         ritorni++
         ambito.launch { while (visibile) { scarichi.aggiorna(); delay(1500) } }
+        ambito.launch { while (visibile) { seguiCavo(); delay(5000) } }
     }
 
     override fun onStop() {
@@ -192,16 +197,29 @@ class AppActivity : ComponentActivity() {
         }
     }
 
+    /** Con qualcosa da scaricare si guarda se c'è il cavo; se è stato staccato si torna alla rete. */
+    private suspend fun seguiCavo() {
+        val p = pc ?: return
+        val aperti = scarichi.elenco.filter { it.stato != Scaricato.Stato.PRONTO }
+        if (aperti.isEmpty()) { cavo = null; return }
+        val ora = withContext(Dispatchers.IO) { Cavo.cerca(p) }
+        val staccato = ora == null && cavo == null   // due volte di seguito: un istante di silenzio non conta
+        cavo = ora
+        if (ora != null) scarichi.suCavo(p, ora) else if (staccato) scarichi.senzaCavo(p)
+    }
+
     /** Le serie da tenere pronte: scarica i prossimi episodi e toglie quelli già visti che aveva scaricato l'app. */
     private suspend fun preparaEpisodi(p: Pc) {
         val prima = scarichi.elenco.size
+        val inAttesa = visioni.inAttesa().map { it.chiave }.toSet()
+        RegoleScarichi.visti(scarichi.elenco, scarichi.eliminaVisti, Visioni.ora(), inAttesa).forEach { scarichi.togli(it.chiave) }
         for ((id, quanti) in scarichi.seguite) {
             val s = runCatching { p.serie(id) }.getOrNull() ?: continue
-            val (nuovi, vecchi) = RegoleScarichi.prossimi(s, quanti, scarichi.elenco, visioni.inAttesa().map { it.chiave }.toSet())
+            val (nuovi, vecchi) = RegoleScarichi.prossimi(s, quanti, scarichi.elenco, inAttesa, scarichi.eliminaVisti)
             vecchi.forEach { scarichi.togli(it.chiave) }
             for (e in nuovi) {
-                if (scarichi.spazioLibero() < RISERVA) return
-                scarichi.scarica(p, Cosa.Episodio(id, e.st, e.ep), s.base.titolo, sigla(e.st, e.ep) + if (e.titolo.isEmpty()) "" else " · " + e.titolo, s.base.poster, automatico = true)
+                if (scarichi.spazioLibero() < RISERVA || scarichi.pieno) return
+                scarichi.scarica(p, Cosa.Episodio(id, e.st, e.ep), s.base.titolo, sigla(e.st, e.ep) + if (e.titolo.isEmpty()) "" else " · " + e.titolo, s.base.poster, automatico = true, cavo = cavo)
             }
         }
         if (scarichi.elenco.size > prima) visioni.sincronizza(p)
@@ -257,7 +275,7 @@ class AppActivity : ComponentActivity() {
         apri = { t -> t.chiave?.let(::vai) }, vai = ::vai, indietro = ::indietro, url = ::apriUrl,
         guardaFilm = { id, nome -> guarda(Cosa.Film(id), nome) },
         guardaEpisodio = { serie, st, ep, nome -> guarda(Cosa.Episodio(serie, st, ep), nome + " · " + sigla(st, ep)) },
-        scarica = { cosa, titolo, sotto, poster -> scarica(cosa, titolo, sotto, poster) }, scaricati = { vai("scaricati") },
+        scarica = { cosa, titolo, sotto, poster -> scarica(cosa, titolo, sotto, poster) }, scaricati = { vai("scaricati") }, scaricaSerie = { s, e, st -> sceltaScarico = SceltaScarico(s, e, st) },
         segui = { serie, quanti -> scarichi.segui(serie, quanti); pc?.let { p -> ambito.launch { preparaEpisodi(p) } } },
         arrivato = ::arrivato,
         guardaSu = { cosa -> guardaSu = cosa; dispositivi = null; pc?.let { p -> ambito.launch { dispositivi = runCatching { p.dispositivi() }.getOrDefault(emptyList()) } } },
@@ -266,7 +284,8 @@ class AppActivity : ComponentActivity() {
     private fun scarica(cosa: Cosa, titolo: String, sotto: String, poster: String?) {
         val p = pc ?: return
         if (scarichi.spazioLibero() < RISERVA) return avviso(getString(R.string.no_space))
-        scarichi.scarica(p, cosa, titolo, sotto, poster)
+        if (scarichi.pieno) return avviso(getString(R.string.limit_reached, scarichi.limiteGb))
+        scarichi.scarica(p, cosa, titolo, sotto, poster, cavo = cavo)
         ambito.launch { visioni.sincronizza(p) }   // la copia parte dal punto di adesso, anche se poi il PC si spegne
         avviso(if (scarichi.aspettaWifi) getString(R.string.download_waits, titolo) else getString(R.string.download_started, "$titolo $sotto".trim()))
     }
@@ -370,6 +389,15 @@ class AppActivity : ComponentActivity() {
                     else -> Contenuto(p)
                 }
                 SnackbarHost(avvisi, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 66.dp))
+            }
+            sceltaScarico?.let { x ->
+                ModalBottomSheet(onDismissRequest = { sceltaScarico = null }, containerColor = Colori.pannello) {
+                    val id = x.serie.base.id
+                    val scaricaEpisodio = { e: Episodio -> scarica(Cosa.Episodio(id, e.st, e.ep), x.serie.base.titolo, x.sotto(e), x.serie.base.poster) }
+                    val mancano = x.stagione.episodi.filter { it.hai && !it.arrivo && scarichi.di(Cosa.Episodio(id, it.st, it.ep)) == null }
+                    ScegliScarico(x, mancano.size, scarichi.seguite[id] ?: 0, { sceltaScarico = null; scaricaEpisodio(it) }, { sceltaScarico = null; mancano.forEach(scaricaEpisodio) },
+                        { n -> gesti.segui(id, n); sceltaScarico = null; avviso(if (n > 0) getString(R.string.keep_ready_on, n) else getString(R.string.keep_ready_off)) }, { sceltaScarico = null; vai("scaricati") })
+                }
             }
             guardaSu?.let { cosa ->
                 ModalBottomSheet(onDismissRequest = { guardaSu = null }, containerColor = Colori.pannello) {
@@ -512,10 +540,13 @@ class AppActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun scelteScarichi(): ScelteScarichi { preferenze; return ScelteScarichi(scarichi.eliminaVisti, scarichi.limiteGb, { scarichi.eliminaVisti = it; preferenze++ }, { scarichi.limiteGb = it; preferenze++ }) }
+
+    @Composable
     private fun Scaricati(indietro: (() -> Unit)?) = SchermataScaricati(scarichi.elenco, scarichi.spazioLibero(), scarichi.seguite,
         libreria()?.let { h -> (h.serie + h.anime).associate { it.id to it.titolo } }.orEmpty(), indietro,
         { s -> val c = s.cosa; if (c != null) { if (s.stato == Scaricato.Stato.FALLITO) scarica(c, s.titolo, s.sotto, s.poster) else guarda(c, s.titolo + if (c is Cosa.Episodio) " · " + sigla(c.st, c.ep) else "") } },
-        { scarichi.togli(it.chiave) }, { gesti.segui(it, 0) })
+        { scarichi.togli(it.chiave) }, { gesti.segui(it, 0) }, scelteScarichi())
 
     @Composable
     private fun Impostazioni(p: Pc) {

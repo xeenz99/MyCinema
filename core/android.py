@@ -8,7 +8,6 @@ Sul telefono serve il "Debug USB":
 
 import io
 import os
-import re
 import shutil
 import subprocess
 import urllib.request
@@ -129,25 +128,8 @@ def shell(cmd, seriale=None, timeout=30, stop=None):
     return adb("shell", cmd, seriale=seriale, timeout=timeout, stop=stop)
 
 
-def dispositivi(unici=False, stop=None):
-    """Elenco dei telefoni collegati: [{seriale, stato, modello}].
-
-    unici=True: lo stesso telefono collegato sia via cavo sia via Wi-Fi compare una volta sola (via cavo)."""
-    if stop is not None and stop.is_set():
-        raise InterruptedError("Ricerca dispositivi interrotta.")
-    lista = _dispositivi(stop=stop)
-    if not unici:
-        return lista
-    cavo = [d for d in lista if d["stato"] == "device" and not e_wifi(d["seriale"])]
-    wifi = [d for d in lista if e_wifi(d["seriale"])]
-    if not cavo or not wifi:
-        return lista
-    id_cavo = {id_stabile(d["seriale"], stop=stop) for d in cavo}
-    doppi = {d["seriale"] for d in wifi if d["stato"] == "device" and id_stabile(d["seriale"], stop=stop) in id_cavo}
-    return [d for d in lista if d["seriale"] not in doppi]
-
-
-def _dispositivi(stop=None):
+def dispositivi(stop=None):
+    """Elenco dei telefoni collegati: [{seriale, stato, modello}]."""
     out = adb("devices", "-l", stop=stop)
     lista = []
     for riga in out.splitlines()[1:]:
@@ -159,96 +141,7 @@ def _dispositivi(stop=None):
     return lista
 
 
-# =========================================================================== lettura dati
-def parse_df(testo):
-    """df -k /data -> (totale, usato, libero) in byte."""
-    for riga in testo.splitlines()[1:]:
-        p = riga.split()
-        if len(p) >= 4 and p[1].isdigit():
-            return int(p[1]) * 1024, int(p[2]) * 1024, int(p[3]) * 1024
-    return None
-
-
-# =========================================================================== collegamento Wi-Fi (debug wireless)
-def id_stabile(seriale, stop=None):
-    """Lo stesso telefono ha un seriale diverso via cavo e via Wi-Fi: questo invece non cambia."""
-    try:
-        s = shell("getprop ro.serialno", seriale, stop=stop).strip()
-        return s or seriale
-    except InterruptedError:
-        raise
-    except Exception:
-        return seriale
-
-
 def e_wifi(seriale):
     return ":" in seriale or seriale.startswith("adb-")
 
 
-def ip_telefono(seriale, stop=None):
-    out = shell("ip -f inet addr show wlan0", seriale, stop=stop)
-    m = re.search(r"inet (\d+\.\d+\.\d+\.\d+)", out)
-    return m.group(1) if m else None
-
-
-def attiva_wifi_da_cavo(seriale, log=print, stop=None):
-    """Con il telefono collegato via cavo: apre il collegamento Wi-Fi sulla porta 5555 (valido fino al riavvio)."""
-    if stop is not None and stop.is_set():
-        raise InterruptedError("Attivazione Wi-Fi interrotta.")
-    ip = ip_telefono(seriale, stop=stop)
-    if not ip:
-        raise ErroreAndroid("Il telefono non risulta collegato a una rete Wi-Fi.")
-    adb("tcpip", "5555", seriale=seriale, stop=stop)
-    import time
-    if stop is not None and stop.wait(2):
-        raise InterruptedError("Attivazione Wi-Fi interrotta.")
-    if stop is None:
-        time.sleep(2)
-    indirizzo = f"{ip}:5555"
-    out = adb("connect", indirizzo, timeout=15, stop=stop)
-    if "connected" not in out:
-        raise ErroreAndroid(f"Connessione Wi-Fi non riuscita: {out.strip()}")
-    log(f"Collegamento Wi-Fi attivo: {indirizzo}. Ora puoi staccare il cavo.")
-    return indirizzo
-
-
-def associa(indirizzo_associazione, codice, log=print, stop=None):
-    """Android 11+: Debug wireless › «Associa dispositivo con codice di accoppiamento»."""
-    if stop is not None and stop.is_set():
-        raise InterruptedError("Associazione Wi-Fi interrotta.")
-    out = adb("pair", indirizzo_associazione.strip(), codice.strip(), timeout=30, stop=stop)
-    if "Successfully paired" not in out:
-        raise ErroreAndroid(f"Associazione non riuscita: {out.strip() or 'nessuna risposta'}")
-    log("Telefono associato.")
-    return True
-
-
-def connetti(indirizzo, stop=None):
-    out = adb("connect", indirizzo.strip(), timeout=15, stop=stop)
-    return "connected" in out and "cannot" not in out and "failed" not in out
-
-
-def servizi_wifi(stop=None):
-    """Telefoni con debug wireless attivo trovati sulla rete (mDNS): ['192.168.1.23:37123', ...]."""
-    out = adb("mdns", "services", timeout=10, stop=stop)
-    return re.findall(r"_adb-tls-connect\._tcp\.?\s+(\d+\.\d+\.\d+\.\d+:\d+)", out)
-
-
-def riconnetti(indirizzi_salvati=(), log=None, stop=None):
-    """Prova a ricollegare via Wi-Fi: prima gli indirizzi salvati, poi quelli trovati in rete."""
-    if stop is not None and stop.is_set():
-        raise InterruptedError("Riconnessione Wi-Fi interrotta.")
-    candidati = list(indirizzi_salvati) + servizi_wifi(stop=stop)
-    for ind in candidati:
-        if stop is not None and stop.is_set():
-            raise InterruptedError("Riconnessione Wi-Fi interrotta.")
-        try:
-            if connetti(ind, stop=stop):
-                if log:
-                    log(f"Ricollegato via Wi-Fi: {ind}")
-                return ind
-        except InterruptedError:
-            raise
-        except Exception:
-            pass
-    return None

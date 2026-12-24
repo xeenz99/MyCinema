@@ -131,7 +131,7 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
     }
 
     /** Il file originale, riprendibile. */
-    fun scarico(cosa: Cosa): String = "$origine/api/scarica?" + chi(cosa)
+    fun scarico(cosa: Cosa, da: String = origine): String = "$da/api/scarica?" + chi(cosa)
 
     private fun chi(cosa: Cosa) = when (cosa) {
         is Cosa.Film -> "film=" + Uri.encode(cosa.id)

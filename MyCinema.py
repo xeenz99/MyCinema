@@ -18,7 +18,7 @@ import tkinter as tk
 from tkinter import messagebox
 
 from core import (aggiornamenti, android, archivio_db, ciclo_vita, coordinatore, diagnostica, impostazioni,
-                  migrazione, sfondo, sincronizza)
+                  migrazione, sfondo)
 from core.compiti import avvia_controllo_uscite, avvia_guardiano_streaming, avvia_pesi, avvia_raccolta_automatica, avvia_sigle
 from core.versione import VERSIONE
 
@@ -92,7 +92,6 @@ class App(tk.Tk):
         super().__init__()
         self.withdraw()   # prima di qualsiasi altra cosa: Windows non deve mai mostrarla
         self.title(APP)
-        self.sincronia = None   # copia sul telefono: nasce quando serve
         icona = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mycinema.ico")
         self.percorso_icona = icona if os.path.exists(icona) else None
         if self.percorso_icona:
@@ -101,12 +100,9 @@ class App(tk.Tk):
             except Exception:
                 pass
 
-        self.icona = sfondo.Icona(self.percorso_icona, lambda fn: self.after(0, fn), self.mostra,
-                                  self._sincronizza_ora, self.esci)
+        self.icona = sfondo.Icona(self.percorso_icona, lambda fn: self.after(0, fn), self.mostra, self.esci)
         sfondo.istanza_unica(lambda: self.after(0, self.mostra),
                              chiudi_installer=lambda: self.after(0, self._chiudi_per_installer))
-        # mentre guardi qualcosa la copia sul telefono continua piano (a meno che tu non abbia scelto la pausa)
-        sincronizza.limite_velocita = lambda: coordinatore.limite_telefono(self)
         # la grafica: un piccolo server interno (solo su questo PC) e la finestra a parte
         try:
             from core import ui_web
@@ -118,8 +114,6 @@ class App(tk.Tk):
         # dall'altro, così non rallentano l'accensione del PC; aprendolo a mano partono prima
         in_sfondo = sfondo.avviato_in_sfondo()
         t = (lambda sec_sfondo, sec_mano: (sec_sfondo if in_sfondo else sec_mano) * 1000)
-        if sincronizza.carica_impostazioni().get("auto"):
-            self.after(t(180, 2), self.telefono)  # la sincronizzazione automatica parte da lì
         if not (in_sfondo and self.icona.attiva) and not os.environ.get("MYCINEMA_FOTO"):
             self.after(200, self.mostra)
         self.after(t(8 * 60, 5), self._controllo_aggiornamenti_periodico)
@@ -169,6 +163,9 @@ class App(tk.Tk):
         avvia_guardiano_streaming(self, primo=t(60, 30))
         avvia_sigle(self, primo=t(10 * 60, 6 * 60))
         avvia_pesi(self, primo=t(12 * 60, 8 * 60))
+        if self.ui is not None:
+            from core import cavo
+            cavo.avvia(self, self.ui.PORTA_TELEFONO)
         from core import raccolta, notifiche_tel, profili
         profilo_notifiche = profili.id_attivo()
 
@@ -358,13 +355,6 @@ class App(tk.Tk):
         if impostazioni.carica().get("notifiche", True) and self.icona and self.icona.attiva:
             self.icona.notifica(titolo, testo)
 
-    def telefono(self):
-        """La copia sul telefono (una sola): crearla fa partire anche il suo giro automatico."""
-        if self.sincronia is None:
-            from core.telefono_sync import SincronizzaTelefono
-            self.sincronia = SincronizzaTelefono(self)
-        return self.sincronia
-
     def mostra(self):
         """Apre la finestra di MyCinema o la porta davanti; se non parte, la stessa grafica nel browser."""
         if self.ui is None:
@@ -437,9 +427,6 @@ class App(tk.Tk):
             except Exception:
                 logging.exception("chiusura osservatore raccolta")
                 osservatore_ok = False
-        sincronia = getattr(self, "sincronia", None)
-        if sincronia is not None:
-            sincronia.chiudi()
         ui = getattr(self, "ui", None)
         server_ok = True
         if ui is not None:
@@ -520,10 +507,6 @@ class App(tk.Tk):
         if self.icona:
             self.icona.chiudi()
         return True
-
-    def _sincronizza_ora(self):
-        self.mostra()
-        self.telefono().avvia()
 
     # ---------------------------------------------------------------- aggiornamenti
     def controlla_aggiornamenti(self):

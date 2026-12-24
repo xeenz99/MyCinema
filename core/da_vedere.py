@@ -4,8 +4,6 @@ Quando un elemento della lista arriva nella cartella dei film (per esempio con l
 dalla lista e te lo dico.
 """
 
-import json
-import os
 import time
 import threading
 

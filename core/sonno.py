@@ -7,7 +7,6 @@ episodio): quel punto torna da riprendere e gli episodi andati avanti mentre dor
 """
 
 import json
-import os
 import time
 
 from core import impostazioni, percorsi_profili, registri

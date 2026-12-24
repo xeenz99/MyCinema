@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +36,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -91,6 +94,8 @@ class Gesti(
     val indietro: () -> Unit = {},
     val scarica: (Cosa, titolo: String, sotto: String, poster: String?) -> Unit = { _, _, _, _ -> },
     val scaricati: () -> Unit = {},
+    /** La freccia di una serie: l'episodio toccato (null dalla testata) e la stagione aperta. */
+    val scaricaSerie: (SchedaSerie, Episodio?, Stagione) -> Unit = { _, _, _ -> },
     /** Quanti episodi di una serie tenere pronti sul telefono; 0 per smettere. */
     val segui: (serie: String, quanti: Int) -> Unit = { _, _ -> },
     val guardaSu: (Cosa) -> Unit = {},
@@ -290,12 +295,12 @@ fun SchermataFilm(f: SchedaFilm, visto: Boolean, punto: Int, gesti: Gesti, extra
         item {
             TestaScheda(f.base, stringResource(R.string.movies) + if (visto) " · " + stringResource(R.string.watched) else "", f.durata, gesti) {
                 Pulsante(if (punto > 0) stringResource(R.string.resume_at, orologio(punto)) else stringResource(R.string.watch), R.drawable.ic_play, principale = true, modifier = Modifier.fillMaxWidth()) { gesti.guardaFilm(f.base.id, f.base.titolo) }
-                Riga {
-                    Pulsante(stringResource(if (visto) R.string.watched else R.string.mark_watched), R.drawable.ic_spunta, modifier = Modifier.weight(1f)) { segna(!visto) }
-                    PulsanteScarica(scarico, gesti) { gesti.scarica(cosa, f.base.titolo, f.base.anno, f.base.poster) }
-                    TondoIcona(R.drawable.ic_serie, stringResource(R.string.watch_on)) { gesti.guardaSu(cosa) }
+                Row(Modifier.fillMaxWidth()) {
+                    AzioneScarica(scarico, gesti) { gesti.scarica(cosa, f.base.titolo, f.base.anno, f.base.poster) }
+                    Azione(R.drawable.ic_spunta, stringResource(R.string.watched), stringResource(if (visto) R.string.watched else R.string.mark_watched), if (visto) Colori.ok else Colori.testo) { segna(!visto) }
+                    extra.trailer?.let { Azione(R.drawable.ic_play, stringResource(R.string.trailer)) { gesti.url(it) } }
+                    Azione(R.drawable.ic_serie, stringResource(R.string.on_tv), stringResource(R.string.watch_on)) { gesti.guardaSu(cosa) }
                 }
-                extra.trailer?.let { Pulsante(stringResource(R.string.trailer), R.drawable.ic_play, modifier = Modifier.fillMaxWidth()) { gesti.url(it) } }
             }
         }
         item { Dove(extra.dove) }
@@ -332,22 +337,47 @@ private fun FilaFilm(nome: String, parti: List<ParteSaga>, gesti: Gesti) {
     }
 }
 
+/** Un'azione della scheda: icona e nome sotto, tutte su una riga. [nome] è quello che legge TalkBack. */
 @Composable
-private fun TondoIcona(icona: Int, nome: String, colore: Color = Colori.testo, premi: () -> Unit) =
-    Box(Modifier.size(48.dp).clip(CircleShape).background(Colori.vetro).border(1.dp, Colori.bordo, CircleShape)
-        .clickable(role = Role.Button, onClick = premi).semantics { contentDescription = nome }, Alignment.Center) {
-        Icon(painterResource(icona), null, Modifier.size(22.dp), tint = colore)
+private fun RowScope.Azione(icona: Int, testo: String, nome: String = testo, colore: Color = Colori.testo, premi: () -> Unit) = Azione(testo, nome, premi) { Icon(painterResource(icona), null, Modifier.size(24.dp), tint = colore) }
+
+@Composable
+private fun RowScope.Azione(testo: String, nome: String, premi: () -> Unit, figura: @Composable () -> Unit) =
+    Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = premi).semantics { contentDescription = nome }.heightIn(min = 60.dp).padding(horizontal = 2.dp, vertical = 8.dp),
+        Arrangement.spacedBy(6.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+        figura()
+        Text(testo, Modifier.clearAndSetSemantics { }, color = Colori.tenue, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
     }
 
 @Composable
-private fun PulsanteScarica(s: Scaricato?, gesti: Gesti, scarica: () -> Unit) = when (s?.stato) {
-    null, Scaricato.Stato.FALLITO -> TondoIcona(R.drawable.ic_scarica, stringResource(R.string.download), premi = scarica)
-    Scaricato.Stato.PRONTO -> TondoIcona(R.drawable.ic_scarica, stringResource(R.string.on_phone), Colori.ok, gesti.scaricati)
-    else -> Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = stringResource(R.string.downloads), onClick = gesti.scaricati), Alignment.Center) {
-        CircularProgressIndicator({ (s.percentuale / 100f).coerceAtLeast(.03f) }, Modifier.size(38.dp), color = Colori.accento, trackColor = Colori.vetro, strokeWidth = 3.dp)
-        Text(s.percentuale.toString(), color = Colori.testo, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+private fun RowScope.AzioneScarica(s: Scaricato?, gesti: Gesti, scarica: () -> Unit) = when (s?.stato) {
+    null, Scaricato.Stato.FALLITO -> Azione(R.drawable.ic_scarica, stringResource(R.string.download), premi = scarica)
+    Scaricato.Stato.PRONTO -> Azione(R.drawable.ic_scarica, stringResource(R.string.on_phone), colore = Colori.ok, premi = gesti.scaricati)
+    else -> Azione("${s.percentuale}%", stringResource(R.string.downloads), gesti.scaricati) {
+        CircularProgressIndicator({ (s.percentuale / 100f).coerceAtLeast(.03f) }, Modifier.size(24.dp), color = Colori.accento, trackColor = Colori.vetro, strokeWidth = 3.dp)
     }
 }
+
+/** Una serie, l'episodio toccato (se c'è) e la stagione aperta: da qui si decide che cosa scaricare. */
+class SceltaScarico(val serie: SchedaSerie, val episodio: Episodio?, val stagione: Stagione) {
+    fun sotto(e: Episodio) = sigla(stagione.n.takeIf { e in stagione.episodi } ?: e.st, e.n) + if (e.titolo.isEmpty()) "" else " · " + e.titolo
+}
+
+@Composable
+fun ScegliScarico(x: SceltaScarico, mancano: Int, pronti: Int, uno: (Episodio) -> Unit, stagione: () -> Unit, segui: (Int) -> Unit, scaricati: () -> Unit) =
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), Arrangement.spacedBy(12.dp)) {
+        Text(x.serie.base.titolo, Modifier.semantics { heading() }, color = Colori.testo, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        x.episodio?.let { e -> Pulsante(stringResource(R.string.only_this, sigla(x.stagione.n, e.n)), R.drawable.ic_scarica, principale = true, modifier = Modifier.fillMaxWidth()) { uno(e) } }
+        if (mancano > 0) Pulsante(stringResource(R.string.whole_season, mancano), R.drawable.ic_scarica, modifier = Modifier.fillMaxWidth(), premi = stagione)
+        if (x.serie.daVedere != null) {
+            Text(stringResource(R.string.keep_ready), Modifier.padding(top = 6.dp), color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.keep_ready_help), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp)
+            Riga(Modifier.horizontalScroll(rememberScrollState())) {
+                listOf(0, 1, 3, 5, 10).forEach { n -> Pastiglia(if (n == 0) stringResource(R.string.no) else n.toString(), n == pronti) { segui(n) } }
+            }
+        }
+        Text(stringResource(R.string.go_downloads), Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = scaricati).padding(vertical = 12.dp), color = Colori.accento, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
 
 @Composable
 fun SchermataSerie(s: SchedaSerie, punto: (st: Int, ep: Int) -> Int, visto: (Episodio) -> Boolean, gesti: Gesti, extra: Extra = Extra(), scarico: (Episodio) -> Scaricato? = { null }, pronti: Int = 0,
@@ -365,14 +395,11 @@ fun SchermataSerie(s: SchedaSerie, punto: (st: Int, ep: Int) -> Int, visto: (Epi
                     Pulsante(stringResource(if (d.aMeta) R.string.resume_episode else R.string.watch_episode, sigla(d.st, d.ep)) + if (da > 0) " · " + orologio(da) else "",
                         R.drawable.ic_play, principale = true, modifier = Modifier.fillMaxWidth()) { gesti.guardaEpisodio(s.base.id, d.stFile, d.epFile, s.base.titolo) }
                 }
-                Riga {
-                    if (!s.archiviata && usciti.isNotEmpty()) Pulsante(stringResource(if (tuttaVista) R.string.unmark_season else R.string.mark_season), R.drawable.ic_spunta, modifier = Modifier.weight(1f)) { segna(usciti, !tuttaVista) }
-                    s.daVedere?.let { d -> TondoIcona(R.drawable.ic_serie, stringResource(R.string.watch_on)) { gesti.guardaSu(Cosa.Episodio(s.base.id, d.stFile, d.epFile)) } }
-                }
-                extra.trailer?.let { Pulsante(stringResource(R.string.trailer), R.drawable.ic_play, modifier = Modifier.fillMaxWidth()) { gesti.url(it) } }
-                if (!s.archiviata && s.daVedere != null) Pulsante(if (pronti > 0) stringResource(R.string.keep_ready_on, pronti) else stringResource(R.string.keep_ready), R.drawable.ic_scarica, modifier = Modifier.fillMaxWidth()) {
-                    // Un tocco alla volta: 1, 3, 5 episodi, poi di nuovo spento.
-                    gesti.segui(s.base.id, when (pronti) { 0 -> 1; 1 -> 3; 3 -> 5; else -> 0 })
+                Row(Modifier.fillMaxWidth()) {
+                    if (!s.archiviata && stagione != null) Azione(R.drawable.ic_scarica, if (pronti > 0) stringResource(R.string.next_n, pronti) else stringResource(R.string.download), stringResource(R.string.download_choose), if (pronti > 0) Colori.accento else Colori.testo) { gesti.scaricaSerie(s, null, stagione) }
+                    if (!s.archiviata && usciti.isNotEmpty()) Azione(R.drawable.ic_spunta, stringResource(R.string.season_watched), stringResource(if (tuttaVista) R.string.unmark_season else R.string.mark_season), if (tuttaVista) Colori.ok else Colori.testo) { segna(usciti, !tuttaVista) }
+                    extra.trailer?.let { Azione(R.drawable.ic_play, stringResource(R.string.trailer)) { gesti.url(it) } }
+                    s.daVedere?.let { d -> Azione(R.drawable.ic_serie, stringResource(R.string.on_tv), stringResource(R.string.watch_on)) { gesti.guardaSu(Cosa.Episodio(s.base.id, d.stFile, d.epFile)) } }
                 }
             }
         }
@@ -442,7 +469,7 @@ private fun RigaEpisodio(e: Episodio, visto: Boolean, s: SchedaSerie, gesti: Ges
         if (giocabile) when (scarico?.stato) {
             null, Scaricato.Stato.FALLITO -> {
                 val azione = stringResource(R.string.download) + ", " + nome
-                Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { gesti.scarica(Cosa.Episodio(s.base.id, e.st, e.ep), s.base.titolo, sigla(s.stagioni.firstOrNull { x -> e in x.episodi }?.n ?: e.st, e.n) + if (e.titolo.isEmpty()) "" else " · " + e.titolo, s.base.poster) }.semantics { contentDescription = azione }, Alignment.Center) {
+                Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { s.stagioni.firstOrNull { x -> e in x.episodi }?.let { gesti.scaricaSerie(s, e, it) } }.semantics { contentDescription = azione }, Alignment.Center) {
                     Icon(painterResource(R.drawable.ic_scarica), null, Modifier.size(20.dp), tint = Colori.debole)
                 }
             }

@@ -28,7 +28,7 @@ async function caricaLinguaWeb() {
     const mappa = {"Home":"menu.home","Serie TV":"menu.serie_tv","Anime":"menu.anime","Film":"menu.film",
       "Scopri":"menu.scopri","Calendario":"menu.uscite","Da recuperare":"menu.da_recuperare",
       "Consigliati":"menu.consigliati","Guarda":"menu.guarda","TV e streaming":"menu.tv_streaming",
-      "Cinema in tasca":"menu.cinema_in_tasca","Strumenti":"menu.strumenti","Raccolta":"menu.raccolta",
+      "Strumenti":"menu.strumenti","Raccolta":"menu.raccolta",
       "Controllo file":"menu.controllo_file","Statistiche":"menu.statistiche",
       "Cosa sta facendo":"menu.cosa_sta_facendo","Impostazioni":"menu.impostazioni"};
     const cerca = $("#cerca-input");
@@ -4085,6 +4085,7 @@ async function vai({ ridisegna = false } = {}) {
   const voceAttiva = pagina === "elenco" ? arg
     : pagina === "film" ? "film"
     : pagina === "serie" ? "serie"
+    : pagina === "anteprima" ? "raccolta"
     : pagina;
   setTimeout(() => { if (typeof segnaAltro === "function") segnaAltro(); }, 0);
   segnaMenu(voceAttiva);

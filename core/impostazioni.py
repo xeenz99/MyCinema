@@ -48,7 +48,7 @@ PREDEFINITE = {
     "barra_2": "consigliati",
     "sonno_attesa_s": 75,
     "sonno_quando": "notte",       # «Sei sveglio?»: "notte" (stesso orario del riposo) o "sempre"
-    "tel_chiedi_visto": True,
+    "cavo_telefono": False,       # telefono collegato con il cavo: gli scaricamenti dell'app passano da lì
     "recupera_nuovi": True,       # episodi nuovi delle serie seguite in «Da recuperare»
     "ntfy_attivo": False,
     "riepilogo_settimana": True,
@@ -62,7 +62,7 @@ _ultimo_recupero = None
 
 CHIAVI_PERSONALI = frozenset({
     "auto_cancella", "auto_cancella_dopo", "pulizia_cestino", "cancella_finiti", "consigli_scartati",
-    "sonno_attivo", "sonno_film", "sonno_quando", "sonno_attesa_s", "tel_chiedi_visto",
+    "sonno_attivo", "sonno_film", "sonno_quando", "sonno_attesa_s",
     "salto_s", "prossimo_dopo", "salta_sigle", "riquadro_visione", "consigli_altro", "barra_1", "barra_2",
     "riepilogo_settimana", "riepilogo_ultimo", "uscite_extra",
     # ognuno riceve le notifiche sul proprio telefono e decide per la propria lista «Da recuperare»
@@ -71,7 +71,7 @@ CHIAVI_PERSONALI = frozenset({
 
 
 SCELTE = {"salto_s": (5, 10, 15, 30), "prossimo_dopo": (0, 5, 10, 15, 30), "sonno_attesa_s": (45, 75, 120, 180), "auto_cancella_dopo": (1, 2, 3, 5)}
-PAGINE_BARRA = ("", "da_recuperare", "consigliati", "streaming", "telefono", "raccolta", "controllo", "statistiche", "attivita")
+PAGINE_BARRA = ("", "da_recuperare", "consigliati", "streaming", "raccolta", "controllo", "statistiche", "attivita")
 
 
 def comandi_player(imp=None):

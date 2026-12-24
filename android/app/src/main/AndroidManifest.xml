@@ -30,5 +30,10 @@
             android:theme="@style/Tema.Player"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|uiMode|density" />
+        <!-- Il PC, con il cavo e il debug USB: DUMP ce l'ha solo ADB, nessun'altra app può chiamarlo. -->
+        <receiver
+            android:name=".CavoCollegato"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>

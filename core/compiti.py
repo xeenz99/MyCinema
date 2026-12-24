@@ -835,8 +835,6 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             logging.debug("telefono/player per il riposo", exc_info=True)
         if streaming.qualcuno_su_jellyfin(600) or streaming.schermo_intero_attivo():
             return
-        if getattr(getattr(app, "sincronia", None), "in_corso", False):
-            return
         logging.info("PC fermo da %d minuti: %s", minuti, "lo spengo" if fine == "Spegni" else "lo sospendo")
         stato["ultimo"] = stato["svegliato"] = time.time()   # se lo spegnimento viene annullato non riparte al minuto dopo
         _programma_sospensione(app, stop, spegni=fine == "Spegni")

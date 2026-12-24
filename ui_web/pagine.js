@@ -970,6 +970,8 @@ P.raccolta = () => apri(async () => {
       <div class="azioni" style="margin-top:14px;gap:8px">${bp(IC.piu + tr("raccolta.add_folder", "Add folder…"), 'id="b-agg-cart"')}
         ${d.suggerite.map((p) => bp(IC.piu + esc(p), `data-suggerita="${esc(p)}"`, "fantasma piccolo")).join("")}</div>
     </section>
+    ${TELEFONO ? "" : `<section class="riquadro"><h3>${tr("preview.title", "File names")}</h3><p class="spiega">${tr("preview.where", "Check the names found online and sort the files already in your library.")}</p>
+      <div class="azioni"><a class="bp piccolo" href="#/anteprima">${tr("start.open", "Open")}</a></div></section>`}
     </div>
     <div data-racc="copie" hidden>
     ${TELEFONO ? "" : `<section class="riquadro" id="copia-migliore"><h3>${tr("raccolta.best_title", "Movies: best copy and duplicates")}</h3>
@@ -1164,7 +1166,7 @@ P.attivita = () => apri(async () => {
       <section class="riquadro"><h3>${tr("activity.waiting", "Waiting")}</h3>
         <div class="righe" style="margin-top:12px">${d.guardando ? `<div class="riga"><span class="ic-riga">${ICONE.play}</span><div class="corpo"><div class="t">${tr("activity.watching", "You are watching something")}</div><div class="s">${d.basso_regime ? tr("activity.low_power", "Background tasks and phone copying are slowed down so they don’t interrupt playback") : tr("activity.wait_finish", "Collection and phone copying are waiting until playback ends")}</div></div></div>` : ""}
           ${gruppiAttese(d.attese).map(([sezione, voci]) => `<div class="riga riga-gruppo"><span class="ic-riga" style="background:var(--vetro);color:var(--tenue)">${ICONE_SEZIONE[sezione] || IC.orologio}</span>
-            <div class="corpo">${sezione ? `<div class="t">${esc(({Raccolta:tr("raccolta.title","Collection"),Telefono:tr("phonepage.title","Pocket Cinema")})[sezione] || sezione)}</div>` : ""}${voci.map((t) => `<div class="s gruppo-voce">${esc(t)}</div>`).join("")}</div></div>`).join("")}</div></section>
+            <div class="corpo">${sezione ? `<div class="t">${esc(({Raccolta:tr("raccolta.title","Collection"),Telefono:tr("impostazioni.telefono","Phone")})[sezione] || sezione)}</div>` : ""}${voci.map((t) => `<div class="s gruppo-voce">${esc(t)}</div>`).join("")}</div></div>`).join("")}</div></section>
       </div><div class="colonne affiancate">
       <section class="riquadro"><h3>${tr("activity.recently_finished", "Recently finished")}</h3>
         <div class="righe" style="margin-top:12px">${d.finiti.length ? d.finiti.map((v) => `<div class="riga"><span class="etic ${v.ok ? "ok" : "bad"}">${esc(v.ora)}</span>
@@ -1314,130 +1316,22 @@ async function finestraPrecisione() {
   };
   giro();
 }
-// ================================================================== Cinema in tasca
-P.telefono = () => apri(async () => {
-  if (!ancoraQui("telefono")) return;
-  let d;
-  try { d = await pagina("telefono"); } catch (e) { return errorePagina(e); }
-  if (!ancoraQui("telefono")) return;
-  const primo = !$("#tel-pagina");
-  if (primo) {
-    const op = (k, t, sotto = "") => interr(k, d[k], t, sotto, "data-tel");
-    contenuto.innerHTML = `<div class="pagina pagina-std" id="tel-pagina">${testa(tr("phonepage.title", "Pocket Cinema"), tr("phonepage.description", "Episodes to watch, copied to your phone automatically."), "", tr("menu.guarda", "Watch"))}
-      <div class="colonne affiancate">
-        <div>
-          <section class="riquadro"><h3>${tr("phonepage.folders", "Folders")}</h3>
-            <label class="etichetta-campo">${tr("phonepage.pc_folder", "PC folder")}</label>
-            <div class="percorso"><input class="campo mono" id="tel-pc" value="${esc(d.pc)}" spellcheck="false">${bp(IC.cartella + tr("phonepage.choose", "Choose…"), 'id="b-tel-pc"')}</div>
-            <label class="etichetta-campo">${tr("phonepage.phone_folder", "Phone folder")}</label>
-            <div class="percorso"><input class="campo mono" id="tel-tel" value="${esc(d.tel)}" list="tel-sugg" spellcheck="false">${bp(IC.cartella + tr("phonepage.browse", "Browse…"), 'id="b-tel-sfoglia"')}</div>
-            <datalist id="tel-sugg">${d.cartelle_tel.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
-          </section>
-          <section class="riquadro"><h3>${tr("phonepage.copy_what", "What to copy")}</h3><div style="margin-top:6px">
-            ${op("auto", tr("phonepage.auto", "Sync automatically"), tr("phonepage.auto_desc", "Only when new files have finished arriving in the folder. If nothing is new, your phone won’t be disturbed."))}
-            ${op("prossimi", tr("phonepage.next_episodes", "Only the next 3 episodes to watch and unwatched movies"), tr("phonepage.next_desc", "As you watch, the next ones are copied automatically."))}
-            ${op("togli_visti", tr("phonepage.remove_watched", "Remove watched items from the phone"), tr("phonepage.remove_watched_desc", "An episode after you watch the next one, and a movie as soon as it’s watched (only files copied by MyCinema)."))}
-            ${interr("chiedi_visto", d.chiedi_visto, tr("phonepage.notify_watched", "“✓ I watched it” notification for every copied video"), tr("phonepage.notify_watched_desc", "For when you watch with VLC or your phone’s player. ntfy notifications are required (Settings)."), "data-tel")}
-            <div class="opzione" style="cursor:default;align-items:center;padding-left:60px"><span class="testo-op"><small>${tr("phonepage.old_videos_question", "Videos copied before notifications were enabled?")}</small></span>${bp(IC.campana + tr("phonepage.ask_watched", "Ask “I watched it” for videos already on the phone"), 'id="b-tel-chiedi"', "piccolo")}</div>
-            ${op("altrove", tr("phonepage.skip_existing", "Don’t copy files already elsewhere on the phone"), tr("phonepage.same_name_size", "Same name and size."))}
-            ${op("specchio", tr("phonepage.mirror", "Remove from the phone files deleted from the PC"), tr("phonepage.mycinema_only", "Only files copied by MyCinema."))}
-            ${op("doppia", tr("phonepage.faster", "Faster: cable and Wi-Fi together"), tr("phonepage.both_connected", "When the phone is connected in both ways."))}
-          </div></section>
-          <section class="riquadro"><div class="r-testa"><h3>${tr("phonepage.names", "TV show and movie names")}</h3><div class="azioni">${bp(IC.occhio + tr("phonepage.preview_names", "Preview names"), 'id="b-anteprima"', "piccolo")}</div></div><div style="margin-top:6px">
-            ${op("ordina", tr("phonepage.rename_sort", "Rename and sort by show and season"), tr("phonepage.folder_format", "TV Shows › Name › Season 01"))}
-            ${op("titoli", tr("phonepage.episode_title", "Include the episode title in the filename"), tr("phonepage.episode_example", "e.g. “Dark - S01E03 - Past and Present”"))}
-            ${op("ordina_pc", tr("phonepage.rename_pc", "Organise names in the PC folder too"), tr("phonepage.undo_preview", "You can undo this in the preview."))}
-          </div></section>
-          <section class="riquadro"><div class="r-testa"><h3>${tr("phonepage.wifi", "Wi-Fi connection")}</h3><span id="tel-wifi"></span></div>
-            <p class="spiega">${tr("phonepage.wifi_explanation", "Connect the phone once by cable and tap “Enable Wi-Fi”. To avoid using the cable again, choose “Pair wirelessly” (Android Wireless debugging).")}</p>
-            <div class="azioni" style="gap:8px">${bp(IC.wifi + tr("phonepage.enable_wifi", "Enable Wi-Fi (with cable)"), 'id="b-wifi"')}${bp(tr("phonepage.pair_wireless", "Pair wirelessly…"), 'id="b-associa"')}</div></section>
-        </div>
-        <div>
-          <section class="riquadro" style="position:sticky;top:90px"><div class="r-testa"><h3 id="tel-stato">${tr("phonepage.ready", "Ready")}</h3></div>
-            <div class="azioni" style="gap:8px;margin:14px 0">${bp(IC.sinc + tr("phonepage.sync_now", "Sync now"), 'id="b-tel-vai"', "primario")}${bp(IC.confronta + tr("phonepage.check_differences", "Check differences"), 'id="b-tel-diff"')}${bp(IC.ferma + tr("phonepage.stop", "Stop"), 'id="b-tel-ferma"', "pericolo")}</div>
-            <div id="tel-av"></div>
-            <label class="etichetta-campo">${tr("phonepage.log", "Log")}</label>
-            <div class="registro mono" id="tel-log" style="height:420px"></div>
-          </section>
-        </div>
-      </div></div>`;
-    const salva = (k, v) => fai("tel_imposta", { chiave: k, valore: v }).then((r) => { if (r.ok) avviso(tr("raccolta.saved", "Saved")); });
-    $$("[data-tel]").forEach((c) => c.addEventListener("change", () => salva(c.dataset.tel, c.checked)));
-    $("#tel-pc").addEventListener("change", (e) => salva("pc", e.target.value.trim()));
-    $("#tel-tel").addEventListener("change", (e) => salva("tel", e.target.value.trim()));
-    $("#b-tel-pc").onclick = async () => { const r = await fai("tel_scegli_pc"); if (r.ok) { $("#tel-pc").value = r.percorso; avviso(tr("web.saved", "Saved")); } };
-    $("#b-tel-sfoglia").onclick = () => sfogliaTelefono($("#tel-tel").value);
-    $("#b-tel-vai").onclick = () => fai("tel_avvia").then(() => setTimeout(P.telefono, 300));
-    $("#b-tel-diff").onclick = () => fai("tel_differenze");
-    $("#b-tel-ferma").onclick = () => fai("tel_ferma").then(() => avviso(tr("phonepage.stop_after_current", "I’ll stop after the current file")));
-    $("#b-wifi").onclick = () => fai("tel_wifi").then(() => avviso(tr("phonepage.enabling_wifi", "Enabling Wi-Fi: check the log")));
-    $("#b-associa").onclick = associaTelefono;
-    $("#b-tel-chiedi").onclick = () => fai("tel_chiedi_visti");
-    $("#b-anteprima").onclick = () => { location.hash = "#/anteprima"; };
-  }
-  // parte che cambia: stato, avanzamento, registro
-  $("#tel-stato").textContent = d.in_corso ? tr("phonepage.syncing", "Syncing…") : (d.finito || tr("phonepage.ready", "Ready"));
-  $("#tel-wifi").innerHTML = d.wifi.length ? etic(tr("phonepage.last_wifi", "last: ") + d.wifi[d.wifi.length - 1], "ok") : etic(tr("phonepage.not_configured", "not configured"), "dim");
-  $("#b-tel-vai").disabled = d.in_corso;
-  $("#b-tel-ferma").disabled = !d.in_corso;
-  $("#tel-av").innerHTML = d.avanz ? `<div class="t" style="font-weight:700;margin-bottom:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.avanz.file || "")}</div>
-    <div class="barra-av ${d.in_corso ? "" : "ok"}"><i style="width:${Math.round(d.avanz.frazione * 100)}%"></i></div><div class="s" style="color:var(--tenue);font-size:12.5px;margin-top:8px">${esc(d.avanz.testo)}</div>` : "";
-  const log = $("#tel-log"), testo = d.log.join("\n"), giu = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
-  if (log.textContent !== testo) { log.textContent = testo || tr("phonepage.log_empty", "Here you can see what happens: files copied, removed, and errors."); if (giu) log.scrollTop = log.scrollHeight; }
-  clearTimeout(window.timerPagina);
-  window.timerPagina = setTimeout(P.telefono, d.in_corso ? 1200 : 3000);
-});
-async function sfogliaTelefono(partenza) {
-  apriModale(tr("phonepage.phone_folder", "Phone folder"), `<div id="sf-corpo">${attendi(tr("phonepage.searching_phone", "Looking for the phone…"))}</div>`);
-  const mostra = async (percorso, nuova) => {
-    const r = await api("/api/fai", { azione: "tel_cartelle", percorso, nuova });
-    const el = $("#sf-corpo");
-    if (!el) return;
-    if (!r.ok && !r.percorso) { el.innerHTML = `<div class="vuoto" style="padding:20px 0">${esc(r.errore)}</div>`; return; }
-    const p = r.percorso, su = p !== r.radice ? p.replace(/\/[^/]+$/, "") : null;
-    el.innerHTML = `<div class="riga" style="background:none;padding:4px 0"><div class="corpo"><div class="t mono">${esc(p.replace(r.radice, tr("phonepage.phone_storage", "Phone storage")))}</div></div>
-        ${su ? bp(tr("phonepage.up", "Up"), 'id="sf-su"', "piccolo") : ""}</div>
-      <div class="cartelle-tel">${r.ok ? (r.nomi.length ? r.nomi.map((n) => `<button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-sf="${esc(n)}"><span class="ic-riga">${IC.cartella}</span><span class="corpo"><span class="t">${esc(n)}</span></span></button>`).join("")
-         : `<div class="mini-vuoto">${tr("phonepage.no_subfolders", "No subfolders: you can use this folder or create one.")}</div>`) : `<div class="mini-vuoto">${esc(r.errore)}</div>`}</div>
-      <div class="percorso" style="margin-top:6px"><input class="campo" id="sf-nome" placeholder="${tr("phonepage.new_folder_name", "Name of a new folder here")}" autocomplete="off">${bp(IC.piu + tr("phonepage.create", "Create"), 'id="sf-nuova"')}</div>
-      <div class="piede"><span class="spazio"></span>${bp(tr("phonepage.use_folder", "Use this folder"), 'id="sf-usa"', "primario")}</div>`;
-    $$("[data-sf]", el).forEach((b) => b.onclick = () => mostra(p + "/" + b.dataset.sf));
-    if ($("#sf-su")) $("#sf-su").onclick = () => mostra(su);
-    $("#sf-usa").onclick = async () => { chiudiModale(); await fai("tel_imposta", { chiave: "tel", valore: p }); $("#tel-tel").value = p; avviso(tr("raccolta.saved", "Saved")); };
-    $("#sf-nuova").onclick = () => { const n = $("#sf-nome").value.trim(); if (n) mostra(p, n); };
-  };
-  mostra(partenza && partenza.startsWith("/sdcard") ? partenza : "/sdcard");
-}
-async function associaTelefono() {
-  const r = await chiedi(tr("phonepage.pair_title", "Pair phone over Wi-Fi"), `${tr("phonepage.pair_instruction_intro", "On your phone (connected to the same Wi-Fi network as the PC):")}<br>
-    1. ${tr("phonepage.pair_instruction_1", "Settings › Developer options › Wireless debugging › turn it on")}<br>
-    2. ${tr("phonepage.pair_instruction_2", "Choose “Pair device with pairing code”")}<br>
-    3. ${tr("phonepage.pair_instruction_3", "Enter the address and code shown on the phone")}<br>
-    4. ${tr("phonepage.pair_instruction_4", "Then copy “IP address and port” from the Wireless debugging screen")}`,
-    [{ testo: tr("phonepage.pair_address_label", "Pairing address"), esempio: "192.168.1.23:41235" }, { testo: tr("phonepage.pair_code", "6-digit code"), esempio: "123456" },
-     { testo: tr("phonepage.pair_ip_port", "IP address and port (Wireless debugging screen)"), esempio: "192.168.1.23:37011" }], tr("phonepage.pair_action", "Pair and connect"));
-  if (!r) return;
-  avviso(tr("phonepage.pairing", "Pairing…"));
-  const x = await fai("tel_associa", { pair: r[0], codice: r[1], connetti: r[2] });
-  if (x.ok) avviso(tr("phonepage.connected_wifi", "Connected over Wi-Fi!"));
-}
-
+// «Cinema in tasca» non c'è più: chi aveva salvato il collegamento arriva alle impostazioni del telefono.
+P.telefono = () => { location.replace("#/impostazioni/telefono"); };
 // ------------------------------------------------------------------ anteprima dei nomi
 P.anteprima = () => apri(async () => {
   if (!ancoraQui("anteprima")) return;
   let d = await pagina("anteprima");
   if (!ancoraQui("anteprima")) return;
   if (d.ferma) { await fai("anteprima"); d = { pronta: false }; }
-  const az = `${bp(ICONE.indietro + tr("phonepage.title", "Pocket Cinema"), 'data-torna', "fantasma")}`;
+  const az = `${bp(ICONE.indietro + tr("raccolta.title", "Collection"), 'data-torna', "fantasma")}`;
   if (!d.pronta) {
-    contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("preview.title", "Name preview"), "", az, tr("phonepage.title", "Pocket Cinema"))}${attendi(tr("preview.checking_online", "Checking names online…"))}</div>`;
-    $("[data-torna]").onclick = () => { location.hash = "#/telefono"; };
+    contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("preview.title", "Name preview"), "", az, tr("raccolta.title", "Collection"))}${attendi(tr("preview.checking_online", "Checking names online…"))}</div>`;
+    $("[data-torna]").onclick = () => { location.hash = "#/raccolta"; };
     window.timerPagina = setTimeout(P.anteprima, 2000);
     return;
   }
-  const tel = await pagina("telefono");
-  if (!ancoraQui("anteprima")) return;
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("preview.title", "Name preview"), tr("preview.description", "Only checked files are renamed. Files verified online are preselected; check uncertain ones only if they are correct. You can edit a show name in its box. Your choices are remembered."), az, tr("phonepage.title", "Pocket Cinema"))}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("preview.title", "Name preview"), tr("preview.description", "Only checked files are renamed. Files verified online are preselected; check uncertain ones only if they are correct. You can edit a show name in its box. Your choices are remembered."), az, tr("raccolta.title", "Collection"))}
     <div class="riepilogo">${etic(d.sicuri + " " + tr("preview.verified", "verified"), "ok")}${etic(d.dubbi + " " + tr("preview.to_check", "to check"), "warn")}${etic(d.esclusi + " " + tr("preview.left_unchanged", "left unchanged"), "dim")}</div>
     ${d.gruppi.map((g, gi) => `<section class="riquadro"><div class="r-testa">${g.film ? `<h3>${tr("menu.film", "Movies")}</h3>` : `<span style="color:var(--tenue)">${tr("menu.serie_tv", "TV Shows")}</span><input class="campo" style="width:340px" data-nome-serie="${esc(g.nome)}" value="${esc(g.nome)}">`}
         ${etic(g.dubbio ? tr("preview.to_check", "to check") : tr("preview.verified_online", "verified online"), g.dubbio ? "warn" : "ok")}</div>
@@ -1445,17 +1339,17 @@ P.anteprima = () => apri(async () => {
         <span class="corpo"><b>${esc(v.nuovo)}</b><small class="${v.dubbio ? "warn" : ""}">${tr("preview.was", "was")}: ${esc(v.originale)}${v.motivo ? "  ·  " + esc(v.motivo) : ""}</small></span></label>`).join("")}</div></section>`).join("")
       || `<div class="vuoto"><h2>${tr("preview.none_found", "No recognised TV shows or movies in this folder")}</h2></div>`}
     <div class="azioni" style="position:sticky;bottom:20px;justify-content:flex-end;gap:10px;padding:14px;border-radius:18px;background:rgba(22,22,32,.9);border:1px solid var(--bordo);backdrop-filter:blur(18px)">
-      ${tel.annulla_pc ? bp(IC.annulla + tr("preview.undo_pc", "Undo PC sorting"), 'id="ant-annulla"', "fantasma") : ""}<span style="flex:1"></span>
+      ${d.annulla_pc ? bp(IC.annulla + tr("preview.undo_pc", "Undo PC sorting"), 'id="ant-annulla"', "fantasma") : ""}<span style="flex:1"></span>
       ${bp(tr("preview.save_sort_pc", "Save and sort on PC too"), 'id="ant-pc"')}${bp(tr("preview.save_choices", "Save choices"), 'id="ant-salva"', "primario")}</div>
   </div>`;
-  $("[data-torna]").onclick = () => { location.hash = "#/telefono"; };
+  $("[data-torna]").onclick = () => { location.hash = "#/raccolta"; };
   const scelte = () => ({
     spunte: Object.fromEntries($$("[data-rel]").map((c) => [c.dataset.rel, c.checked])),
     nomi: Object.fromEntries($$("[data-nome-serie]").map((c) => [c.dataset.nomeSerie, c.value])),
   });
   $("#ant-salva").onclick = async () => { await fai("anteprima_salva", scelte()); avviso(tr("web.choices_saved_rechecking", "Choices saved: checking again")); P.anteprima(); };
-  $("#ant-pc").onclick = async () => { const r = await fai("anteprima_riordina", scelte()); if (r.ok) location.hash = "#/telefono"; };
-  if ($("#ant-annulla")) $("#ant-annulla").onclick = async () => { const r = await fai("anteprima_annulla_pc"); if (r.ok) { avviso(tr("web.reorder_cancelled", "Reordering cancelled")); location.hash = "#/telefono"; } };
+  $("#ant-pc").onclick = async () => { const r = await fai("anteprima_riordina", scelte()); if (r.ok) location.hash = "#/raccolta"; };
+  if ($("#ant-annulla")) $("#ant-annulla").onclick = async () => { const r = await fai("anteprima_annulla_pc"); if (r.ok) { avviso(tr("web.reorder_cancelled", "Reordering cancelled")); location.hash = "#/raccolta"; } };
 });
 
 const scelteImpianto = () => [["", tr("settings.sound_unset", "Not chosen")], ["casse", tr("settings.sound_speakers", "TV speakers")], ["soundbar", "Soundbar"], ["5.1", tr("settings.sound_system", "{n} system").replace("{n}", "5.1")],
@@ -1500,7 +1394,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     + voce(tr("settings.tutto_italiano","Tutto in italiano (TMDB)"), d.tmdb ? tr("settings.tmdb_attiva","Chiave TMDB attiva: titoli, trame e consigli in italiano, film compresi.") : tr("settings.tmdb_serve","Con la chiave gratuita di TMDB: tutto in italiano, i film e i consigli veri."), bp(d.tmdb ? TICK + tr("settings.attivo","Attivo") : IC.chiave + tr("settings.attiva","Attiva…"), 'id="b-tmdb"', d.tmdb ? "piccolo" : "primario piccolo")));
   const numeri = (titolo, testo, chiave, valori, nome) => selettore(titolo, testo, chiave, String(d[chiave]), valori.map((n) => [String(n), nome(n)]));
   const secondi = (n) => tr("settings.seconds", "{n} seconds").replace("{n}", n);
-  const pagineBarra = [["", tr("settings.bar_none", "None")], ...["da_recuperare", "consigliati", "streaming", "telefono", "raccolta", "controllo", "statistiche", "attivita"].map((k) => [k, esc($(`#barra a[data-pagina="${k}"]`)?.title || k)])];
+  const pagineBarra = [["", tr("settings.bar_none", "None")], ...["da_recuperare", "consigliati", "streaming", "raccolta", "controllo", "statistiche", "attivita"].map((k) => [k, esc($(`#barra a[data-pagina="${k}"]`)?.title || k)])];
   const aspetto = TELEFONO ? "" : sez(tr("settings.look", "Bar at the top"), `<p class="spiega">${tr("settings.bar_desc")}</p>`
     + selettore(tr("settings.bar_1", "First extra page"), "", "barra_1", d.barra_1, pagineBarra) + selettore(tr("settings.bar_2", "Second extra page"), "", "barra_2", d.barra_2, pagineBarra)
     + interr("riquadro_visione", d.riquadro_visione, tr("settings.now_card", "Card of what is playing"), tr("settings.now_card_desc")));
@@ -2031,6 +1925,8 @@ P.titolo = (rif) => apri(async () => {
   mostraCast(film ? "movie" : "tv", t.tmdb);
 });
 // ------------------------------------------------------------------ MyCinema sul telefono (Impostazioni)
+const statoCavo = (c) => esc({ pronto: tr("cable.ready", "Connected: {name}. Downloads use the cable.").replace("{name}", c.nome || tr("telefono.dispositivo", "Device")), autorizza: tr("cable.allow", "On the phone, allow USB debugging for this PC."),
+  programmi: tr("cable.tools", "Getting Google's Android tools ready…"), nessuno: tr("cable.none", "No phone on the cable. On the phone turn on USB debugging in Developer options.") }[c.stato] || tr("cable.looking", "Looking for the phone…"));
 async function telefonoWeb() {
   const el = $("#tw-corpo");
   if (!el) return;
@@ -2040,6 +1936,8 @@ async function telefonoWeb() {
   el.innerHTML = interr("telefono_web", d.attivo, tr("telefono.attiva","Usa MyCinema anche dal telefono"),
       tr("telefono.descrizione","Sul telefono, con il browser: la libreria, le uscite, la lista, «visto» con un tocco e «Guarda su…» la TV. A casa e, con Tailscale, anche fuori. Entra solo chi conosce il PIN."), "data-tw")
     + (d.attivo ? `
+      ${interr("telefono_cavo", d.cavo.attivo, tr("telefono.cavo", "Use the cable when the phone is connected"), tr("telefono.cavo_desc"), "data-tw-cavo")}
+      ${d.cavo.attivo ? `<p class="spiega" id="tw-cavo" role="status">${statoCavo(d.cavo)}</p>` : ""}
       ${d.tv.map((x) => `<div class="opzione" role="status" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(tr("telefono.tv_chiede", "{name} wants to connect").replace("{name}", x.nome))}</b><small>${tr("telefono.tv_codice", "Allow it only if you see this code on the TV.")}</small></span>
         <span style="font-size:26px;font-weight:800;letter-spacing:.2em;font-family:var(--font-titoli)">${esc(x.codice)}</span>${bp(tr("telefono.tv_consenti", "Allow"), `data-tv="${esc(x.codice)}"`, "primario piccolo")}${bp(tr("telefono.tv_rifiuta", "Refuse"), `data-tv-no="${esc(x.codice)}"`, "fantasma piccolo")}</div>`).join("")}
       <div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${tr("telefono.pin","PIN")}</b><small>${tr("telefono.pin_una_volta","Lo chiede una volta sola per ogni telefono.")}</small></span>
@@ -2058,6 +1956,7 @@ async function telefonoWeb() {
     const r = await fai("telefono_web", { valore: e.target.checked });
     if (r.lavoro || r.ok) setTimeout(telefonoWeb, r.lavoro ? 4000 : 300);
   });
+  if ($("[data-tw-cavo]", el)) $("[data-tw-cavo]", el).addEventListener("change", async (e) => { await fai("telefono_cavo", { valore: e.target.checked }); telefonoWeb(); });
   for (const [chiave, consenti] of [["tv", true], ["tvNo", false]])
     $$(consenti ? "[data-tv]" : "[data-tv-no]", el).forEach((b) => b.onclick = async () => { await fai("telefono_tv", { codice: b.dataset[chiave], consenti }); telefonoWeb(); });
   // Una TV può chiedere di entrare mentre questa pagina è aperta: il codice deve comparire da solo.
@@ -2066,7 +1965,8 @@ async function telefonoWeb() {
       let x;
       try { x = await pagina("telefono_web"); } catch (e) { x = null; }
       if (!el.isConnected || el.dataset.giro !== giro) return;
-      if (x && JSON.stringify(x.tv) !== JSON.stringify(d.tv)) return telefonoWeb();
+      if (x && JSON.stringify([x.tv, x.cavo.attivo]) !== JSON.stringify([d.tv, d.cavo.attivo])) return telefonoWeb();
+      if (x && $("#tw-cavo")) $("#tw-cavo").innerHTML = statoCavo(x.cavo);
       await new Promise((r) => setTimeout(r, 4000));
     }
   }, 4000);

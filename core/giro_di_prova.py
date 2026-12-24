@@ -12,7 +12,7 @@ import traceback
 import urllib.parse
 import urllib.request
 
-PAGINE = ("statistiche", "raccolta", "controllo", "attivita", "telefono", "impostazioni", "da_recuperare", "uscite",
+PAGINE = ("statistiche", "raccolta", "controllo", "attivita", "telefono_web", "impostazioni", "da_recuperare", "uscite",
           "consigliati", "notifiche", "lavori", "pulizia", "aggiornamento", "avvisi")
 ATTESA_FINESTRA_S = 60
 

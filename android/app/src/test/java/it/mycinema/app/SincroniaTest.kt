@@ -114,6 +114,52 @@ class SincroniaTest {
         assertEquals(emptyList<Scaricato>(), Scarichi.nuovoPerProve(contesto).elenco)
     }
 
+    @Test fun ilCavoSiRiconoscePrimaDiMandareLaSessione() {
+        val origine = "http://127.0.0.1:${server.port}"
+        val chiave = Cavo.impronta("x")
+        var vero = true
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(r: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                assertNull("la sessione non parte prima della prova", r.getHeader("Cookie"))
+                val n = r.requestUrl!!.queryParameter("n")!!
+                assertEquals(Cavo.firma(chiave, "app:$n").take(32), r.requestUrl!!.queryParameter("chi"))
+                return MockResponse().setBody("""{"prova":"${if (vero) Cavo.firma(chiave, "pc:$n") else "0".repeat(64)}"}""")
+            }
+        }
+        assertEquals(origine, Cavo.cerca(pc, origine))
+        vero = false
+        assertNull("un'altra app che finge di essere il PC", Cavo.cerca(pc, origine))
+        assertNull("cavo staccato", Cavo.cerca(pc, "http://127.0.0.1:1"))
+        // Lo stesso conto del PC (prove/prove_cavo.py).
+        assertEquals("1adc9367", Cavo.firma(Cavo.impronta("sessione"), "pc:" + "0".repeat(32)).take(8))
+    }
+
+    @Test fun conIlCavoSiPassaDaLi() {
+        val gestore = shadowOf(contesto.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager)
+        fun indirizzo() = shadowOf(gestore.getRequest(scarichi.di(film)!!.lavoro)).uri.toString()
+        scarichi.scarica(pc, film, "Il faro", "2021", null)
+        scarichi.ricorda(film) { it.copy(posizione = 600.0, quando = 5.0) }
+        scarichi.suCavo(pc, Cavo.ORIGINE)
+        assertEquals("http://127.0.0.1:47673/api/scarica?film=ilfaro", indirizzo())
+        val s = scarichi.di(film)!!
+        assertTrue(s.cavo); assertEquals(600.0, s.posizione, 0.0)
+        assertTrue(Scarichi.nuovoPerProve(contesto).di(film)!!.cavo)
+        scarichi.senzaCavo(pc)
+        assertEquals("http://127.0.0.1:${server.port}/api/scarica?film=ilfaro", indirizzo())
+        assertFalse(scarichi.di(film)!!.cavo)
+    }
+
+    @Test fun eliminareQuelliVisti() {
+        fun copia(n: String, automatico: Boolean, visto: Boolean = true, quando: Double = 0.0) = Scaricato("film/$n", n, "", null, n, 1, Scaricato.Stato.PRONTO, automatico = automatico, visto = visto, quando = quando)
+        val tutti = listOf(copia("a", true), copia("b", false), copia("c", false, quando = 99_000.0), copia("d", true, visto = false), copia("e", true))
+        fun nomi(s: EliminaVisti) = RegoleScarichi.visti(tutti, s, 100_000.0, setOf("film/e")).map { it.titolo }
+        assertEquals(emptyList<String>(), nomi(EliminaVisti.MAI))
+        assertEquals(listOf("a"), nomi(EliminaVisti.AUTOMATICI))
+        assertEquals("quello appena visto resta mezza giornata", listOf("a", "b"), nomi(EliminaVisti.TUTTI))
+        scarichi.limiteGb = 1
+        assertFalse(scarichi.pieno)
+    }
+
     @Test fun elencoRovinatoNonFermaLApp() {
         File(contesto.filesDir, "scaricati.json").writeText("{")
         File(contesto.filesDir, "visioni.json").writeText("[{\"film\":\"\"},3]")

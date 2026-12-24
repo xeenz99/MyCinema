@@ -41,7 +41,7 @@ class SchermateTest {
     private val fatti = mutableListOf<String>()
     private val gesti = Gesti(apri = { fatti += "apri ${it.id}" }, vai = { fatti += "vai $it" }, guardaFilm = { id, _ -> fatti += "film $id" },
         guardaEpisodio = { s, st, ep, _ -> fatti += "episodio $s $st $ep" }, indietro = { fatti += "indietro" }, scarica = { c, _, _, _ -> fatti += "scarica ${c.chiave}" },
-        segui = { s, n -> fatti += "segui $s $n" }, guardaSu = { fatti += "tv ${it.chiave}" })
+        scaricaSerie = { s, e, st -> fatti += "scegli ${s.base.id} ${st.n} ${e?.ep}" }, segui = { s, n -> fatti += "segui $s $n" }, guardaSu = { fatti += "tv ${it.chiave}" })
     private val cast = listOf(Persona(5, "Lena Marini", "Ada", null), Persona(6, "Ugo Testa", "Il guardiano", null))
 
     private fun mostra(contenuto: @Composable () -> Unit) =
@@ -70,7 +70,7 @@ class SchermateTest {
         mostra { SchermataFilm(leggiFilm(Esempi.di("film")), false, 2899, gesti, Extra(cast, null, listOf("Servizio A"))) { segnati += it } }
         foto("3-film")
         pagina.onNodeWithText("Riprendi 48:19").performClick()
-        pagina.onNodeWithText("Segna come visto").performClick()
+        pagina.onNodeWithContentDescription("Segna come visto").performClick()
         pagina.onNodeWithContentDescription("Scarica").performClick()
         pagina.onNodeWithContentDescription("Guarda su un altro dispositivo").performClick()
         pagina.onNodeWithContentDescription("Indietro").performClick()
@@ -83,7 +83,8 @@ class SchermateTest {
         mostra { SchermataSerie(leggiSerie(Esempi.di("serie")), { _, ep -> if (ep == 4) 1017 else 0 }, { it.visto }, gesti, Extra(cast), { e -> if (e.ep == 5) scaricato(Scaricato.Stato.PRONTO) else if (e.ep == 6) scaricato(Scaricato.Stato.IN_CORSO) else null }) { e, v -> segnati += e.map { it.ep }.toString() + v } }
         foto("4-serie")
         pagina.onNodeWithText("Riprendi S01E04 · 16:57").performClick()
-        pagina.onNodeWithText("Segna la stagione come vista").performClick()
+        pagina.onNodeWithContentDescription("Segna la stagione come vista").performClick()
+        pagina.onNodeWithContentDescription("Scegli che cosa scaricare").performClick()
         val elenco = pagina.onAllNodes(hasScrollToNodeAction()).onFirst()
         elenco.performScrollToNode(hasContentDescription("Segna come visto, La diga"))
         pagina.onNodeWithContentDescription("Segna come visto, La diga").performClick()
@@ -93,8 +94,20 @@ class SchermateTest {
         pagina.onNodeWithText("Il molo vuoto").performClick()
         elenco.performScrollToNode(hasContentDescription("Scarica, Alta marea"))
         pagina.onNodeWithContentDescription("Scarica, Alta marea").performClick()
-        assertEquals(listOf("episodio nebbia 1 4", "scarica serie/nebbia/1/8"), fatti)
+        assertEquals(listOf("episodio nebbia 1 4", "scegli nebbia 1 null", "scegli nebbia 1 8"), fatti)
         assertEquals(listOf("[1, 2, 3, 4, 5, 6, 7, 8]true", "[4]true"), segnati)
+    }
+
+    @Test fun cosaScaricareDiUnaSerie() {
+        val s = leggiSerie(Esempi.di("serie"))
+        val e = s.stagioni[0].episodi.first { it.ep == 8 }
+        mostra { ScegliScarico(SceltaScarico(s, e, s.stagioni[0]), 4, 3, { fatti += "uno ${it.ep}" }, { fatti += "stagione" }, { fatti += "segui $it" }, { fatti += "vai" }) }
+        foto("16-cosa-scaricare")
+        pagina.onNodeWithText("Solo questo, S01E08").performClick()
+        pagina.onNodeWithText("Tutta la stagione (4 episodi)").performClick()
+        pagina.onNodeWithText("5").performClick()
+        pagina.onNodeWithText("Vedi quelli già sul telefono").performClick()
+        assertEquals(listOf("uno 8", "stagione", "segui 5", "vai"), fatti)
     }
 
     @Test fun serieDivisaGuardaConINumeriDelFile() {
@@ -152,11 +165,15 @@ class SchermateTest {
 
     @Test fun scaricati() {
         val voci = listOf(scaricato(Scaricato.Stato.PRONTO), scaricato(Scaricato.Stato.IN_CORSO, "film/orbita", "Orbita zero", "2024"), scaricato(Scaricato.Stato.IN_ATTESA_WIFI, "film/laserra", "La serra d'inverno", "2019"))
-        mostra { SchermataScaricati(voci, 120_000_000_000, mapOf("nebbia" to 3), mapOf("nebbia" to "Le città di nebbia"), gesti.indietro, { fatti += "guarda ${it.chiave}" }, { fatti += "togli ${it.chiave}" }, { fatti += "smetti $it" }) }
+        mostra { SchermataScaricati(voci, 120_000_000_000, mapOf("nebbia" to 3), mapOf("nebbia" to "Le città di nebbia"), gesti.indietro, { fatti += "guarda ${it.chiave}" }, { fatti += "togli ${it.chiave}" }, { fatti += "smetti $it" },
+            ScelteScarichi(EliminaVisti.AUTOMATICI, 0, { fatti += "elimina $it" }, { fatti += "limite $it" })) }
         foto("11-scaricati")
         pagina.onNodeWithText("S01E05 · Sirene\nRiprendi 16:57").performClick()
         pagina.onNodeWithContentDescription("Ferma lo scaricamento di Orbita zero 2024").performClick()
-        assertEquals(listOf("guarda serie/nebbia/1/5", "togli film/orbita"), fatti)
+        pagina.onNode(hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Nessun limite"))
+        pagina.onNodeWithText("Tutti").performClick()
+        pagina.onNodeWithText("20 GB").performClick()
+        assertEquals(listOf("guarda serie/nebbia/1/5", "togli film/orbita", "elimina TUTTI", "limite 20"), fatti)
     }
 
     @Test fun strumenti() {

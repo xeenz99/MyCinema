@@ -1,7 +1,7 @@
 """I dati e le azioni di tutte le pagine oltre a Home e schede (Uscite, Consigliati, Da recuperare,
-Statistiche, Raccolta, Controllo file, TV e streaming, Cinema in tasca, Cosa sta facendo, Impostazioni).
+Statistiche, Raccolta, Controllo file, TV e streaming, Cosa sta facendo, Impostazioni).
 
-La logica è nei moduli core (per «Cinema in tasca» core/telefono_sync.py, che tiene il ciclo automatico): qui la si prepara per la pagina web. I lavori lunghi girano in sottofondo e la pagina ne legge
+La logica è nei moduli core: qui la si prepara per la pagina web. I lavori lunghi girano in sottofondo e la pagina ne legge
 l'avanzamento («lavori»).
 """
 import datetime as dt
@@ -563,7 +563,7 @@ class Pagine:
         self.disco = None              # chi usa il disco
         self.analisi_spazio = None     # ultima analisi dello spazio multimediale
         self.streaming_stato = None    # ultimo controllo di «TV e streaming»
-        self.anteprima = None          # anteprima dei nomi («Cinema in tasca»)
+        self.anteprima = None          # anteprima dei nomi dei file
         self.agg_info = None           # aggiornamento trovato (controllo automatico o a mano)
 
     # ================================================================== GET
@@ -577,7 +577,7 @@ class Pagine:
 
     def p_avvisi(self, q):
         """Segnalibri del sonno, cosa si sta guardando adesso, file già visti da cancellare."""
-        from core import sonno, streaming
+        from core import sonno
         out = {"sonno": [], "in_onda": [], "pulizia": None, "esito_riavvio": impostazioni.carica().get("esito_riavvio")}
         for seg in sonno.segnalibri():
             if time.time() - seg["quando"] > 18 * 3600:
@@ -1635,12 +1635,6 @@ class Pagine:
                 attese.append(f"Raccolta: ricontrollo fra {attivita.durata(max(0, oss.ricontrolla_alle - ora))}")
             attese.append(f"Raccolta: parte da sola quando arriva un file; controllo completo fra "
                           f"{attivita.durata(max(0, oss.prossimo_completo - ora))}")
-        tel = getattr(self.app, "sincronia", None)
-        if tel is not None and getattr(tel, "auto", None) is not None and self._var(tel.auto):
-            if getattr(tel, "ultimo_giro", 0):
-                attese.append(f"Telefono: ultima copia {attivita.durata(ora - tel.ultimo_giro)} fa")
-            attese.append("Telefono: copio solo quando nella cartella arrivano file nuovi (e hanno finito di arrivare); "
-                          "se non c'è niente di nuovo non lo disturbo")
         guardando = bool(getattr(self.app, "guardando", False))
         if getattr(self.app, "gioco", False):
             attese.insert(0, "Gioco a schermo intero: backup automatico, sigle e aggiornamenti aspettano, le anteprime di "
@@ -1862,9 +1856,6 @@ class Pagine:
                              "attivala in Jellyfin: quando la TV, l'iPhone o il browser non leggono un file, la "
                              "conversione al volo la fa la scheda video invece del processore, senza scatti."),
                          "pulsanti": [] if attiva else [b("Attiva la scheda video", "nvidia", True)]})
-        conf.append({"n": 5, "titolo": "Se il PC non si sveglia", "stato": "riserva", "colore": "dim", "compatto": True,
-                     "testo": "Le serie sono anche sul telefono (sezione «Cinema in tasca»): le guardi lì e, se vuoi, le "
-                              "mandi sulla TV con Smart View."})
         # ---- Comodità
         com.append(self._passo_autonomia(imp, da_solo, pronto, b))
         if info and streaming.token_disponibile():
@@ -1981,7 +1972,7 @@ class Pagine:
 
     def a_senza_jellyfin(self, c):
         """Copia quello che sa solo Jellyfin e smette di usarlo. Se la copia non riesce non cambia niente."""
-        from core import autonomia, controllo_file, segmenti, streaming
+        from core import autonomia, controllo_file, streaming
         a, ui = self.dati.arc(), getattr(self.app, "ui", None)
         if a.analisi is None:
             return {"ok": False, "errore": "La libreria si sta ancora leggendo: riprova tra poco."}
@@ -2038,42 +2029,6 @@ class Pagine:
         return {"riepilogo": [{"testo": t, "colore": c} for t, c in pezzi], "problema": problema,
                 "schede": {"Configurazione": conf, "Comodità": com, "Fuori casa": fuori}}
 
-    # ------------------------------------------------------------------ al telefono
-    def _tel(self):
-        return principale(self.app, self.app.telefono)
-
-    @staticmethod
-    def _var(v):
-        try:
-            return v.get()
-        except Exception:
-            return None
-
-    def p_telefono(self, q):
-        from core import sincronizza
-        pg = self._tel()
-
-        def leggi():
-            return {"pc": pg.pc.get(), "tel": pg.tel.get(), "auto": pg.auto.get(), "altrove": pg.altrove.get(),
-                    "prossimi": pg.prossimi.get(), "togli_visti": pg.togli_visti.get(), "specchio": pg.specchio.get(),
-                    "doppia": pg.doppia.get(), "ordina": pg.ordina.get(), "titoli": pg.titoli.get(),
-                    "ordina_pc": pg.ordina_pc.get(), "wifi": list(pg.wifi), "in_corso": pg.in_corso,
-                    "log": list(getattr(pg, "righe", []))[-200:], "avanz": dict(getattr(pg, "avanz", None) or {}) or None,
-                    "finito": getattr(pg, "finito_testo", "")}
-        d = principale(self.app, leggi)
-        d["chiedi_visto"] = impostazioni.carica().get("tel_chiedi_visto", True)
-        d["cartelle_tel"] = ["/sdcard/Movies/MyCinema"] + list(sincronizza.CARTELLE_TELEFONO)
-        d["annulla_pc"] = bool(d["pc"] and os.path.exists(os.path.join(d["pc"], ".devicedesk_rinomina.json")))
-        a = d.get("avanz")
-        if a:
-            fr = a["byte"] / a["tot_byte"] if a.get("tot_byte") else 1
-            manca = (a["tot_byte"] - a["byte"]) / a["velocita"] if a.get("velocita", 0) > 0 else 0
-            d["avanz"] = {"file": a.get("file"), "frazione": fr,
-                          "testo": ("cavo + Wi-Fi  ·  " if a.get("strade", 1) > 1 else "") +
-                          f"file {a['n']} di {a['tot_file']}  ·  {gb(a['byte'])} di {gb(a['tot_byte'])}  ·  "
-                          f"{a['velocita'] / 1024 ** 2:.0f} MB/s  ·  mancano circa {int(manca // 60)} min"}
-        return d
-
     def p_anteprima(self, q):
         from core import media
         r = self.lavori.risultato("anteprima")
@@ -2087,7 +2042,7 @@ class Pagine:
             gruppi.setdefault(v.get("serie") or "Film", []).append(v)
         ordine = sorted(gruppi, key=lambda g: (g == "Film", not any(x["stato"] == media.CONTROLLARE for x in gruppi[g]),
                                                g.lower()))
-        return {"pronta": True,
+        return {"pronta": True, "annulla_pc": os.path.exists(os.path.join(cartella_media() or "", ".devicedesk_rinomina.json")),
                 "sicuri": sum(1 for v in voci if v["stato"] == media.SICURO),
                 "dubbi": sum(1 for v in voci if v["stato"] == media.CONTROLLARE),
                 "esclusi": sum(1 for v in voci if v["stato"] == media.ESCLUSO),
@@ -2383,12 +2338,12 @@ class Pagine:
         "aggiorna_libreria", "libreria_riprova", "lista_aggiungi", "lista_togli", "sonno_ignora", "sonno_torna",
         "sposta", "consigli", "statistiche", "raccogli", "raccolta_conferma", "raccolta_conferma_gruppo",
         "raccolta_ignora", "controlla",
-        "streaming_controlla", "aggiorna_librerie", "risveglio_ok", "prepara", "salta_sigla", "tel_chiedi_visti",
-        "tel_avvia", "tel_ferma", "tel_differenze", "prova_ntfy", "aggiornamenti", "extra", "saghe", "disco",
+        "streaming_controlla", "aggiorna_librerie", "risveglio_ok", "prepara", "salta_sigla",
+        "prova_ntfy", "aggiornamenti", "extra", "saghe", "disco",
         "esito_riavvio_letto", "notifiche_lette", "imposta", "consigli_scarta", "consigli_ripristina",
     }
     # dal telefono solo le preferenze personali, non quelle del PC
-    IMPOSTA_DAL_TELEFONO = {"sonno_attivo", "sonno_film", "sonno_quando", "sottotitoli_forzati", "sottotitoli_extra", "impianto", "tel_chiedi_visto", "recupera_nuovi", "ntfy_attivo",
+    IMPOSTA_DAL_TELEFONO = {"sonno_attivo", "sonno_film", "sonno_quando", "sottotitoli_forzati", "sottotitoli_extra", "impianto", "recupera_nuovi", "ntfy_attivo",
                             "riepilogo_settimana", "uscite_extra", "lingua", "salto_s", "prossimo_dopo", "salta_sigle", "sonno_attesa_s", "consigli_altro"}
 
     def fai(self, corpo):
@@ -2416,7 +2371,7 @@ class Pagine:
         """Una casella o una scelta delle impostazioni (solo chiavi conosciute)."""
         permesse = {"raccolta_auto", "raccolta_migliora", "sveglio_streaming", "torna_a_dormire", "torna_a_dormire_min", "sonno_attivo",
                     "sonno_film", "sottotitoli_forzati", "sospendi_da_solo", "sfondo", "notifiche", "ntfy_attivo", "riepilogo_settimana",
-                    "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi", "tel_chiedi_visto",
+                    "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi",
                     "aggiorna_da_solo", "jellyfin_guardiano", "cancella_finiti", "mentre_guardi",
                     "streaming_scheda", "uscite_extra", "lingua", "motore_mycinema",
                     "riposo_min", "impianto", "scorta", "sottotitoli_extra", "sonno_quando", "notte", "notte_min", "notte_da", "notte_a", "trame_tv",
@@ -3270,152 +3225,9 @@ class Pagine:
                 "Usa l'icona di Tailscale vicino all'orologio › Log in, poi «Ricontrolla»."
         return self._job("st_ts", "Accesso a Tailscale", fn)
 
-    # ------------------------------------------------------------------ al telefono
-    def a_tel_imposta(self, c):
-        """Cambia una casella o una cartella e salva."""
-        k, v = c.get("chiave"), c.get("valore")
-        if k == "chiedi_visto":
-            impostazioni.imposta("tel_chiedi_visto", bool(v))
-            return {"ok": True}
-        if k not in ("pc", "tel", "auto", "altrove", "prossimi", "togli_visti", "specchio", "doppia", "ordina", "titoli",
-                     "ordina_pc"):
-            return {"ok": False}
-        pg = self._tel()
-
-        def metti():
-            getattr(pg, k).set(v)
-            pg.salva()
-        principale(self.app, metti)
-        return {"ok": True}
-
-    def a_tel_chiedi_visti(self, c):
-        """Notifiche «✓ L'ho visto» per i video già sul telefono (copiati prima di attivare ntfy) non ancora visti."""
-        from core import android, notifiche_tel, sincronizza, visti, visti_telefono
-        if not notifiche_tel.attive():
-            return {"ok": False, "errore": "Attiva prima le notifiche sul telefono (Impostazioni › Notifiche anche sul telefono)."}
-        pg = self._tel()
-        pc, tel, ordina, titoli = principale(self.app, lambda: (pg.pc.get(), pg.tel.get(), pg.ordina.get(), pg.titoli.get()))
-        ser = pg._telefono(avvisa=False)
-        if not ser:
-            return {"ok": False, "errore": "Non trovo il telefono: deve essere collegato (cavo o Wi-Fi)."}
-
-        def fn(log):
-            log("Guardo cosa c'è sul telefono")
-            gia = sincronizza.copiati_prima(android.id_stabile(ser), tel)
-            loc = sincronizza.elenco_locale(pc)
-            if ordina:
-                loc = catalogo.applica_a_locali(loc, titoli, pc)
-            d = visti.carica()
-            da_chiedere = []
-            for rel in sorted(gia):
-                if rel not in loc:
-                    continue
-                a = catalogo.analizza(rel)
-                if a.get("tipo") == "episodio":
-                    if (a.get("stagione"), a.get("episodio")) in visti.episodi_visti(d, a.get("serie") or ""):
-                        continue
-                elif a.get("tipo") == "film":
-                    if visti.film_visto(d, a.get("titolo") or ""):
-                        continue
-                else:
-                    continue
-                da_chiedere.append((rel, loc[rel][1]))
-            vecchia = impostazioni.carica().get("tel_chiedi_visto", True)
-            impostazioni.imposta("tel_chiedi_visto", True)
-            try:
-                visti_telefono.chiedi(da_chiedere)
-            finally:
-                impostazioni.imposta("tel_chiedi_visto", vecchia)
-            return (f"Inviate le notifiche per {len(da_chiedere)} video: quando ne finisci uno tocca il suo «✓»."
-                    if da_chiedere else "Sul telefono non ci sono video da segnare: risultano già tutti visti.")
-        return self._job("tel_chiedi", "Notifiche «L'ho visto» per il telefono", fn)
-
-    def a_tel_scegli_pc(self, c):
-        p = scegli_cartella(self.app, "Cartella del PC da copiare sul telefono")
-        if p:
-            self.a_tel_imposta({"chiave": "pc", "valore": p})
-        return {"ok": bool(p), "percorso": p}
-
-    def _tel_valido(self, pg):
-        pc, tel = principale(self.app, lambda: (pg.pc.get(), pg.tel.get()))
-        if not pc or not os.path.isdir(pc):
-            return "Scegli una cartella del PC valida."
-        if not tel.startswith("/sdcard/"):
-            return "La cartella del telefono deve iniziare con /sdcard/"
-        return None
-
-    def a_tel_avvia(self, c):
-        pg = self._tel()
-        errore = self._tel_valido(pg)
-        if errore:
-            return {"ok": False, "errore": errore}
-        if pg.in_corso:
-            return {"ok": False, "errore": "Sto già copiando"}
-        principale(self.app, lambda: (setattr(pg, "finito_testo", ""), pg.avvia()))
-        return {"ok": True}
-
-    def a_tel_ferma(self, c):
-        self._tel().stop.set()
-        return {"ok": True}
-
-    def a_tel_differenze(self, c):
-        pg = self._tel()
-        errore = self._tel_valido(pg)
-        if errore:
-            return {"ok": False, "errore": errore}
-        principale(self.app, pg.differenze)
-        return {"ok": True}
-
-    def a_tel_wifi(self, c):
-        pg = self._tel()
-        principale(self.app, pg.attiva_wifi)
-        return {"ok": True}
-
-    def a_tel_associa(self, c):
-        from core import android
-        pg = self._tel()
-        p, k, cod = (str(c.get(x) or "").strip() for x in ("pair", "connetti", "codice"))
-        if not (p and k and cod):
-            return {"ok": False, "errore": "Compila tutti e tre i campi."}
-        try:
-            if not android.percorso_adb():
-                android.scarica_adb(pg.scrivi)
-            android.associa(p, cod, pg.scrivi)
-            if not android.connetti(k):
-                raise android.ErroreAndroid("associato, ma la connessione non riesce: controlla «Indirizzo IP e porta»")
-            principale(self.app, lambda: pg._ricorda_wifi(k))
-        except Exception as exc:
-            return {"ok": False, "errore": str(exc)}
-        return {"ok": True}
-
-    def a_tel_cartelle(self, c):
-        """Sottocartelle di una cartella del telefono (per sceglierne una)."""
-        import posixpath
-        from core import sincronizza
-        pg = self._tel()
-        ser = pg._telefono(avvisa=False)
-        if not ser:
-            return {"ok": False, "errore": "Nessun telefono trovato: collegalo con il cavo (Debug USB attivo) oppure "
-                                           "configura il Wi-Fi."}
-        radice = "/sdcard"
-        p = str(c.get("percorso") or radice).rstrip("/") or radice
-        if not p.startswith(radice):
-            p = radice
-        if c.get("nuova"):
-            nome = str(c["nuova"]).replace("/", "-").strip(". ")
-            if nome:
-                p = posixpath.join(p, nome)
-                sincronizza.crea_cartella(ser, p)
-        try:
-            nomi = sincronizza.sottocartelle(ser, p)
-        except Exception as exc:
-            return {"ok": False, "errore": str(exc), "percorso": p}
-        return {"ok": True, "percorso": p, "nomi": nomi, "radice": radice}
-
     def a_anteprima(self, c):
         from core import media
-        pg = self._tel()
-        pc, titoli = principale(self.app, lambda: (pg.pc.get(), pg.titoli.get()))
+        pc, titoli = cartella_media(), True
         if not pc or not os.path.isdir(pc):
             return {"ok": False, "errore": "Scegli prima la cartella del PC."}
         self.lavori._v.pop("anteprima", None)
@@ -3454,8 +3266,7 @@ class Pagine:
 
     def a_anteprima_riordina(self, c):
         from core import media, sincronizza
-        pg = self._tel()
-        pc, titoli = principale(self.app, lambda: (pg.pc.get(), pg.titoli.get()))
+        pc, titoli = cartella_media(), True
         self._salva_scelte(c)
         mappa = media.mappa_sicura(pc, list(sincronizza.elenco_locale(pc)), titoli)
         n = sum(1 for a, b in mappa.items() if a != b)
@@ -3465,16 +3276,14 @@ class Pagine:
             return {"ok": False, "conferma": f"Rinomino e sposto {n} file (solo quelli spuntati) dentro {pc}. Potrai "
                                              "annullare con «Annulla il riordino del PC»."}
         try:
-            catalogo.riordina_pc(pc, mappa, pg.scrivi)
+            catalogo.riordina_pc(pc, mappa, logging.info)
         except OSError as exc:
             return {"ok": False, "errore": f"Riordino non completato: {exc}"}
         return {"ok": True, "testo": f"Riordinati {n} file sul PC."}
 
     def a_anteprima_annulla_pc(self, c):
-        pg = self._tel()
-        pc = principale(self.app, lambda: pg.pc.get())
         try:
-            catalogo.annulla_riordino(pc, pg.scrivi)
+            catalogo.annulla_riordino(cartella_media(), logging.info)
         except (OSError, ValueError) as exc:
             return {"ok": False, "errore": f"Non riesco ad annullare: {exc}"}
         return {"ok": True}
@@ -3505,6 +3314,7 @@ class Pagine:
         return out
 
     def p_telefono_web(self, q):
+        from core import cavo
         imp = impostazioni.carica()
         attivo = bool(imp.get("web_telefono")) and bool(getattr(self.app, "ui", None) and self.app.ui.httpd_tel)
         if q.get("_remoto"):
@@ -3521,6 +3331,7 @@ class Pagine:
         ui = getattr(self.app, "ui", None)
         ts = ui.tailscale_stato() if ui else {"attivo": False, "errore": "La nuova grafica non è attiva."}
         return {"attivo": attivo, "pin": imp.get("web_pin") or "", "indirizzi": self._indirizzi_telefono() if attivo else [],
+                "cavo": dict(cavo.stato(), attivo=cavo.attivo()),
                 "tailscale_https": bool(imp.get("web_tailscale_https")), "tailscale": ts, "tv": ui.tv.elenco() if ui else [],
                 "dispositivi": [{"id": k[:10], "tv": v.get("modo") == "tv", "nome": _descrivi_dispositivo(v.get("nome", ""), v.get("modo", "")),
                                  "creato": v.get("creato", "")}
@@ -3535,6 +3346,16 @@ class Pagine:
         if not ui.tv.decidi(c.get("codice"), consenti, lambda nome: ui._nuova_sessione(nome, "tv", giorni=365)):
             return {"ok": False, "errore": "Il codice è scaduto: chiedine uno nuovo dalla TV."}
         return {"ok": True, "testo": "TV collegata." if consenti else "Richiesta rifiutata."}
+
+    def a_telefono_cavo(self, c):
+        """Gli scaricamenti dell'app passano dal cavo quando il telefono è collegato. La prima volta servono i programmi di Google."""
+        from core import android
+        if c.get("_remoto"):
+            return {"ok": False, "errore": "Questa si fa dal PC."}
+        impostazioni.imposta("cavo_telefono", c.get("valore") is True)
+        if c.get("valore") is not True or android.percorso_adb():
+            return {"ok": True}
+        return self._job("cavo", "Preparo il cavo del telefono", lambda log: android.scarica_adb(log, getattr(self.app, "_chiusura", None)) and "Cavo pronto.")
 
     def a_telefono_https(self, c):
         ui = getattr(self.app, "ui", None)

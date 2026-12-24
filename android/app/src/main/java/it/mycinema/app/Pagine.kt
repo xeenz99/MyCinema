@@ -89,7 +89,7 @@ fun LazyListScope.sezione(nome: Int) = item { Text(stringResource(nome), Modifie
 fun LazyListScope.vuoto(testo: Int) = item { Text(stringResource(testo), Modifier.padding(horizontal = lato, vertical = 18.dp), color = Colori.debole, fontSize = 15.sp, lineHeight = 21.sp) }
 
 @Composable
-private fun Pastiglia(testo: String, attiva: Boolean, premi: () -> Unit) = Box(Modifier.clip(CircleShape).background(if (attiva) Colori.accento.copy(alpha = .2f) else Colori.vetro)
+fun Pastiglia(testo: String, attiva: Boolean, premi: () -> Unit) = Box(Modifier.clip(CircleShape).background(if (attiva) Colori.accento.copy(alpha = .2f) else Colori.vetro)
     .border(1.dp, if (attiva) Colori.accento else Colori.bordo, CircleShape).clickable(role = Role.Tab, onClick = premi).semantics { selected = attiva }.heightIn(min = 40.dp).padding(horizontal = 14.dp), Alignment.Center) {
     Text(testo, color = Colori.testo, fontSize = 14.sp, fontWeight = if (attiva) FontWeight.Bold else FontWeight.Normal)
 }
@@ -327,8 +327,10 @@ fun SchermataConsigliati(o: JSONObject, indietro: () -> Unit, apri: (String) -> 
 // ---------------------------------------------------------------- scaricati
 fun peso(byte: Long): String = if (byte >= 1_000_000_000) String.format(java.util.Locale.getDefault(), "%.1f GB", byte / 1e9) else "${byte / 1_000_000} MB"
 
+class ScelteScarichi(val elimina: EliminaVisti, val limite: Int, val cambiaElimina: (EliminaVisti) -> Unit, val cambiaLimite: (Int) -> Unit)
+
 @Composable
-fun SchermataScaricati(voci: List<Scaricato>, libero: Long, seguite: Map<String, Int>, nomi: Map<String, String>, indietro: (() -> Unit)?, guarda: (Scaricato) -> Unit, togli: (Scaricato) -> Unit, smetti: (String) -> Unit) =
+fun SchermataScaricati(voci: List<Scaricato>, libero: Long, seguite: Map<String, Int>, nomi: Map<String, String>, indietro: (() -> Unit)?, guarda: (Scaricato) -> Unit, togli: (Scaricato) -> Unit, smetti: (String) -> Unit, scelte: ScelteScarichi? = null) =
     PaginaElenco(stringResource(R.string.downloads), indietro) {
         item { Text(stringResource(R.string.space, peso(voci.sumOf { if (it.stato == Scaricato.Stato.PRONTO) it.totale else it.byte }), peso(libero)), Modifier.padding(horizontal = lato, vertical = 4.dp), color = Colori.debole, fontSize = 14.sp) }
         if (voci.isEmpty()) vuoto(R.string.downloads_empty)
@@ -336,7 +338,7 @@ fun SchermataScaricati(voci: List<Scaricato>, libero: Long, seguite: Map<String,
             val pronto = s.stato == Scaricato.Stato.PRONTO
             val stato = when (s.stato) {
                 Scaricato.Stato.PRONTO -> if (s.visto) stringResource(R.string.watched) else if (s.posizione > 30) stringResource(R.string.resume_at, orologio(s.posizione.toInt())) else peso(s.totale)
-                Scaricato.Stato.IN_CORSO -> stringResource(R.string.downloading, s.percentuale, peso(s.totale))
+                Scaricato.Stato.IN_CORSO -> stringResource(R.string.downloading, s.percentuale, peso(s.totale)) + if (s.cavo) " · " + stringResource(R.string.by_cable) else ""
                 Scaricato.Stato.IN_ATTESA_WIFI -> stringResource(R.string.waiting_wifi)
                 Scaricato.Stato.IN_CODA -> stringResource(R.string.queued)
                 Scaricato.Stato.FALLITO -> stringResource(R.string.download_failed)
@@ -349,6 +351,12 @@ fun SchermataScaricati(voci: List<Scaricato>, libero: Long, seguite: Map<String,
         if (seguite.isNotEmpty()) {
             sezione(R.string.kept_ready)
             items(seguite.toList()) { (id, n) -> RigaAzione(nomi[id] ?: id, stringResource(R.string.kept_ready_stop, n)) { smetti(id) } }
+        }
+        if (scelte != null) {
+            sezione(R.string.options)
+            item { Text(stringResource(R.string.delete_watched), Modifier.padding(horizontal = lato), color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Pastiglie { listOf(EliminaVisti.MAI to R.string.never, EliminaVisti.AUTOMATICI to R.string.only_automatic, EliminaVisti.TUTTI to R.string.all).forEach { (v, nome) -> Pastiglia(stringResource(nome), v == scelte.elimina) { scelte.cambiaElimina(v) } } } }
+            item { Scelta(stringResource(R.string.space_limit), listOf(0, 10, 20, 50, 100, 200), scelte.limite, { if (it == 0) stringResource(R.string.no_limit) else "$it GB" }, scelte.cambiaLimite) }
         }
     }
 

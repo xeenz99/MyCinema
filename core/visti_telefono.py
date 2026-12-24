@@ -5,9 +5,8 @@ Toccandolo, MyCinema lo segna visto (anche in Jellyfin): così lo toglie dal tel
 import json
 import logging
 import os
-import secrets
 
-from core import catalogo, impostazioni, lingua, notifiche_tel, percorsi_profili, visti
+from core import impostazioni, notifiche_tel, percorsi_profili, visti
 
 def _attesa():
     percorso = percorsi_profili.percorso_personale("tel_da_confermare.json")
@@ -54,47 +53,6 @@ def _salva_attesa(dati):
         except OSError:
             pass
 
-
-
-def chiedi(copiati, app=None, stop=None):
-    """copiati: [(rel sul telefono, percorso sul PC)] appena copiati. Una notifica ogni 3 video al massimo,
-    con un pulsante «✓» per ognuno."""
-    if not notifiche_tel.attive() or not impostazioni.carica().get("tel_chiedi_visto", True):
-        return 0
-    attesa = _attesa()
-    voci = []
-    for rel, percorso in copiati:
-        if stop is not None and stop.is_set():
-            return 0
-        a = catalogo.analizza(rel)
-        if a.get("sottotitolo") or a.get("tipo") not in ("episodio", "film"):
-            continue
-        token = secrets.token_hex(4)
-        if a["tipo"] == "episodio":
-            eps = a.get("episodi") or [a.get("episodio")]
-            voce = {"tipo": "episodio", "serie": a.get("serie"), "stagione": a.get("stagione"), "episodio": eps[0],
-                    "percorso": percorso}
-            nome = f"{a.get('serie')} S{a.get('stagione'):02d}E{eps[0]:02d}"
-            breve = f"S{a.get('stagione'):02d}E{eps[0]:02d}"
-        else:
-            voce = {"tipo": "film", "titolo": a.get("titolo"), "anno": a.get("anno"), "percorso": percorso}
-            nome = breve = a.get("titolo") or rel
-        attesa[token] = voce
-        voci.append((nome, breve, token))
-    for i in range(0, len(voci), 3):
-        gruppo = voci[i:i + 3]
-        if len(gruppo) == 1:
-            testo = f"{gruppo[0][0]}\n" + lingua.t("notifica.telefono.singolo")
-            pulsanti = [(lingua.t("notifica.telefono.visto"), f"visto:{gruppo[0][2]}")]
-        else:
-            testo = "\n".join(n for n, _, _ in gruppo) + "\n" + lingua.t("notifica.telefono.gruppo")
-            pulsanti = [(f"✓ {b[:20]}", f"visto:{t}") for _, b, t in gruppo]
-        notifiche_tel.invia_con_pulsanti(lingua.t("notifica.telefono.pronti" if len(gruppo) > 1 else "notifica.telefono.pronto"),
-                                         testo, pulsanti, stop=stop, app=app)
-    if len(attesa) > 200:   # tengo solo le ultime 200 richieste
-        attesa = dict(list(attesa.items())[-200:])
-    _salva_attesa(attesa)
-    return len(voci)
 
 
 def gestisci_risposte(dopo_raccolta=None, app=None, stop=None):

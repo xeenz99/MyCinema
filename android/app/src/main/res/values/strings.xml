@@ -235,4 +235,22 @@
     <string name="rec_trending">Molto seguito questa settimana</string>
     <string name="rec_top">Tra i più votati</string>
     <string name="rec_because">Perché hai visto %1$s</string>
+    <string name="on_tv">Sulla TV</string>
+    <string name="season_watched">Stagione vista</string>
+    <string name="download_choose">Scegli che cosa scaricare</string>
+    <string name="next_n">Prossimi %1$d</string>
+    <string name="only_this">Solo questo, %1$s</string>
+    <string name="whole_season">Tutta la stagione (%1$d episodi)</string>
+    <string name="keep_ready_help">Si scaricano da soli man mano che vai avanti, e quelli visti lasciano il posto.</string>
+    <string name="keep_ready_off">I prossimi episodi non si scaricano più da soli</string>
+    <string name="go_downloads">Vedi quelli già sul telefono</string>
+    <string name="no">No</string>
+    <string name="by_cable">dal cavo</string>
+    <string name="options">Opzioni</string>
+    <string name="delete_watched">Elimina quelli già visti</string>
+    <string name="never">Mai</string>
+    <string name="only_automatic">Solo quelli scaricati da soli</string>
+    <string name="space_limit">Spazio massimo per i video</string>
+    <string name="no_limit">Nessun limite</string>
+    <string name="limit_reached">Hai raggiunto il limite di %1$d GB per i video.</string>
 </resources>

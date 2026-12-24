@@ -1215,7 +1215,7 @@ class Dati:
 
     def percorso(self, corpo):
         if corpo.get("film"):
-            from core import identificazioni, visti
+            from core import identificazioni
             copie = [x[2] for x in self.copie_film(corpo["film"])]
             if len(copie) > 1:
                 # Iniziato in una copia: si riprende da quella. Poi la prima che si apre.
@@ -1229,7 +1229,7 @@ class Dati:
         s = self._trova_serie(corpo.get("serie"))
         if not s:
             return None
-        from core import identificazioni, media, visti
+        from core import identificazioni, media
         st, ep = int(corpo.get("st") or 0), int(corpo.get("ep") or 0)
         copie = media.percorsi_episodio(s, st, ep)
         if len(copie) > 1:
@@ -1740,12 +1740,16 @@ class Server:
                         self.send_header("Content-Range", f"bytes {da}-{a}/{totale}")
                     self.end_headers()
                     fh.seek(da)
-                    from core import peso
+                    from core import coordinatore, peso
+                    da_cavo = self.client_address[0] == "127.0.0.1" and self.remoto
                     velocita = peso.Misura(self.client_address[0])
                     pezzi = peso.in_anticipo(fh, a - da + 1, peso.disco(p) != "ssd")
                     try:
                         for blocco in pezzi:
+                            if da_cavo and (limite := coordinatore.limite_telefono(server.app)):
+                                time.sleep(len(blocco) / limite)   # il cavo è più veloce del disco: chi guarda ha la precedenza
                             self.wfile.write(blocco)
+                            server.ultimo_telefono = time.monotonic()   # uno scaricamento lungo tiene sveglio il PC
                             velocita.mandati(len(blocco))
                     except OSError:
                         self.close_connection = True   # telefono uscito dalla rete: riprenderà da qui
@@ -1898,6 +1902,10 @@ class Server:
                 try:
                     if self.remoto and u.path == "/api/tv":
                         return self._collega_tv(segreto=(q.get("segreto") or [""])[0])
+                    if self.remoto and u.path == "/api/cavo":   # prima dell'accesso: l'app controlla che sul cavo ci sia davvero il PC
+                        from core import cavo
+                        p = cavo.prova(server._impronte_valide(), (q.get("n") or [""])[0], (q.get("chi") or [""])[0]) if self.client_address[0] == "127.0.0.1" else ""
+                        return self._manda(200, {"prova": p}) if p else self._manda(404, {"errore": "non trovato"})
                     if self._biglietto_ok(u.path, q):
                         return self._api_get(u.path, q)
                     # Cataloghi pubblici e di sola lettura: servono anche alla PWA sul telefono.
@@ -2028,7 +2036,7 @@ class Server:
                 return self._manda(200, corpo, tipo)
 
             def _api_get(self, percorso, q):
-                from core import media, streaming
+                from core import media
                 if self.remoto:
                     q["_remoto"] = ["1"]
                     server.ultimo_telefono = time.monotonic()   # qualcuno usa MyCinema dal telefono: il PC non va a riposo

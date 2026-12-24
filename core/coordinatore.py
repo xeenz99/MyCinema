@@ -88,8 +88,6 @@ def _motivo(app, ignora, manuale=False):
                 return "Raccolta in corso"
         except Exception:
             pass
-    if getattr(getattr(app, "sincronia", None), "in_corso", False) and not ignora.startswith("Telefono"):
-        return "copia sul telefono in corso"
     return ""
 
 

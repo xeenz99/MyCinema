@@ -452,7 +452,7 @@ private fun RigaEpisodio(e: Episodio, visto: Boolean, s: SchedaSerie, gesti: Ges
             if (!e.hai) Box(Modifier.fillMaxSize().background(Colori.fondo.copy(alpha = .5f)))
             Etichetta(e.n.toString(), modifier = Modifier.align(Alignment.TopStart).padding(5.dp))
             if (giocabile) Icon(painterResource(R.drawable.ic_play), null, Modifier.align(Alignment.Center).size(26.dp), tint = Color.White.copy(alpha = .9f))
-            if (e.pct > 0 && !visto) Barra(e.pct, Modifier.align(Alignment.BottomCenter).padding(6.dp))
+            if (e.pct > 0 && !visto) Contorno(e.pct, 10.dp, Modifier.matchParentSize())
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(nome, color = if (e.hai) Colori.testo else Colori.debole, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)

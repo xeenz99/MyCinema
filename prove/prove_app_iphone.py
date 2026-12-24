@@ -86,7 +86,7 @@ class PezzoLento(unittest.TestCase):
         self.addCleanup(shutil.rmtree, dove, True)
         file = os.path.join(dove, "a.ts")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=24:d=2", "-c:v", "libx264", file], check=True)
-        def lento(n):
+        def lento(n, lasciato=None):
             time.sleep(2.5)
             return file
         finto = type("L", (), {"mp4": False, "pezzo": staticmethod(lento)})()
@@ -108,7 +108,7 @@ class PezzoLento(unittest.TestCase):
             return testa + "00:01.000 --> 00:02.000\nciao\n"
         t = conversione.PezzoInArrivo(type("L", (), {"mp4": False, "TESTA_VTT": testa, "testo_del_pezzo": staticmethod(testo)})(), 3, "2")
         self.assertEqual("".join(iter(lambda: t.read(99).decode(), "")), testa + "NOTE\n\n00:01.000 --> 00:02.000\nciao\n")
-        def rotto(n):
+        def rotto(n, lasciato=None):
             raise conversione.ErroreConversione("x")
         with self.assertLogs(level="WARNING"):
             self.assertEqual(conversione.PezzoInArrivo(type("L", (), {"mp4": False, "pezzo": staticmethod(rotto)})(), 0).read(9), b"")

@@ -172,6 +172,7 @@ import SwiftUI
         let d = min(max(0, s), max(0, durata - 1))
         pos = d; conto = 0
         player.seek(to: CMTime(seconds: d, preferredTimescale: 600), toleranceBefore: CMTime(seconds: 0.5, preferredTimescale: 600), toleranceAfter: CMTime(seconds: 0.5, preferredTimescale: 600))
+        if !inPausa { player.playImmediately(atRate: velocita) }   // riparte con il primo pezzo, senza aspettarne altri
     }
     func passo(_ s: Int) { vai(pos + Double(s)) }
     func cambiaVelocita(_ v: Float) { velocita = v; if !inPausa { player.rate = v } }

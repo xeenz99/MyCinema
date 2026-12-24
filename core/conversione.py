@@ -4,6 +4,7 @@ Il film è diviso in pezzi di pochi secondi elencati subito tutti; FFmpeg li pre
 salto lontano, riparte da lì. Se il dispositivo legge il video si copia com'è (niente lavoro, qualità originale) e si
 tagliano i pezzi sui fotogrammi chiave, letti dall'indice del file; altrimenti si ricodifica con la scheda video o il processore."""
 import io
+import itertools
 import logging
 import math
 import os
@@ -388,7 +389,7 @@ class PezzoInArrivo:
     def __init__(self, lavoro, n, sottotitoli=None):
         self.dati, self.errore = None, None
         self.riempitivo = self.RIEMPITIVO[lavoro.mp4]
-        self.pronto = threading.Event()
+        self.pronto, self.lasciato = threading.Event(), threading.Event()
         # Un pezzo di sottotitoli comincia dalla sua intestazione, sempre uguale; poi, aspettando, note che nessuno mostra.
         self.inizio = b"" if sottotitoli is None else (lavoro.TESTA_VTT).encode()
 
@@ -398,11 +399,13 @@ class PezzoInArrivo:
                     self.riempitivo = b"NOTE\n\n"
                     self.dati = io.BytesIO(lavoro.testo_del_pezzo(sottotitoli, n)[len(lavoro.TESTA_VTT):].encode())
                 else:
-                    self.dati = io.BytesIO(lavoro.pezzo_mp4(n)) if lavoro.mp4 else open(lavoro.pezzo(n), "rb")
+                    self.dati = io.BytesIO(lavoro.pezzo_mp4(n, self.lasciato)) if lavoro.mp4 else open(lavoro.pezzo(n, self.lasciato), "rb")
             except (ErroreConversione, OSError, subprocess.TimeoutExpired) as exc:
                 self.errore = exc
-                logging.warning("conversione: pezzo %d non arrivato (%s)", n, exc)
-            self.pronto.set()
+                if not self.lasciato.is_set():
+                    logging.warning("conversione: pezzo %d non arrivato (%s)", n, exc)
+            finally:
+                self.pronto.set()   # anche per un errore imprevisto: chi legge non resta ad aspettare
         threading.Thread(target=prepara, daemon=True, name="pezzo-in-arrivo").start()
 
     def read(self, quanto):
@@ -414,6 +417,7 @@ class PezzoInArrivo:
         return self.dati.read(quanto) if self.dati else b""
 
     def close(self):
+        self.lasciato.set()
         if self.pronto.is_set() and self.dati:
             self.dati.close()
 
@@ -471,6 +475,7 @@ class Conversione:
         self.processo = None
         self.primo = self.ultimo = 0       # pezzi del giro in corso
         self.chiesto = 0
+        self.turni, self.attese, self.servito = itertools.count(1), set(), 0   # chi aspetta un pezzo, in ordine di arrivo
         self.fermo = self.chiusa = False
         self.registro = None
 
@@ -563,38 +568,54 @@ class Conversione:
             _sospendi(self.processo, troppo)
             self.fermo = troppo
 
-    def pezzo(self, n):
-        """Il percorso del pezzo, appena è pronto."""
+    def pezzo(self, n, lasciato=None):
+        """Il percorso del pezzo, appena è pronto; [lasciato] si accende quando chi lo voleva se n'è andato.
+
+        Dopo un salto il lettore può aver lasciato in sospeso il pezzo di prima: se anche quello spostasse FFmpeg, i due se lo
+        ruberebbero di continuo e non arriverebbe nessuno. Lo sposta solo l'ultimo arrivato; gli altri dopo un po' che è servito."""
         if not 0 <= n < self.pezzi:
             raise ErroreConversione("Pezzo inesistente")
         scadenza = time.monotonic() + ATTESA
-        while True:
+        with self.blocco:
+            turno, saltato = next(self.turni), False
+            self.attese.add(turno)
+        try:
+            while True:
+                with self.blocco:
+                    if self.chiusa or lasciato and lasciato.is_set():
+                        raise ErroreConversione("Video chiuso")
+                    saltato = saltato or turno < max(self.attese)
+                    comanda = turno == max(self.attese) and not (saltato and time.monotonic() < self.servito + 2)
+                    if comanda:
+                        self.chiesto = n
+                    if self._finito(n):
+                        self._regola()
+                        if comanda:
+                            self.servito = time.monotonic()
+                        return self._file(n)
+                    vivo = self.processo and self.processo.poll()
+                    if self.processo and vivo not in (None, 0) and n >= self.primo:
+                        self._fallito()
+                        self._avvia(n)
+                    elif not self.processo or vivo == 0 or not self.primo <= n <= self._arrivato() + 6:
+                        if comanda:
+                            self._avvia(n)
+                    else:
+                        self._regola()
+                if time.monotonic() > scadenza:
+                    raise ErroreConversione("Il video non è pronto in tempo")
+                time.sleep(.04)
+        finally:
             with self.blocco:
-                if self.chiusa:
-                    raise ErroreConversione("Video chiuso")
-                self.chiesto = n
-                if self._finito(n):
-                    self._regola()
-                    return self._file(n)
-                vivo = self.processo and self.processo.poll()
-                if self.processo and vivo not in (None, 0) and n >= self.primo:
-                    self._fallito()
-                    self._avvia(n)
-                elif not self.processo or vivo == 0 or not self.primo <= n <= self._arrivato() + 6:
-                    self._avvia(n)
-                else:
-                    self._regola()
-            if time.monotonic() > scadenza:
-                raise ErroreConversione("Il video non è pronto in tempo")
-            time.sleep(.04)
+                self.attese.discard(turno)
 
-    def pezzo_mp4(self, n):
+    def pezzo_mp4(self, n, lasciato=None):
         """Lo stesso pezzo in un altro contenitore, senza toccare video e audio. None: solo l'inizio comune a tutti.
 
         Ogni pezzo nasce da solo, quindi porta i suoi tempi assoluti (frag_discont)."""
         if n is None and self.testa:
             return self.testa
-        r = subprocess.run([self.ffmpeg, "-v", "error", "-nostdin", "-copyts", "-i", self.pezzo(self.partenza if n is None else n), "-map", "0", "-c", "copy", "-tag:v", "hvc1",
+        r = subprocess.run([self.ffmpeg, "-v", "error", "-nostdin", "-copyts", "-i", self.pezzo(self.partenza if n is None else n, lasciato), "-map", "0", "-c", "copy", "-tag:v", "hvc1",
                             "-movflags", "+frag_keyframe+empty_moov+default_base_moof+frag_discont+delay_moov", "-use_editlist", "0", "-avoid_negative_ts", "disabled", "-f", "mp4", "pipe:1"],
                            stdin=subprocess.DEVNULL, capture_output=True, timeout=ATTESA, creationflags=controllo_file.NO_WINDOW)
         dati, i = r.stdout, 0

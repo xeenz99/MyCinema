@@ -89,6 +89,21 @@ class Motore(unittest.TestCase):
         v.pezzo(2)
         self.pezzi_giusti(v, range(3, 10))
 
+    def test_due_salti_di_fila(self):
+        """The player leaves the first jump pending: the two requests used to steal FFmpeg from each other until both timed out."""
+        v = self.apri()
+        v.pezzo(0)
+        vecchio = conversione.PezzoInArrivo(v, v.pezzi - 2)
+        time.sleep(.03)
+        inizio = time.monotonic()
+        v.pezzo(v.pezzi // 2)
+        self.assertLess(time.monotonic() - inizio, 8)
+        self.assertTrue(vecchio.pronto.wait(15))   # nobody is left behind
+        self.assertIsNone(vecchio.errore)
+        vecchio.close()
+        with self.assertRaises(conversione.ErroreConversione):   # whoever hung up asks for nothing more
+            v.pezzo(1, vecchio.lasciato)
+
     def test_pezzo_vecchio_che_non_si_cancella(self):
         """An antivirus may hold a file of the round before a jump back: it must never pass for the new one."""
         v = self.apri(taglio="bande")

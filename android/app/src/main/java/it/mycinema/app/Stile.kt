@@ -27,8 +27,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -87,6 +93,32 @@ fun Copertina(percorso: String?, titolo: String, modifier: Modifier = Modifier, 
             AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
     }
+}
+
+/** Dove sei arrivato in un episodio: il contorno della copertina si riempie dal centro in alto, in senso orario. */
+@Composable
+fun Contorno(pct: Int, raggio: Dp, modifier: Modifier = Modifier, spessore: Dp = 3.dp) {
+    val descrizione = stringResource(R.string.progress, pct)
+    Box(modifier.semantics { contentDescription = descrizione }.drawWithCache {
+        val s = spessore.toPx()
+        val m = s / 2
+        val d = 2 * (raggio.toPx() - m).coerceAtLeast(1f)
+        val (w, h) = size
+        val giro = Path().apply {
+            moveTo(w / 2, m)
+            arcTo(Rect(w - m - d, m, w - m, m + d), -90f, 90f, false)
+            arcTo(Rect(w - m - d, h - m - d, w - m, h - m), 0f, 90f, false)
+            arcTo(Rect(m, h - m - d, m + d, h - m), 90f, 90f, false)
+            arcTo(Rect(m, m, m + d, m + d), 180f, 90f, false)
+            lineTo(w / 2, m)
+        }
+        val fatto = Path()
+        PathMeasure().apply { setPath(giro, false); getSegment(0f, length * pct.coerceIn(3, 100) / 100f, fatto, true) }
+        onDrawBehind {
+            drawPath(giro, Color.White.copy(alpha = .22f), style = Stroke(s))
+            drawPath(fatto, Colori.accento, style = Stroke(s, cap = StrokeCap.Round))
+        }
+    })
 }
 
 @Composable

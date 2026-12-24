@@ -372,11 +372,12 @@ struct ContenutoSerie: View {
         let st = stagione.n, qui = scarichi.di(cosa(e))
         var sotto: String = e.arrivo ? e.data : tr("Non sul PC", "Not on the PC")
         if e.hai { sotto = e.durata.map { "\($0) min" } ?? "" }
+        if e.hai, e.pct > 0, !e.visto, let d = e.durata, d > 0 { let m = max(1, d * (100 - e.pct) / 100); sotto = tr("mancano \(m) min", "\(m) min left") }
         if let x = qui { sotto += (sotto.isEmpty ? "" : " · ") + (x.fase == .pronto ? tr("Sul telefono", "On this phone") : PaginaScaricati.stato(x)) }
         return HStack(spacing: 12) {
             Button { guarda(e.st, e.ep, sigla(st, e.n)) } label: {
                 HStack(spacing: 12) {
-                    Foto(percorso: e.immagine).frame(width: 132, height: 74).clipShape(RoundedRectangle(cornerRadius: 10)).overlay { if e.hai { Image(systemName: "play.fill").shadow(radius: 5) } }.overlay(alignment: .bottom) { if e.pct > 0, !e.visto { Barretta(pct: e.pct).padding(6) } }
+                    Foto(percorso: e.immagine).frame(width: 132, height: 74).clipShape(RoundedRectangle(cornerRadius: 10)).overlay { if e.hai { Image(systemName: "play.fill").shadow(radius: 5) } }.overlay { if e.pct > 0, !e.visto { Arrivato(pct: e.pct) } }
                         .overlay(alignment: .topTrailing) { if e.visto { Image(systemName: "checkmark.circle.fill").foregroundStyle(.black, Colori.ok).padding(5).accessibilityLabel(tr("Visto", "Watched")) } }
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(e.n). " + (e.titolo.isEmpty ? tr("Episodio", "Episode") : e.titolo)).font(.subheadline.weight(.semibold)).lineLimit(2)

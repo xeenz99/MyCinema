@@ -29,8 +29,6 @@ object Regole {
     fun tieniSottotitolo(mostratoMs: Long, lettere: Int, extra: Int): Long =
         if (extra <= 0) 0 else maxOf(extra * 1000L, lettere * 1000L / 15 - mostratoMs).coerceAtMost(4000)
 
-    const val CONTO = 10
-
     /** Sigla o riassunto in corso; nell'ultimo secondo non si offre più di saltare. */
     fun daSaltare(segmenti: List<Segmento>, pos: Double) =
         segmenti.firstOrNull { (it.tipo == "sigla" || it.tipo == "riassunto") && pos >= it.inizio && pos < it.fine - 1 }

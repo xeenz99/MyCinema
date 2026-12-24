@@ -153,6 +153,7 @@ const Player = {
     if (this.finito && !this.pos) this.pos = this.durata();
     const segmenti = (this.video && this.video.segmenti) || [], p = this.haProssimo();
     this.salta = Regole.daSaltare(segmenti, s);
+    if (this.salta && this.scelte().salta_sigle && !this.saltate.includes(this.salta.inizio)) { const x = this.salta; this.saltate.push(x.inizio); this.salta = null; return this.vai(x.fine); }
     if (this.vtt) { const r = this.vtt.find((x) => s >= x.da && s < x.a); this.testoSub = r ? r.testo : ""; }
     this.offriProssimo = Boolean(p) && !this.annullato && Regole.mostraProssimo(segmenti, s, this.durata());
     this.aggiorna();
@@ -164,9 +165,9 @@ const Player = {
       if (giro !== this.giro || !this.aperto) return clearInterval(this.orologio);
       giri++;
       if (giri % 10 === 0) this.salva(true);
-      if (this.offriProssimo && !this.inPausa && Regole.contoAllaRovescia(this.video.segmenti || [], this.pos, this.finito)) {
+      if (this.scelte().prossimo_dopo && this.offriProssimo && !this.inPausa && Regole.contoAllaRovescia(this.video.segmenti || [], this.pos, this.finito)) {
         this.conto++;
-        if (this.conto > Regole.CONTO) return this.prossimo();
+        if (this.conto > this.scelte().prossimo_dopo) return this.prossimo();
       }
       this.aggiorna();
     }, 1000);
@@ -182,6 +183,8 @@ const Player = {
     this.salva(true);
     Ascolto.novita();
   },
+  /** Le scelte fatte sul PC: arrivano insieme al video. */
+  scelte() { return (this.video && this.video.comandi) || { salto: 10, prossimo_dopo: 10, salta_sigle: false }; },
   /** Le pressioni ravvicinate si sommano: la TV salta una volta sola, dove ci si ferma. */
   passo(secondi) {
     if (!this.pronto) return;
@@ -352,7 +355,7 @@ const Player = {
       const scelte = (nome, voci, tipo, spento) => voci.length || spento ? `<h3>${nome}</h3>${spento || ""}${voci.map((x, i) => `<button class="f scelta ${(tipo === "sub" ? this.sub === x.id : x.attiva) ? "si" : ""}" aria-pressed="${tipo === "sub" ? this.sub === x.id : Boolean(x.attiva)}" data-p="${tipo}${i}">${esc(x.nome)}</button>`).join("")}` : "";
       el.innerHTML = `<div class="sub" id="p-sub"></div><div class="ruota piccola" id="p-attesa" hidden></div><div id="p-salto" hidden></div>
         ${this.comandi ? `<div class="p-alto ${entrano ? "entra" : ""}"><div><h2>${esc(this.nome)}</h2><p id="p-fine"></p></div><div class="p-strumenti" data-riga>${icona("formato", tr("formato"))}${icona("tracce", tr("audio_sottotitoli"))}${icona("chiudi", tr("chiudi"))}</div></div>
-        <div class="p-centro ${entrano ? "entra" : ""}" data-riga>${icona("indietro", tr("indietro_10"))}${icona(this.inPausa ? "play" : "pausa", tr(this.inPausa ? "play" : "pausa"))}${icona("avanti", tr("avanti_10"))}</div>
+        <div class="p-centro ${entrano ? "entra" : ""}" data-riga>${icona("indietro", tr("indietro_n", this.scelte().salto))}${icona(this.inPausa ? "play" : "pausa", tr(this.inPausa ? "play" : "pausa"))}${icona("avanti", tr("avanti_n", this.scelte().salto))}</div>
         <div class="p-basso ${entrano ? "entra" : ""}"><div class="p-tempo"><span id="p-pos"></span><button class="f barra-punto" data-p="barra" aria-label="${tr("posizione")}"><i id="p-barra"></i><i id="p-resto"></i><b id="p-pallino"></b></button><span>${orologio(this.durata())}</span>${this.haProssimo() ? icona("prossimo", tr("prossimo")) : ""}</div></div>` : ""}
         <div id="p-offerta"></div>
         ${this.chiede ? `<div class="p-domanda" role="alertdialog"><div><h2>${esc(this.chiede.titolo)}</h2><p>${esc(this.chiede.testo)}</p><div class="azioni" data-riga>${this.chiede.segno ? pulsante(tr("sonno_torna", (this.chiede.segno.nome.split(" · ")[1] || this.chiede.segno.nome) + " · " + orologio(this.chiede.segno.posizione)), 'data-p="torna"', "pieno") : ""}${pulsante(this.chiede.tasto, 'data-p="sveglio"', this.chiede.segno ? "" : "pieno")}</div></div></div>` : ""}
@@ -385,7 +388,7 @@ const Player = {
       else if (!cosa && !this.pannello && this.comandi && !Fuoco.attivo()) Fuoco.primo('[data-p="pausa"], [data-p="play"]');
     }
     const testo = $("#p-conto");
-    if (testo) testo.textContent = conta ? tr("prossimo_fra", Regole.CONTO - this.conto + 1) : tr("prossimo") + " · " + sigla(this.haProssimo().st, this.haProssimo().ep);
+    if (testo) testo.textContent = conta ? tr("prossimo_fra", this.scelte().prossimo_dopo - this.conto + 1) : tr("prossimo") + " · " + sigla(this.haProssimo().st, this.haProssimo().ep);
   },
   premi(chiave) {
     const t = this.tracce || { audio: [], sub: [] };
@@ -393,8 +396,8 @@ const Player = {
     if (chiave === "chiudi") return this.chiudi();
     if (chiave === "pausa" || chiave === "play") return this.pausa();
     if (chiave === "barra") { if (this.cerca === null) return this.pausa(); clearTimeout(this.saltoFra); return this.vai(this.cerca); }
-    if (chiave === "indietro") return this.passo(-10);
-    if (chiave === "avanti") return this.passo(10);
+    if (chiave === "indietro") return this.passo(-this.scelte().salto);
+    if (chiave === "avanti") return this.passo(this.scelte().salto);
     if (chiave === "tracce" || chiave === "formato") { this.pannello = chiave; if (chiave === "formato") this.leggiBande().then(() => { this.disegnato = ""; this.disegna(); }); return this.mostra(); }
     if (/^f-/.test(chiave || "")) { this.formato(chiave.slice(2)); return this.disegna(); }
     if (chiave === "prossimo" || chiave === "vai-prossimo") return this.prossimo();
@@ -425,11 +428,11 @@ const Player = {
     if (nome === "playpausa") { this.pausa(); return true; }
     if (nome === "play") { this.pausa(false); return true; }
     if (nome === "pausa") { this.pausa(true); return true; }
-    if (nome === "avanti" || nome === "indietroveloce") { this.passo((nome === "avanti" ? 1 : -1) * Regole.passo(ripetizioni)); return true; }
+    if (nome === "avanti" || nome === "indietroveloce") { this.passo((nome === "avanti" ? 1 : -1) * Regole.passo(ripetizioni, this.scelte().salto)); return true; }
     const offerta = this.offertaMostrata && Fuoco.attivo();
     if (!this.comandi && !this.pannello) {
       if (nome === "ok" && offerta) return false;
-      if (nome === "sinistra" || nome === "destra") { if (offerta) return false; this.passo((nome === "destra" ? 1 : -1) * Regole.passo(ripetizioni)); Fuoco.metti($('[data-p="barra"]')); return true; }
+      if (nome === "sinistra" || nome === "destra") { if (offerta) return false; this.passo((nome === "destra" ? 1 : -1) * Regole.passo(ripetizioni, this.scelte().salto)); Fuoco.metti($('[data-p="barra"]')); return true; }
       this.mostra();
       if (nome === "ok" && !offerta) this.pausa();
       return true;
@@ -440,7 +443,7 @@ const Player = {
       const qui = piani.findIndex((x) => ora && ora.closest(x)), la = piani[qui + (nome === "su" ? -1 : 1)];
       if (qui >= 0) return la ? Fuoco.metti($({ ".p-strumenti": '[data-p="tracce"]', ".p-centro": '[data-p="pausa"], [data-p="play"]', ".p-tempo": '[data-p="barra"]' }[la] || la + " .f")) : true;
     }
-    if (this.sullaBarra() && (nome === "sinistra" || nome === "destra")) { this.passo((nome === "destra" ? 1 : -1) * Regole.passo(ripetizioni)); return true; }
+    if (this.sullaBarra() && (nome === "sinistra" || nome === "destra")) { this.passo((nome === "destra" ? 1 : -1) * Regole.passo(ripetizioni, this.scelte().salto)); return true; }
     if (this.sullaBarra() && nome === "giu") { Fuoco.primo('[data-p="pausa"], [data-p="play"]'); return true; }
     return false;
   },

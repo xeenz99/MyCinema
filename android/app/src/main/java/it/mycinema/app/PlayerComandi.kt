@@ -68,7 +68,7 @@ data class StatoPlayer(
     val titolo: String, val inPausa: Boolean = false, val caricamento: Boolean = false, val posizione: Double = 0.0, val durata: Double = 0.0, val caricato: Double = 0.0,
     val salta: String? = null, val prossimo: String? = null, val haProssimo: Boolean = false, val errore: String? = null, val diretto: Boolean? = null,
     val audio: List<Scelta> = emptyList(), val sottotitoli: List<Scelta> = emptyList(), val velocita: Float = 1f, val formato: Int = 0,
-    val saltaDaSolo: Boolean = false, val pip: Boolean = true, val bloccato: Boolean = false, val comandi: Boolean = true, val pannello: Boolean = false,
+    val saltaDaSolo: Boolean = false, val salto: Int = 10, val pip: Boolean = true, val bloccato: Boolean = false, val comandi: Boolean = true, val pannello: Boolean = false,
     val indicatore: Pair<Boolean, Float>? = null, /** «Finisce alle 23:45». */ val finisce: String? = null,
 )
 
@@ -89,7 +89,7 @@ fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
         // Superficie dei gesti: tocco, doppio tocco ai lati, scorrimento verticale.
         Box(Modifier.fillMaxSize().pointerInput(g) {
             detectTapGestures(
-                onDoubleTap = { p -> if (!attuale.bloccato) when { p.x < size.width * .38f -> g.passo(-10); p.x > size.width * .62f -> g.passo(10); else -> g.pausa() } },
+                onDoubleTap = { p -> if (!attuale.bloccato) when { p.x < size.width * .38f -> g.passo(-attuale.salto); p.x > size.width * .62f -> g.passo(attuale.salto); else -> g.pausa() } },
                 onTap = { if (attuale.pannello) g.pannello(false) else g.comandi() },
             )
         }.pointerInput(g) {
@@ -121,9 +121,9 @@ fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
                     PulsanteIcona(R.drawable.ic_chiudi, stringResource(R.string.close_video), premi = g.chiudi)
                 }
                 if (!s.caricamento) Row(Modifier.align(Alignment.Center), Arrangement.spacedBy(38.dp), Alignment.CenterVertically) {
-                    Grande(R.drawable.ic_meno10, stringResource(R.string.back_10), 60) { g.passo(-10) }
+                    Grande(R.drawable.ic_meno10, stringResource(R.string.back_n, s.salto), 60) { g.passo(-s.salto) }
                     Grande(if (s.inPausa) R.drawable.ic_play else R.drawable.ic_pausa, stringResource(if (s.inPausa) R.string.play else R.string.pause), 80, g.pausa)
-                    Grande(R.drawable.ic_piu10, stringResource(R.string.forward_10), 60) { g.passo(10) }
+                    Grande(R.drawable.ic_piu10, stringResource(R.string.forward_n, s.salto), 60) { g.passo(s.salto) }
                 }
                 Row(bordi.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     BarraTempo(s, g, Modifier.weight(1f))

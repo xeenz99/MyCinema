@@ -168,7 +168,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
             .setHandleAudioBecomingNoisy(true)
             // Un minuto e mezzo avanti: la rete di casa ha buchi, ma un film 4K non deve riempire la memoria.
             .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 90_000, 1_500, 3_000).build())
-            .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000).build()
+            .setSeekBackIncrementMs(prefs.getInt("pc_salto", 10) * 1000L).setSeekForwardIncrementMs(prefs.getInt("pc_salto", 10) * 1000L).build()
         player.addListener(ascolto)
         vista = PlayerView(this).apply {
             useController = false
@@ -247,7 +247,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         conto = 0
         annullatoProssimo = false
         audioScelto = audio
-        stato = StatoPlayer(nome, caricamento = true, velocita = stato.velocita, formato = prefs.getInt("player_formato", 0), saltaDaSolo = prefs.getBoolean("player_salta_sigle", false), pip = pipDisponibile())
+        stato = StatoPlayer(nome, caricamento = true, velocita = stato.velocita, formato = prefs.getInt("player_formato", 0), saltaDaSolo = prefs.getBoolean("player_salta_sigle", prefs.getBoolean("pc_salta_sigle", false)), salto = prefs.getInt("pc_salto", 10), pip = pipDisponibile())
         applicaFormato()
         locale = scarichi.pronto(c)
         locale?.let { s ->
@@ -262,6 +262,9 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
                 val dispositivo = if (soloConversione) "h264,aac" else dispositivo()
                 val v = p.video(c, dispositivo, lato(), da, audio, soloConversione, prefs.getString(chiaveTracce("audio"), null))
                 video = v
+                // Le scelte del PC valgono anche per i video scaricati. Le sigle: qui può essere stato deciso altro.
+                prefs.edit().putInt("pc_salto", v.salto).putInt("pc_prossimo_dopo", v.prossimoDopo).putBoolean("pc_salta_sigle", v.saltaSigle).apply()
+                stato = stato.copy(salto = v.salto, saltaDaSolo = prefs.getBoolean("player_salta_sigle", v.saltaSigle))
                 if (v.diretto) prefs.edit().putInt("sottotitoli_extra", v.extraSottotitoli).apply()   // vale anche per i video scaricati
                 if (v.segmenti.isEmpty()) launch { val s = runCatching { p.segmenti(c) }.getOrNull().orEmpty(); if (s.isNotEmpty() && video === v) video = v.copy(segmenti = s) }
                 caricaCopertina(p, v.copertina)
@@ -339,12 +342,13 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         val finito = player.playbackState == Player.STATE_ENDED
         if (p == null || annullatoProssimo) { if (stato.prossimo != null) stato = stato.copy(prossimo = null); if (finito && p == null) esci(); return }
         val etichetta = getString(R.string.next_episode) + " " + sigla(p.st, p.ep)
+        val dopo = prefs.getInt("pc_prossimo_dopo", 10)
         when {
-            Regole.contoAllaRovescia(segmenti(), posizione(), durata(), finito) -> {
+            dopo > 0 && Regole.contoAllaRovescia(segmenti(), posizione(), durata(), finito) -> {
                 if (!player.isPlaying && !finito) return
                 conto++
-                if (conto > Regole.CONTO) return vaiAlProssimo()
-                stato = stato.copy(prossimo = getString(R.string.next_in, etichetta, Regole.CONTO - conto + 1))
+                if (conto > dopo) return vaiAlProssimo()
+                stato = stato.copy(prossimo = getString(R.string.next_in, etichetta, dopo - conto + 1))
             }
             Regole.mostraProssimo(segmenti(), posizione(), durata()) -> stato = stato.copy(prossimo = etichetta)
             else -> { conto = 0; if (stato.prossimo != null) stato = stato.copy(prossimo = null) }

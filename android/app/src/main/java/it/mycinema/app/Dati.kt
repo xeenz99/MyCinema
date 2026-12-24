@@ -158,6 +158,8 @@ data class Video(
     val forzato: Pair<Int, Int>? = null,
     /** Secondi in più a schermo per ogni sottotitolo. Quelli preparati dal PC li hanno già. */
     val extraSottotitoli: Int = 0,
+    /** Le scelte fatte sul PC: secondi dei tasti, secondi prima dell'episodio dopo (0 = solo se lo si sceglie), sigle saltate da sole. */
+    val salto: Int = 10, val prossimoDopo: Int = 10, val saltaSigle: Boolean = false,
 )
 
 fun leggiVideo(o: JSONObject): Video {
@@ -171,6 +173,7 @@ fun leggiVideo(o: JSONObject): Video {
     val forzato = testi.indexOfFirst { it.optBoolean("predefinito") }.takeIf { it >= 0 }?.let { it to testi.size }
     return Video(
         forzato = forzato, extraSottotitoli = o.intero("sottotitoli_extra") ?: 0,
+        salto = o.optJSONObject("comandi")?.intero("salto") ?: 10, prossimoDopo = o.optJSONObject("comandi")?.intero("prossimo_dopo") ?: 10, saltaSigle = o.optJSONObject("comandi")?.optBoolean("salta_sigle") ?: false,
         sessione = o.testo("sessione"), flusso = flusso, diretto = o.testo("modalita") == "diretta", durata = o.optDouble("durata_secondi", 0.0),
         posizione = o.optDouble("posizione_secondi", 0.0), audio = tracce("audio"), audioScelto = o.intero("audio_selezionato"),
         sottotitoli = if (completo.isEmpty()) tracce("sottotitoli").filter { it.url != null } else emptyList(),

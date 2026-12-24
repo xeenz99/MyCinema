@@ -1323,7 +1323,7 @@ class Pagine:
                     "anno": i.get("anno"), "immagine": i.get("immagine"), "trama": i.get("trama", ""),
                     "url": i.get("url"), "tmdb_id": i.get("id") if i.get("tipo") in ("serie", "film") else None}
             return {"voce": voce, "titolo": voce["nome"], "anno": i.get("anno") or "", "voto": i.get("voto"),
-                    "stato": i.get("stato") or "", "perche": (i.get("perche") or [])[:3],
+                    "stato": i.get("stato") or "", "perche": (i.get("perche") or [])[:3], "perche_libreria": i.get("perche_libreria") or [], "motivo": i.get("motivo") or "",
                     "perche_generi": bool(i.get("perche_generi")), "generi": _generi.lista_attiva(i.get("generi"), 4),
                     "punteggio": i.get("punteggio") or 0, "popolarita": i.get("popolarita") or 0,
                     "chiave": i.get("chiave") or f"n:{voce['nome']}",
@@ -2147,6 +2147,7 @@ class Pagine:
                 "auto_cancella": imp.get("auto_cancella", True), "pulizia_cestino": imp.get("pulizia_cestino", True),
                 "cancella_finiti": imp.get("cancella_finiti", "giorno"),
                 "mentre_guardi": imp.get("mentre_guardi", "basso"), "sottotitoli_forzati": imp.get("sottotitoli_forzati", True), "impianto": imp.get("impianto") or "", "sottotitoli_extra": imp.get("sottotitoli_extra", 1), "scorta": imp.get("scorta") or "auto", "riposo": self._riposo(imp),
+                **{k: imp.get(k, v) for k, v in impostazioni.PREDEFINITE.items() if k in impostazioni.SCELTE or k in ("salta_sigle", "riquadro_visione", "consigli_altro", "barra_1", "barra_2")},
                 "recupera_nuovi": imp.get("recupera_nuovi", True),
                 "aggiorna_da_solo": imp.get("aggiorna_da_solo", False),
                 "senza_jellyfin": bool(imp.get("senza_jellyfin")), "jellyfin_guardiano": imp.get("jellyfin_guardiano", True), "trame_tv": imp.get("trame_tv", 0),
@@ -2388,7 +2389,7 @@ class Pagine:
     }
     # dal telefono solo le preferenze personali, non quelle del PC
     IMPOSTA_DAL_TELEFONO = {"sonno_attivo", "sonno_film", "sonno_quando", "sottotitoli_forzati", "sottotitoli_extra", "impianto", "tel_chiedi_visto", "recupera_nuovi", "ntfy_attivo",
-                            "riepilogo_settimana", "uscite_extra", "lingua"}
+                            "riepilogo_settimana", "uscite_extra", "lingua", "salto_s", "prossimo_dopo", "salta_sigle", "sonno_attesa_s", "consigli_altro"}
 
     def fai(self, corpo):
         nome = str(corpo.get("azione") or "")
@@ -2418,7 +2419,8 @@ class Pagine:
                     "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi", "tel_chiedi_visto",
                     "aggiorna_da_solo", "jellyfin_guardiano", "cancella_finiti", "mentre_guardi",
                     "streaming_scheda", "uscite_extra", "lingua", "motore_mycinema",
-                    "riposo_min", "impianto", "scorta", "sottotitoli_extra", "sonno_quando", "notte", "notte_min", "notte_da", "notte_a", "trame_tv"}
+                    "riposo_min", "impianto", "scorta", "sottotitoli_extra", "sonno_quando", "notte", "notte_min", "notte_da", "notte_a", "trame_tv",
+                    "salta_sigle", "riquadro_visione", "consigli_altro", "barra_1", "barra_2", *impostazioni.SCELTE}
         k, v = c.get("chiave"), c.get("valore")
         if k not in permesse:
             return {"ok": False, "errore": "impostazione sconosciuta"}
@@ -2446,6 +2448,12 @@ class Pagine:
             if str(v) not in ("0", "1", "2"):
                 return {"ok": False, "errore": "impostazione sconosciuta"}
             v = int(v)
+        if k in impostazioni.SCELTE:
+            if str(v) not in map(str, impostazioni.SCELTE[k]):
+                return {"ok": False, "errore": "impostazione sconosciuta"}
+            v = int(v)
+        if k in ("barra_1", "barra_2") and v not in impostazioni.PAGINE_BARRA:
+            return {"ok": False, "errore": "impostazione sconosciuta"}
         if k == "sonno_quando" and v not in ("notte", "sempre"):
             return {"ok": False, "errore": "impostazione sconosciuta"}
         if k == "notte" and v not in ("Sospendi", "Spegni", "Come di giorno") or k in ("notte_da", "notte_a") and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(v)):
@@ -2458,6 +2466,8 @@ class Pagine:
             if v is None:
                 return {"ok": False, "errore": "impostazione sconosciuta"}
         impostazioni.imposta(k, v)
+        if k == "consigli_altro":
+            self._calcola_consigli(False, silenzioso=True)
         if k == "cancella_finiti":
             self.app._pulizia_in_attesa = True   # vale anche per i film già visti: il guardiano li riconsidera
         if k == "trame_tv" and callable(getattr(self.app, "_trame_tv", None)):

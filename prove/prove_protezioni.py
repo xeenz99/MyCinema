@@ -1,0 +1,186 @@
+"""What protects the files of the PC: personal lists, cleanup, downloaded files, requests from the network."""
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from core import catalogo, controllo_file, media, pulizia_visti, registri, sincronia_sub, sonno, sottotitoli
+
+
+class Registri(unittest.TestCase):
+    def setUp(self):
+        c = tempfile.TemporaryDirectory()
+        self.addCleanup(c.cleanup)
+        self.casa = Path(c.name)
+        self.file = str(self.casa / "lista.json")
+
+    def test_giro_completo(self):
+        self.assertEqual(registri.leggi(self.file, dict, rigorosa=True), {})   # never existed: really empty
+        registri.scrivi(self.file, {"a": 1})
+        registri.scrivi(self.file, {"a": 2})
+        self.assertEqual(registri.leggi(self.file, dict), {"a": 2})
+        self.assertEqual(sorted(p.name for p in self.casa.iterdir()), ["lista.json", "lista.json.prima"])
+
+    def test_rovinato(self):
+        registri.scrivi(self.file, {"a": 1})
+        registri.scrivi(self.file, {"a": 2})
+        for guasto in (b"", b"\0" * 40, b'{"a": ', b"[1]"):
+            Path(self.file).write_bytes(guasto)
+            self.assertEqual(registri.leggi(self.file, dict), {"a": 1}, guasto)
+            with self.assertRaises(registri.Illeggibile):
+                registri.leggi(self.file, dict, rigorosa=True)
+        Path(self.file).write_bytes(b"rotto")
+        registri.scrivi(self.file, {"a": 3})
+        self.assertEqual((registri.leggi(self.file, dict, rigorosa=True), Path(self.file + ".rovinato").read_bytes()), ({"a": 3}, b"rotto"))
+        self.assertEqual(json.loads(Path(self.file + ".prima").read_text()), {"a": 1})   # the damaged one never becomes the good copy
+
+    def test_sparito(self):
+        registri.scrivi(self.file, ["a"])
+        registri.scrivi(self.file, ["a", "b"])
+        os.remove(self.file)
+        self.assertEqual(registri.leggi(self.file, list), ["a"])
+        with self.assertRaises(registri.Illeggibile):
+            registri.leggi(self.file, list, rigorosa=True)
+
+    def test_bloccato_un_istante_o_a_lungo(self):
+        registri.scrivi(self.file, {"a": 1})
+        volte, vero = [], open
+
+        def aperto(p, *a, **k):
+            if p == self.file and len(volte) < limite:
+                volte.append(1)
+                raise PermissionError("antivirus")
+            return vero(p, *a, **k)
+        with patch("builtins.open", aperto), patch.object(registri.time, "sleep"):
+            limite = 2
+            self.assertEqual(registri.leggi(self.file, dict, rigorosa=True), {"a": 1})
+            limite, volte[:] = 999, []
+            with self.assertRaises(registri.Illeggibile):
+                registri.leggi(self.file, dict, rigorosa=True)
+            with self.assertRaises(PermissionError):   # what cannot be read is never replaced with something emptier
+                registri.scrivi(self.file, {})
+        self.assertEqual(registri.leggi(self.file, dict), {"a": 1})
+
+    def test_disco_pieno(self):
+        registri.scrivi(self.file, {"a": 1})
+        with patch.object(registri.os, "fsync", side_effect=OSError("disco pieno")), self.assertRaises(OSError):
+            registri.scrivi(self.file, {"a": 2})
+        self.assertEqual((registri.leggi(self.file, dict), len(list(self.casa.iterdir()))), ({"a": 1}, 1))
+
+
+class Pulizia(unittest.TestCase):
+    def test_senza_elenco_dei_protetti_non_si_cancella(self):
+        """The list of what to keep, or of what went on while asleep, is damaged: automatic cleanup must propose nothing."""
+        with tempfile.TemporaryDirectory() as casa:
+            film = Path(casa, "libreria", "Film", "Dune (2021).mkv")
+            film.parent.mkdir(parents=True)
+            film.write_bytes(b"x")
+            storico = {"serie": {}, "film": {catalogo.chiave("Dune"): {"nome": "Dune", "anno": "2021", "data": "2020-01-01"}}}
+            with patch.object(pulizia_visti, "_file_stato", lambda: str(Path(casa, "p.json"))), patch.object(sonno, "_file", lambda: str(Path(casa, "s.json"))), \
+                    patch.object(pulizia_visti.visti, "carica", lambda *a, **k: json.loads(json.dumps(storico))), \
+                    patch("core.identificazioni.gruppi_serie", lambda **k: {}), patch("core.identificazioni.percorsi_protetti", lambda: set()), \
+                    patch("core.identificazioni.estendi_percorsi_da_tenere", lambda p: set(p)), \
+                    patch.object(pulizia_visti.media, "libreria", lambda c: ({}, [("Dune", "2021", str(film))])), \
+                    patch.object(pulizia_visti.visti, "film_visto", lambda *a, **k: True, create=True):
+                trova = lambda: [v["percorso"] for v in pulizia_visti.da_cancellare_in_automatico(str(film.parent.parent))]   # noqa: E731
+                prima = trova()
+                pulizia_visti.tieni([str(film)])
+                self.assertEqual(trova(), [])
+                Path(casa, "p.json").write_bytes(b"\0\0\0")
+                self.assertEqual(trova(), [])
+                with self.assertRaises(registri.Illeggibile):
+                    pulizia_visti.tenuti(rigorosa=True)
+                Path(casa, "p.json").unlink()
+                Path(casa, "s.json").write_bytes(b"{")
+                self.assertEqual(trova(), [])
+                Path(casa, "s.json").unlink()
+                self.assertEqual(trova(), prima)
+            self.assertEqual(prima, [str(film)], "without damage the film would really be proposed")
+
+
+class Immagini(unittest.TestCase):
+    def test_solo_copertine(self):
+        for buono in ("https://image.tmdb.org/t/p/w500/a.jpg", "https://static.tvmaze.com/uploads/a.jpg", "http://static.tvmaze.com/a.jpg"):
+            self.assertTrue(media.immagine_permessa(buono), buono)
+        for cattivo in ("", None, "file:///C:/Users/x/segreto.txt", "FILE:///etc/passwd", "ftp://image.tmdb.org/a", "http://192.168.1.1/", "http://127.0.0.1:8096/", "https://image.tmdb.org.male.it/a",
+                        "https://image.tmdb.org@male.it/a", "https://male.it/?image.tmdb.org", "https://image.tmdb.org:22/a", "//image.tmdb.org/a", "https://maletvmaze.com/a", "http://[::1"):
+            self.assertFalse(media.immagine_permessa(cattivo), cattivo)
+
+    def test_nessun_file_del_pc(self):
+        with tempfile.TemporaryDirectory() as casa, patch.object(media.android, "cartella_dati", lambda: casa):
+            segreto = Path(casa, "segreto.txt")
+            segreto.write_text("segreto")
+            self.assertIsNone(media.locandina(segreto.as_uri()))
+            self.assertFalse(any(p.read_bytes() == b"segreto" for p in Path(casa).rglob("*.jpg")))
+
+
+class FileAccantoAiVideo(unittest.TestCase):
+    def setUp(self):
+        c = tempfile.TemporaryDirectory()
+        self.addCleanup(c.cleanup)
+        self.casa = Path(c.name)
+
+    def scarica(self, dati):
+        class Risposta:
+            def read(self, n=-1): return dati[:n] if n >= 0 else dati
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        with patch.object(sottotitoli, "accedi", lambda **k: "t"), patch.dict(sottotitoli._token, {"base": "b"}), \
+                patch.object(sottotitoli, "_chiama", lambda *a, **k: {"link": "https://x"}), patch.object(sottotitoli.urllib.request, "urlopen", lambda *a, **k: Risposta()):
+            return sottotitoli.scarica(str(self.casa / "Film.mkv"), 1)
+
+    def test_sottotitolo(self):
+        mio = self.casa / "Film.it.srt"
+        mio.write_text("il mio", encoding="utf-8")
+        for cattivo in (b"<html>errore</html>", b"1\n00:00:01,000 --> 00:00:02,000\n" + b"x" * (5 * 1024 * 1024)):
+            with self.assertRaises(RuntimeError):
+                self.scarica(cattivo)
+        self.assertEqual(mio.read_text(encoding="utf-8"), "il mio")
+        self.scarica(b"1\n00:00:01,000 --> 00:00:02,000\nCiao\n")
+        self.assertIn("Ciao", mio.read_text(encoding="utf-8"))
+        self.assertEqual((self.casa / "Film.it.srt.bak").read_text(encoding="utf-8"), "il mio")
+        sincronia_sub.scrivi_srt(str(mio), [[1, 2, "Dopo"]])
+        self.assertEqual((mio.read_text(encoding="utf-8").splitlines()[2], sorted(p.name for p in self.casa.iterdir())), ("Dopo", ["Film.it.srt", "Film.it.srt.bak"]))
+
+    def test_audio_convertito(self):
+        intero = {"audio": [1, 2], "durata": 100.0}
+        for dopo, buona in (({"audio": [1, 2], "durata": 99.95}, True), ({"audio": [1], "durata": 100.0}, False), ({"audio": [1, 2], "durata": 60.0}, False), ({"audio": [1, 2], "durata": None}, False)):
+            with patch.object(controllo_file, "leggi", lambda p, dopo=dopo: dopo):
+                self.assertEqual(controllo_file._copia_non_buona(intero, "x") == "", buona, dopo)
+        with patch.object(controllo_file, "leggi", side_effect=RuntimeError("rotto")):
+            self.assertTrue(controllo_file._copia_non_buona(intero, "x"))
+
+    def test_annulla_riordino_resta_nella_libreria(self):
+        libreria = self.casa / "libreria"
+        libreria.mkdir()
+        fuori = self.casa / "fuori.txt"
+        fuori.write_text("mio")
+        (libreria / "b.mkv").write_text("b")
+        (libreria / ".devicedesk_rinomina.json").write_text(json.dumps([["rubato.txt", "../fuori.txt"], ["../uscito.mkv", "b.mkv"]]))
+        catalogo.annulla_riordino(str(libreria), log=lambda *a: None)
+        self.assertEqual((fuori.exists(), (self.casa / "uscito.mkv").exists(), (libreria / "b.mkv").exists()), (True, False, True))
+
+
+class Rete(unittest.TestCase):
+    def test_richieste_enormi(self):
+        import http.client
+        from types import SimpleNamespace
+        from core import ui_web
+        s = ui_web.Server(SimpleNamespace(after=lambda *a: None)).avvia()
+        self.addCleanup(lambda: (s.httpd.shutdown(), s.httpd.server_close()))
+        for percorso, lunghezza in (("/api/accedi", "2001"), ("/api/fai", str(ui_web.CORPO_MASSIMO + 1)), ("/api/fai", "-1"), ("/api/fai", "x")):
+            c = http.client.HTTPConnection("127.0.0.1", s.porta, timeout=5)
+            c.putrequest("POST", f"{percorso}?t={s.chiave}")
+            c.putheader("Content-Length", lunghezza)
+            c.endheaders()
+            self.assertEqual(c.getresponse().status, 413, (percorso, lunghezza))   # answered without waiting for the body
+            c.close()
+        c = http.client.HTTPConnection("127.0.0.1", s.porta, timeout=5)
+        c.request("GET", f"/img?u=file:///etc/hostname&t={s.chiave}")
+        self.assertEqual(c.getresponse().status, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

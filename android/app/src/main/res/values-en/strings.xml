@@ -12,7 +12,7 @@
     <string name="waking">Waking the PC… MyCinema will reopen when it responds</string>
     <string name="skip_recap">Skip recap</string>
     <string name="skip_intro">Skip intro</string>
-    <string name="back_10">Back 10 seconds</string>
+    <string name="back_n">Back %1$d seconds</string>
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>
     <string name="next_episode">Next episode</string>
@@ -81,7 +81,7 @@
     <string name="loading_video">Preparing the video…</string>
     <string name="play">Resume the video</string>
     <string name="close_video">Close the video</string>
-    <string name="forward_10">Forward 10 seconds</string>
+    <string name="forward_n">Forward %1$d seconds</string>
     <string name="position">Position in the video</string>
     <string name="audio_subtitles">Audio, subtitles and more</string>
     <string name="audio">Audio</string>

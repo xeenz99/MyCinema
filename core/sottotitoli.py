@@ -7,6 +7,7 @@ stagione ed episodio (o per film). Salva «Episodio.it.srt» accanto al video: J
 
 import json
 import os
+import shutil
 import struct
 import urllib.error
 import urllib.parse
@@ -164,7 +165,9 @@ def scarica(percorso, file_id):
         raise RuntimeError("OpenSubtitles non ha dato il file da scaricare")
     with urllib.request.urlopen(urllib.request.Request(link, headers={"User-Agent": f"MyCinema v{VERSIONE}"}),
                                 timeout=30) as resp:
-        dati = resp.read()
+        dati = resp.read(5 * 1024 * 1024 + 1)
+    if len(dati) > 5 * 1024 * 1024 or b"-->" not in dati.replace(b"\x00", b""):
+        raise RuntimeError("OpenSubtitles ha mandato un file che non è un sottotitolo")
     for codifica in ("utf-8-sig", "cp1252", "latin-1"):
         try:
             testo = dati.decode(codifica)
@@ -172,8 +175,11 @@ def scarica(percorso, file_id):
         except UnicodeDecodeError:
             continue
     dest = os.path.splitext(percorso)[0] + ".it.srt"
-    with open(dest, "w", encoding="utf-8") as f:
+    if os.path.exists(dest) and not os.path.exists(dest + ".bak"):
+        shutil.copy2(dest, dest + ".bak")   # quello che c'era può essere tuo
+    with open(dest + ".mycinema_tmp", "w", encoding="utf-8") as f:
         f.write(testo)
+    os.replace(dest + ".mycinema_tmp", dest)
     return dest
 
 

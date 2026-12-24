@@ -39,6 +39,13 @@ PREDEFINITE = {
     "scorta": "auto",             # quanto film avere pronto sulla TV: "auto", "normale" o "grande"
     "sottotitoli_extra": 1,       # secondi in più a schermo per ogni sottotitolo: 0, 1 o 2
     "sottotitoli_forzati": True,  # le scene in lingua straniera di un film in italiano: accesi da soli
+    "consigli_altro": True,       # Consigliati: anche titoli di tendenza e più votati, non solo «Perché hai visto…»
+    "salto_s": 10,                # secondi dei tasti avanti e indietro: 5, 10, 15 o 30
+    "prossimo_dopo": 10,          # secondi prima che parta l'episodio dopo; 0 = parte solo se lo scegli
+    "salta_sigle": False,         # le sigle saltate da sole (un dispositivo può averlo deciso per sé)
+    "riquadro_visione": True,     # sul PC, il riquadro con quello che si guarda altrove
+    "barra_1": "da_recuperare",   # le due pagine in più nella barra del PC quando la finestra è larga; vuoto = niente
+    "barra_2": "consigliati",
     "sonno_attesa_s": 75,
     "sonno_quando": "notte",       # «Sei sveglio?»: "notte" (stesso orario del riposo) o "sempre"
     "tel_chiedi_visto": True,
@@ -56,10 +63,21 @@ _ultimo_recupero = None
 CHIAVI_PERSONALI = frozenset({
     "auto_cancella", "auto_cancella_dopo", "pulizia_cestino", "cancella_finiti", "consigli_scartati",
     "sonno_attivo", "sonno_film", "sonno_quando", "sonno_attesa_s", "tel_chiedi_visto",
+    "salto_s", "prossimo_dopo", "salta_sigle", "riquadro_visione", "consigli_altro", "barra_1", "barra_2",
     "riepilogo_settimana", "riepilogo_ultimo", "uscite_extra",
     # ognuno riceve le notifiche sul proprio telefono e decide per la propria lista «Da recuperare»
     "ntfy_attivo", "ntfy_argomento", "ntfy_ultima_risposta", "recupera_nuovi",
 })
+
+
+SCELTE = {"salto_s": (5, 10, 15, 30), "prossimo_dopo": (0, 5, 10, 15, 30), "sonno_attesa_s": (45, 75, 120, 180), "auto_cancella_dopo": (1, 2, 3, 5)}
+PAGINE_BARRA = ("", "da_recuperare", "consigliati", "streaming", "telefono", "raccolta", "controllo", "statistiche", "attivita")
+
+
+def comandi_player(imp=None):
+    """Le scelte che valgono in tutti i player: PC, TV e telefono."""
+    imp = carica() if imp is None else imp
+    return {"salto": imp.get("salto_s", 10), "prossimo_dopo": imp.get("prossimo_dopo", 10), "salta_sigle": bool(imp.get("salta_sigle"))}
 
 
 def _file():

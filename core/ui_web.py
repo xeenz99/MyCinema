@@ -31,6 +31,9 @@ def cartella_web():
 
 
 # --------------------------------------------------------------------------- dati per la pagina
+CORPO_MASSIMO = 8 * 1024 * 1024
+
+
 def _in_breve(x):
     """Una visione in corso per il riquadro del PC: titolo, dove, quanto manca e la sua scheda."""
     v = x.get("video") or {}
@@ -1195,7 +1198,9 @@ class Dati:
             nuove = notifiche_recenti.non_lette()
         except Exception:
             nuove = 0
-        return dict(self._cache("stato", 5, calcola), lingua=lingua.lingua_attiva(), notifiche=nuove)
+        imp = impostazioni.carica()
+        return dict(self._cache("stato", 5, calcola), lingua=lingua.lingua_attiva(), notifiche=nuove, comandi=impostazioni.comandi_player(imp),
+                    riquadro_visione=imp.get("riquadro_visione", True), barra=[imp.get("barra_1", ""), imp.get("barra_2", "")])
 
     def richiedi_libreria_episodio(self, ident):
         """Un tentativo su un titolo noto ma non più disponibile richiede una nuova lettura."""
@@ -1655,7 +1660,7 @@ class Server:
                     return self._con_mycinema(corpo, dispositivo, arg, voci)
                 pronto = None if arg("converti") else server.dati.riproduci(corpo, dispositivo, arg("lingua"), self.client_address[0])
                 if pronto:
-                    return self._manda(200, pronto)
+                    return self._manda(200, dict(pronto, comandi=impostazioni.comandi_player()))
                 if server.motore_mycinema():
                     return self._con_mycinema(corpo, dispositivo, arg)
                 tipo, ident = ("film", arg("film")) if arg("film") else ("serie", arg("serie"))
@@ -1668,7 +1673,7 @@ class Server:
                         larghezza=arg("larghezza"), dispositivo=dispositivo)
                 except ErrorePlayer as exc:
                     return self._manda(exc.codice, {"errore": str(exc)})
-                return self._manda(200, dict(info, copertina=server.dati.copertina(tipo, ident)))
+                return self._manda(200, dict(info, copertina=server.dati.copertina(tipo, ident), comandi=impostazioni.comandi_player()))
 
             def _con_mycinema(self, corpo, dispositivo, arg, voci=False):
                 """Il video preparato da MyCinema: perché richiesto (senza bande nere), scelto nelle impostazioni o Jellyfin non c'è."""
@@ -1690,7 +1695,7 @@ class Server:
                 tipo = "film" if corpo.get("film") else "serie"
                 if dispositivo is None:   # le app chiedono sigle e titoli di coda a parte
                     pronto["segmenti"] = server._segmenti(corpo)
-                return self._manda(200, dict(pronto, copertina=server.dati.copertina(tipo, corpo[tipo])))
+                return self._manda(200, dict(pronto, copertina=server.dati.copertina(tipo, corpo[tipo]), comandi=impostazioni.comandi_player()))
 
             def _bande(self, q, arg):
                 """Le bande nere dentro il video: [ai lati, sopra e sotto], in punti."""
@@ -1912,7 +1917,18 @@ class Server:
                     logging.exception("ui web GET %s", u.path)
                     return self._manda(500, {"errore": "Operazione non riuscita" if self.remoto else str(exc)})
 
+            def _corpo_accettato(self):
+                """La lunghezza dichiarata si controlla prima di leggere: una richiesta enorme non deve riempire la memoria."""
+                try:
+                    n = int((getattr(self, "headers", None) or {}).get("Content-Length") or 0)
+                except ValueError:
+                    return False
+                return 0 <= n <= (CORPO_MASSIMO if self.path.split("?")[0] != "/api/accedi" else 2000)
+
             def do_POST(self):
+                if not self._corpo_accettato():
+                    self.close_connection = True
+                    return self._manda(413, {"errore": "richiesta troppo grande"})
                 u = urllib.parse.urlparse(self.path)
                 q = urllib.parse.parse_qs(u.query)
                 self._per_tv = self.remoto and bool((getattr(self, "headers", None) or {}).get("Authorization"))
@@ -2074,6 +2090,8 @@ class Server:
                 if percorso == "/api/scarica":
                     return self._scarica(q, arg)
                 if percorso == "/img":
+                    if not media.immagine_permessa(arg("u")):
+                        return self._manda(404, b"", "image/jpeg", "no-store")
                     p = media.locandina(arg("u"))
                     if not p:   # un secondo tentativo: TMDB a volte non risponde se arrivano molte richieste insieme
                         time.sleep(0.4)

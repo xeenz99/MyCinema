@@ -9,7 +9,7 @@ import os
 import time
 import threading
 
-from core import catalogo, profili, percorsi_profili
+from core import catalogo, profili, percorsi_profili, registri
 
 
 _blocco = threading.RLock()
@@ -20,29 +20,11 @@ def _file():
 
 
 def elenco():
-    try:
-        with open(_file(), encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return []
+    return registri.leggi(_file(), list)
 
 
 def _salva(voci):
-    percorso = _file()
-    os.makedirs(os.path.dirname(percorso), exist_ok=True)
-    temporaneo = percorso + ".tmp"
-    try:
-        with open(temporaneo, "w", encoding="utf-8") as f:
-            json.dump(voci, f, ensure_ascii=False, indent=1)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(temporaneo, percorso)
-    finally:
-        try:
-            if os.path.exists(temporaneo):
-                os.remove(temporaneo)
-        except OSError:
-            pass
+    registri.scrivi(_file(), voci)
 
 
 def chiave_voce(v):

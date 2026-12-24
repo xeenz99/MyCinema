@@ -215,6 +215,19 @@ def controlla_cartella(cartella, avanzamento=None, ferma=None):
 
 
 # --------------------------------------------------------------------------- sistemare l'audio
+def _copia_non_buona(prima, tmp):
+    """Perché la copia non può prendere il posto dell'originale; vuoto se è intera."""
+    try:
+        dopo = leggi(tmp)
+    except Exception as exc:   # noqa: BLE001 - qualunque dubbio vale come «no»
+        return f"non si legge ({exc})"
+    if len(dopo["audio"]) != len(prima["audio"]):
+        return "mancano delle tracce audio"
+    if (prima.get("durata") or 0) - (dopo.get("durata") or 0) > max(0.1, 0.01 * (prima.get("durata") or 0)):
+        return "è più corta dell'originale"
+    return ""
+
+
 def sistema_audio(percorso, log=print, avanzamento=None):
     """Converte SOLO le tracce audio DTS/TrueHD in Dolby Digital Plus (E-AC3, lo legge ogni TV), copiando video
     e sottotitoli così come sono (veloce, nessuna perdita di qualità). L'originale va nel Cestino."""
@@ -237,6 +250,10 @@ def sistema_audio(percorso, log=print, avanzamento=None):
     nuovo = base + os.path.splitext(tmp)[1]
     if os.path.normcase(nuovo) != os.path.normcase(percorso) and os.path.exists(nuovo):
         raise RuntimeError(f"accanto c'è già {os.path.basename(nuovo)}: non lo sovrascrivo")
+    from core import pulizia_visti
+    prima = pulizia_visti.identita_file(percorso)
+    if shutil.disk_usage(os.path.dirname(os.path.abspath(percorso))).free < os.path.getsize(percorso) + 500 * 1024 ** 2:
+        raise RuntimeError("non c'è abbastanza spazio sul disco")
     log(f"Sistemo l'audio di {os.path.basename(percorso)}…")
     durata = (info.get("durata") or 0) * 60
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
@@ -255,8 +272,13 @@ def sistema_audio(percorso, log=print, avanzamento=None):
             pass
         ultima = errori.strip().splitlines()[-1] if errori.strip() else "errore sconosciuto"
         raise RuntimeError("conversione non riuscita: " + ultima)
+    motivo = _copia_non_buona(info, tmp)
+    if not motivo and pulizia_visti.identita_file(percorso) != prima:
+        motivo = "il file è cambiato durante la conversione"
+    if motivo:
+        os.remove(tmp)
+        raise RuntimeError(f"conversione scartata, l'originale resta com'era: {motivo}")
     # l'originale nel Cestino, il nuovo al suo posto (stesso nome: Jellyfin, visti e registro non cambiano)
-    from core import pulizia_visti
     vecchio_tmp = percorso + ".originale"
     os.replace(percorso, vecchio_tmp)
     try:

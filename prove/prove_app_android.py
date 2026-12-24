@@ -14,7 +14,7 @@ APP = ANDROID / "main" / "java" / "it" / "mycinema" / "app"
 ESEMPI = json.loads((ANDROID / "test" / "resources" / "pc.json").read_text(encoding="utf-8"))
 SERVER = (ROOT / "core" / "ui_web.py").read_text(encoding="utf-8")
 PAGINE = (ROOT / "core" / "ui_web_pagine.py").read_text(encoding="utf-8")
-PLAYER = (ROOT / "core" / "player.py").read_text(encoding="utf-8") + (ROOT / "core" / "diretto.py").read_text(encoding="utf-8")
+PLAYER = (ROOT / "core" / "player.py").read_text(encoding="utf-8") + (ROOT / "core" / "diretto.py").read_text(encoding="utf-8") + (ROOT / "core" / "impostazioni.py").read_text(encoding="utf-8")
 
 
 class CampiDelPc(unittest.TestCase):

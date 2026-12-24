@@ -2025,6 +2025,10 @@ function cardOnline(t, rif) {
 }
 
 // ------------------------------------------------------------------ player web locale
+/* Scelte valide in tutti i player (Impostazioni › Visione): arrivano con lo stato. */
+let COMANDI = { salto: 10, prossimo_dopo: 10, salta_sigle: false };
+const nomeSalto = (verso) => (verso < 0 ? tr("player.back_n", "Back {n} seconds") : tr("player.forward_n", "Forward {n} seconds")).replace("{n}", COMANDI.salto);
+const segnoSalto = (verso) => (verso < 0 ? PIC.indietro : PIC.avanti).replace(/(<\/g>).*(<\/svg>)/, `$1<text x="12" y="15.3" text-anchor="middle" font-size="8.500" font-weight="700" fill="currentColor">${COMANDI.salto}</text>$2`);
 let PLAYER = null, HLS_SCRIPT = null, GENERAZIONE_PLAYER = 0, CHIUSURA_PLAYER = null;
 // App Android di MyCinema: espone luminosità e volume veri, schermo acceso, schermo intero e PiP del telefono.
 const ANDROID = (typeof window !== "undefined" && window.MyCinemaAndroid) || null;
@@ -2447,9 +2451,9 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     <div class="player-titolo">${esc(nome || tr("player.playback", "Playback"))}</div>
     <div class="player-palco"><video class="player-video" playsinline controlslist="nodownload" poster="data:image/gif;base64,R0lGODdhAQABAIEAAAAAAAAAAAAAAAAAACwAAAAAAQABAAAIBAABBAQAOw=="></video>
       <div class="player-centro">
-        <button type="button" data-azione="indietro" aria-label="${tr("player.back_10", "Back 10 seconds")}">${PIC.indietro}</button>
+        <button type="button" data-azione="indietro" aria-label="${nomeSalto(-1)}">${segnoSalto(-1)}</button>
         <button type="button" data-azione="play" class="player-centro-play" aria-label="${tr("player.pause", "Pause")}">${PIC.pausa}</button>
-        <button type="button" data-azione="avanti" aria-label="${tr("player.forward_10", "Forward 10 seconds")}">${PIC.avanti}</button>
+        <button type="button" data-azione="avanti" aria-label="${nomeSalto(1)}">${segnoSalto(1)}</button>
       </div>
       <button type="button" class="player-salta" hidden data-salta></button>
       <div class="player-prossimo" hidden role="status"><span data-prossimo-testo></span><span class="player-prossimo-azioni">
@@ -2460,9 +2464,9 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     </div>
     <div class="player-comandi">
       <button type="button" data-azione="play" aria-label="${tr("player.pause", "Pause")}">${PIC.pausa}</button>
-      <button type="button" data-azione="indietro" aria-label="${tr("player.back_10", "Back 10 seconds")}">${PIC.indietro}</button>
+      <button type="button" data-azione="indietro" aria-label="${nomeSalto(-1)}">${segnoSalto(-1)}</button>
       <input type="range" min="0" max="1000" value="0" step="1" data-azione="barra" aria-label="${tr("player.position", "Video position")}">
-      <button type="button" data-azione="avanti" aria-label="${tr("player.forward_10", "Forward 10 seconds")}">${PIC.avanti}</button>
+      <button type="button" data-azione="avanti" aria-label="${nomeSalto(1)}">${segnoSalto(1)}</button>
       <span data-player-tempo>${tr("player.loading", "Loading…")}</span>
       <div class="player-strumenti">
         <label class="player-volume"><span>${tr("player.volume", "Volume")}</span>${PIC.volume} <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="${tr("player.volume", "Volume")}"></label>
@@ -2606,16 +2610,16 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const azione = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) { /* non supportata */ } };
     azione("play", () => video.play().catch(() => {}));
     azione("pause", () => video.pause());
-    azione("seekbackward", (d) => saltaDi(-((d && d.seekOffset) || 10)));
-    azione("seekforward", (d) => saltaDi((d && d.seekOffset) || 10));
+    azione("seekbackward", (d) => saltaDi(-((d && d.seekOffset) || COMANDI.salto)));
+    azione("seekforward", (d) => saltaDi((d && d.seekOffset) || COMANDI.salto));
     azione("nexttrack", () => { if (stato.prossimo) { stato.prossimoAnnullato = false; vaiAlProssimo(); } });
     azione("seekto", (d) => { if (d && Number.isFinite(d.seekTime)) vaiAlSecondo(d.seekTime); });
   }
   aggiornaInfoMedia();
   stato.comando = (cmd) => {
     if (stato.mostraBarraPip && root.classList.contains("in-pip")) stato.mostraBarraPip(3);
-    if (cmd === "indietro") saltaDi(-10);
-    else if (cmd === "avanti") saltaDi(10);
+    if (cmd === "indietro") saltaDi(-COMANDI.salto);
+    else if (cmd === "avanti") saltaDi(COMANDI.salto);
     else if (cmd === "play") { if (video.paused) video.play().catch(() => {}); }
     else if (cmd === "pause") { if (!video.paused) video.pause(); }
     else if (cmd === "pausa") { if (video.paused) video.play().catch(() => {}); else video.pause(); }
@@ -2956,8 +2960,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (!b) return;
     const az = b.dataset.azione;
     if (az === "play") video.paused ? video.play().catch(() => {}) : video.pause();
-    else if (az === "indietro") saltaDi(-10);
-    else if (az === "avanti") saltaDi(10);
+    else if (az === "indietro") saltaDi(-COMANDI.salto);
+    else if (az === "avanti") saltaDi(COMANDI.salto);
     else if (az === "blocca") bloccaTocchi(true);
     else if (az === "pip") attivaPip();
     else if (az === "rotazione") cambiaRotazione();
@@ -3089,7 +3093,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   root.addEventListener("click", (ev) => { if (!pannello.hidden && !ev.target.closest(".player-pannello, [data-azione='ingranaggio']")) apriPannello(false); });
   pannello.addEventListener("change", () => setTimeout(() => apriPannello(false), 150));
   // «Prossimo episodio» come nelle app di streaming: compare negli ultimi 30 secondi e, a fine episodio,
-  // parte da solo dopo 10 secondi (Annulla lo ferma). Resta visibile anche quando i comandi sono nascosti.
+  // parte da solo dopo i secondi scelti (Annulla lo ferma). Resta visibile anche quando i comandi sono nascosti.
   const cartaProssimo = $(".player-prossimo", root), testoProssimo = $("[data-prossimo-testo]", root);
   let contoProssimo = null;
   const etichettaProssimo = () => {
@@ -3123,9 +3127,10 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   };
   const avviaContoProssimo = () => {
     if (cercaPosizione() || root.classList.contains("in-errore") || !stato.prossimo || stato.prossimoAnnullato || stato.chiuso || contoProssimo) return;
-    let secondi = 10;
+    let secondi = COMANDI.prossimo_dopo;
     cartaProssimo.hidden = false;
     aggiornaAzioniPip();
+    if (!secondi) { testoProssimo.textContent = etichettaProssimo(); return; }   // parte solo se lo si sceglie
     testoProssimo.textContent = etichettaProssimo() + " · " + tr("player.starts_in", "starts in {seconds}s").replace("{seconds}", secondi);
     contoProssimo = setInterval(() => {
       if (stato.chiuso) return nascondiProssimo();
@@ -3167,7 +3172,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   });
   // «Salta la sigla da sola» (scelta ricordata su questo dispositivo): appena parte la sigla si salta, con «Annulla»
   const saltaAuto = $("[data-player-salta-auto]", root);
-  try { saltaAuto.checked = localStorage.getItem("mycinema-salta-auto") === "1"; } catch (e) { /* niente */ }
+  try { saltaAuto.checked = COMANDI.salta_sigle; const mia = localStorage.getItem("mycinema-salta-auto"); if (mia !== null) saltaAuto.checked = mia === "1"; } catch (e) { /* niente */ }
   saltaAuto.addEventListener("change", () => { try { localStorage.setItem("mycinema-salta-auto", saltaAuto.checked ? "1" : "0"); } catch (e) { /* niente */ } });
   collegaFormato(root, $(".player-video", root));
   const sigleSaltate = new Set();
@@ -3323,10 +3328,10 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (lato && ultimoTocco.lato === lato && ora - ultimoTocco.t < 320) {
       e.stopImmediatePropagation();
       ultimoTocco = { t: 0, lato: "" };
-      const passo = lato === "sx" ? -10 : 10;
+      const passo = lato === "sx" ? -COMANDI.salto : COMANDI.salto;
       saltaDi(passo);
       segnaleDoppio.className = "player-doppio " + lato;
-      segnaleDoppio.innerHTML = (lato === "sx" ? PIC.indietro : PIC.avanti) + "<span>" + (lato === "sx" ? "−10 s" : "+10 s") + "</span>";
+      segnaleDoppio.innerHTML = segnoSalto(lato === "sx" ? -1 : 1) + "<span>" + (lato === "sx" ? "−" : "+") + COMANDI.salto + " s" + "</span>";
       segnaleDoppio.hidden = false;
       clearTimeout(timerDoppio);
       timerDoppio = setTimeout(() => { segnaleDoppio.hidden = true; }, 650);
@@ -3417,11 +3422,11 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       comandi.appendChild(b);
       return b;
     };
-    comando(tr("player.back_10", "Back 10 seconds"), "−10", () => saltaDi(-10));
+    comando(nomeSalto(-1), "−" + COMANDI.salto, () => saltaDi(-COMANDI.salto));
     const pausa = comando(tr("player.pause", "Pause"), "⏯", () => {
       if (video.paused) video.play().catch(() => {}); else video.pause();
     });
-    comando(tr("player.forward_10", "Forward 10 seconds"), "+10", () => saltaDi(10));
+    comando(nomeSalto(1), "+" + COMANDI.salto, () => saltaDi(COMANDI.salto));
     comando(tr("player.pip", "Picture in Picture") + " ↩", "↩", () => finestra.close());
     const aggiorna = () => pausa.setAttribute("aria-label", video.paused ? tr("web.guarda", "Play") : tr("player.pause", "Pause"));
     video.addEventListener("play", aggiorna);
@@ -3635,8 +3640,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     else if (ev.key === " " || ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key.toLowerCase() === "f") {
       ev.preventDefault();
       if (ev.key === " ") video.paused ? video.play().catch(() => {}) : video.pause();
-      else if (ev.key === "ArrowLeft") saltaDi(-10);
-      else if (ev.key === "ArrowRight") saltaDi(10);
+      else if (ev.key === "ArrowLeft") saltaDi(-COMANDI.salto);
+      else if (ev.key === "ArrowRight") saltaDi(COMANDI.salto);
       else alternaSchermoIntero(root);
     }
   };
@@ -3961,7 +3966,9 @@ async function aggiornaStato() {
     const s = await api("/api/stato");
     await sincronizzaLingua(s.lingua);
     const parti = [];
-    mostraVisione(s.visione || []);
+    mostraVisione(s.riquadro_visione === false ? [] : s.visione || []);
+    if (s.comandi) COMANDI = s.comandi;
+    if (s.barra) scegliBarra(s.barra);
     if (s.caricamento) parti.push(`<span class="pillola"><span class="rotella" style="width:14px;height:14px;margin:0;border-width:2px"></span>${tr("web.updating_library", "Updating library")}</span>`);
     const jellyfin = `${tr("web.jellyfin", "Jellyfin")} ${s.jellyfin ? tr("web.jellyfin_on", "online") : tr("web.jellyfin_off", "offline")}`;
     if (!s.senza_jellyfin) parti.push(`<span class="pillola pillola-jellyfin ${s.jellyfin ? "ok" : ""}" title="${esc(jellyfin)}"><span class="punto"></span><span class="pillola-testo">${jellyfin}</span></span>`);
@@ -4300,6 +4307,17 @@ async function proponiHttps() {
 // ------------------------------------------------------------------ telefono: barra in basso
 // Cinque voci chiare con il nome sotto l'icona (Home, Serie TV, Anime, Film, Altro); «Altro» apre un pannello
 // con tutte le altre pagine divise per gruppo, Impostazioni compresa.
+/* Le due pagine in più nella barra larga (Impostazioni › Generale). Ricordate qui, così all'apertura la barra è già giusta. */
+let BARRA = ["da_recuperare", "consigliati"];
+try { BARRA = JSON.parse(localStorage.getItem("mycinema-barra")) || BARRA; } catch (e) { /* quelle normali */ }
+function scegliBarra(voci) {
+  if (voci.join() === BARRA.join()) return;
+  BARRA = voci;
+  try { localStorage.setItem("mycinema-barra", JSON.stringify(voci)); } catch (e) { /* solo per questa apertura */ }
+  $("#foglio-altro")?.remove();
+  $("#barra-altro")?.remove();
+  menuTelefono();
+}
 const VOCI_PRINCIPALI = new Set(["home", "serie", "anime", "film"]);
 // Sul PC il menu è in alto e mostra anche il Calendario; tutto il resto sta in «Altro».
 const menuInAlto = () => matchMedia("(min-width: 641px)").matches;
@@ -4314,7 +4332,7 @@ function menuTelefono() {
   $$("#barra .voci a[data-pagina]").forEach((a) => { if (VOCI_PRINCIPALI.has(a.dataset.pagina)) a.classList.add("voce-principale"); });
   $('#barra a[data-pagina="uscite"]')?.classList.add("voce-pc");
   // Con la finestra larga c'è posto anche per queste: da lì in su spariscono da «Altro».
-  for (const k of ["da_recuperare", "consigliati"]) $(`#barra a[data-pagina="${k}"]`)?.classList.add("voce-larga");
+  $$("#barra .voci a[data-pagina]").forEach((a) => a.classList.toggle("voce-larga", BARRA.includes(a.dataset.pagina)));
   const altro = document.createElement("button");
   altro.type = "button";
   altro.id = "barra-altro";
@@ -4340,7 +4358,7 @@ function menuTelefono() {
   foglio.hidden = true;
   foglio.innerHTML = '<div class="foglio-velo" data-chiudi-foglio></div><div class="foglio-corpo" role="dialog" aria-modal="true" aria-label="' + tr("menu.altre_pagine", "Altre pagine") + '"><div class="foglio-maniglia" aria-hidden="true"></div>' +
     gruppi.map((g) => Object.assign(g, { classe: g.classe || (g.voci.every((a) => a.matches(".voce-pc, .voce-larga")) ? "gruppo-largo" : "") })).map((g) => (g.titolo ? `<div class="foglio-titolo ${g.classe}">${esc(g.titolo)}</div>` : `<div class="foglio-titolo foglio-vuoto ${g.classe}"></div>`) +
-      `<div class="foglio-griglia ${g.classe}">` + g.voci.map((a) => `<a href="${esc(a.getAttribute("href"))}" data-pagina-foglio="${esc(a.dataset.pagina)}">${a.querySelector("svg").outerHTML}<span>${esc(a.title || a.textContent.trim())}</span></a>`).join("") + "</div>").join("") +
+      `<div class="foglio-griglia ${g.classe}">` + g.voci.map((a) => `<a href="${esc(a.getAttribute("href"))}" data-pagina-foglio="${esc(a.dataset.pagina)}" class="${a.matches(".voce-larga") ? "largo" : ""}">${a.querySelector("svg").outerHTML}<span>${esc(a.title || a.textContent.trim())}</span></a>`).join("") + "</div>").join("") +
     (voceIndirizzo ? '<div class="foglio-griglia" style="margin-top:8px">' + voceIndirizzo + "</div>" : "") + "</div>";
   document.body.appendChild(foglio);
   const bIndirizzo = $("[data-cambia-indirizzo]", foglio);

@@ -124,6 +124,58 @@ class ProveConsigliPesati(unittest.TestCase):
         s20 = next(v for v in out["serie"] if v["nome"] == "S20")   # solo da Dexter
         self.assertEqual((s20["perche"], s20["perche_libreria"]), ([], ["Dexter"]))
 
+    def test_una_serie_sola_non_riempie_la_pagina(self):
+        """Walking Dead with a huge weight: the other watched titles still show up among the first ones."""
+        def chiama(p, **k):
+            if p.startswith("/genre/"):
+                return {"genres": []}
+            n = {"/tv/1/recommendations": 100, "/tv/2/recommendations": 200, "/tv/3/recommendations": 300}[p]
+            return {"results": [{"id": n + i, "name": f"S{n + i}", "overview": "t", "vote_average": 7} for i in range(12)]}
+        sorgenti = [{"tipo": "tv", "id": 1, "nome": "Zombi", "peso": 5}, {"tipo": "tv", "id": 2, "nome": "Dark", "peso": 2}, {"tipo": "tv", "id": 3, "nome": "Lost", "peso": 2}]
+        with patch.object(tmdb, "chiama", side_effect=chiama):
+            serie_ = tmdb.consigli_pesati(sorgenti)["serie"]
+        primi = [v["perche"][0] for v in serie_[:6]]
+        self.assertEqual((primi[0], set(primi), len(serie_)), ("Zombi", {"Zombi", "Dark", "Lost"}, 36))
+        self.assertLessEqual(primi.count("Zombi"), 3)
+
+    def test_anche_titoli_non_legati_ai_visti(self):
+        chieste = []
+
+        def chiama(p, **k):
+            chieste.append((p, k.get("with_genres")))
+            if p.startswith("/genre/"):
+                return {"genres": [{"id": 18, "name": "Dramma"}]}
+            n = 500 if p.startswith("/trending") else 700
+            r = [{"id": n + i, "name": f"T{n + i}", "title": f"T{n + i}", "overview": "t", "poster_path": "/a.jpg", "genre_ids": [18]} for i in range(5)]
+            return {"results": r + [{"id": 1, "name": "Gia vista", "overview": "t", "poster_path": "/a", "genre_ids": [18]}, {"id": 900, "name": "Talk", "overview": "t", "poster_path": "/a", "genre_ids": [10767]}]}
+        miei = [{"chiave": f"tv:{i}", "nome": f"S{i}", "generi": ["Dramma"], "perche": ["Dark"]} for i in range(10, 16)]
+        out = {"serie": list(miei), "anime": [], "film": [], "righe": []}
+        with patch.object(tmdb, "chiama", side_effect=chiama):
+            tmdb.aggiungi_altro(out, {("tv", 1)})
+        motivi = [v.get("motivo") for v in out["serie"]]
+        self.assertEqual(motivi[:6], [None, None, "tendenza", None, None, "votati"])
+        self.assertEqual([v["chiave"] for v in out["serie"] if v in miei], [v["chiave"] for v in miei])   # none lost, same order
+        chiavi = [v["chiave"] for v in out["serie"]]
+        self.assertEqual((len(chiavi), "tv:1" in chiavi, "tv:900" in chiavi), (len(set(chiavi)), False, False))
+        self.assertTrue(out["film"])
+        self.assertIn(("/discover/tv", "18"), chieste)   # the top rated ones are looked for in the genres you like
+        with patch.object(tmdb, "chiama", side_effect=RuntimeError("rete")):
+            senza = {"serie": list(miei), "anime": [], "film": [], "righe": []}
+            tmdb.aggiungi_altro(senza, set())
+        self.assertEqual(senza["serie"], miei)
+
+    def test_contano_anche_i_titoli_cancellati(self):
+        visti_ = {"serie": {"dark": {"nome": "Dark", "episodi": {f"1x{i}": "2026-12-01" for i in range(1, 9)}}, "provata": {"nome": "Provata", "episodi": {"1x1": "manuale"}},
+                            "ignota": {"nome": "Ignota", "episodi": {}}, "sulpc": {"nome": "Sul PC", "episodi": {"1x1": "manuale"}}},
+                  "film": {"dune": {"nome": "Dune", "data": "2026-12-20"}}}
+        schede = {"serie": {"dark": {"tmdb": 7, "titolo": "Dark", "totale": 8}, "provata": {"tmdb": "8", "titolo": "Provata", "totale": 10}, "sulpc": {"tmdb": 9}}, "film": {"dune": {"tmdb": 5, "titolo": "Dune"}}}
+        gia = {("tv", 9)}
+        with patch("core.archivio.carica", lambda: schede):
+            out = media._visti_e_non_piu_sul_pc(visti_, gia)
+        self.assertEqual([(x["tipo"], x["id"], x["visto"]) for x in out], [("tv", 7, True), ("tv", 8, False), ("movie", 5, True)])
+        self.assertGreater(out[0]["peso"], 3)
+        self.assertEqual(gia, {("tv", 9), ("tv", 7), ("tv", 8), ("movie", 5)})   # already seen: never suggested again
+
 
 class ProveScartati(unittest.TestCase):
     def setUp(self):

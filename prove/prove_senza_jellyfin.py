@@ -109,6 +109,18 @@ class Dispositivi(Base):
         self.apri(video={"film": "a", "serie": "b", "st": 1, "ep": 1})
         self.assertIsNone(dispositivi.elenco()[0]["video"])
 
+    def test_scelte_dei_player(self):
+        from types import SimpleNamespace
+        from core.ui_web_pagine import Pagine
+        p = SimpleNamespace(app=SimpleNamespace())
+        prova = lambda k, v: Pagine.a_imposta(p, {"chiave": k, "valore": v})["ok"]   # noqa: E731
+        self.assertEqual(impostazioni.comandi_player(), {"salto": 10, "prossimo_dopo": 10, "salta_sigle": False})
+        self.assertTrue(all((prova("salto_s", "30"), prova("prossimo_dopo", "0"), prova("salta_sigle", True), prova("barra_1", "raccolta"), prova("barra_2", ""))))
+        self.assertEqual(impostazioni.comandi_player(), {"salto": 30, "prossimo_dopo": 0, "salta_sigle": True})
+        self.assertEqual((impostazioni.carica()["barra_1"], impostazioni.carica()["barra_2"]), ("raccolta", ""))
+        for k, v in (("salto_s", "7"), ("salto_s", None), ("prossimo_dopo", "-1"), ("sonno_attesa_s", "1"), ("auto_cancella_dopo", "0"), ("barra_1", "home"), ("barra_2", "<b>")):
+            self.assertFalse(prova(k, v), (k, v))
+
     def test_riquadro_in_visione(self):
         from core.ui_web import _in_breve
         self.apri("tv-12345", {"film": "a/b 1", "pos": 1800, "durata": 7200, "pausa": True})

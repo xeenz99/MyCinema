@@ -18,7 +18,7 @@ import time
 import urllib.parse
 from contextlib import contextmanager
 
-from core import catalogo, media, percorsi_profili, visti
+from core import catalogo, media, percorsi_profili, registri, visti
 
 # segni di un lettore che non ha ancora finito il file
 SOGLIA_GIORNI_LETTORI = 14
@@ -28,12 +28,9 @@ def _file_stato():
     return percorsi_profili.percorso_personale("pulizia_visti.json")
 
 
-def stato():
-    try:
-        with open(_file_stato(), encoding="utf-8") as f:
-            s = json.load(f)
-    except (OSError, ValueError):
-        s = {}
+def stato(rigorosa=False):
+    """Le tue scelte. Rigorosa: chi sta per cancellare da solo si ferma se non può sapere che cosa hai deciso di tenere."""
+    s = registri.leggi(_file_stato(), dict, rigorosa)
     s.setdefault("tieni", [])        # file che hai deciso di tenere: non te li richiedo
     s.setdefault("liberati", 0)      # byte recuperati in tutto
     s.setdefault("ultimo_avviso", 0)
@@ -41,21 +38,7 @@ def stato():
 
 
 def salva(s):
-    percorso = _file_stato()
-    os.makedirs(os.path.dirname(percorso), exist_ok=True)
-    temporaneo = percorso + ".tmp"
-    try:
-        with open(temporaneo, "w", encoding="utf-8") as f:
-            json.dump(s, f, ensure_ascii=False, indent=1)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(temporaneo, percorso)
-    finally:
-        try:
-            if os.path.exists(temporaneo):
-                os.remove(temporaneo)
-        except OSError:
-            pass
+    registri.scrivi(_file_stato(), s)
 
 
 # --------------------------------------------------------------------------- lettori del PC
@@ -246,9 +229,9 @@ def _norma(percorso):
     return os.path.normcase(os.path.abspath(percorso))
 
 
-def tenuti():
+def tenuti(rigorosa=False):
     """Percorsi protetti dalla pulizia, normalizzati per il confronto."""
-    return {_norma(p) for p in stato()["tieni"]}
+    return {_norma(p) for p in stato(rigorosa)["tieni"]}
 
 
 def non_tenere(percorsi):
@@ -660,8 +643,8 @@ def residui_serie_finite(cartella):
         logging.warning("Pulizia residui sospesa: registro delle identificazioni non valido")
         return []
     riconciliate = {catalogo.chiave(n) for g in gruppi.values() for n in g["nomi"]}
-    tieni = {os.path.normcase(p) for p in stato()["tieni"]}
     try:
+        tieni = {os.path.normcase(p) for p in stato(rigorosa=True)["tieni"]}
         d = visti.carica(rigorosa=True)
         if d.get("conflitto_inventario"):
             return []
@@ -751,7 +734,11 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
     except (OSError, ValueError, TypeError):
         logging.warning("Pulizia automatica sospesa: registro delle identificazioni non valido")
         return []
-    s = stato()
+    try:
+        s, dormivi = stato(rigorosa=True), sonno.titoli_recenti(rigorosa=True)
+    except registri.Illeggibile:
+        logging.warning("Pulizia automatica sospesa: non si legge che cosa hai scelto di tenere")
+        return []
     tieni = identificazioni.estendi_percorsi_da_tenere(os.path.normcase(os.path.abspath(p)) for p in s["tieni"])
     pendenti = identificazioni.percorsi_protetti()
 
@@ -759,7 +746,6 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
         return os.path.normcase(os.path.abspath(percorso)) in tieni or (
             bool(pendenti) and identificazioni.percorso_canonico(percorso) in pendenti)
 
-    dormivi = sonno.titoli_recenti()
     try:
         d = visti.carica(rigorosa=True)
         if d.get("conflitto_inventario"):

@@ -445,7 +445,7 @@ console.log(JSON.stringify([...barre([{nome:"a",valore:0,testo:"0"},{nome:"b",va
             self.skipTest("Browser Chromium non disponibile")
         app = (ROOT / "ui_web" / "app.js").read_text(encoding="utf-8")
         icone = app[app.index("const PIC = {"):]
-        icone = icone[:icone.index("\n};") + 3]
+        icone = icone[:icone.index("\n};") + 3] + app[app.index("let COMANDI ="):app.index("let PLAYER = null")]
         a = app.index('  root.innerHTML = `\n    <button type="button" class="player-chiudi"')
         struttura = app[a:app.index("  document.body.appendChild(root);", a)]
         interno = ('<!doctype html><meta charset="utf-8"><style>'

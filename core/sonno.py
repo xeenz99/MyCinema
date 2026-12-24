@@ -10,7 +10,7 @@ import json
 import os
 import time
 
-from core import impostazioni, percorsi_profili
+from core import impostazioni, percorsi_profili, registri
 
 TICK = 10_000_000   # tick Jellyfin per secondo
 ATTESA = 75         # secondi per rispondere a «Sei sveglio?» prima della pausa
@@ -20,40 +20,22 @@ def _file():
     return percorsi_profili.percorso_personale("sonno.json")
 
 
-def segnalibri():
-    try:
-        with open(_file(), encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return []
+def segnalibri(rigorosa=False):
+    return registri.leggi(_file(), list, rigorosa)
 
 
 def _salva(voci):
-    percorso = _file()
-    os.makedirs(os.path.dirname(percorso), exist_ok=True)
-    temporaneo = percorso + ".tmp"
-    try:
-        with open(temporaneo, "w", encoding="utf-8") as f:
-            json.dump(voci[-10:], f, ensure_ascii=False, indent=1)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(temporaneo, percorso)
-    finally:
-        try:
-            if os.path.exists(temporaneo):
-                os.remove(temporaneo)
-        except OSError:
-            pass
+    registri.scrivi(_file(), voci[-10:])
 
 
 def aggiorna_segnalibro(seg):
     _salva([seg if x["quando"] == seg["quando"] else x for x in segnalibri()])
 
 
-def titoli_recenti(giorni=7):
+def titoli_recenti(giorni=7, rigorosa=False):
     """Titoli degli episodi andati avanti mentre dormivi negli ultimi giorni (da non proporre da cancellare)."""
     limite = time.time() - giorni * 86400
-    return {t for x in segnalibri() if x["quando"] >= limite for t in x.get("titoli_avanti", [])}
+    return {t for x in segnalibri(rigorosa) if x["quando"] >= limite for t in x.get("titoli_avanti", [])}
 
 
 def togli_segnalibro(quando):

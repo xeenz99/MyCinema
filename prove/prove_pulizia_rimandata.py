@@ -183,7 +183,7 @@ class ProvePuliziaRimandata(unittest.TestCase):
         classe = next(n for n in sorgente.body if isinstance(n, ast.ClassDef) and n.name == "Pagine")
         metodo = next(n for n in classe.body if isinstance(n, ast.FunctionDef) and n.name == "a_imposta")
         imposta = MagicMock(side_effect=lambda k, v: self.preferenze.update({k: v}))
-        spazio = {"impostazioni": SimpleNamespace(imposta=imposta, carica=lambda: dict(self.preferenze))}
+        spazio = {"impostazioni": SimpleNamespace(SCELTE={}, imposta=imposta, carica=lambda: dict(self.preferenze))}
         exec(compile(ast.Module(body=[metodo], type_ignores=[]), "impostazioni_web", "exec"), spazio)
         app = SimpleNamespace(guardando=False, after=MagicMock(), _pulizia_in_attesa=False)
         pagina = SimpleNamespace(app=app)

@@ -676,7 +676,7 @@ window.addEventListener("load", async () => { try {
         web = Path(__file__).resolve().parents[1] / "ui_web"
         app = (web / "app.js").read_text(encoding="utf-8")
         icone = app[app.index("const PIC = {"):]
-        icone = icone[:icone.index("\n};") + 3]
+        icone = icone[:icone.index("\n};") + 3] + app[app.index("let COMANDI ="):app.index("let PLAYER = null")]
         a = app.index('  root.innerHTML = `\n    <button type="button" class="player-chiudi"')
         struttura = app[a:app.index("  document.body.appendChild(root);", a)]
         b = app.index('  const comandi = $(".player-comandi", root);')
@@ -990,7 +990,7 @@ window.addEventListener("load", async () => { try {
             self.skipTest("Browser Chromium non disponibile")
         web = Path(__file__).resolve().parents[1] / "ui_web"
         app = (web / "app.js").read_text(encoding="utf-8")
-        a = app.index("const VOCI_PRINCIPALI = new Set(")
+        a = app.index("let BARRA =")
         codice = app[a:app.index("if (!contenitoreMisuraMobile()) setInterval(aggiornaStato", a)]
         codice += app[app.index("function sistemaStato("):app.index("async function aggiornaStato(")]
         interno = (web / "index.html").read_text(encoding="utf-8")
@@ -1016,10 +1016,11 @@ window.addEventListener("load", async () => {
     $("#stato").innerHTML = '<button class="pillola agg">Aggiorna alla 1.8.0-beta.25</button><span class="pillola"><span class="punto"></span>Jellyfin spento</span>';
     $("#campana-nuove").hidden = false; $("#campana-nuove").textContent = "9+";
     menuTelefono();
+    scegliBarra(["telefono", "attivita"]);   // the longest names there are
     $('#barra a[data-pagina="uscite"]').classList.add("attiva");
     segnaAltro();
     await attesa();
-    const attese = ["home","serie","anime","film"].concat(pc ? ["uscite"] : [], innerWidth >= 1780 ? ["da_recuperare", "consigliati"] : []);
+    const attese = ["home","serie","anime","film"].concat(pc ? ["uscite"] : [], innerWidth >= 1840 ? BARRA : []);
     const visibili = $$("#barra .voci a[data-pagina]").filter(x => x.getClientRects().length).map(x => x.dataset.pagina);
     if (visibili.slice().sort().join() !== attese.slice().sort().join()) errori.push("voci: " + visibili);
     const altro = $("#barra-altro");
@@ -1079,7 +1080,7 @@ window.addEventListener("load", async () => {
   parent.postMessage({larghezza: innerWidth, errori}, "*");
 });
 </script>""")
-        larghezze = [1920, 1780, 1779, 1481, 1480, 1440, 1424, 1400, 1381, 1300, 1200, 1101, 1000, 861, 860, 761, 760, 641, 640, 390]
+        larghezze = [1920, 1840, 1839, 1481, 1480, 1440, 1424, 1400, 1381, 1300, 1200, 1101, 1000, 861, 860, 761, 760, 641, 640, 390]
         pagina = ('<!doctype html><meta charset="utf-8"><pre id="esito">NON ESEGUITO</pre><script>const esiti={};'
                   'addEventListener("message",e=>{esiti[e.data.larghezza]=e.data.errori;'
                   'document.querySelector("#esito").textContent="ESITO"+JSON.stringify(esiti)+"FINE";});</script>'
@@ -1258,6 +1259,7 @@ const cartaProssimo = {}, testoProssimo = {};
 const root = {classList:{contains:()=>false}};
 const tr = (k,v) => v, etichettaProssimo = () => "";
 const aggiornaAzioniPip = () => {};
+const COMANDI = { prossimo_dopo: 10 };
 let contoProssimo = null, inSeek = false, callback, avvii = 0, annullati = 0;
 const cercaPosizione = () => inSeek;
 const setInterval = fn => { callback = fn; return 1; };
@@ -1981,7 +1983,7 @@ const verifica=(cond,msg)=>{if(!cond) throw Error(msg);};
         fine = app.index("\n  };", inizio) + len("\n  };")
         script = """
 const assert = require("node:assert/strict");
-const stato = {}, salti = [];
+const stato = {}, salti = [], COMANDI = { salto: 15 };
 let play = 0, pause = 0;
 const video = {paused:true, play(){play++; this.paused=false; return Promise.resolve();},
   pause(){pause++; this.paused=true;}};
@@ -1993,7 +1995,7 @@ stato.comando("pause"); stato.comando("pause");
 assert.equal(pause,1); assert.equal(video.paused,true);
 stato.comando("pausa"); assert.equal(play,2);
 stato.comando("indietro"); stato.comando("avanti");
-assert.deepEqual(salti,[-10,10]);
+assert.deepEqual(salti,[-15,15]);   // the jump chosen in Settings
 """
         risultato = subprocess.run([node, "-"], input=script, text=True, capture_output=True, timeout=15, encoding="utf-8")
         self.assertEqual(risultato.returncode, 0, risultato.stderr)

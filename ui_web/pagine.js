@@ -737,6 +737,7 @@ let SCHEDA_CONS = "serie";
 const CONS = { ordine: "per_te", genere: "", inizio: {} };   // inizio: da quale consiglio parte la pagina, per scheda
 const PER_PAGINA = 12;
 function perche(c) {
+  if (c.motivo) return c.motivo === "tendenza" ? tr("cons.trending", "Popular this week") : tr("cons.top_rated", "Among the top rated");
   if (!c.perche.length) {
     const lib = c.perche_libreria || [];
     return lib.length ? tr("cons.simile_a", "Similar to {titles}, which you have in your library").replace("{titles}", lib.join(", ")) : "";
@@ -749,8 +750,7 @@ function ordinaConsigli(voci) {
   const v = [...voci];
   if (CONS.ordine === "voto") v.sort((a, b) => (b.voto || 0) - (a.voto || 0));
   else if (CONS.ordine === "recenti") v.sort((a, b) => String(b.anno || "").localeCompare(String(a.anno || "")));
-  else v.sort((a, b) => (b.punteggio || 0) - (a.punteggio || 0));
-  return v;
+  return v;   // «Per te»: l'ordine del PC, già alternato fra titoli diversi
 }
 function schedaConsiglio(c, i, gruppo) {
   return `<article class="consiglio" data-chiave="${esc(c.chiave)}">
@@ -796,7 +796,7 @@ P.consigliati = () => apri(async () => {
   const voci = filtrate.slice(inizio, inizio + PER_PAGINA);
   const righe = (d.righe || []).filter((r) => r.gruppo === SCHEDA_CONS && !CONS.genere);
   sfondoApp((voci[0] || {}).poster);
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("menu.consigliati", "Recommendations"), tr("cons.sceltibase_desc", "Based on what you watch, especially shows you have finished or are watching."), az, tr("menu.scopri", "Discover"))}${avvisoTmdb}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("menu.consigliati", "Recommendations"), tr("cons.sceltibase_desc", "From everything you watched, plus what is popular now."), az, tr("menu.scopri", "Discover"))}${avvisoTmdb}
     <div class="schede" role="group" aria-label="${tr("cons.categories", "Recommendation categories")}">${Object.keys(nomi).map((k) => `<button type="button" data-scheda="${k}" aria-pressed="${k === SCHEDA_CONS}" class="${k === SCHEDA_CONS ? "attivo" : ""}">${nomi[k]}<span class="mini">${(d.consigli[k] || []).length}</span></button>`).join("")}</div>
     <div class="filtri-consigli">
       <select class="campo" id="cons-ordine" aria-label="${tr("cons.ordina", "Sort recommendations")}">
@@ -1498,9 +1498,20 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     voce(tr("settings.cartella_film","Cartella dei film e delle serie"), `<span class="mono">${esc(d.cartella_media || tr("settings.non_scelta","non scelta"))}</span>`, bp(IC.cartella + tr("settings.cambia","Cambia…"), `id="b-cart"`, "piccolo"))
     + (TELEFONO ? "" : voce(tr("start.settings", "First setup"), tr("start.settings_desc", "Folder, TMDB, TV, Collection and phone, one step at a time."), `<a class="bp piccolo" href="#/inizio">${tr("start.open", "Open")}</a>`))
     + voce(tr("settings.tutto_italiano","Tutto in italiano (TMDB)"), d.tmdb ? tr("settings.tmdb_attiva","Chiave TMDB attiva: titoli, trame e consigli in italiano, film compresi.") : tr("settings.tmdb_serve","Con la chiave gratuita di TMDB: tutto in italiano, i film e i consigli veri."), bp(d.tmdb ? TICK + tr("settings.attivo","Attivo") : IC.chiave + tr("settings.attiva","Attiva…"), 'id="b-tmdb"', d.tmdb ? "piccolo" : "primario piccolo")));
+  const numeri = (titolo, testo, chiave, valori, nome) => selettore(titolo, testo, chiave, String(d[chiave]), valori.map((n) => [String(n), nome(n)]));
+  const secondi = (n) => tr("settings.seconds", "{n} seconds").replace("{n}", n);
+  const pagineBarra = [["", tr("settings.bar_none", "None")], ...["da_recuperare", "consigliati", "streaming", "telefono", "raccolta", "controllo", "statistiche", "attivita"].map((k) => [k, esc($(`#barra a[data-pagina="${k}"]`)?.title || k)])];
+  const aspetto = TELEFONO ? "" : sez(tr("settings.look", "Bar at the top"), `<p class="spiega">${tr("settings.bar_desc")}</p>`
+    + selettore(tr("settings.bar_1", "First extra page"), "", "barra_1", d.barra_1, pagineBarra) + selettore(tr("settings.bar_2", "Second extra page"), "", "barra_2", d.barra_2, pagineBarra)
+    + interr("riquadro_visione", d.riquadro_visione, tr("settings.now_card", "Card of what is playing"), tr("settings.now_card_desc")));
+  const comandi = sez(tr("settings.controls", "Controls and next episode"), `<p class="spiega">${tr("settings.controls_desc")}</p>`
+    + numeri(tr("settings.jump", "Back and forward keys"), tr("settings.jump_desc"), "salto_s", [5, 10, 15, 30], secondi)
+    + numeri(tr("settings.next_after", "Next episode"), tr("settings.next_after_desc"), "prossimo_dopo", [0, 5, 10, 15, 30], (n) => n ? tr("settings.next_in", "Starts after {n} seconds").replace("{n}", n) : tr("settings.next_manual", "Only when I choose it"))
+    + interr("salta_sigle", d.salta_sigle, tr("player.auto_skip", "Skip intros automatically"), tr("settings.skip_desc")));
   const avvio = sez(tr("settings.avvio_sezione","Avvio e sottofondo"),
     interr("avvio", d.avvio, tr("settings.avvio","Avvia con Windows"), tr("settings.avvio_desc","Parte nascosto all'accensione, con l'icona vicino all'orologio: raccolta dei download, avvisi delle uscite e PC sveglio mentre guardi funzionano anche a finestra chiusa. Consigliato."), "data-avvio")
     + interr("sfondo", d.sfondo, tr("settings.sfondo","Chiudendo la finestra resta in sottofondo"), tr("settings.sfondo_desc","La X nasconde la finestra invece di chiudere il programma. Per uscire: tasto destro sull'icona › Esci.")));
+  const consigli = sez(tr("menu.consigliati", "Recommendations"), interr("consigli_altro", d.consigli_altro, tr("settings.other_recs", "Popular and top rated titles too"), tr("settings.other_recs_desc")));
   const nuovi = sez(tr("settings.episodi_nuovi","Episodi nuovi"), interr("recupera_nuovi", d.recupera_nuovi, tr("settings.recupera_nuovi","Metti in «Da recuperare» gli episodi appena usciti"), tr("settings.recupera_desc","Solo per le serie che stai seguendo (ne hai visto almeno un episodio). Quando arrivano nella libreria spariscono da soli dalla lista.")));
   const jellyfinTema = d.jellyfin_tema ? sez(tr("settings.jellyfin_tv","Jellyfin sulla TV"),
     interr("tema_jellyfin", !!(d.jellyfin_tema && d.jellyfin_tema.attivo), tr("settings.jellyfin_tema","Aspetto MyCinema su Jellyfin"),
@@ -1517,11 +1528,12 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const sottotitoli = sez(tr("player.subtitles", "Sottotitoli"), interr("sottotitoli_forzati", d.sottotitoli_forzati, tr("settings.forced_subs"), tr("settings.forced_subs_desc"))
     + selettore(tr("settings.subs_longer"), tr("settings.subs_longer_desc"), "sottotitoli_extra", String(d.sottotitoli_extra), [["0", tr("settings.subs_normal")], ["1", tr("settings.subs_plus1")], ["2", tr("settings.subs_plus2")]]));
   const notte = opzioni(d.riposo.notte);
-  const addormentato = sez(tr("settings.asleep"), `<p class="spiega">${tr("settings.asleep_desc")}</p>${opzioni(d.riposo.sonno).join("")}`);
+  const addormentato = sez(tr("settings.asleep"), `<p class="spiega">${tr("settings.asleep_desc")}</p>${opzioni(d.riposo.sonno).join("")}${numeri(tr("settings.awake_wait", "Time to answer"), tr("settings.awake_wait_desc"), "sonno_attesa_s", [45, 75, 120, 180], secondi)}`);
   const riposo = notte.length ? sez(tr("settings.night"), `<p class="spiega">${tr("settings.night_desc")}</p>${opzioni(d.riposo.ore).join("")}${notte[0]}<div id="notte-dettagli" ${d.riposo.notte[0].valore === "Come di giorno" ? "hidden" : ""}>${notte.slice(1).join("")}</div>`)
     + addormentato + sez(tr("settings.day"), opzioni(d.riposo.giorno).join("")) : addormentato;
   const pulizia = sez(tr("settings.pulizia_auto","Pulizia automatica"),
     interr("auto_cancella", d.auto_cancella, tr("settings.auto_cancella","Cancella da solo quello che hai già visto"), tr("settings.auto_cancella_desc","Episodi: quando hai visto anche il successivo. Serie finita: anche l'ultimo. Mai quelli che hai scelto di tenere, né gli episodi andati avanti mentre dormivi."))
+    + numeri(tr("settings.keep_behind", "Watched episodes to keep"), tr("settings.keep_behind_desc"), "auto_cancella_dopo", [1, 2, 3, 5], (n) => n === 1 ? tr("settings.keep_one", "The last one") : tr("settings.keep_n", "The last {n}").replace("{n}", n))
     + selettore(tr("settings.film_finiti","Film finiti e finale di una serie"), tr("settings.film_finiti_desc","Quando li cancello dopo che li hai finiti."), "cancella_finiti", d.cancella_finiti === "subito" ? "subito" : "giorno", [["subito",tr("settings.subito","Subito")],["giorno",tr("settings.giorno_dopo","Il giorno dopo")]])
     + `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${tr("settings.gia_visti","Già visti ancora sul disco")}</b><small id="pul-info">${tr("settings.controllo","Controllo…")}</small></span>${bp(IC.scopa + tr("settings.scegli_cancellare","Scegli cosa cancellare…"), 'id="b-pulizia" disabled', "piccolo")}</div>`
     + interr("pulizia_cestino", d.pulizia_cestino, tr("settings.cestino","Quarantena recuperabile"), tr("settings.cestino_desc","Acceso: i video rimossi automaticamente restano recuperabili. Lo spazio si libera solo eliminandoli dalla quarantena. Spento: eliminazione definitiva."))
@@ -1551,8 +1563,8 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     + `<p class="spiega">${tr("settings.sources_tvmaze", "TV schedules and episodes: TVmaze, CC BY-SA license.")}</p>`
     + `<div class="azioni" style="gap:8px;margin-top:8px">${bp("TMDB", 'data-url="https://www.themoviedb.org"', "piccolo")}${bp("TVmaze", 'data-url="https://www.tvmaze.com"', "piccolo")}</div>`);
   const htmlSezioni = [
-    sezione("generale", `<h2 class="impostazioni-titolo">${tr("impostazioni.generale","Generale")}</h2>${sez(tr("settings.lingua","Lingua"), linguaScelta)}${libreria}${avvio}${!TELEFONO ? sez(tr("settings.restart_app", "Restart MyCinema"), `<p class="spiega">${tr("settings.restart_app_desc", "Close and reopen MyCinema safely.")}</p>${bp(IC.aggiorna + tr("settings.restart_app", "Restart MyCinema"), 'id="b-riavvia-mycinema"', "primario piccolo")}`) : ""}`),
-    sezione("visione", `<h2 class="impostazioni-titolo">${tr("impostazioni.visione","Visione")}</h2>${audioTv}${sottotitoli}${visione}${nuovi}`),
+    sezione("generale", `<h2 class="impostazioni-titolo">${tr("impostazioni.generale","Generale")}</h2>${sez(tr("settings.lingua","Lingua"), linguaScelta)}${libreria}${aspetto}${avvio}${!TELEFONO ? sez(tr("settings.restart_app", "Restart MyCinema"), `<p class="spiega">${tr("settings.restart_app_desc", "Close and reopen MyCinema safely.")}</p>${bp(IC.aggiorna + tr("settings.restart_app", "Restart MyCinema"), 'id="b-riavvia-mycinema"', "primario piccolo")}`) : ""}`),
+    sezione("visione", `<h2 class="impostazioni-titolo">${tr("impostazioni.visione","Visione")}</h2>${audioTv}${comandi}${sottotitoli}${visione}${consigli}${nuovi}`),
     sezione("riposo", `<h2 class="impostazioni-titolo">${tr("impostazioni.riposo","Riposo e notte")}</h2>${riposo}`),
     sezione("pulizia", `<h2 class="impostazioni-titolo">${tr("impostazioni.pulizia","Pulizia e spazio")}</h2>${pulizia}`),
     sezione("notifiche", `<h2 class="impostazioni-titolo">${tr("impostazioni.notifiche","Notifiche")}</h2>${notificheWindows}${notificheTelefono}`),
@@ -1650,6 +1662,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     const r = await fai("imposta", { chiave:s.dataset.sel, valore:s.value });
     if (r.ok) {
       avviso(tr("settings.salvato","Salvato"));
+      if (/^(barra_|salto_s|prossimo_dopo)/.test(s.dataset.sel)) aggiornaStato();
       if (s.dataset.sel === "lingua") {
         await sincronizzaLingua(r.lingua_effettiva);
       }

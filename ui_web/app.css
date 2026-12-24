@@ -2244,9 +2244,9 @@ html, body { touch-action: pan-x pan-y; }
   .foglio-griglia a.attiva svg { color: var(--accento); }
   .foglio-griglia svg { width: 21px; height: 21px; }
 }
-@media (min-width: 1780px) {
+@media (min-width: 1840px) {
   #barra .voci > a.voce-larga { display: inline-flex; }
-  .foglio-corpo .gruppo-largo { display: none; }
+  .foglio-corpo .gruppo-largo, .foglio-griglia a.largo { display: none; }
 }
 /* Meno spazio: prima spariscono le icone, poi i nomi (resta l'etichetta per tastiera e lettori di schermo). */
 @media (min-width: 1101px) and (max-width: 1480px) {

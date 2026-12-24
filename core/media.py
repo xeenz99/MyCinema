@@ -636,6 +636,28 @@ def peso_film(visto, data=None, oggi=None):
     return 2 + (1 if ultima and (oggi - ultima).days <= 60 else 0)
 
 
+def _visti_e_non_piu_sul_pc(d, gia):
+    """I titoli visti e poi cancellati contano come gli altri: con la pulizia automatica sono quasi tutta la storia. Aggiorna gia."""
+    from core import archivio
+    schede, out = archivio.carica(), []
+    for sezione, tipo in (("serie", "tv"), ("film", "movie")):
+        for k, v in (d.get(sezione) or {}).items():
+            x = schede[sezione].get(k) or {}
+            ident = x.get("tmdb")
+            if not str(ident or "").isdigit() or (tipo, int(ident)) in gia:
+                continue
+            gia.add((tipo, int(ident)))
+            episodi = v.get("episodi") or {}
+            if tipo == "tv":
+                visto = len(episodi) >= 3
+                s = {"n_visti": len(episodi), "stagioni": {1: {"hai": range(max(x.get("totale") or 0, len(episodi)))}}}
+                peso = peso_serie(s, episodi.values()) if visto else 0.3
+            else:
+                visto, peso = True, peso_film(True, v.get("data"))
+            out.append({"tipo": tipo, "id": int(ident), "nome": x.get("titolo") or v.get("nome") or "", "visto": visto, "peso": peso})
+    return out
+
+
 def consigliati_divisi(analisi, film=(), forza=False):
     """{"serie": [...], "anime": [...], "film": [...], "righe": [...]} di schede da mostrare.
     Con TMDB: consigli veri e in italiano, pesati su quanto ti sono piaciuti i titoli che hai.
@@ -660,7 +682,12 @@ def consigliati_divisi(analisi, film=(), forza=False):
                 sorgenti.append({"tipo": "movie", "id": f["id"], "nome": titolo, "visto": bool(v),
                                  "peso": peso_film(bool(v), (v or {}).get("data"))})
                 gia.add(("movie", f["id"]))
+            sorgenti += _visti_e_non_piu_sul_pc(d, gia)
+            sorgenti = sorted(sorgenti, key=lambda x: -x["peso"])[:80]
+            tmdb.in_parallelo([f"/{x['tipo']}/{x['id']}/recommendations" for x in sorgenti])
             out = tmdb.consigli_pesati(sorgenti, gia)
+            if impostazioni.carica().get("consigli_altro", True):
+                tmdb.aggiungi_altro(out, gia)
             tmdb.salva_cache()
             return out
         except RuntimeError:
@@ -716,9 +743,20 @@ def consigliati(analisi, quanti=60, forza=False):
 
 
 # --------------------------------------------------------------------------- locandine
+def immagine_permessa(url):
+    """Dalla pagina arrivano solo le copertine dei due cataloghi: mai un file del PC o un indirizzo della rete di casa."""
+    try:
+        u = urllib.parse.urlsplit(url or "")
+        host = (u.hostname or "").lower()
+        return (u.scheme in ("http", "https") and u.port is None and not u.username
+                and (host == "image.tmdb.org" or host.endswith(".tvmaze.com")))
+    except ValueError:
+        return False
+
+
 def locandina(url, lato=180, stop=None):
     """Scarica la locandina in modo interrompibile e pubblica il file solo a copia completa."""
-    if not url:
+    if not url or not url.lower().startswith(("https://", "http://")):
         return None
     _controlla_stop(stop)
     cartella = os.path.join(android.cartella_dati(), "locandine")
@@ -731,11 +769,15 @@ def locandina(url, lato=180, stop=None):
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "MyCinema"})
         with urllib.request.urlopen(req, timeout=12) as risposta, open(temporaneo, "wb") as f:
+            presi = 0
             while True:
                 _controlla_stop(stop)
                 blocco = risposta.read(64 * 1024)
                 if not blocco:
                     break
+                presi += len(blocco)
+                if presi > 40 * 1024 * 1024:
+                    raise ValueError("immagine troppo grande")
                 f.write(blocco)
         _controlla_stop(stop)
         comprimi_immagine(temporaneo)

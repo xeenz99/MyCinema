@@ -7,6 +7,7 @@ Jellyfin, se c'è, resta allineato in sottofondo e le sue riprese più recenti c
 import json
 import logging
 import os
+import shutil
 import threading
 import time
 from datetime import datetime, timezone
@@ -53,6 +54,10 @@ def _leggi():
         return {}
     except (OSError, ValueError, AttributeError):
         logging.exception("riprese: registro non leggibile")
+        try:   # il prossimo salvataggio lo sostituirebbe: una copia resta, per poterlo recuperare
+            shutil.copyfile(_file(), _file() + ".rovinato")
+        except OSError:
+            pass
         return {}
 
 

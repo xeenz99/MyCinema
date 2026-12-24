@@ -176,7 +176,7 @@ class ProveRipresaEpisodio(unittest.TestCase):
         pagine = Pagine(None, dati)
         memoria = {"tieni": ["altro.mkv"]}
         self.assertNotIn("titolo_proteggi", Pagine.DAL_TELEFONO)
-        with patch.object(pulizia_visti, "stato", side_effect=lambda: dict(memoria, tieni=list(memoria["tieni"]))), \
+        with patch.object(pulizia_visti, "stato", side_effect=lambda *a, **k: dict(memoria, tieni=list(memoria["tieni"]))), \
                 patch.object(pulizia_visti, "salva", side_effect=memoria.update), \
                 patch.object(dati, "percorso", side_effect=lambda c: "film.mkv" if c.get("film") == "f" else None), \
                 patch.object(dati, "copie_film", return_value=[("F", 2020, "film.mkv")]):

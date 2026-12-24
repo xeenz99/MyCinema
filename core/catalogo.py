@@ -457,6 +457,9 @@ def annulla_riordino(cartella, log=print):
     for vecchio, nuovo in reversed(fatti):
         da = os.path.join(cartella, *nuovo.split("/"))
         a = os.path.join(cartella, *vecchio.split("/"))
+        base = os.path.abspath(cartella) + os.sep
+        if not all(os.path.abspath(x).startswith(base) for x in (da, a)):   # il registro sta nella libreria: chiunque può averlo toccato
+            continue
         if os.path.exists(da) and not os.path.exists(a):
             try:
                 os.makedirs(os.path.dirname(a), exist_ok=True)

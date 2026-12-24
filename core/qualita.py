@@ -226,7 +226,7 @@ def vietato(percorso, app=None):
     """Perché questo file non si può mettere da parte adesso ("" se si può). Nel dubbio, non si tocca."""
     from core import identificazioni, pulizia_visti, streaming
     try:
-        tieni = identificazioni.estendi_percorsi_da_tenere(pulizia_visti.tenuti())
+        tieni = identificazioni.estendi_percorsi_da_tenere(pulizia_visti.tenuti(rigorosa=True))
         pendenti = identificazioni.percorsi_protetti()
     except Exception:
         logging.exception("protezioni non leggibili")

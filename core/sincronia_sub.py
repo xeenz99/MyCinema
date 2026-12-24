@@ -56,9 +56,11 @@ def _tempo(s):
 
 
 def scrivi_srt(percorso, blocchi):
-    with open(percorso, "w", encoding="utf-8") as f:
+    tmp = os.fspath(percorso) + ".mycinema_tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
         for i, (a, b, t) in enumerate(blocchi, 1):
             f.write(f"{i}\n{_tempo(a)} --> {_tempo(b)}\n{t}\n\n")
+    os.replace(tmp, percorso)
 
 
 # --------------------------------------------------------------------------- segnali

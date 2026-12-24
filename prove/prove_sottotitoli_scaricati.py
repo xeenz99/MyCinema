@@ -73,9 +73,9 @@ class ProveOpenSubtitles(Cartella):
 
     def test_scarica_il_migliore_accanto_al_video(self):
         self.risposte = [{"data": [self.voce(1, scaricati=900), self.voce(2, scaricati=5000, ia=True), self.voce(3, uguale=True, scaricati=1)]},
-                         {"token": "T", "base_url": "vip.opensubtitles.com"}, {"link": "https://dl.test/x"}, "Così è".encode("cp1252")]
+                         {"token": "T", "base_url": "vip.opensubtitles.com"}, {"link": "https://dl.test/x"}, "1\n00:00:01,000 --> 00:00:02,000\nCosì è".encode("cp1252")]
         srt, uguale = sottotitoli.scarica_migliore(str(self.video), serie="Dark", stagione=1, episodio=1)
-        self.assertEqual((Path(srt).name, uguale, Path(srt).read_text(encoding="utf-8")), ("Dark - S01E01.it.srt", True, "Così è"))
+        self.assertEqual((Path(srt).name, uguale, Path(srt).read_text(encoding="utf-8")), ("Dark - S01E01.it.srt", True, "1\n00:00:01,000 --> 00:00:02,000\nCosì è"))
         cerca, entra, scarica, link = self.richieste
         self.assertIn("moviehash=" + sottotitoli.impronta(str(self.video)), cerca[1])
         self.assertIn("season_number=1", cerca[1])
@@ -91,7 +91,7 @@ class ProveOpenSubtitles(Cartella):
 
     def test_sessione_scaduta_rientra_una_volta_sola(self):
         sottotitoli._token["valore"] = "vecchio"
-        self.risposte = [401, {"token": "nuovo"}, {"link": "https://dl.test/x"}, b"1"]
+        self.risposte = [401, {"token": "nuovo"}, {"link": "https://dl.test/x"}, b"1\n00:00:01,000 --> 00:00:02,000\na"]
         sottotitoli.scarica(str(self.video), 7)
         self.assertEqual(self.richieste[2][3]["Authorization"], "Bearer nuovo")
         self.risposte = [401, {"token": "nuovo"}, 401]

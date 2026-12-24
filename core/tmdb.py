@@ -681,6 +681,68 @@ def generi(tipo):
     return {g["id"]: g["name"] for g in d.get("genres") or [] if g.get("id")}
 
 
+def _alternati(punti, motivi, in_libreria):
+    """Dal più adatto, ma ogni consiglio dello stesso titolo vale meno del precedente: una serie sola non riempie la pagina."""
+    da = {k: (motivi.get(k) or in_libreria.get(k) or [""])[0] for k in punti}
+    file, usate, out = {}, {}, []
+    for k, p in sorted(punti.items(), key=lambda kv: -kv[1]):
+        file.setdefault((k[0], da[k]), []).append((p, k))
+    while file:
+        scelta = max(file, key=lambda f: file[f][0][0] * .55 ** usate.get(f, 0))
+        out.append(file[scelta].pop(0)[1])
+        usate[scelta] = usate.get(scelta, 0) + 1
+        if not file[scelta]:
+            del file[scelta]
+    return out
+
+
+def aggiungi_altro(out, gia, ogni=3):
+    """Consigli che non dipendono da un titolo visto: i più seguiti della settimana e i più votati nei tuoi generi, uno ogni tre."""
+    from collections import Counter
+    presenti = {x["chiave"] for g in ("serie", "anime", "film") for x in out[g]} | {f"{t}:{i}" for t, i in gia}
+    altri = {"serie": [], "anime": [], "film": []}
+
+    def metti(r, tipo, nomi, motivo):
+        v = _film(r) if tipo == "movie" else _serie_breve(r)
+        chiave = f"{tipo}:{r['id']}"
+        if chiave in presenti or not v["trama"] or not v["immagine"]:
+            return
+        presenti.add(chiave)
+        v.update({"sfondo": SFONDO_GRANDE + r["backdrop_path"] if r.get("backdrop_path") else None, "perche": [], "motivo": motivo, "punteggio": 0,
+                  "popolarita": r.get("popularity") or 0, "chiave": chiave, "generi": [nomi[g] for g in r.get("genre_ids") or [] if nomi.get(g)]})
+        altri["anime" if v["anime"] else "film" if tipo == "movie" else "serie"].append(v)
+
+    for tipo in ("tv", "movie"):
+        try:
+            nomi, liste = generi(tipo), []
+            per_nome = {n: i for i, n in nomi.items()}
+            gruppo = out["film"] if tipo == "movie" else out["serie"] + out["anime"]
+            miei = [per_nome[n] for n, _ in Counter(g for x in gruppo[:40] for g in x["generi"] if g in per_nome).most_common(3)]
+            for pagina in (1, 2):
+                liste.append(("tendenza", (chiama(f"/trending/{tipo}/week", durata=6 * 3600, page=pagina) or {}).get("results") or []))
+                filtro = {"with_genres": "|".join(map(str, miei))} if miei else {}
+                liste.append(("votati", (chiama(f"/discover/{tipo}", durata=3 * 24 * 3600, sort_by="vote_average.desc", page=pagina,
+                                                **{"vote_count.gte": 1500}, **filtro) or {}).get("results") or []))
+            if tipo == "tv":   # gli anime non arrivano quasi mai in cima alle tendenze
+                liste.append(("votati", (chiama("/discover/tv", durata=3 * 24 * 3600, sort_by="vote_average.desc", with_genres="16", with_original_language="ja",
+                                                **{"vote_count.gte": 500}) or {}).get("results") or []))
+            for i in range(max(len(x) for _, x in liste)):   # uno di tendenza, uno tra i più votati
+                for motivo, lista in liste:
+                    if i < len(lista) and not GENERI_NON_RUOLI & set(lista[i].get("genre_ids") or []):
+                        metti(lista[i], tipo, nomi, motivo)
+        except (RuntimeError, KeyError, TypeError):
+            logging.debug("consigli non legati ai visti", exc_info=True)
+    for g, nuovi in altri.items():
+        suoi, misti = out[g], []
+        nuovi = nuovi[:max(20, len(suoi) // (ogni - 1) + 1)]
+        while suoi or nuovi:
+            misti += suoi[:ogni - 1]
+            suoi = suoi[ogni - 1:]
+            misti += nuovi[:1]
+            nuovi = nuovi[1:]
+        out[g] = misti
+
+
 def consigli_pesati(sorgenti, gia_visti=(), quanti=60, righe=6, per_riga=15):
     """Consigli di TMDB pesati su quanto ti è piaciuta ogni sorgente.
 
@@ -725,7 +787,7 @@ def consigli_pesati(sorgenti, gia_visti=(), quanti=60, righe=6, per_riga=15):
         return v
 
     out = {"serie": [], "anime": [], "film": [], "righe": []}
-    for k, _ in sorted(punti.items(), key=lambda kv: -kv[1]):
+    for k in _alternati(punti, motivi, in_libreria):
         v = voce(k)
         if not v["trama"]:
             continue

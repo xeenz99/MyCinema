@@ -132,7 +132,7 @@ import SwiftUI
     private func avvioFermo() {
         guard let i = player.currentItem, errore == nil, !locale, domanda == nil, !chiuso else { fermoDa = 0; return }
         fermoDa += 1
-        guard fermoDa >= (i.errorLog()?.events.isEmpty == false ? 8 : 45) else { return }
+        guard fermoDa >= (i.errorLog()?.events.isEmpty == false ? 25 : 45) else { return }
         fermoDa = 0; tentativi += 1
         if tentativi > 3 { errore = tr("Questo video non parte.", "This video does not start.") } else { apri(pos > 0 ? pos : nil, audio) }
     }

@@ -338,6 +338,12 @@ class Prova:
         t.tasto("KEYCODE_MEDIA_PLAY")
         t.in_riproduzione(dopo + 1)
         t.tasto("KEYCODE_MEDIA_PAUSE")   # while it plays the notification redraws all the time and Android 9 never lets it be read
+        sessione = adb("shell", "dumpsys", "media_session").split("it.mycinema.app", 1)[-1]
+        if any(TESTI[k].replace("%1$d", "10") not in sessione for k in ("back_n", "forward_n")):   # what the shade and the lock screen show from Android 13
+            raise Fallita("the system does not know the jumps: " + sessione[:1500])
+        azioni = re.search(r"actions=(\d+)", sessione)
+        if not azioni or int(azioni[1]) & 16:   # ACTION_SKIP_TO_PREVIOUS: it would start the movie again
+            raise Fallita(f"previous is still offered: {azioni and azioni[0]}")
         adb("shell", "cmd", "statusbar", "expand-notifications")
         try:
             t.attendi("Thor")

@@ -98,6 +98,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     private lateinit var vista: PlayerView
     private var sessioneMedia: MediaSession? = null
     private var notifica: PlayerNotificationManager? = null
+    private val comandiSistema = ComandiSistema({ if (iniziato) vai(posizione() + it) }, { if (iniziato) vaiAlProssimo() })
     private var pc: Pc? = null
 
     private var cosa: Cosa? = null
@@ -203,7 +204,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         }
         player.addListener(calma)   // dopo la vista: lei toglie il sottotitolo, questo lo rimette ancora per un po'
         val torna = PendingIntent.getActivity(this, 21, Intent(this, PlayerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        sessioneMedia = MediaSession.Builder(this, player).setSessionActivity(torna).build()
+        sessioneMedia = MediaSession.Builder(this, player).setSessionActivity(torna).setCallback(comandiSistema).build().also { comandiSistema.collega(this, it) }
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CANALE, getString(R.string.player), NotificationManager.IMPORTANCE_LOW))
         notifica = PlayerNotificationManager.Builder(this, NOTIFICA, CANALE).setSmallIconResourceId(R.drawable.ic_play)
             .setMediaDescriptionAdapter(object : PlayerNotificationManager.MediaDescriptionAdapter {
@@ -327,6 +328,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         player.playWhenReady = true
         player.prepare()
         notifica?.setPlayer(player)
+        sessioneMedia?.let { comandiSistema.aggiorna(this, it, stato.salto, prossimo() != null) }
         battito()
     }
 
@@ -747,6 +749,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         runCatching { unregisterReceiver(dalRiquadro) }
         if (video != null || locale != null) lascia {}
         notifica?.setPlayer(null)
+        comandiSistema.chiudi()
         sessioneMedia?.release()
         player.release()
         ambito.cancel()

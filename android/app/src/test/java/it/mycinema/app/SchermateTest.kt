@@ -148,6 +148,13 @@ class SchermateTest {
         assertEquals(listOf("apri orbita"), fatti)
     }
 
+    @Test fun comandiNellaTendina() {
+        val contesto = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        fun nomi(secondi: Int, prossimo: Boolean) = ComandiSistema.pulsanti(contesto, secondi, prossimo).map { it.displayName.toString() }
+        assertEquals(listOf("Indietro di 10 secondi", "Avanti di 10 secondi"), nomi(10, false))
+        assertEquals(listOf("Indietro di 30 secondi", "Avanti di 30 secondi", "Prossimo episodio"), nomi(30, true))
+    }
+
     @Test fun cerca() {
         val r = Ricerca(cast, listOf(Saga("Il faro - Collezione", 1, listOf(Voce("Il faro", "2018", "film", null, "", null, 1, true, false, null)))), listOf(Voce("Vento del nord", "2026", "film", null, "", null, 99, false, true, null)), true)
         mostra { SchermataCerca(Esempi.home, r, false, { fatti += "cerca $it" }, gesti.indietro, gesti.vai) }

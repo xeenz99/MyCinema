@@ -102,7 +102,7 @@ final class DatiProve: XCTestCase {
     private weak var ora: Motore?
     /// What the player was doing, for whoever reads the log.
     private func stato() -> String {
-        guard let m = ora, let i = m.player.currentItem else { return "no item, error: \(ora?.errore ?? "-")" }
+        guard let m = ora, let i = m.player.currentItem else { return "no item, error: \(ora?.errore ?? "-") \(ora?.pc.ultimoGuasto.prefix(500) ?? "")" }
         let l = i.errorLog()?.events.suffix(3).map { "\($0.errorStatusCode) \($0.errorDomain) \($0.errorComment ?? "") \($0.uri ?? "")" } ?? []
         return "pos \(m.pos) attesa \(m.attesa) status \(i.status.rawValue) rate \(m.player.rate) error \(m.errore ?? "-") \(i.error.map { "\($0 as NSError)" } ?? "") log \(l) flow \(m.video?.flusso.prefix(40) ?? "")"
     }
@@ -127,8 +127,9 @@ final class DatiProve: XCTestCase {
         let m = Motore(pc, DaGuardare(cosa: .film(film.id), nome: "Thor"))
         ora = m
         m.avvia(nil)
-        try await finche("Thor plays") { m.pos > 2 && !m.attesa || m.errore != nil }
-        XCTAssertNil(m.errore)
+        try await finche("Thor plays", 100) { m.pos > 2 && !m.attesa || m.errore != nil }
+        XCTAssertNil(m.errore, stato())
+        if m.errore != nil { return }
         XCTAssertEqual(m.video?.audio.count, 2); XCTAssertEqual(m.video?.sottotitoli.count, 1)
         XCTAssertGreaterThan(m.player.currentItem?.presentationSize.width ?? 0, 600)
         m.vai(120)

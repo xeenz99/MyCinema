@@ -61,16 +61,18 @@ final class Pc {
     var collegato: Bool { sessione.leggi(origine) != nil }
     func esci() { sessione.salva(origine, nil) }
 
-    func chiedi(_ percorso: String, _ q: [URLQueryItem] = [], corpo: [String: Any]? = nil) async throws -> J { J(try await grezzo(percorso, q, corpo).0) }
+    func chiedi(_ percorso: String, _ q: [URLQueryItem] = [], corpo: [String: Any]? = nil, attesa: Double = 30) async throws -> J { J(try await grezzo(percorso, q, corpo, attesa).0) }
+    /// Perché l'ultima richiesta non è riuscita, per chi cerca un difetto.
+    private(set) var ultimoGuasto = ""
 
-    private func grezzo(_ percorso: String, _ q: [URLQueryItem], _ corpo: [String: Any]?) async throws -> ([String: Any], HTTPURLResponse) {
+    private func grezzo(_ percorso: String, _ q: [URLQueryItem], _ corpo: [String: Any]?, _ attesa: Double = 30) async throws -> ([String: Any], HTTPURLResponse) {
         guard var c = URLComponents(string: origine + percorso) else { throw Guasto.risposta("indirizzo") }
         if !q.isEmpty {
             c.queryItems = (c.queryItems ?? []) + q
             c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")   // sul PC il più vale uno spazio
         }
         guard let u = c.url else { throw Guasto.risposta("indirizzo") }
-        var r = URLRequest(url: u)
+        var r = URLRequest(url: u, timeoutInterval: attesa)
         r.setValue("MyCinemaiOS/\(Pc.versione) (iPhone)", forHTTPHeaderField: "User-Agent")
         r.setValue(origine, forHTTPHeaderField: "Origin")
         if let s = sessione.leggi(origine) { r.setValue("Bearer " + s, forHTTPHeaderField: "Authorization") }
@@ -79,7 +81,7 @@ final class Pc {
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         let dati: Data, risposta: URLResponse
-        do { (dati, risposta) = try await Pc.rete.data(for: r) } catch let e as URLError where e.code == .cancelled { throw CancellationError() } catch is CancellationError { throw CancellationError() } catch { throw Guasto.assente }
+        do { (dati, risposta) = try await Pc.rete.data(for: r) } catch let e as URLError where e.code == .cancelled { throw CancellationError() } catch is CancellationError { throw CancellationError() } catch { ultimoGuasto = percorso + ": \(error as NSError)"; throw Guasto.assente }
         guard let h = risposta as? HTTPURLResponse else { throw Guasto.assente }
         if h.statusCode == 403 { throw Guasto.pin }
         let o = (try? JSONSerialization.jsonObject(with: dati)) as? [String: Any]
@@ -115,7 +117,7 @@ final class Pc {
         if let p = posizione { q.append(URLQueryItem(name: "posizione", value: String(format: "%.1f", p))) }
         if let a = audio { q.append(URLQueryItem(name: "audio", value: "\(a)")) }
         if converti { q.append(URLQueryItem(name: "converti", value: "1")) }
-        return try Video(try await chiedi("/api/riproduci", q))
+        return try Video(try await chiedi("/api/riproduci", q, attesa: 90))   // il primo avvio di FFmpeg può essere lento
     }
     func segmenti(_ cosa: Cosa) async throws -> [Segmento] { Video.segmenti(try await chiedi("/api/segmenti", corpo: cosa.corpo)) }
     /// Tiene viva la preparazione del video. false: è scaduta e va riaperto.

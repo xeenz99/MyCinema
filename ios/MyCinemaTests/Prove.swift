@@ -238,7 +238,7 @@ final class RegoleNuoveProve: XCTestCase {
         let c = Motore(pc, DaGuardare(cosa: .film(altro.id), nome: altro.titolo))
         ora = c
         c.avvia(0)
-        try await finche("converted film plays", 60) { c.pos > 2 || c.errore != nil }
+        try await finche("converted film plays", 150) { c.pos > 2 || c.errore != nil }
         XCTAssertNil(c.errore)
         c.chiudi()
         try await Task.sleep(nanoseconds: 1_000_000_000)

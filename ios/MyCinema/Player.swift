@@ -108,14 +108,14 @@ import SwiftUI
 
     private func stato(_ i: AVPlayerItem) {
         guard i === player.currentItem else { return }
-        if i.status == .readyToPlay { iniziato = true; Task { if locale { await suona(audio) }; await mostraSottotitolo(sottotitolo) } }
+        if i.status == .readyToPlay { iniziato = true; fermoDa = 0; tentativi = 0; Task { if locale { await suona(audio) }; await mostraSottotitolo(sottotitolo) } }
         if i.status == .failed {
             // Il file com'è non si apre: una volta sola lo si fa preparare dal PC.
             if !convertito, !locale, video?.sessione.isEmpty == true { convertito = true; return apri(pos, nil) }
             errore = tr("Questo video non parte.", "This video does not start.")
         }
     }
-    func riprova() { apri(pos > 0 ? pos : nil, audio) }
+    func riprova() { tentativi = 0; fermoDa = 0; apri(pos > 0 ? pos : nil, audio) }
 
     private func tempo(_ s: Double) {
         guard iniziato, s.isFinite else { return }
@@ -127,8 +127,17 @@ import SwiftUI
         offreProssimo = haProssimo && !annullato && Regole.mostraProssimo(seg, s, durata)
         if !offreProssimo { conto = 0 }
     }
-    private var fermoDa = 0
+    private var fermoDa = 0, tentativi = 0
+    /// Prima dell'inizio il lettore può arrendersi senza dirlo, se il PC è lento a preparare: si riprova, poi lo si dice.
+    private func avvioFermo() {
+        guard let i = player.currentItem, errore == nil, !locale, domanda == nil, !chiuso else { fermoDa = 0; return }
+        fermoDa += 1
+        guard fermoDa >= (i.errorLog()?.events.isEmpty == false ? 8 : 45) else { return }
+        fermoDa = 0; tentativi += 1
+        if tentativi > 3 { errore = tr("Questo video non parte.", "This video does not start.") } else { apri(pos > 0 ? pos : nil, audio) }
+    }
     private func battito(_ n: Int) {
+        if !iniziato { return avvioFermo() }
         guard iniziato, let v = video else { return }
         // Il lettore ogni tanto si arrende dopo un salto o un buco di rete: si riparte dallo stesso punto.
         fermoDa = attesa && !inPausa && !locale ? fermoDa + 1 : 0
@@ -183,7 +192,7 @@ import SwiftUI
         if !annota { iniziato = false }
         lasciaSessione(fino: fino)
         iniziato = false; domanda = nil; dorme = nil; chiesto = false
-        nome = n; cosa = c; annullato = false; saltate = []; convertito = false; pos = 0; audio = nil
+        nome = n; cosa = c; annullato = false; saltate = []; convertito = false; pos = 0; audio = nil; tentativi = 0; fermoDa = 0
         apri(da, nil)
     }
     @objc nonisolated private func finito(_ n: Notification) {

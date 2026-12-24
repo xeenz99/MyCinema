@@ -38,7 +38,11 @@ jobs:
       - name: Dipendenze del server e FFmpeg
         run: |
           python -m pip install -q -r requisiti.txt
-          brew install --quiet ffmpeg > /dev/null
+          # Homebrew has no ready ffmpeg for Intel Macs: it compiled it for over half an hour. Test tool only, not shipped.
+          mkdir -p "$RUNNER_TEMP/ff/bin" && cd "$RUNNER_TEMP/ff" && npm init -y > /dev/null && npm install --silent ffmpeg-static@5 ffprobe-static@3
+          ln -s "$(node -p "require('ffmpeg-static')")" bin/ffmpeg && ln -s "$(node -p "require('ffprobe-static').path")" bin/ffprobe
+          echo "$RUNNER_TEMP/ff/bin" >> "$GITHUB_PATH"
+          bin/ffmpeg -version | head -1 && bin/ffprobe -version | head -1 && bin/ffmpeg -hide_banner -encoders | grep -E "libx26[45]"
       - name: L'app nel simulatore, dal PIN al punto di ripresa
         run: python prove/prova_iphone.py "$RUNNER_TEMP/schermate"
       - name: Schermate nel registro

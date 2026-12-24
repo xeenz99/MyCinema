@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from core import backup, catalogo, compiti, identificazioni, pulizia_visti, riprese, visti
+from core import backup, catalogo, compiti, identificazioni, pulizia_visti, riprese, visioni, visti
 
 
 class ProveRegistroIndipendente(unittest.TestCase):
@@ -260,6 +260,9 @@ class ProveRegistroIndipendente(unittest.TestCase):
             f.write_bytes(b"x")
         self.enterContext(patch.object(pulizia_visti.media, "libreria", return_value=(
             {"Serie fixture": {1: {n: str(file[n]) for n in (1, 2, 3)}}}, [("Fixture", 2008, str(file["film"]))])))
+        # Watched for real: here only the rules about watching again (the other ones are in prove_pulizia_regole).
+        self.enterContext(patch.object(visioni, "guardato_davvero", return_value=True))
+
         def cancellabili():
             return {Path(v["percorso"]).name for v in pulizia_visti.da_cancellare_in_automatico(str(libreria), subito=True)}
         self.assertEqual(cancellabili(), {"1.mkv", "2.mkv", "3.mkv", "film.mkv"})

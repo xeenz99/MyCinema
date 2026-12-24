@@ -236,6 +236,7 @@ class RegoleTest {
     private val segmenti = listOf(Segmento("sigla", 60.0, 150.0), Segmento("coda", 2700.0, 2900.0))
 
     @Test fun siglaEProssimo() {
+        assertTrue(Regole.interrotto(3100.0, 8475.0)); assertFalse(Regole.interrotto(8000.0, 8475.0)); assertFalse(Regole.interrotto(10.0, 0.0))   // a film cut at 52 minutes was marked as watched
         assertEquals(150.0, Regole.daSaltare(segmenti, 60.0)!!.fine, 0.0)
         assertNull(Regole.daSaltare(segmenti, 149.5)); assertNull(Regole.daSaltare(segmenti, 2750.0))
         assertFalse(Regole.mostraProssimo(segmenti, 2699.0, 2900.0)); assertTrue(Regole.mostraProssimo(segmenti, 2700.0, 2900.0))

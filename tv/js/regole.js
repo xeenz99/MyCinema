@@ -14,6 +14,7 @@ const Regole = {
   },
   contoAllaRovescia: (segmenti, pos, finito) => finito || segmenti.some((s) => s.tipo === "coda" && pos >= s.inizio && pos < s.fine),
   scarto: (diretto, da, flusso, titolo) => !diretto && da > 0 && titolo > 0 && flusso > 0 && Math.abs(flusso - (titolo - da)) < Math.abs(flusso - titolo) ? da : 0,
+  interrotto: (pos, durata) => durata > 0 && pos < durata * 0.9,
   finito: (pos, durata) => durata > 0 && pos >= durata * 0.9,
   /** Tenendo premuto si va più veloci: tre, poi sei volte tanto. */
   passo: (ripetizioni, salto = 10) => salto * (ripetizioni > 12 ? 6 : ripetizioni > 4 ? 3 : 1),

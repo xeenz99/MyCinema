@@ -227,8 +227,13 @@ import SwiftUI
         nome = n; cosa = c; annullato = false; saltate = []; convertito = false; senzaHdr = false; pos = 0; audio = nil; linguaAudio = nil; ridotta = 0; tentativi = 0; fermoDa = 0
         apri(da, nil)
     }
+    /// Il flusso si è chiuso lontano dalla fine (PC riavviato, rete caduta): non è finito, si riprende da lì.
+    private func interrotto() {
+        if locale || abs(pos - interrottoA) < 30 { interrottoA = -100; errore = tr("Il PC non risponde.", "The PC does not answer.") } else { interrottoA = pos; apri(pos, audio) }
+    }
+    private var interrottoA = -100.0
     @objc nonisolated private func finito(_ n: Notification) {
-        Task { @MainActor in guard (n.object as? AVPlayerItem) === player.currentItem else { return }; pos = durata; if !haProssimo || annullato { esci(fino: durata) } else { offreProssimo = true } }
+        Task { @MainActor in guard (n.object as? AVPlayerItem) === player.currentItem else { return }; if Regole.interrotto(pos, durata) { return interrotto() }; pos = durata; if !haProssimo || annullato { esci(fino: durata) } else { offreProssimo = true } }
     }
     /// Chiudere. Finito un film, il PC può averne uno collegato da proporre.
     func esci(fino: Double? = nil) {

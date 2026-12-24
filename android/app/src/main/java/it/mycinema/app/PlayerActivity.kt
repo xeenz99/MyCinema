@@ -404,9 +404,23 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
             .minWithOrNull(compareBy({ it.st }, { it.ep }))?.let { ProssimoVideo(it.st, it.ep) }
     }
 
+    /** Il flusso si è chiuso lontano dalla fine (PC riavviato, rete caduta): non è finito, si riprende da lì. */
+    private fun interrotto() {
+        val qui = posizione()
+        if (locale != null || kotlin.math.abs(qui - interrottoA) < 30) {
+            interrottoA = -100.0
+            lascia(tieni = qui) { stato = stato.copy(errore = getString(if (locale == null) R.string.offline_title else R.string.err_video), caricamento = false) }
+        } else {
+            interrottoA = qui
+            lascia(tieni = qui) { apri(qui, audioScelto) }
+        }
+    }
+    private var interrottoA = -100.0
+
     private fun controllaProssimo() {
         val p = prossimo()
         val finito = player.playbackState == Player.STATE_ENDED
+        if (finito && Regole.interrotto(posizione(), durata())) return interrotto()
         if (p == null || annullatoProssimo) { if (stato.prossimo != null) stato = stato.copy(prossimo = null); if (finito) esci(); return }
         val etichetta = getString(R.string.next_episode) + " " + sigla(p.st, p.ep)
         val dopo = prefs.getInt("pc_prossimo_dopo", 10)

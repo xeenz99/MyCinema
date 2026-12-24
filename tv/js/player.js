@@ -59,7 +59,7 @@ const Player = {
       webapis.avplay.setListener({
         onbufferingstart: qui(() => { this.attesa = true; this.scatto(); this.aggiorna(); }), onbufferingcomplete: qui(() => { this.attesa = false; this.aggiorna(); }),
         oncurrentplaytime: qui((ms) => { if (this.cerca === null) this.tempo(this.scarto + Number(ms) / 1000); }),
-        onstreamcompleted: qui(() => { this.finito = true; this.tempo(this.durata()); if (!this.haProssimo() || this.annullato) return this.chiudi(); this.veglia(); this.salva(true); }),
+        onstreamcompleted: qui(() => { if (Regole.interrotto(this.pos, this.durata())) return this.interrotto(); this.finito = true; this.tempo(this.durata()); if (!this.haProssimo() || this.annullato) return this.chiudi(); this.veglia(); this.salva(true); }),
         onsubtitlechange: qui((durata, testo) => this.sottotitolo(testo, Number(durata))),
         onerror: qui(() => this.guasto()),
       });
@@ -154,6 +154,14 @@ const Player = {
     return this.riapri(si || Boolean(this.taglio));
   },
 
+  /** Il flusso si è chiuso lontano dalla fine (PC riavviato, rete caduta): non è finito, si riprende da lì. */
+  interrotto() {
+    const da = this.pos, dove = chi(this.cosa);
+    if (this.rotto && this.rotto.dove === dove && Math.abs(this.rotto.da - da) < 30) { this.rotto = null; return this.fallito("pc_spento"); }
+    this.rotto = { dove, da };
+    this.termina();
+    return this.apri(this.cosa, this.nome, { da });
+  },
   /** Un file che la TV dichiarava di leggere e non legge: una volta sola si chiede la conversione. */
   guasto() {
     if (this.voci) return this.apri(this.cosa, this.nome, { da: this.pos, senzaVoci: true });

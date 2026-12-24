@@ -52,6 +52,9 @@ object Regole {
         return if (coda != null) pos >= coda.inizio else durata - pos <= 30
     }
 
+    /** Il video si è fermato lontano dalla fine: non vale come visto. */
+    fun interrotto(pos: Double, durata: Double) = durata > 0 && pos < durata * .9
+
     /** Il conto alla rovescia parte ai titoli di coda o a video finito, mai durante una scena. */
     fun contoAllaRovescia(segmenti: List<Segmento>, pos: Double, durata: Double, finito: Boolean): Boolean =
         finito || segmenti.any { it.tipo == "coda" && pos >= it.inizio && pos < it.fine }

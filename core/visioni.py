@@ -75,6 +75,16 @@ def aggiungi(voce, secondi, quando, dispositivo, subito=False):
             _scrivi(_letto[0], _letto[1])
 
 
+GUARDATO = .4      # a velocità doppia si guarda per metà del tempo; saltando sigle e titoli ancora un po' meno
+
+
+def guardato_davvero(nome, durata):
+    """Il lettore dice «finito»: è stato davvero guardato? Un flusso interrotto o un salto alla fine non lo dimostrano."""
+    with profili.mantieni_attivo(), _blocco:
+        secondi = sum(s["secondi"] for s in _dati()["sessioni"] if s["titolo"] == nome)
+    return durata > 0 and secondi >= durata * GUARDATO
+
+
 def da_avanzamento(prima, dopo, ricevuto=None):
     """Quanti secondi si sono guardati tra due punti dello stesso titolo. Un salto in avanti non è tempo guardato."""
     ricevuto = ricevuto or time.time()

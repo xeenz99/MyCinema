@@ -3181,15 +3181,15 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     aggiornaAzioniPip();
   });
   const posizioneDaProssimo = () => {
-    if (video.ended) return true;
-    const pos = stato.offset + video.currentTime;
+    const pos = stato.offset + video.currentTime, tutto = Number(stato.info?.durata_secondi) || 0;
+    if (video.ended) return !tutto || pos >= tutto * .9;   // interrotto lontano dalla fine: l'episodio non è finito
     const coda = (stato.info?.segmenti || []).find((x) => x.tipo === "coda");
     if (coda) return pos >= coda.inizio;
     const durata = Number(stato.info?.durata_secondi) || video.duration;
     return Number.isFinite(durata) && durata - pos <= 30;
   };
   const avviaContoProssimo = () => {
-    if (cercaPosizione() || root.classList.contains("in-errore") || !stato.prossimo || stato.prossimoAnnullato || stato.chiuso || contoProssimo) return;
+    if (cercaPosizione() || root.classList.contains("in-errore") || !stato.prossimo || stato.prossimoAnnullato || stato.chiuso || contoProssimo || !posizioneDaProssimo()) return;
     let secondi = COMANDI.prossimo_dopo;
     cartaProssimo.hidden = false;
     aggiornaAzioniPip();

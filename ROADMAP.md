@@ -56,6 +56,7 @@ Done 24 Dec, search only: nothing corrected yet. 1104 tests pass, every address 
 
 ## Beta.32
 - **Tailscale removed, no access from away (owner decision, 24 Dec 23:39):** downloads on the phones replace it. The earlier plan of a connection without Tailscale is dropped.
+- **Film deleted without being watched (owner, 25 Dec 00:14), critical:** a stream cut half way was taken for the end (TV and iPhone: films and episodes; Android: episodes; PC: only the next episode started), the film became watched and the automatic cleanup deleted it for ever (quarantine off, "at once"). Data read on the PC: 3,116 s watched of 8,475. Corrected on the branch: every player goes on from the same point; the cleanup needs the history to show the title was really watched; a title opened again, even for seconds, stays. Restart of the PC as the cause of the cut: likely, not proven.
 - **Defects 1-11 of the audit above:** corrected on the branch, each with a test; Android and iPhone still to run on GitHub.
 - **Queue of movies (owner idea, 24 Dec; beta.32, owner decision):** made on the PC from the library, add, remove and reorder, watched on the chosen device.
 - **Pictures while seeking (owner decision, 24 Dec 23:33):** moving on the bar shows the picture of that point on every app. Prepared by the PC when idle, never while watching or gaming; disk space limited and shown.

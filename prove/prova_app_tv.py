@@ -40,6 +40,7 @@ if (location.protocol === 'file:') {
       getCurrentStreamInfo: () => [{ index: 1, type: 'AUDIO' }], setSelectTrack(t, i) { serve('PLAYING', 'PAUSED'); S.tracce.push([t, i]); }, setSilentSubtitle(v) { S.muti = v; },
       suspend() { S.sospeso = true; }, restore() { S.sospeso = false; },
     } };
+  S.fine = () => { clearInterval(orologio); ascolta.onstreamcompleted(); };
   S.sottotitolo = (t) => ascolta.onsubtitlechange(3000, t);
 }
 """
@@ -285,9 +286,9 @@ class App(Prova):
         salti = self.b.js("return SIM.salti.length")
         self.premi("ok")
         self.attendi(f"SIM.stato==='PLAYING'&&SIM.salti.length>{salti}&&SIM.salti.at(-1)>39000", "it starts from the point on the PC")
-        self.b.js("SIM.velocita=60")
+        self.b.js("SIM.durata=240000;SIM.velocita=60")
         self.attendi("!Player.aperto", "a finished movie closes by itself", 30)
-        self.b.js("SIM.velocita=1")
+        self.b.js("SIM.velocita=1;SIM.durata=120000")
         self.testo("Mark as unwatched")
 
     def serie(self):
@@ -361,6 +362,20 @@ class App(Prova):
         self.verifica(self.b.js("return Player.video.comandi.prossimo_dopo") == 0, "the choice of this TV")
         self.b.js("FATTO=0;Pc.chiedi('/api/fai',{azione:'imposta',chiave:'prossimo_dopo',valore:10}).then(()=>{FATTO=1})")
         self.attendi("FATTO")
+
+    def flusso_interrotto(self):
+        """The stream closes far from the end (PC restarted): it is not «watched», it goes on from the same point; twice there, an error."""
+        film = next(x for x in self.chiedi("/api/home")["film"] if x["titolo"] == "Thor")["id"]
+        self.b.js(f"SIM.velocita=1;SIM.durata=120000;window.FINI=[];const v=Pc.chiedi;Pc.chiedi=function(p,c){{if(p==='/api/posizioni')FINI.push(c.voci[0].finito);return v.apply(this,arguments)}};Player.apri({{film:{json.dumps(film)}}},'Thor',{{da:40}})")
+        self.attendi("Player.pronto&&Player.pos>40")
+        self.b.js("window.QUANTI=SIM.aperti.length;SIM.fine()")
+        self.attendi("SIM.aperti.length>QUANTI&&Player.pronto&&Player.pos>=40", "opened again from there")
+        self.verifica(self.b.js("return Player.pos<60&&!FINI.includes(true)"), "not watched, same point")
+        self.b.js("SIM.fine()")
+        self.testo("not responding", "Retry")
+        self.verifica(self.b.js("return !FINI.includes(true)"), "never watched")
+        self.premi("stop")
+        self.attendi("!Player.aperto")
 
     def scelte_del_pc(self):
         """Jump length, countdown and intros follow what was chosen on the PC."""
@@ -596,7 +611,7 @@ class App(Prova):
         try:
             for nome, passo in (("PC found, code refused and then allowed", self.collegamento), ("second start without a code", self.riavvio), ("PC restarted with the app open", self.pc_riavviato), ("a movie from the PC", self.film),
                                 ("jumps, audio and subtitles", self.comandi), ("resume point and end of the movie", self.ripresa), ("black bars inside the video", self.bande), ("episodes one after the other", self.serie),
-                                ("an ended episode does not keep the PC awake", self.episodio_finito), ("choices made on the PC", self.scelte_del_pc), ("credits of a film", self.titoli_del_film), ("file the TV cannot read", self.non_leggibile), ("orders from another device", self.ordini), ("search", self.ricerca), ("calendar", self.calendario), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
+                                ("an ended episode does not keep the PC awake", self.episodio_finito), ("a stream cut half way", self.flusso_interrotto), ("choices made on the PC", self.scelte_del_pc), ("credits of a film", self.titoli_del_film), ("file the TV cannot read", self.non_leggibile), ("orders from another device", self.ordini), ("search", self.ricerca), ("calendar", self.calendario), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
                 passo()
                 self.verifica(not self.b.errori, f"errors of the page: {self.b.errori[:3]}")
                 print("OK", nome, flush=True)

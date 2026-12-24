@@ -37,6 +37,7 @@ final class DatiProve: XCTestCase {
         for x in ["", "ftp://a", "http://u:p@a", "http://a:99999"] { XCTAssertNil(normalizzaIndirizzo(x), x) }
     }
     func testRegole() {
+        XCTAssertTrue(Regole.interrotto(3100, 8475)); XCTAssertFalse(Regole.interrotto(8000, 8475)); XCTAssertFalse(Regole.interrotto(10, 0))   // a film cut at 52 minutes was marked as watched
         let coda = [Segmento(tipo: "coda", inizio: 6000, fine: 6300), Segmento(tipo: "coda", inizio: 6360, fine: 6600)]
         XCTAssertNil(Regole.daSaltare(coda, 6100, ultimo: false))
         XCTAssertEqual(Regole.daSaltare(coda, 6100, ultimo: true)?.fine, 6300)

@@ -377,6 +377,8 @@ enum Regole {
         return durata - pos <= 30
     }
     static func contoAllaRovescia(_ s: [Segmento], _ pos: Double, finito: Bool) -> Bool { finito || s.contains { $0.tipo == "coda" && pos >= $0.inizio && pos < $0.fine } }
+    /// Il video si è fermato lontano dalla fine: non vale come visto.
+    static func interrotto(_ pos: Double, _ durata: Double) -> Bool { durata > 0 && pos < durata * 0.9 }
     static func finito(_ pos: Double, _ durata: Double) -> Bool { durata > 0 && pos >= durata * 0.9 }
     static func nomeTraccia(_ nome: String, _ lingua: String) -> String {
         let esteso = lingua.isEmpty || lingua == "und" ? nil : Lingua.locale.localizedString(forLanguageCode: lingua)?.capitalized

@@ -917,6 +917,18 @@ def _dal_giorno_dopo(data):
         return True
 
 
+def _guardato_davvero(data, voce, percorso):
+    """Per cancellare da soli non basta che un lettore dica «finito»: serve averlo guardato. Segnato a mano, decide la persona."""
+    if "T" not in str(data or ""):
+        return True
+    from core import analisi_video, riprese, visioni
+    durata = float((riprese.di(voce) or {}).get("durata_s") or 0) or (analisi_video.durata_minuti(percorso) or 0) * 60
+    if visioni.guardato_davvero(visioni.titolo(voce), durata):
+        return True
+    logging.info("pulizia automatica: %s risulta visto ma guardato solo in parte, lo tengo", os.path.basename(percorso))
+    return False
+
+
 def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
     """Da cancellare da soli: gli episodi visti quando hai visto anche i `avanti` episodi che vengono dopo
     (nella stessa serie, anche a cavallo tra stagioni), dal giorno dopo averli visti — così l'ultimo episodio
@@ -974,6 +986,8 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
             titolo = f"{nome} S{st:02d}E{ep:02d}"
             if protetto(p) or titolo in dormivi or visti.in_corso_di_nuovo(nome, st, ep) or not os.path.exists(p):
                 continue
+            if not _guardato_davvero(date_ep.get(f"{st}x{ep}"), {"tipo": "episodio", "serie": nome, "stagione": st, "episodio": ep}, p):
+                continue
             out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": nome, "stagione": st,
                         "episodio": ep, "titolo": titolo, "sicuro": True, "fonte": "visto, e anche il successivo"})
         # serie finita: hai visto TUTTI gli episodi che hai sul disco. Va via anche l'ultimo (che non ha un
@@ -987,6 +1001,8 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
                 if protetto(p) or titolo in dormivi or visti.in_corso_di_nuovo(nome, st, ep) or not os.path.exists(p):
                     continue
                 if (d.get("revisione_storico") and not _data_verificabile(date.get(f"{st}x{ep}"))) or (not subito and not _dal_giorno_dopo(date.get(f"{st}x{ep}"))):
+                    continue
+                if not _guardato_davvero(date.get(f"{st}x{ep}"), {"tipo": "episodio", "serie": nome, "stagione": st, "episodio": ep}, p):
                     continue
                 out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": nome, "stagione": st,
                             "episodio": ep, "titolo": titolo, "sicuro": True, "fonte": "serie finita"})
@@ -1018,6 +1034,8 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
         except ValueError:
             giorno = None   # segnato a mano: vale subito
         if giorno and giorno >= oggi and not subito:
+            continue
+        if not _guardato_davvero(v.get("data"), {"tipo": "film", "titolo": titolo, "anno": anno}, p):
             continue
         out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": "Film", "stagione": None,
                     "episodio": None, "titolo": f"{titolo} ({anno})", "sicuro": True, "fonte": "film visto"})

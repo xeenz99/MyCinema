@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core import media, pulizia_visti, sonno, visti  # noqa: E402
+from core import pulizia_visti, riprese, sonno, visioni, visti  # noqa: E402
 from prove.prove_sottotitoli_scaricati import Cartella  # noqa: E402
 
 
@@ -27,6 +27,49 @@ class Libreria(Cartella):
 
     def restano(self):
         return sorted(p.relative_to(self.lib).as_posix() for p in self.lib.rglob("*") if p.is_file())
+
+
+
+class SoloSeGuardato(Libreria):
+    """Owner, 25 Dec: a film cut after 52 minutes was taken as watched and deleted for ever."""
+    def setUp(self):
+        super().setUp()
+        self.film = self.file("Film/Ultron (2015).mkv")
+        self.voce = {"tipo": "film", "titolo": "Ultron", "anno": 2015, "percorso": str(self.film)}
+        self.ora = time.time() - 3 * 86400
+        visioni._letto = None
+        self.addCleanup(setattr, visioni, "_letto", None)
+
+    def guarda(self, *punti, finito=False):
+        """(clock, position): what the TV sends."""
+        for t, pos in punti:
+            riprese.registra([dict(self.voce, posizione_s=pos, durata_s=8475, quando=self.ora + t, finito=finito)], "TV")
+
+    def via(self):
+        visti.segna_film("Ultron", True, 2015, data="2026-12-20T22:56:00+01:00")
+        return [x["titolo"] for x in pulizia_visti.da_cancellare_in_automatico(str(self.lib), subito=True)]
+
+    def test_interrotto_a_meta_resta(self):
+        self.guarda(*((t, t) for t in range(0, 3130, 10)))
+        self.guarda((3140, 8475), finito=True)
+        self.assertEqual(self.via(), [])
+
+    def test_guardato_tutto_se_ne_va(self):
+        self.guarda(*((t, t) for t in range(0, 8480, 10)))
+        self.assertEqual(self.via(), ["Ultron (2015)"])
+
+    def test_a_velocita_doppia_vale(self):
+        self.guarda(*((t, 2 * t) for t in range(0, 4240, 10)))
+        self.assertEqual(self.via(), ["Ultron (2015)"])
+
+    def test_riaperto_per_pochi_secondi_resta(self):
+        self.guarda(*((t, t) for t in range(0, 8480, 10)))
+        self.guarda((9000, 4.6))
+        self.assertEqual(self.via(), [])
+
+    def test_segnato_a_mano_decide_la_persona(self):
+        visti.segna_film("Ultron", True, 2015)
+        self.assertEqual([x["titolo"] for x in pulizia_visti.da_cancellare_in_automatico(str(self.lib), subito=True)], ["Ultron (2015)"])
 
 
 class ProveProposte(Libreria):

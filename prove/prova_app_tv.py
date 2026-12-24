@@ -104,8 +104,8 @@ class App(Prova):
             if self.b.js("return Boolean(document.activeElement.closest('#menu'))"):
                 break
             self.premi("sinistra")
-        self.premi("su", volte=6)
-        self.arriva(voce, "giu", 6)
+        self.premi("su", volte=7)
+        self.arriva(voce, "giu", 7)
 
     def foto(self, nome):
         (self.cartella / f"{nome}.png").write_bytes(base64.b64decode(self.b.comando("Page.captureScreenshot", format="png")["data"]))
@@ -417,6 +417,37 @@ class App(Prova):
         self.premi("indietro")
         self.attendi("document.querySelector('#testo')&&document.querySelector('#testo').value==='iron'", "back to the same search")
 
+    def calendario(self):
+        self.premi("indietro")
+        self.attendi("App.pila[0]==='home'&&document.querySelector('.riga')")
+        self.menu("Calendar")
+        self.premi("ok")
+        self.attendi("document.querySelector('.agenda')", "the PC's own answer is drawn")
+        self.b.js("""window.VERO_=Pc.chiedi;const h=App.home.dati,s=h.serie[0],p=h.film.concat(h.serie).map(x=>x.poster);
+          const g=(n)=>{const d=new Date();d.setDate(d.getDate()+n);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+          const u=(n,serie,ep,i)=>({iso:n===null?null:g(n),giorni:n,serie,id:s.id,st:serie==='First show'?2:3,ep,titolo:'Episode '+ep,poster:p[i%p.length]});
+          Pc.chiedi=function(q,...r){return q==='/api/pagina?nome=uscite'?Promise.resolve({pronta:true,arrivo:[u(0,'First show',1,0),u(1,'Second show',4,1),u(1,'Third show with a very long name that does not fit',2,2),u(1,'Fourth show',9,3),u(1,'Fifth show',3,1),u(6,'First show',2,0),u(13,'First show',3,0),u(null,'Sixth show',1,2)],
+            recenti:[u(-1,'Second show',3,1)],mancanti_prima:[{id:s.id,titolo:'Old show',n:7},{id:s.id+'9',titolo:'Older show',n:1}]}):VERO_.call(Pc,q,...r)};App.disegna()""")
+        self.testo("Today", "Tomorrow", "Date to be set")
+        self.attendi("(document.activeElement.getAttribute('aria-label')||'').startsWith('First show · S02E01')", "the first release is chosen")
+        time.sleep(.5)
+        self.foto("18-calendario")
+        self.premi("giu", "destra")
+        self.verifica("Third show" in self.fuoco(), "right stays on the same day")
+        self.arriva("First show · S02E03", "giu", 8)
+        self.premi("ok")
+        self.attendi("document.querySelector('.scheda-testa')", "a release opens its series")
+        self.premi("indietro")
+        self.attendi("(document.activeElement.getAttribute('aria-label')||'').startsWith('First show · S02E03')", "back on the same release, not on the first of that series")
+        self.premi("su", volte=9)
+        self.arriva("Aired", "destra", 3)
+        self.premi("ok")
+        self.testo("Yesterday", "7 episodes", "1 episode")
+        self.verifica("Aired" in self.fuoco(), "the chosen tab keeps the focus")
+        time.sleep(.5)
+        self.foto("19-calendario-usciti")
+        self.b.js("Pc.chiedi=VERO_")
+
     def uscita(self):
         self.premi("indietro")
         self.attendi("App.pila[0]==='home'&&document.querySelector('.riga')")
@@ -444,7 +475,7 @@ class App(Prova):
         try:
             for nome, passo in (("PC found, code refused and then allowed", self.collegamento), ("second start without a code", self.riavvio), ("PC restarted with the app open", self.pc_riavviato), ("a movie from the PC", self.film),
                                 ("jumps, audio and subtitles", self.comandi), ("resume point and end of the movie", self.ripresa), ("black bars inside the video", self.bande), ("episodes one after the other", self.serie),
-                                ("file the TV cannot read", self.non_leggibile), ("orders from another device", self.ordini), ("search", self.ricerca), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
+                                ("file the TV cannot read", self.non_leggibile), ("orders from another device", self.ordini), ("search", self.ricerca), ("calendar", self.calendario), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
                 passo()
                 self.verifica(not self.b.errori, f"errors of the page: {self.b.errori[:3]}")
                 print("OK", nome, flush=True)

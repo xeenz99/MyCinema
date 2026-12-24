@@ -5,6 +5,7 @@ const chi = (c) => c.film !== undefined ? "film=" + encodeURIComponent(c.film) :
 const corpo = (c) => c.film !== undefined ? { film: c.film } : { serie: c.serie, st: c.st, ep: c.ep };
 const DISEGNI = {
   home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z", cerca: "M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm5 12l5 5", serie: "M4 7h16v11H4zM9 3l3 4 3-4", anime: "M4 5h16M5 9h14M8 5v15M16 5v15", film: "M4 5h16v14H4zM8 5v14M16 5v14M4 12h4M16 12h4",
+  calendario: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h2M14 14h2M8 17h2",
   impostazioni: "M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1",
   play: "M8 5l11 7-11 7z", pausa: "M8 5v14M16 5v14", indietro: "M4.5 12A7.5 7.5 0 1 0 7 6.4M7.5 2.8L6.8 6.8L10.8 7.4", avanti: "M19.5 12A7.5 7.5 0 1 1 17 6.4M16.5 2.8L17.2 6.8L13.2 7.4", tracce: "M4 7H13M18 7H20M4 17H6M11 17H20M13.2 7a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0M6.2 17a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", chiudi: "M6 6l12 12M18 6L6 18", prossimo: "M6 5l9 7-9 7zM18 5v14", formato: "M3 5h18v14H3zM7 12h10M7 12l2.500-2.500M7 12l2.500 2.500M17 12l-2.500-2.500M17 12l-2.500 2.500", visto: "M5 12l5 5 9-10",
 };
@@ -42,6 +43,22 @@ const Schermate = {
     const h = await App.libreria(), pulito = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), parole = pulito(testo || "").split(/\s+/).filter(Boolean);
     const voci = parole.length ? h.serie.concat(h.anime, h.film).filter((t) => parole.every((p) => pulito(t.titolo).includes(p))).slice(0, 60) : [];
     return { html: `<h1 class="titolo">${tr("cerca")}</h1><input class="f campo" id="testo" type="text" autocomplete="off" placeholder="${tr("cerca_dentro")}" value="${esc(testo || "")}">` + (voci.length ? `<div class="griglia">${voci.map(scheda).join("")}</div>` : parole.length ? `<p class="vuoto">${tr("nessuno")}</p>` : ""), fuoco: "#testo" };
+  },
+  /** Gli episodi per giorno: quelli in arrivo, oppure quelli già usciti che sul PC non ci sono. */
+  async calendario(parametro) {
+    const passati = parametro.split("|")[1] === "passati", [c] = await Promise.all([Pc.pagina("uscite"), App.libreria()]);
+    if (c.pronta === false) return { html: `<div class="messaggio"><div class="ruota"></div><p>${tr("lettura")}</p></div>`, fra: 2500 };
+    const voci = (passati ? c.recenti : c.arrivo) || [], prima = passati ? c.mancanti_prima || [] : [], giorni = new Map();
+    voci.forEach((u) => giorni.set(u.iso || "", (giorni.get(u.iso || "") || []).concat(u)));
+    const casella = (u, titolo, sotto, poster) => `<button class="f uscita" data-posto="${esc([u.id, u.st, u.ep].join("-"))}" data-vai="${esc("serie/" + u.id)}" aria-label="${esc(titolo + " · " + sotto)}">${poster === undefined ? "" : img(poster, "piccola", "")}<span class="corpo"><span class="t">${esc(titolo)}</span><span class="s">${esc(sotto)}</span></span></button>`;
+    const giorno = ([iso, lista]) => {
+      const d = iso ? new Date(iso + "T12:00:00") : null, parte = (o) => d.toLocaleDateString(LINGUA, o);
+      const data = d ? `<b>${d.getDate()}</b><span>${esc(parte({ month: "long" }))}</span><small>${esc(Regole.quando(lista[0].giorni) || parte({ weekday: "long" }))}</small>` : `<span>${tr("senza_data")}</span>`;
+      return `<section class="giorno ${lista[0].giorni === 0 ? "oggi" : ""}"><h2>${data}</h2><div class="uscite" data-riga>${lista.map((u) => casella(u, u.serie, sigla(u.st, u.ep) + (u.titolo ? " · " + u.titolo : ""), u.poster)).join("")}</div></section>`;
+    };
+    const scelte = [["arrivo", "in_arrivo"], ["passati", "gia_usciti"]].map(([k, nome]) => `<button class="f gettone ${passati === (k === "passati") ? "si" : ""}" aria-pressed="${passati === (k === "passati")}" data-stagione="${k}">${tr(nome)}</button>`).join("");
+    const vecchi = prima.length ? `<section class="giorno"><h2><span>${tr("piu_vecchi")}</span></h2><div class="uscite" data-riga>${prima.map((p) => casella({ id: p.id, st: "x", ep: "x" }, p.titolo, tr(p.n === 1 ? "un_episodio" : "n_episodi", p.n))).join("")}</div></section>` : "";
+    return { html: `<h1 class="titolo">${tr("calendario")}</h1><div class="stagioni" data-riga>${scelte}</div><div class="agenda">${Array.from(giorni).map(giorno).join("") + vecchi || `<p class="vuoto">${tr(passati ? "niente_manca" : "niente_arrivo")}</p>`}</div>`, fuoco: ".uscita" };
   },
   async film(id) {
     const [f, h] = await Promise.all([Pc.chiedi("/api/film?id=" + encodeURIComponent(id)), App.libreria()]);

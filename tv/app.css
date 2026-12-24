@@ -142,3 +142,20 @@ dt { color: var(--debole); }
 .colonna .pulsante { justify-content: center; }
 .scheda.assente .locandina { opacity: .4; }
 .scheda .nota-film { position: absolute; top: 12px; left: 12px; padding: 4px 12px; border-radius: 8px; background: var(--accento); color: #111; font-size: 20px; font-weight: 700; font-style: normal; }
+
+/* calendario: il giorno a sinistra, le sue uscite accanto */
+.agenda { padding: 24px 14px 200px; }
+.giorno { display: flex; gap: 40px; padding: 22px 0; border-top: 1px solid rgba(255, 255, 255, .1); }
+.giorno h2 { flex: none; width: 200px; padding-top: 10px; font-weight: 400; font-size: 26px; line-height: 1.25; color: var(--tenue); }
+.giorno h2 b { display: block; font-size: 60px; line-height: 1; color: var(--testo, #fff); }
+.giorno h2 span, .giorno h2 small { display: block; font-size: 26px; }
+.giorno h2 small { color: var(--debole); }
+.giorno.oggi h2 b, .giorno.oggi h2 small { color: var(--accento); }
+.uscite { display: grid; grid-template-columns: repeat(3, 440px); gap: 16px 24px; }
+.uscita { display: flex; align-items: center; gap: 20px; width: 440px; min-height: 100px; padding: 12px; border-radius: 18px; text-align: left; }
+.uscita .foto { flex: none; width: 84px; height: 126px; border-radius: 10px; }
+.uscita .corpo { min-width: 0; }
+.uscita .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 27px; font-weight: 600; }
+.uscita .s { display: block; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 23px; color: var(--tenue); }
+.uscita:focus { background: #fff; color: #111; }
+.uscita:focus .s { color: #333; }

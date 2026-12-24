@@ -42,6 +42,8 @@ const Regole = {
       return { id: t.index, nome, dettaglio: lingua && titolo && !forzati ? titolo : "", immagine: x.immagine, predefinito: Boolean(x.predefinito) };
     }).filter((x) => !x.immagine).map((x, i, tutti) => ({ id: x.id, predefinito: x.predefinito, nome: x.dettaglio && tutti.filter((y) => y.nome === x.nome).length > 1 ? x.nome + " · " + x.dettaglio : x.nome }));
   },
+  /** Quanto manca a un'uscita, a parole; per gli altri giorni basta quello della settimana. */
+  quando: (n) => n === 0 ? tr("oggi") : n === 1 ? tr("domani") : n === -1 ? tr("ieri") : "",
   ora: (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"),
   /** Quanto resta a schermo un sottotitolo (ms): un po' di più, e i testi lunghi il tempo di leggerli. La battuta dopo lo sostituisce comunque. */
   durataSottotitolo: (durata, testo, extra) => extra > 0 ? Math.round(Math.min(Math.max(durata + extra * 1000, testo.length / 15 * 1000), durata + 4000)) : durata,

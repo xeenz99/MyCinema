@@ -16,7 +16,7 @@ const App = {
 
   // ---------------------------------------------------------------- schermate
   vai(rotta) { const a = Fuoco.attivo(); if (a) this.pila[this.pila.length - 1] = this.pila[this.pila.length - 1].split("#")[0] + "#" + this.nomeDi(a); this.pila.push(rotta); this.disegna(); },
-  nomeDi(e) { for (const k of ["vai", "guarda", "visto", "stagione", "menu"]) if (e.dataset[k] !== undefined) return k + "=" + (k === "visto" ? "" : e.dataset[k]); return ""; },
+  nomeDi(e) { for (const k of ["posto", "vai", "guarda", "visto", "stagione", "menu"]) if (e.dataset[k] !== undefined) return k + "=" + (k === "visto" ? "" : e.dataset[k]); return ""; },
   trova(nome) { const i = nome.indexOf("="), k = nome.slice(0, i), v = nome.slice(i + 1); return i < 0 ? null : Array.from(document.querySelectorAll(`.f[data-${k}]`)).find((e) => k === "visto" || e.dataset[k] === v); },
   async disegna(stessa) {
     const giro = ++this.giro, el = $("#foglio"), [rotta, ricordo] = this.pila[this.pila.length - 1].split("#"), i = rotta.indexOf("/");
@@ -41,7 +41,7 @@ const App = {
     if (r.fra) this.fra = setTimeout(() => this.disegna(true), r.fra);
   },
   menu(attivo) {
-    const voci = [["home", "home"], ["cerca", "cerca"], ["serie", "elenco/serie"], ["anime", "elenco/anime"], ["film", "elenco/film"], ["impostazioni", "impostazioni"]], el = $("#menu");
+    const voci = [["home", "home"], ["cerca", "cerca"], ["serie", "elenco/serie"], ["anime", "elenco/anime"], ["film", "elenco/film"], ["calendario", "calendario/arrivo"], ["impostazioni", "impostazioni"]], el = $("#menu");
     if (!el.innerHTML) el.innerHTML = "<i></i>" + voci.map(([n, r]) => `<button class="f" data-menu="${r}" data-n="${n}" aria-label="${tr(n)}">${segno(n)}<span>${tr(n)}</span></button>`).join("");
     el.hidden = false;
     el.querySelectorAll("button").forEach((b) => b.classList.toggle("si", b.dataset.n === attivo && this.pila.length === 1));

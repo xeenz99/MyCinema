@@ -124,7 +124,7 @@ class Progetto(unittest.TestCase):
 
     def test_niente_librerie_di_terzi(self):
         moduli = {m for f in (ROOT / "ios/MyCinema").glob("*.swift") for m in re.findall(r"^import (\w+)", f.read_text(encoding="utf-8"), re.M)}
-        self.assertLessEqual(moduli, {"Foundation", "SwiftUI", "AVKit", "AVFoundation", "UIKit", "BackgroundTasks", "UserNotifications"})
+        self.assertLessEqual(moduli, {"Foundation", "SwiftUI", "AVKit", "AVFoundation", "UIKit", "BackgroundTasks", "MediaPlayer", "Network", "UserNotifications"})
 
     def test_due_lingue(self):
         for f in (ROOT / "ios/MyCinema").glob("*.swift"):

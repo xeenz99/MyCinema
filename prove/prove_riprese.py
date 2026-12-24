@@ -85,6 +85,17 @@ class ProveRiprese(Preparazione):
         self.assertEqual((r["accettate"], self.continua()), (0, {"Prova": 600.0}))
         self.assertEqual([(v["film"], v["pos"]) for v in r["riprese"]], [(self.id, 600.0)])   # la TV scopre di essere indietro
 
+    def test_basta_poco_per_riprendere(self):
+        """A minute watched offline, sent later: it is the resume point of every device, even in a long movie."""
+        def manda(pos, prima):
+            self.dati.posizioni({"dispositivo": "S24", "adesso": self.ora, "voci": [{"film": self.id, "pos": pos, "durata": 10800, "quando": self.ora - prima}]})
+        manda(6, 900)
+        self.assertEqual(self.dati._attivita().get("continua"), [])   # only opened
+        manda(12, 600)
+        self.assertEqual(self.dati._attivita()["continua"][0]["percentuale"], 1)
+        manda(48, 300)
+        self.assertEqual(self.dati.punto_avvio({"film": self.id}), "48.0")
+
     def test_orologio_del_dispositivo_sbagliato(self):
         self.manda({"film": self.id, "pos": 600, "durata": 6000, "quando": self.ora - 100})
         # Un'ora avanti: ha visto 10 minuti fa, non nel futuro.

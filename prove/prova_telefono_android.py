@@ -486,7 +486,18 @@ class Prova:
         adb("shell", "am", "force-stop", APP)   # what was watched must survive
         self.accendi()
         t.avvia()
-        self.punto("Thor", dopo - 11, secondi=60)
+        dopo = self.punto("Thor", dopo - 11, secondi=60)
+        # The PC goes away and comes back while the app is open: nobody restarts it, the point must arrive anyway.
+        t.attendi(TESTI["home"], secondi=60, esatto=True)
+        self.spegni()
+        t.tocca(TESTI["more"], esatto=True, menu=True)
+        t.tocca(TESTI["downloads"], esatto=True)
+        t.tocca("Thor")
+        ora = t.in_riproduzione(dopo + 8)
+        t.indietro()
+        t.attendi("Thor")
+        self.accendi()
+        self.punto("Thor", ora - 11, secondi=75)
 
     def esegui(self):
         self.video_veri()

@@ -83,7 +83,7 @@ final class RegoleNuoveProve: XCTestCase {
         var s = Scaricato(cosa: .episodio(serie: "nebbia", st: 1, ep: ep), titolo: "Le città di nebbia", sotto: sigla(1, ep), poster: nil, file: "x\(ep).mp4")
         s.fase = .pronto; s.visto = visto; s.automatico = automatico; s.quando = quando; return s
     }
-    func testComandiDiSistema() {
+    @MainActor func testComandiDiSistema() {
         let m = Motore(Pc("http://127.0.0.1:9"), DaGuardare(cosa: .episodio(serie: "nebbia", st: 1, ep: 6), nome: "Le città di nebbia · S01E06"))
         let c = MPRemoteCommandCenter.shared(), info = MPNowPlayingInfoCenter.default()
         m.provaIniziato(); m.attesa = false

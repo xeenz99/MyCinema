@@ -29,6 +29,7 @@ object Avvisi {
     const val PAGINA = "pagina"
     private const val CANALE = "avvisi"
     private const val LAVORO = 47674
+    const val INVIO = 47675
     private const val ULTIMO = "avvisi_ultimo"
     private const val ACCESI = "avvisi_app"
 
@@ -42,6 +43,14 @@ object Avvisi {
         if (!accesi(c) || prefs(c).getString(Preferenze.INDIRIZZO, null) == null) return s.cancel(LAVORO)
         if (s.getPendingJob(LAVORO) != null) return
         s.schedule(JobInfo.Builder(LAVORO, ComponentName(c, AvvisiJob::class.java)).setPeriodic(15 * 60_000L)
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build())
+    }
+
+    /** Qualcosa guardato senza rete aspetta il PC: Android lo manda appena la rete torna, anche ad app chiusa, e riprova sempre più di rado. */
+    fun inviaDopo(c: Context) {
+        val s = c.getSystemService(JobScheduler::class.java)
+        if (prefs(c).getString(Preferenze.INDIRIZZO, null) == null) return
+        s.schedule(JobInfo.Builder(INVIO, ComponentName(c, AvvisiJob::class.java)).setBackoffCriteria(30_000, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build())
     }
 
@@ -90,15 +99,18 @@ class AvvisiJob : JobService() {
 
     override fun onStartJob(p: JobParameters): Boolean {
         lavoro = CoroutineScope(Dispatchers.IO).launch {
+            var riprova = false
             runCatching {
                 SessioneApp.apri(applicationContext)
                 val indirizzo = getSharedPreferences(Preferenze.FILE, MODE_PRIVATE).getString(Preferenze.INDIRIZZO, null)
-                if (indirizzo != null && Avvisi.accesi(this@AvvisiJob)) Avvisi.controlla(applicationContext, Pc(indirizzo, "avvisi"))
+                val visioni = Visioni.di(applicationContext)
+                if (indirizzo != null && visioni.inAttesa().isNotEmpty()) riprova = !visioni.sincronizza(Pc(indirizzo, "avvisi"))
+                if (p.jobId != Avvisi.INVIO && indirizzo != null && Avvisi.accesi(this@AvvisiJob)) Avvisi.controlla(applicationContext, Pc(indirizzo, "avvisi"))
             }
-            jobFinished(p, false)
+            jobFinished(p, riprova && p.jobId == Avvisi.INVIO)
         }
         return true
     }
 
-    override fun onStopJob(p: JobParameters): Boolean { lavoro?.cancel(); return false }
+    override fun onStopJob(p: JobParameters): Boolean { lavoro?.cancel(); return p.jobId == Avvisi.INVIO }
 }

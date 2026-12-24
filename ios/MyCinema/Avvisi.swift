@@ -15,7 +15,11 @@ enum Avvisi {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: lavoro, using: nil) { t in
             programma()
             let giro = Task {
-                if let o = UserDefaults.standard.string(forKey: "indirizzo"), accesi { await controlla(Pc(o)) }
+                if let o = UserDefaults.standard.string(forKey: "indirizzo") {
+                    let pc = Pc(o)
+                    if await !Visioni.qui.inAttesa().isEmpty { await Visioni.qui.sincronizza(pc) }   // guardato senza rete
+                    if accesi { await controlla(pc) }
+                }
                 t.setTaskCompleted(success: true)
             }
             t.expirationHandler = { giro.cancel() }

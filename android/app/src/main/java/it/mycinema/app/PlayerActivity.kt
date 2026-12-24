@@ -406,7 +406,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         }
         val p = pc ?: return
         val inCorso = aperto && player.isPlaying
-        (if (aperto) ambito else CHIUSURE).launch { visioni.sincronizza(p, inCorso, aperto) }
+        (if (aperto) ambito else CHIUSURE).launch { if (!visioni.sincronizza(p, inCorso, aperto) && !aperto) Avvisi.inviaDopo(applicationContext) }
         val v = video?.takeIf { it.sessione.isNotEmpty() && aperto } ?: return
         val n = ++sequenza; val pausa = !player.playWhenReady
         ambito.launch {
@@ -521,7 +521,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         // Un episodio lasciato ai titoli di coda è finito, anche se mancano minuti.
         if (finito) {
             visioni.annota(c, durata(), durata(), finito = true)
-            pc?.let { p -> CHIUSURE.launch { visioni.sincronizza(p) } }
+            pc?.let { p -> CHIUSURE.launch { if (!visioni.sincronizza(p)) Avvisi.inviaDopo(applicationContext) } }
             iniziato = false
         }
         lascia { apriDa(Cosa.Episodio(c.serie, p.st, p.ep).chiave, "$base · " + sigla(p.st, p.ep), if (locale == null) 0.0 else null) }

@@ -1,4 +1,5 @@
 import AVFoundation
+import Network
 import SwiftUI
 import UserNotifications
 
@@ -40,6 +41,8 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
     private(set) var davanti = false
     private var giro: Task<Void, Never>?
     private var vedetta: Task<Void, Never>?
+    private var rete: NWPathMonitor?
+    private var inRete = true
 
     init(_ indirizzo: String? = UserDefaults.standard.string(forKey: "indirizzo")) { pc = indirizzo.map { Pc($0) } }
 
@@ -54,6 +57,7 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
     func entra() {
         davanti = true
         if guarda == nil { rileggi() }
+        ascoltaRete()
         vedetta?.cancel()
         vedetta = Task { [weak self] in
             // Un altro dispositivo ha guardato o segnato qualcosa: la Home si aggiorna da sola.
@@ -61,13 +65,35 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 30_000_000_000)
                 guard !Task.isCancelled, let self else { return }
+                if self.guarda == nil, let pc = self.pc, await !Visioni.qui.inAttesa().isEmpty, await Visioni.qui.sincronizza(pc) { self.rileggi() }
                 guard self.guarda == nil, let pc = self.pc, let r = try? await pc.chiedi("/api/visione").testo("revisione") else { continue }
                 if let n = nota, n != r { self.rileggi() }
                 nota = r
             }
         }
     }
-    func esce() { davanti = false; vedetta?.cancel(); Ascolto.qui.ferma(); Avvisi.programma() }
+    /// La rete è tornata con l'app aperta: ciò che si è guardato senza rete va subito al PC, e la pagina si riapre da sola.
+    private func ascoltaRete() {
+        rete?.cancel()
+        let m = NWPathMonitor()
+        inRete = true
+        m.pathUpdateHandler = { [weak self] p in
+            let ora = p.status == .satisfied
+            Task { @MainActor in
+                guard let self, self.inRete != ora else { return }
+                self.inRete = ora
+                if !ora { return }
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                guard self.davanti, self.guarda == nil else { return }
+                var manca = await !Visioni.qui.inAttesa().isEmpty
+                if case .assente = self.home { manca = true }
+                if manca { self.rileggi() }
+            }
+        }
+        m.start(queue: .main)
+        rete = m
+    }
+    func esce() { davanti = false; vedetta?.cancel(); rete?.cancel(); rete = nil; Ascolto.qui.ferma(); Avvisi.programma() }
 
     func rileggi() {
         giro?.cancel()

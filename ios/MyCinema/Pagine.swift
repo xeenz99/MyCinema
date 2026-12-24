@@ -486,7 +486,7 @@ struct PaginaScaricati: View {
     }
     static func stato(_ x: Scaricato) -> String {
         switch x.fase {
-        case .pronto: return x.visto ? tr("Visto", "Watched") : x.posizione > 30 ? tr("Riprendi ", "Resume ") + orologio(x.posizione) : peso(x.totale)
+        case .pronto: return x.visto ? tr("Visto", "Watched") : x.posizione >= 10 ? tr("Riprendi ", "Resume ") + orologio(x.posizione) : peso(x.totale)
         case .corso: return tr("Scarico: \(x.pct)% di \(peso(x.totale))", "Downloading: \(x.pct)% of \(peso(x.totale))")
         case .preparo: return tr("Il PC lo prepara: \(x.pct)%", "The PC is preparing it: \(x.pct)%")
         case .coda: return tr("In attesa", "Waiting")

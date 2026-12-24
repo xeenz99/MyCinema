@@ -142,12 +142,14 @@ class AppActivity : ComponentActivity() {
         if (fermataDa > 0 && System.currentTimeMillis() - fermataDa > 5 * 60_000) sveglia()
         fermataDa = 0
         ritorni++
+        runCatching { getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(rete) }
         ambito.launch { while (visibile) { scarichi.aggiorna(); delay(1500) } }
         ambito.launch { while (visibile) { seguiCavo(); delay(5000) } }
     }
 
     override fun onStop() {
         visibile = false
+        runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(rete) }
         inSospeso?.invoke()   // uscendo, ciò che è stato segnato vale
         fermataDa = System.currentTimeMillis()
         super.onStop()
@@ -175,6 +177,12 @@ class AppActivity : ComponentActivity() {
         try { Lettura.Pronto(fai()) } catch (e: CancellationException) { throw e } catch (e: Exception) { dopoErrore(prima, e) }
 
     private fun segnaFinite() = visioni.prendiFinite().forEach { segni[it] = true; daConfermare.add(it) }
+
+    /** La rete è tornata con l'app aperta: ciò che si è guardato senza rete va subito al PC, e la pagina si riapre da sola. */
+    private val rete = object : android.net.ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: android.net.Network) { ambito.launch { delay(1500); if (visibile && daRiprendere()) rileggi() } }
+    }
+    private fun daRiprendere() = visioni.inAttesa().isNotEmpty() || home is Lettura.Assente || (home as? Lettura.Pronto)?.vecchio == true
 
     private fun rileggi() {
         val p = pc ?: return
@@ -442,6 +450,7 @@ class AppActivity : ComponentActivity() {
             while (p != null) {
                 delay(30_000)
                 if (!visibile) continue
+                if (visioni.inAttesa().isNotEmpty() && visioni.sincronizza(p)) rileggi()
                 val r = runCatching { p.revisione() }.getOrNull() ?: continue
                 if (nota != null && nota != r) rileggi()
                 nota = r

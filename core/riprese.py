@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from core import catalogo, percorsi_profili, profili, visioni
 
 FINITO = 0.9          # oltre questa parte il titolo è visto
+MINIMO = 10           # secondi: con meno il video è stato solo aperto
 MASSIMO = 400         # voci tenute: le più recenti
 _blocco = threading.RLock()
 _vivi = {}            # dispositivo -> quando si è fatto sentire e quando stava riproducendo
@@ -169,7 +170,8 @@ def _da_mostrare(v):
             "titolo": v.get("titolo") or "", "anno": v.get("anno"), "percorso": v.get("percorso") or "", "visto": False,
             "data": datetime.fromtimestamp(v["quando"], timezone.utc).date().isoformat(),
             "ultima_visione": datetime.fromtimestamp(v["quando"], timezone.utc).isoformat(),
-            "percentuale": round(100 * posizione / durata) if durata else 0, "durata_min": round(durata / 60) if durata else None,
+            "percentuale": max(1, round(100 * posizione / durata)) if durata and posizione else 0,   # anche un minuto di un film lungo si vede
+            "durata_min": round(durata / 60) if durata else None,
             "volte": 0, "id": None, "posizione_s": posizione, "durata_s": durata,
             "minuti_restanti": round((durata - posizione) / 60) if durata else None}
 
@@ -181,9 +183,8 @@ def attivita():
     # Finché non cambia niente l'elenco è lo stesso oggetto: chi lo usa più volte può riconoscerlo.
     firma = (_letto[0], _letto[1])
     if _elenco[1] is None or _elenco[0] != firma:
-        # Mezzo minuto non è una visione iniziata.
         ordine = sorted(nostre.values(), key=lambda v: -v["quando"])
-        _elenco = (firma, {"continua": [_da_mostrare(v) for v in ordine if not v.get("finito") and (v.get("posizione_s") or 0) >= 30],
+        _elenco = (firma, {"continua": [_da_mostrare(v) for v in ordine if not v.get("finito") and (v.get("posizione_s") or 0) >= MINIMO],
                            "finiti": [_da_mostrare(v) for v in ordine if v.get("finito") and v["tipo"] == "episodio"]})
     return _elenco[1]
 

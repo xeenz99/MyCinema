@@ -296,7 +296,7 @@ def in_corso_di_nuovo(nome, st=None, ep=None):
     from core import riprese
     chiavi = chiavi_film(nome) if st is None else {catalogo.chiave(n) for n in _nomi_verificati(nome)[1]}
     for v in riprese.tutte().values():
-        if v.get("finito") or (v.get("posizione_s") or 0) < 30:
+        if v.get("finito") or (v.get("posizione_s") or 0) < riprese.MINIMO:
             continue
         if st is None and v["tipo"] == "film" and catalogo.chiave(v.get("titolo") or "") in chiavi:
             return True

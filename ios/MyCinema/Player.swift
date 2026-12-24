@@ -97,8 +97,12 @@ import SwiftUI
         offreProssimo = haProssimo && !annullato && Regole.mostraProssimo(seg, s, durata)
         if !offreProssimo { conto = 0 }
     }
+    private var fermoDa = 0
     private func battito(_ n: Int) {
         guard iniziato, let v = video else { return }
+        // Il lettore ogni tanto si arrende dopo un salto o un buco di rete: si riparte dallo stesso punto.
+        fermoDa = attesa && !inPausa ? fermoDa + 1 : 0
+        if fermoDa >= 25 { fermoDa = 0; return apri(pos, audio) }
         let arrivato = durata > 0 && pos >= durata - 0.5
         if offreProssimo, v.prossimoDopo > 0, !inPausa || arrivato, Regole.contoAllaRovescia(v.segmenti, pos, finito: arrivato) {
             conto += 1

@@ -7,7 +7,7 @@ Do not enable ads or paid features yet. The blocking item is TMDB: free access c
 
 | Item | Finding | State |
 |---|---|---|
-| TMDB | Commercial use needs a license from its sales team ([FAQ](https://developer.themoviedb.org/docs/faq)); data cannot be cached over 6 months ([terms](https://www.themoviedb.org/api-terms-of-use)) | Notice added in Settings and responses older than 180 days deleted (beta.26). Exact notice in the information page of every app (beta.30). Open: approved logo, file to be downloaded by the owner from TMDB; age of posters and of metadata copied outside the TMDB cache |
+| TMDB | Commercial use needs a license from its sales team ([FAQ](https://developer.themoviedb.org/docs/faq)); data cannot be cached over 6 months ([terms](https://www.themoviedb.org/api-terms-of-use)) | Notice added in Settings and responses older than 180 days deleted (beta.26). Exact notice in the information page of every app (beta.30). Approved logo beside it. Open: age of posters and of metadata copied outside the TMDB cache |
 | TVmaze | CC BY-SA, commercial reuse allowed with credit ([API](https://www.tvmaze.com/api)) | Credit added (beta.26). Share-alike effect on redistributed data to be reviewed |
 | Jellyfin name and logo | Trademarks; third parties need permission, with limited exceptions ([branding](https://jellyfin.org/docs/project/branding)) | Only descriptive use; review store texts and icons. The optional theme changes the user's own server |
 | FFmpeg (from beta.29) | GPL v3 build of the Jellyfin project, pinned and checked (`strumenti/scarica_ffmpeg.py`) | Installed as a separate program with its licence and the link to the exact source tag. Codec patents to review before any commercial use |

@@ -489,6 +489,7 @@ fun SchermataImpostazioni(app: String, indirizzo: String, avvisi: Boolean, soloW
         item { Text(stringResource(R.string.on_pc_only), Modifier.padding(horizontal = lato, vertical = 12.dp), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp) }
     }
     sezione(R.string.sources)
+    item { androidx.compose.foundation.Image(painterResource(R.drawable.ic_tmdb), "TMDB", Modifier.padding(horizontal = lato, vertical = 8.dp)) }
     item { Text(stringResource(R.string.sources_text), Modifier.padding(horizontal = lato), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp) }
     item { Text(stringResource(R.string.versions, app, pc?.testo("versione")?.ifEmpty { null } ?: "—"), Modifier.padding(lato), color = Colori.debole, fontSize = 13.sp) }
 }

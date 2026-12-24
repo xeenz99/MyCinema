@@ -91,7 +91,7 @@ const Schermate = {
   },
   async impostazioni() {
     const s = await Pc.chiedi("/api/stato").catch(() => ({}));
-    return { html: `<h1 class="titolo">${tr("impostazioni")}</h1><dl><dt>${tr("computer")}</dt><dd>${esc(Pc.indirizzo.replace(/^https?:\/\//, ""))}</dd><dt>${tr("versione")}</dt><dd>${esc(App.versione())}${s.versione ? " · PC " + esc(s.versione) : ""}</dd></dl><div class="azioni">${pulsante(tr("scollega"), 'data-scollega=""')}</div><p class="fonti">This product uses the TMDB API but is not endorsed or certified by TMDB.<br>${tr("fonti")}</p>` };
+    return { html: `<h1 class="titolo">${tr("impostazioni")}</h1><dl><dt>${tr("computer")}</dt><dd>${esc(Pc.indirizzo.replace(/^https?:\/\//, ""))}</dd><dt>${tr("versione")}</dt><dd>${esc(App.versione())}${s.versione ? " · PC " + esc(s.versione) : ""}</dd></dl><div class="azioni">${pulsante(tr("scollega"), 'data-scollega=""')}</div><p class="fonti"><img src="tmdb.svg" alt="TMDB"><br>This product uses the TMDB API but is not endorsed or certified by TMDB.<br>${tr("fonti")}</p>` };
   },
 };
 const testa = (t, durata, azioni) => `<header class="vetrina scheda-testa">${img(t.sfondo || t.poster, "sfondo")}<div class="dentro">${img(t.poster, "locandina", t.titolo)}<div><h1>${esc(t.titolo)}</h1>${dati(t, durata)}<p class="trama">${esc(t.trama)}</p><div class="azioni" data-riga>${azioni}</div></div></div></header>`;

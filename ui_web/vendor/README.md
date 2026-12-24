@@ -18,3 +18,5 @@ Nota: l'ultima riga di `hls.min.js` contiene un riferimento `sourceMappingURL` a
 Viene richiesto solo con gli strumenti per sviluppatori aperti; un 404 su quel file è innocuo.
 
 Una prova (`prove/prove_vendor.py`) ricalcola lo SHA-256 qui sopra, così una modifica accidentale del file viene scoperta.
+
+`tmdb.svg`: TMDB's approved "blue short" logo, unmodified, downloaded by the owner from themoviedb.org/about/logos-attribution on 24 Dec 2026. Its SHA-256 is the one in the original file name. Shown only in the data sources section, smaller than MyCinema's own logo.

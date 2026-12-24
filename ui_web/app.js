@@ -924,9 +924,10 @@ document.addEventListener("click", ev => {
 });
 async function proteggiTitolo(m) {
   const r = await fai("titolo_proteggi", { ...m.dati, valore: !m.protetto });
-  if (!r.ok) return;
+  if (!r.ok) return false;
   avviso((m.protetto ? tr("home.unkept", "{title}: normal cleanup rules apply again") : tr("home.kept", "{title} will not be deleted by automatic cleanup")).replace("{title}", m.nome));
-  await aggiornaHomeSilenziosa();
+  aggiornaHomeSilenziosa();
+  return true;
 }
 // Il server riceve «visto» solo dopo qualche secondo: annullando, il punto di ripresa non è mai stato toccato.
 const ATTESA_VISTO = 8000;
@@ -1059,6 +1060,7 @@ function mostraPuntoDaRiprendere(c, cosa = "") {
   const azioni = $(".scheda-info .azioni");
   if (!azioni) return;
   const pct = c ? Math.max(0, Math.min(100, Math.round(c.pct || 0))) : 0;
+  if ($("#b-dacapo")) $("#b-dacapo").hidden = !pct;   // solo se c'è un punto da cui ripartire
   const esistente = $(".riprendi-punto");
   if (!c || !pct) { esistente?.remove(); return; }
   const testo = `Sei arrivato qui${cosa ? " in " + cosa : ""} · ${c.resto ? `mancano ${c.resto} min` : `${pct}% visto`}`;
@@ -1542,6 +1544,9 @@ async function paginaFilm(id) {
             <button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ film: f.id }))}' data-nome="${esc(f.titolo)}">${ICONE.play}${tr("web.watch", "Watch")}</button>
             <button type="button" class="b b-vetro" data-apri-pc='${esc(JSON.stringify({ film: f.id }))}'>${ICONE.pc}${tr("web.open_on_pc", "Open on PC")}</button>
             <button type="button" class="b b-vetro" id="b-visto-film" aria-pressed="${f.visto}">${ICONE.spunta}${f.visto ? tr("web.watched", "Watched") : tr("web.mark_watched", "Mark as watched")}</button>
+            ${!TELEFONO ? `<button type="button" class="b b-vetro" id="b-tieni" aria-pressed="${!!f.protetto}">${ICONE.m_scudo}${tr("home.keep", "Do not delete")}</button>` : ""}
+            <button type="button" class="b b-vetro" id="b-dacapo" hidden>${ICONE.m_dacapo}${tr("home.restart", "Start from the beginning")}</button>
+            <button type="button" class="b b-vetro" id="b-su-tv">${ICONE.m_tv}${tr("home.watch_on_tv", "Watch on TV")}</button>
             ${!TELEFONO ? `<button type="button" class="b b-vetro" id="b-identificazione">${esc(tr("identificazione.titolo", "Correggi identificazione"))}</button>` : ""}
             <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}Trailer</button>
           </div>
@@ -1557,6 +1562,14 @@ async function paginaFilm(id) {
   aggiornaSfondoScheda();
   const correggi = $("#b-identificazione");
   if (correggi) correggi.onclick = () => correggiIdentificazione("film", f.id);
+  // Le stesse scelte del menu di «Continua a guardare», anche a film finito.
+  $("#b-su-tv").onclick = () => guardaSu({ film: f.id }, f.titolo);
+  $("#b-dacapo").onclick = () => apriPlayer({ film: f.id }, f.titolo, "inizio");
+  const tieni = $("#b-tieni");
+  if (tieni) tieni.onclick = async () => {
+    tieni.disabled = true;
+    try { if (await proteggiTitolo({ dati: { film: f.id }, nome: f.titolo, protetto: f.protetto })) { f.protetto = !f.protetto; tieni.setAttribute("aria-pressed", String(f.protetto)); } } finally { tieni.disabled = false; }
+  };
   const bottoneVisto = $("#b-visto-film");
   const etichettaTipo = $(".scheda-info .tipo");
   const aggiornaStatoVisto = () => {

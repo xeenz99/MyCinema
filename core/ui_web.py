@@ -1092,7 +1092,15 @@ class Dati:
                 logging.exception("dettagli film")
         return dict(b, sfondo=_img(det.get("sfondo")) or b["sfondo"] or b["poster"], durata=det.get("durata"),
                     generi=_generi.lista_attiva(det["generi"]) if "generi" in det else b["generi"], trama=det.get("trama") or b["trama"],
-                    saga={"nome": det["saga"]["nome"], "parti": parti} if det.get("saga") else None, collegati=universo)
+                    saga={"nome": det["saga"]["nome"], "parti": parti} if det.get("saga") else None, collegati=universo,
+                    protetto=self._protetto(p for _, _, p in copie))
+
+    @staticmethod
+    def _protetto(percorsi):
+        """«Non cancellare»: la pulizia automatica non tocca nessuna di queste copie."""
+        from core import pulizia_visti
+        tenuti = pulizia_visti.tenuti()
+        return all(os.path.normcase(os.path.abspath(p)) in tenuti for p in percorsi)
 
     def _parti(self, elenco, questo):
         """I film di una saga o di un universo, con quelli visti e quelli sul PC."""

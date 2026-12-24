@@ -1374,7 +1374,9 @@ class Pagine:
         percorso, valore = self.dati.percorso(c), c.get("valore")
         if not percorso or type(valore) is not bool:
             return {"ok": False, "errore": "File non trovato"}
-        (pulizia_visti.tieni if valore else pulizia_visti.non_tenere)([percorso])
+        # Un film può avere più file: la scelta vale per tutti.
+        percorsi = [p for _, _, p in self.dati.copie_film(c["film"])] if c.get("film") else []
+        (pulizia_visti.tieni if valore else pulizia_visti.non_tenere)(percorsi or [percorso])
         self.dati._ricordo.pop("pulizia", None)
         return {"ok": True}
 

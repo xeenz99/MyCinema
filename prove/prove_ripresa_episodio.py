@@ -178,7 +178,8 @@ class ProveRipresaEpisodio(unittest.TestCase):
         self.assertNotIn("titolo_proteggi", Pagine.DAL_TELEFONO)
         with patch.object(pulizia_visti, "stato", side_effect=lambda: dict(memoria, tieni=list(memoria["tieni"]))), \
                 patch.object(pulizia_visti, "salva", side_effect=memoria.update), \
-                patch.object(dati, "percorso", side_effect=lambda c: "film.mkv" if c.get("film") == "f" else None):
+                patch.object(dati, "percorso", side_effect=lambda c: "film.mkv" if c.get("film") == "f" else None), \
+                patch.object(dati, "copie_film", return_value=[("F", 2020, "film.mkv")]):
             for rifiutata in ({"film": "f", "valore": True, "_remoto": True}, {"film": "f", "valore": 1},
                               {"film": "f"}, {"film": "sconosciuto", "valore": True}):
                 self.assertFalse(pagine.fai(dict(rifiutata, azione="titolo_proteggi"))["ok"], rifiutata)

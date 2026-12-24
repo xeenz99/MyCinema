@@ -2412,3 +2412,12 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
   .impostazioni-pannello .scelta-minuti { display: flex; flex-wrap: wrap; gap: 8px; }
   .impostazioni-pannello .scelta-minuti > .segmenti { flex: 1 1 100%; }
 }
+.azioni .b svg { flex: none; }
+#b-tieni[aria-pressed="true"] { border-color: var(--ok); color: var(--ok); }
+@media (max-width: 640px) {
+  /* Scheda del film: pulsanti in due colonne, senza vuoti a destra. */
+  .scheda-info .azioni:has(#b-su-tv) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .scheda-info .azioni:has(#b-su-tv) > .b { width: 100%; justify-content: center; padding-inline: 10px; font-size: 14px; white-space: normal; line-height: 1.2; }
+  .scheda-info .azioni:has(#b-su-tv) > .b[hidden] { display: none; }
+  .scheda-info .azioni:has(#b-su-tv) > .b-play { grid-column: 1 / -1; }
+}

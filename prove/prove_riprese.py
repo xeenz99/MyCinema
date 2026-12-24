@@ -208,6 +208,23 @@ class ProveCompatibilita(unittest.TestCase):
         self.assertFalse(self.prova({"trasferimento": "smpte2084", "codec": "hevc"}, ("aac", "ita"), dispositivo=leggi_dispositivo("h264,hevc,aac")))
 
 
+class NonCancellare(Preparazione):
+    def test_dalla_scheda_del_film_e_per_tutte_le_copie(self):
+        from core import pulizia_visti
+        from core.ui_web_pagine import Pagine
+        altra = self.film_dir / "Prova (2020) 1080p.mkv"
+        altra.write_bytes(b"0")
+        self.archivio.film.append(("Prova", 2020, str(altra)))
+        pagine = Pagine.__new__(Pagine)
+        pagine.dati = self.dati
+        self.assertFalse(self.dati.film(self.id)["protetto"])
+        self.assertTrue(pagine.a_titolo_proteggi({"film": self.id, "valore": True})["ok"])
+        self.assertTrue(self.dati.film(self.id)["protetto"])
+        self.assertEqual({Path(p).name for p in pulizia_visti.stato()["tieni"]}, {p.name for p in (self.film, altra)})
+        pagine.a_titolo_proteggi({"film": self.id, "valore": False})
+        self.assertFalse(self.dati.film(self.id)["protetto"])
+
+
 class VociDaSole(Preparazione):
     def test_solo_sulle_casse_della_tv_e_con_piu_canali(self):
         info = {"audio": [{"indice": 1, "lingua": "eng", "canali": 2}, {"indice": 2, "lingua": "ita", "canali": 8}]}

@@ -78,13 +78,13 @@ object RegoleScarichi {
      * Si toglie solo ciò che l'app ha scaricato da sola e che il PC sa già visto.
      */
     fun prossimi(serie: SchedaSerie, quanti: Int, presenti: List<Scaricato>,
-                 inAttesa: Set<String> = emptySet(), elimina: EliminaVisti = EliminaVisti.AUTOMATICI, rifiutati: Set<String> = emptySet()): Pair<List<Episodio>, List<Scaricato>> {
+                 inAttesa: Set<String> = emptySet(), elimina: EliminaVisti = EliminaVisti.AUTOMATICI, rifiutati: Set<String> = emptySet(), riprova: Set<String> = emptySet()): Pair<List<Episodio>, List<Scaricato>> {
         val miei = presenti.filter { (it.cosa as? Cosa.Episodio)?.serie == serie.base.id }
         val inOrdine = serie.stagioni.filter { it.n > 0 }.flatMap { it.episodi }
         val visti = inOrdine.filter { it.visto }.map { it.st to it.ep }.toSet()
         val daQui = serie.daVedere?.let { d -> inOrdine.indexOfFirst { it.st == d.stFile && it.ep == d.epFile } } ?: -1
         val voluti = if (daQui < 0) emptyList() else inOrdine.drop(daQui).filter { it.hai && !it.visto }.take(quanti)
-        val gia = miei.map { it.chiave }.toSet()
+        val gia = miei.map { it.chiave }.toSet() - riprova
         val togli = miei.filter { m -> val c = m.cosa as Cosa.Episodio; elimina != EliminaVisti.MAI && m.automatico && m.chiave !in inAttesa && ((c.st to c.ep) in visti || m.visto) }
         return voluti.filter { Cosa.Episodio(serie.base.id, it.st, it.ep).chiave.let { c -> c !in gia && c !in rifiutati } } to togli
     }
@@ -200,6 +200,11 @@ class Scarichi private constructor(private val contesto: Context) {
 
     /** Cavo staccato a metà: si riparte dalla rete di casa. */
     fun senzaCavo(pc: Pc) = elenco.filter { it.cavo && it.stato != Scaricato.Stato.PRONTO }.forEach { rifai(pc, it, null) }
+
+    /** Gli episodi «sempre pronti» non riusciti: si ritenta da soli, al massimo una volta all'ora. */
+    fun daRiprovare(adesso: Double = Visioni.ora()): Set<String> = elenco.filter { it.automatico && it.stato == Scaricato.Stato.FALLITO && adesso - (provati[it.chiave] ?: 0.0) > 3600 }.map { it.chiave }.toSet()
+    fun provato(cosa: Cosa) { provati[cosa.chiave] = Visioni.ora() }
+    private val provati = HashMap<String, Double>()
 
     fun togli(chiave: String) {
         val s = elenco.firstOrNull { it.chiave == chiave } ?: return

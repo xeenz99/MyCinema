@@ -226,6 +226,9 @@ class SincroniaTest {
         assertEquals(listOf(4, 5, 6, 8), RegoleScarichi.prossimi(s, 9, emptyList()).first.map { it.ep })   // il 7 non è sul PC
         assertEquals(listOf(4, 6), RegoleScarichi.prossimi(s, 3, emptyList(), rifiutati = setOf("serie/nebbia/1/5")).first.map { it.ep })   // il 5 cancellato a mano
         assertEquals(0, RegoleScarichi.prossimi(s, 3, listOf(copia(2, true)), setOf("serie/nebbia/1/2")).second.size)
+        val fallito = copia(4, true).copy(stato = Scaricato.Stato.FALLITO)   // it was never tried again
+        assertEquals(listOf(5, 6), RegoleScarichi.prossimi(s, 3, listOf(fallito)).first.map { it.ep })
+        assertEquals(listOf(4, 5, 6), RegoleScarichi.prossimi(s, 3, listOf(fallito), riprova = setOf(fallito.chiave)).first.map { it.ep })
     }
 }
 

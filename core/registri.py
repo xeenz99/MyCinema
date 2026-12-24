@@ -50,6 +50,17 @@ def leggi(percorso, tipo, rigorosa=False):
         return tipo()
 
 
+def per_modificare(percorso, tipo):
+    """Il contenuto di un registro che si sta per riscrivere. Rovinato vale la copia di prima; tenuto occupato da un altro
+    programma ci si ferma (Illeggibile), perché salvando si perderebbe quello che c'è dentro."""
+    try:
+        return _apri(percorso, tipo)
+    except (FileNotFoundError, ValueError):
+        return leggi(percorso, tipo)
+    except OSError as exc:
+        raise Illeggibile(f"registro occupato: {os.path.basename(percorso)}") from exc
+
+
 def scrivi(percorso, dati):
     """Sostituzione atomica; la versione buona di prima resta accanto, quella rovinata si conserva a parte."""
     os.makedirs(os.path.dirname(percorso), exist_ok=True)

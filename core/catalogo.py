@@ -102,6 +102,14 @@ def chiave(nome):
     return re.sub(r"[^a-z0-9]", "", nome.lower())
 
 
+def stesso_anno(a, b):
+    """Lo stesso film: le date di uscita cambiano da un Paese all'altro anche di un anno, e a volte l'anno non si sa."""
+    try:
+        return not a or not b or abs(int(a) - int(b)) <= 1
+    except (TypeError, ValueError):
+        return str(a) == str(b)
+
+
 def _sicuro(nome):
     """Nome valido per Windows e Android."""
     nome = re.sub(r'[\\/:*?"<>|]+', " ", nome)
@@ -386,14 +394,6 @@ def controlla_online(nomi_serie):
     except OSError:
         pass
     return out
-
-
-def applica_a_locali(locali, titoli=True, cartella=None, online=False):
-    """Trasforma l'elenco dei file del PC ({rel: (dim, percorso)}) con i nomi nuovi, per la sincronizzazione.
-    Usa solo i nomi verificati («sicuri» o confermati): i file dubbi mantengono il loro nome."""
-    from core import media
-    mappa = media.mappa_sicura(cartella, list(locali), titoli)
-    return {mappa[rel]: v for rel, v in locali.items()}
 
 
 def riordina_pc(cartella, mappa, log=print):

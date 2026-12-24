@@ -75,13 +75,15 @@ def arrivati(analisi, film):
         for s in analisi or []:
             for k in {catalogo.chiave(s["nome"]), catalogo.chiave(s["info"].get("nome") or s["nome"])}:
                 episodi[k] = s["locale"]
-        film_k = {catalogo.chiave(t) for t, _, _ in film or []}
+        film_k = {}
+        for t, anno, _ in film or []:
+            film_k.setdefault(catalogo.chiave(t), []).append(anno)
         restano, arrivate = [], []
         for v in lista:
             k = catalogo.chiave(v["nome"])
             if v["tipo"] == "episodio" and v["episodio"] in episodi.get(k, {}).get(v["stagione"], {}):
                 arrivate.append(v)
-            elif v["tipo"] == "film" and k in film_k:
+            elif v["tipo"] == "film" and any(catalogo.stesso_anno(v.get("anno"), a) for a in film_k.get(k, [])):
                 arrivate.append(v)
             elif v["tipo"] == "serie" and k in episodi:
                 arrivate.append(v)

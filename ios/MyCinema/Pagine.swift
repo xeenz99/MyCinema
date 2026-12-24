@@ -178,7 +178,7 @@ struct ContenutoOnline: View {
                         if let v = s.voce {
                             Button {
                                 segno = !inLista
-                                stato.fai(inLista ? "lista_togli" : "lista_aggiungi", ["voci": [v]], riuscita: inLista ? nil : tr("Aggiunto a Da recuperare", "Added to To catch up"))
+                                stato.fai(inLista ? "lista_togli" : "lista_aggiungi", ["voci": [v]], riuscita: inLista ? nil : tr("Aggiunto a Da recuperare", "Added to To catch up")) { segno = inLista }
                             } label: { Label(inLista ? tr("In lista · togli", "In list · remove") : tr("Aggiungi a Da recuperare", "Add to To catch up"), systemImage: inLista ? "checkmark" : "plus") }.buttonStyle(Pieno(principale: !inLista))
                         }
                     }

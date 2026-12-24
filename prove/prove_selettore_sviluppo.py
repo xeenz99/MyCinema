@@ -1069,7 +1069,7 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assert_gruppi(piano, ("backup", "restore", "sqlite", "web_security", "web_generi"), GRAFICA)
         self.assertTrue({"prove.prove_archivio", "prove.prove_identificazione_tmdb", "prove.prove_ripresa_episodio",
                          "prove.prove_storico", "prove.prove_player_sessione_web"} <= set(unitari))
-        self.assertIn("prove.prove_catalogo", script)
+        self.assertIn("prove.prove_centro_controllo", script)   # a plain script that really depends on the pages
         self.assertNotIn("prove.prove_sicurezza_ui_web", script)  # eseguita dallo step web_security
         self.assertNotIn("prove.prove_backup", unitari)  # eseguita dallo step backup
 

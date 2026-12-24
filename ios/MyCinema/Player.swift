@@ -120,6 +120,8 @@ import SwiftUI
             if !convertito, !locale, video?.sessione.isEmpty == true { convertito = true; return apri(pos, nil) }
             // L'HDR passa com'è agli schermi che lo mostrano; se qui non si apre, il PC lo prepara con i colori normali.
             if !senzaHdr, !locale, AVPlayer.eligibleForHDRPlayback { senzaHdr = true; return apri(pos, audio) }
+            // Preparato senza toccare il video e fermo a metà: l'ultima strada è convertirlo.
+            if !convertito, !locale { convertito = true; return apri(pos, audio) }
             errore = tr("Questo video non parte.", "This video does not start.")
         }
     }
@@ -381,6 +383,7 @@ struct SchermoPlayer: View {
             UIApplication.shared.isIdleTimerDisabled = true
             m.avvia(primo.da)
         }
+        .onChange(of: m.inPausa) { UIApplication.shared.isIdleTimerDisabled = !$0 }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; m.chiudi(); Delegato.gira(UIDevice.current.userInterfaceIdiom == .pad ? .all : .allButUpsideDown); stato.rileggi() }
         .onChange(of: m.fine) { if $0 { stato.guarda = nil } }
     }

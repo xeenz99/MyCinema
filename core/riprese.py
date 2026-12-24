@@ -3,15 +3,13 @@
 Un registro per profilo, sul PC. Ogni titolo ha una voce sola e vale sempre la visione più recente, da qualunque
 dispositivo arrivi: un telefono rimasto senza rete manda più tardi quello che ha visto, con l'ora in cui l'ha visto.
 """
-import json
 import logging
 import os
-import shutil
 import threading
 import time
 from datetime import datetime, timezone
 
-from core import catalogo, percorsi_profili, profili, visioni
+from core import catalogo, percorsi_profili, profili, registri, visioni
 
 FINITO = 0.9          # oltre questa parte il titolo è visto
 MINIMO = 10           # secondi: con meno il video è stato solo aperto
@@ -35,41 +33,30 @@ def _firma(percorso):
         return None
 
 
-def _carica():
-    """Copia delle voci. La Home chiede le riprese una volta per serie: il file si rilegge solo se è cambiato."""
+def _carica(modifica=False):
+    """Copia delle voci. La Home chiede le riprese una volta per serie: il file si rilegge solo se è cambiato.
+
+    [modifica]: poi si salva. Se il file è occupato si alza OSError: il dispositivo tiene il suo punto e lo rimanda."""
     global _letto
     percorso = _file()
     firma = _firma(percorso)
     if _letto[0] != percorso or _letto[1] != firma or firma is None:
-        _letto = (percorso, firma, _leggi())
+        try:
+            _letto = (percorso, firma, _voci(registri.per_modificare(percorso, dict)))
+        except registri.Illeggibile:
+            if modifica:
+                raise
+            return _voci(registri.leggi(percorso, dict))
     return dict(_letto[2])
 
 
-def _leggi():
-    try:
-        with open(_file(), encoding="utf-8") as f:
-            voci = json.load(f).get("voci")
-        return {k: v for k, v in voci.items() if isinstance(v, dict) and isinstance(v.get("quando"), (int, float))}
-    except FileNotFoundError:
-        return {}
-    except (OSError, ValueError, AttributeError):
-        logging.exception("riprese: registro non leggibile")
-        try:   # il prossimo salvataggio lo sostituirebbe: una copia resta, per poterlo recuperare
-            shutil.copyfile(_file(), _file() + ".rovinato")
-        except OSError:
-            pass
-        return {}
+def _voci(d):
+    voci = d.get("voci")
+    return {k: v for k, v in voci.items() if isinstance(v, dict) and isinstance(v.get("quando"), (int, float))} if isinstance(voci, dict) else {}
 
 
 def _salva(voci):
-    percorso = _file()
-    os.makedirs(os.path.dirname(percorso), exist_ok=True)
-    tmp = percorso + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({"versione": 1, "voci": voci}, f, ensure_ascii=False)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, percorso)
+    registri.scrivi(_file(), {"versione": 1, "voci": voci})
 
 
 def chiave(voce):
@@ -85,7 +72,7 @@ def registra(voci, dispositivo=""):
     global _revisione
     accettate, guardati, ora = [], [], time.time()
     with profili.mantieni_attivo(), _blocco:
-        registro = _carica()
+        registro = _carica(True)
         try:
             visioni.recupera(list(registro.values()))
         except Exception:
@@ -193,7 +180,7 @@ def sposta(mappa):
     """File rinominati da MyCinema: {vecchio: nuovo}. Il punto a cui eri arrivato segue il file."""
     global _revisione
     with profili.mantieni_attivo(), _blocco:
-        registro, cambiati = _carica(), 0
+        registro, cambiati = _carica(True), 0
         for k, v in registro.items():
             if v.get("percorso") in mappa:
                 registro[k] = dict(v, percorso=mappa[v["percorso"]])

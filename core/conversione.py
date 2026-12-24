@@ -208,9 +208,10 @@ def bande(percorso, info):
                                encoding="utf-8", errors="replace", timeout=40, creationflags=controllo_file.NO_WINDOW)
             return [tuple(map(int, m)) for m in re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", r.stderr)][-1:]
         except (OSError, subprocess.TimeoutExpired):
-            return []
+            return None
     with ThreadPoolExecutor(3) as gruppo:
-        viste = [c for voci in gruppo.map(guarda, [.04 + .9 * n / 19 for n in range(20)]) for c in voci]
+        giri = list(gruppo.map(guarda, [.04 + .9 * n / 19 for n in range(20)]))
+    viste = [c for voci in giri for c in voci or []]
     viste = [(x, y, x + w, y + h) for w, h, x, y in viste if w >= largo * .5 and h >= alto * .5]
     esito = 0, 0, 0, 0
     if len(viste) >= 8:   # troppe scene buie: meglio lasciare le bande che tagliare immagine
@@ -220,7 +221,8 @@ def bande(percorso, info):
         esito = (lato if lato > largo * .01 else 0, sopra if sopra > alto * .01 else 0) * 2
     if len(_bande) > 300:
         _bande.clear()
-    _bande[chiave] = esito
+    if None not in giri:   # non riuscito adesso (disco lento, PC occupato): la prossima volta si riprova
+        _bande[chiave] = esito
     return esito
 
 
@@ -620,7 +622,10 @@ class Conversione:
         Ogni pezzo nasce da solo, quindi porta i suoi tempi assoluti (frag_discont)."""
         if n is None and self.testa:
             return self.testa
-        r = subprocess.run([self.ffmpeg, "-v", "error", "-nostdin", "-copyts", "-i", self.pezzo(self.partenza if n is None else n, lasciato), "-map", "0", "-c", "copy", "-tag:v", "hvc1",
+        pronto = self.pezzo(self.partenza if n is None else n, lasciato)
+        if not self.mp4:   # la copia non è riuscita prima di cominciare: da qui in poi i pezzi sono quelli di tutti
+            return b""
+        r = subprocess.run([self.ffmpeg, "-v", "error", "-nostdin", "-copyts", "-i", pronto, "-map", "0", "-c", "copy", "-tag:v", "hvc1",
                             "-movflags", "+frag_keyframe+empty_moov+default_base_moof+frag_discont+delay_moov", "-use_editlist", "0", "-avoid_negative_ts", "disabled", "-f", "mp4", "pipe:1"],
                            stdin=subprocess.DEVNULL, capture_output=True, timeout=ATTESA, creationflags=controllo_file.NO_WINDOW)
         dati, i = r.stdout, 0
@@ -643,11 +648,12 @@ class Conversione:
         logging.warning("conversione %s non riuscita: %s", self.modi[0], errore)
         if len(self.modi) < 2:
             raise ErroreConversione("FFmpeg non riesce a preparare questo video")
-        if self.modi[0] == "copia" and self.piano.get("ritaglio"):
+        # Un lettore che ha già l'inizio in HEVC non può passare a pezzi di un altro formato: riapre il video, convertito.
+        if self.modi[0] == "copia" and (self.piano.get("ritaglio") or self.mp4 and self.testa):
             raise ErroreConversione("Formato non disponibile per questo video")
         if self.modi[0] == "copia":
             # I pezzi ricodificati non si mescolano a quelli copiati: stesse durate, si riparte da questo.
-            self.piano["copia_video"] = False
+            self.piano["copia_video"] = self.mp4 = False
         self.modi = self.modi[1:]
 
     def elenco_completo(self, indirizzo):

@@ -678,7 +678,7 @@ def consigliati_divisi(analisi, film=(), forza=False):
                 gia.add(("tv", i["id"]))
             for percorso, f in getattr(analizza_libreria, "film_info", {}).items():
                 titolo = f.get("titolo") or ""
-                v = (d.get("film") or {}).get(catalogo.chiave(titolo))
+                v = next((d["film"][k] for k in modulo_visti.chiavi_del_film(d.get("film") or {}, titolo, f.get("anno"))), None)
                 sorgenti.append({"tipo": "movie", "id": f["id"], "nome": titolo, "visto": bool(v),
                                  "peso": peso_film(bool(v), (v or {}).get("data"))})
                 gia.add(("movie", f["id"]))
@@ -1128,21 +1128,3 @@ def mappa_sicura(cartella, percorsi, titoli=True):
     """{rel: nuovo} applicando SOLO i nomi sicuri o confermati; gli altri file restano come sono."""
     voci = {v["rel"]: v for v in verifica_nomi(cartella, percorsi, titoli)}
     return {rel: (voci[rel]["nuovo"] if rel in voci and voci[rel]["stato"] == SICURO else rel) for rel in percorsi}
-
-
-def saghe_libreria(film):
-    """{nome della saga: [percorsi dei film che hai]} per i film della libreria che fanno parte di una saga (TMDB)."""
-    info = getattr(analizza_libreria, "film_info", {})
-    out = {}
-    for _, _, percorso in film:
-        f = info.get(percorso)
-        if not f or not f.get("id"):
-            continue
-        try:
-            det = tmdb.dettagli_film(f["id"])
-        except RuntimeError:
-            continue
-        if det.get("saga"):
-            out.setdefault(det["saga"]["nome"], []).append(percorso)
-    tmdb.salva_cache()
-    return {k: v for k, v in out.items() if len(v) >= 2}

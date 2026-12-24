@@ -71,7 +71,7 @@ class GestorePlayer:
                 if str(a).isdigit() and str(b).isdigit() and isinstance(percorso, str)
             )
             prossimo = next(
-                ((a, b, percorso) for a, b, percorso in voci if (a, b) > (int(st), int(ep))),
+                ((a, b, percorso) for a, b, percorso in voci if (a, b) > (int(st), int(ep)) and (a == 0) == (int(st) == 0)),   # dopo l'ultimo speciale non si torna al primo episodio
                 None,
             )
             if not prossimo:

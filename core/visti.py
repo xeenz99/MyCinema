@@ -291,14 +291,14 @@ def nome_voce(voce):
     return f"{voce.get('serie') or ''} S{int(voce['stagione']):02d}E{int(voce['episodio']):02d}"
 
 
-def in_corso_di_nuovo(nome, st=None, ep=None):
+def in_corso_di_nuovo(nome, st=None, ep=None, anno=None):
     """True se il titolo ha un punto a metà, cioè lo stai (ri)guardando: resta «visto», ma non è il momento di cancellarlo."""
     from core import riprese
     chiavi = chiavi_film(nome) if st is None else {catalogo.chiave(n) for n in _nomi_verificati(nome)[1]}
     for v in riprese.tutte().values():
         if v.get("finito") or (v.get("posizione_s") or 0) < riprese.MINIMO:
             continue
-        if st is None and v["tipo"] == "film" and catalogo.chiave(v.get("titolo") or "") in chiavi:
+        if st is None and v["tipo"] == "film" and catalogo.chiave(v.get("titolo") or "") in chiavi and catalogo.stesso_anno(v.get("anno"), anno):
             return True
         if st is not None and v["tipo"] == "episodio" and (v.get("stagione"), v.get("episodio")) == (st, ep) and catalogo.chiave(v.get("serie") or "") in chiavi:
             return True
@@ -399,11 +399,8 @@ def ripresa_ammessa(voce, d=None):
     if _revisione_storico(d):
         if voce.get("tipo") == "film":
             k = catalogo.chiave(voce.get("titolo") or "")
-            reset = d.get("reset_film", {}).get(k)
-            film = d["film"].get(k)
-            for record, campo in ((reset, "quando"), (film, "data")):
-                if record is None:
-                    continue
+            del_titolo = [(v, campo) for voci, campo in ((d.get("reset_film", {}), "quando"), (d["film"], "data")) for x, v in voci.items() if x.partition("|")[0] == k]
+            for record, campo in del_titolo:
                 if record.get("anno") is None or voce.get("anno") is None:
                     # Identità non dimostrata: non riproporre una ripresa potenzialmente obsoleta.
                     return False
@@ -460,23 +457,39 @@ def chiavi_film(titolo):
     return {k} | _nomi_doppi.get(k, set())
 
 
-def film_visto(d, titolo):
-    return any(k in d["film"] for k in chiavi_film(titolo))
+def chiavi_del_film(voci, titolo, anno=None):
+    """Le voci che parlano di questo film. Un secondo film con lo stesso titolo (Dune 1984 e 2021) ha la chiave «titolo|anno»."""
+    nomi = chiavi_film(titolo)
+    return [k for k, v in voci.items() if k.partition("|")[0] in nomi and catalogo.stesso_anno(v.get("anno"), anno)]
+
+
+def film_visto(d, titolo, anno=None):
+    return bool(chiavi_del_film(d["film"], titolo, anno))
+
+
+def _metti_film(voci, titolo, anno, voce):
+    """Al posto della voce dello stesso film; accanto, se il titolo è già di un altro."""
+    k = catalogo.chiave(titolo)
+    for x in chiavi_del_film(voci, titolo, anno):
+        if x.partition("|")[0] == k:
+            del voci[x]
+    voci[f"{k}|{anno}" if k in voci else k] = voce
 
 
 def segna_film(titolo, visto=True, anno=None, *, data="manuale"):
     with profili.mantieni_attivo(), _blocco:
         d = carica(rigorosa=True)
-        k = catalogo.chiave(titolo)
-        precedente = d["film"].get(k)
-        if precedente and anno is not None and precedente.get("anno") is not None and str(anno) != str(precedente["anno"]):
-            raise ValueError("Identità film ambigua.")
+        tolti = d.setdefault("reset_film", {})
+        precedenti = chiavi_del_film(d["film"], titolo, anno)
         if visto:
-            d["film"][k] = {"nome": titolo, "anno": anno, "data": data}
-            d.get("reset_film", {}).pop(k, None)
+            _metti_film(d["film"], titolo, anno, {"nome": titolo, "anno": anno, "data": data})
+            for k in chiavi_del_film(tolti, titolo, anno):
+                del tolti[k]
         else:
-            d.setdefault("reset_film", {})[k] = {"anno": anno if anno is not None else (precedente or {}).get("anno"),
-                                  "quando": datetime.now(timezone.utc).isoformat()}
-            for nome in chiavi_film(titolo):
-                d["film"].pop(nome, None)
+            _metti_film(tolti, titolo, anno, {"anno": anno if anno is not None else next((d["film"][k].get("anno") for k in precedenti), None),
+                                              "quando": datetime.now(timezone.utc).isoformat()})
+            for k in precedenti:
+                del d["film"][k]
+        if not tolti:
+            del d["reset_film"]
         salva(d)

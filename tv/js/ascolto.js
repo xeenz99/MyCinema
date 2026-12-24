@@ -11,13 +11,13 @@ const Ascolto = {
   },
   async manda(attesa) {
     const r = await Pc.chiedi("/api/comandi", this.stato(attesa), attesa * 1000 + 10000);
-    if (!r.ok || !Array.isArray(r.ordini)) throw new Errore("risposta");   // un MyCinema di prima, che non conosce gli ordini
+    if (!r.ok || !Array.isArray(r.ordini)) throw new Errore("vecchio");   // un MyCinema di prima, che non conosce gli ordini
     r.ordini.forEach((o) => this.esegui(o));
   },
   async avvia() {
     if (this.vivo || this.assente || !Pc.sessione || document.hidden) return;
     this.vivo = true;
-    try { while (this.vivo && Pc.sessione && !document.hidden) await this.manda(20); } catch (e) { if (e.tipo === "risposta") this.assente = true; }
+    try { while (this.vivo && Pc.sessione && !document.hidden) await this.manda(20); } catch (e) { if (e.tipo === "vecchio") this.assente = true; }
     this.vivo = false;
   },
   /** Pausa, ripresa, un altro video: il PC lo sa subito, non alla prossima richiesta. */

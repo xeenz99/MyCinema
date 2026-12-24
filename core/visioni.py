@@ -2,14 +2,11 @@
 
 Un registro per profilo. Si riempie da solo con gli avanzamenti che player e app mandano già per la ripresa. Le statistiche leggono solo da qui."""
 import datetime as dt
-import json
-import logging
-import os
 import re
 import threading
 import time
 
-from core import percorsi_profili, profili
+from core import percorsi_profili, profili, registri
 
 SENZA_VISIONE = {"a mano", "Jellyfin"}      # punti messi senza guardare
 STACCO = 30 * 60       # dopo mezz'ora di pausa è un'altra visione
@@ -30,34 +27,18 @@ def _dati():
     if _letto is None or _letto[0] != percorso:
         if _letto is not None and _da_scrivere:   # cambio di profilo: prima si salva quello di prima
             _scrivi(*_letto)
-        dati = {"versione": 1, "sessioni": []}
-        try:
-            with open(percorso, encoding="utf-8") as f:
-                letti = json.load(f)
-            dati = {"versione": 1, "sessioni": [s for s in letti["sessioni"] if isinstance(s, dict) and isinstance(s.get("inizio"), (int, float)) and isinstance(s.get("secondi"), (int, float))]}
-            if letti.get("recuperato"):
-                dati["recuperato"] = True
-        except FileNotFoundError:
-            pass
-        except (OSError, ValueError, KeyError, TypeError):
-            logging.exception("visioni: registro non leggibile")
-            try:
-                os.replace(percorso, percorso + ".rovinato")
-            except OSError:
-                pass
+        letti = registri.per_modificare(percorso, dict)   # occupato: ci si ferma, da qui in poi si scrive ciò che si è letto
+        sessioni = letti.get("sessioni")
+        dati = {"versione": 1, "sessioni": [s for s in sessioni if isinstance(s, dict) and isinstance(s.get("inizio"), (int, float)) and isinstance(s.get("secondi"), (int, float))] if isinstance(sessioni, list) else []}
+        if letti.get("recuperato"):
+            dati["recuperato"] = True
         _letto, _da_scrivere = (percorso, dati), False
     return _letto[1]
 
 
 def _scrivi(percorso, dati):
     global _scritto, _da_scrivere
-    os.makedirs(os.path.dirname(percorso), exist_ok=True)
-    tmp = percorso + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(dati, f, ensure_ascii=False)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, percorso)
+    registri.scrivi(percorso, dati)
     _scritto, _da_scrivere = time.monotonic(), False
 
 

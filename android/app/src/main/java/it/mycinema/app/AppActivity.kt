@@ -251,10 +251,11 @@ class AppActivity : ComponentActivity() {
         RegoleScarichi.visti(scarichi.elenco, scarichi.eliminaVisti, Visioni.ora(), inAttesa).forEach { scarichi.togli(it.chiave) }
         for ((id, quanti) in scarichi.seguite) {
             val s = runCatching { p.serie(id) }.getOrNull() ?: continue
-            val (nuovi, vecchi) = RegoleScarichi.prossimi(s, quanti, scarichi.elenco, inAttesa, scarichi.eliminaVisti, scarichi.rifiutati)
+            val (nuovi, vecchi) = RegoleScarichi.prossimi(s, quanti, scarichi.elenco, inAttesa, scarichi.eliminaVisti, scarichi.rifiutati, scarichi.daRiprovare())
             vecchi.forEach { scarichi.togli(it.chiave) }
             for (e in nuovi) {
                 if (scarichi.spazioLibero() < RISERVA || scarichi.pieno) return
+                scarichi.provato(Cosa.Episodio(id, e.st, e.ep))
                 try { prendiComeSempre(p, Cosa.Episodio(id, e.st, e.ep), s.base.titolo, sigla(e.st, e.ep) + if (e.titolo.isEmpty()) "" else " · " + e.titolo, s.base.poster, automatico = true) }
                 catch (x: CancellationException) { throw x } catch (x: Exception) { return }
             }
@@ -370,10 +371,11 @@ class AppActivity : ComponentActivity() {
     }
 
     /** Un'azione sul PC, poi si rilegge la pagina aperta. */
-    private fun fai(azione: String, dati: JSONObject = JSONObject(), riuscita: String? = null) {
+    private fun fai(azione: String, dati: JSONObject = JSONObject(), riuscita: String? = null, fallita: () -> Unit = {}) {
         val p = pc ?: return
         ambito.launch {
             val r = try { p.fai(azione, dati) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            if (r == null || !r.optBoolean("ok", true)) fallita()
             if (r == null) avviso(getString(R.string.not_saved)) else if (!r.optBoolean("ok", true)) avviso(r.testo("errore")) else riuscita?.let(::avviso)
             pila.lastOrNull()?.let { leggiPagina(p, it) }
         }
@@ -381,7 +383,7 @@ class AppActivity : ComponentActivity() {
 
     private fun lista(voce: JSONObject, aggiungi: Boolean, chiave: String) {
         segni["lista/$chiave"] = aggiungi
-        fai(if (aggiungi) "lista_aggiungi" else "lista_togli", JSONObject().put("voci", JSONArray().put(voce)), if (aggiungi) getString(R.string.added) else null)
+        fai(if (aggiungi) "lista_aggiungi" else "lista_togli", JSONObject().put("voci", JSONArray().put(voce)), if (aggiungi) getString(R.string.added) else null) { segni.remove("lista/$chiave") }
     }
 
     // ------------------------------------------------------------ segna come visto

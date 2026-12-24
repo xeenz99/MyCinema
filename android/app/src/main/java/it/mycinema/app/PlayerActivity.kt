@@ -163,7 +163,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
 
     private fun apriDa(chiave: String?, titolo: String, posizione: Double?) {
         val c = Cosa.da(chiave) ?: return finish()
-        if (c != cosa) linguaAudio = null
+        if (c != cosa) { linguaAudio = null; soloConversione = false; ridotta = 0.0 }   // un errore o la rete lenta valgono per quel video soltanto
         cosa = c
         nome = titolo
         riprovato = false
@@ -407,7 +407,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     private fun controllaProssimo() {
         val p = prossimo()
         val finito = player.playbackState == Player.STATE_ENDED
-        if (p == null || annullatoProssimo) { if (stato.prossimo != null) stato = stato.copy(prossimo = null); if (finito && p == null) esci(); return }
+        if (p == null || annullatoProssimo) { if (stato.prossimo != null) stato = stato.copy(prossimo = null); if (finito) esci(); return }
         val etichetta = getString(R.string.next_episode) + " " + sigla(p.st, p.ep)
         val dopo = prefs.getInt("pc_prossimo_dopo", 10)
         when {

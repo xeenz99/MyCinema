@@ -169,14 +169,13 @@ def candidati(cartella):
                 out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": nome, "stagione": st,
                             "episodio": ep, "titolo": f"{nome} S{st:02d}E{ep:02d}", "sicuro": sicuro,
                             "fonte": "visto" if sicuro else "aperto con un lettore del PC: forse finito"})
-    film_visti = set(d["film"])
     for titolo, anno, p in film:
         norm = os.path.normcase(os.path.abspath(p))
         if norm in tieni or not os.path.exists(p):
             continue
-        if visti.in_corso_di_nuovo(titolo):
+        if visti.in_corso_di_nuovo(titolo, anno=anno):
             continue
-        sicuro = catalogo.chiave(titolo) in film_visti
+        sicuro = visti.film_visto(d, titolo, anno)
         if not sicuro and norm not in lettori:
             continue
         out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": "Film", "stagione": None,
@@ -1003,8 +1002,9 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
             identificazioni.percorso_canonico(p))
     for titolo, anno, p in film:
         chiave = catalogo.chiave(titolo)
-        v = d["film"].get(chiave)
-        if not v or protetto(p) or visti.in_corso_di_nuovo(titolo) or not os.path.exists(p):
+        voci = [d["film"][k] for k in visti.chiavi_del_film(d["film"], titolo, anno)]
+        v = next((x for x in voci if str(x.get("anno")) == str(anno)), voci[0] if voci else None)
+        if not v or protetto(p) or visti.in_corso_di_nuovo(titolo, anno=anno) or not os.path.exists(p):
             continue
         if d.get("revisione_storico") and not _data_verificabile(v.get("data")):
             continue

@@ -50,6 +50,8 @@ enum RegoleScarichi {
 /// I video sul telefono. Li scarica iOS, anche con l'app chiusa, e riprendono dopo un'interruzione; il PC prima li prepara.
 @MainActor final class Scarichi: NSObject, ObservableObject {
     static let qui = Scarichi(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("video"), rete: "it.mycinema.scarichi")
+    /// Adattare un film lungo può richiedere al PC più di un'ora.
+    static let attesa: TimeInterval = 8 * 3600
     static let riserva: Int64 = 1_500_000_000
     @Published private(set) var elenco: [Scaricato] = []
     /// Serie di cui tenere pronti i prossimi episodi: id → quanti.
@@ -63,7 +65,7 @@ enum RegoleScarichi {
     private lazy var vicina: URLSession = {
         let c = URLSessionConfiguration.default
         c.httpMaximumConnectionsPerHost = 1; c.httpShouldSetCookies = false; c.httpCookieAcceptPolicy = .never; c.urlCache = nil
-        c.timeoutIntervalForRequest = 3600
+        c.timeoutIntervalForRequest = Scarichi.attesa
         return URLSession(configuration: c, delegate: self, delegateQueue: .main)
     }()
     /// iOS vuole sapere quando si è finito di ascoltare ciò che è successo ad app chiusa.
@@ -89,7 +91,7 @@ enum RegoleScarichi {
         let c = URLSessionConfiguration.background(withIdentifier: nome)
         c.sessionSendsLaunchEvents = true; c.isDiscretionary = false; c.httpMaximumConnectionsPerHost = 1   // uno alla volta: il PC li prepara in fila
         c.httpShouldSetCookies = false; c.httpCookieAcceptPolicy = .never; c.urlCache = nil
-        c.timeoutIntervalForRequest = 3600      // il PC risponde quando il file è pronto
+        c.timeoutIntervalForRequest = Scarichi.attesa      // il PC risponde quando il file è pronto
         c.timeoutIntervalForResource = 7 * 24 * 3600
         rete = URLSession(configuration: c, delegate: self, delegateQueue: .main)
         rete.getAllTasks { [weak self] t in
@@ -140,7 +142,9 @@ enum RegoleScarichi {
         elenco.append(s); salva()
         if pc.biglietto.isEmpty { try? await pc.apri() }
         guard let u = pc.scarico(cosa, adatto: s.largo ?? 0) else { togli(cosa); return tr("Il PC non risponde.", "The PC does not answer.") }
-        var r = URLRequest(url: u, timeoutInterval: 3600)
+        var r = URLRequest(url: u, timeoutInterval: Scarichi.attesa)
+        // Il biglietto nell'indirizzo vale finché MyCinema resta aperto: se intanto il PC è ripartito, fa entrare la sessione.
+        if let g = pc.gettone { r.setValue("Bearer " + g, forHTTPHeaderField: "Authorization") }
         r.allowsCellularAccess = !soloWifi; r.allowsExpensiveNetworkAccess = !soloWifi
         r.setValue("MyCinemaiOS/\(Pc.versione) (iPhone)", forHTTPHeaderField: "User-Agent")
         avvia(rete?.downloadTask(with: r), s.file)
@@ -206,7 +210,7 @@ enum RegoleScarichi {
         let attesa = Set(await Visioni.qui.inAttesa().map(\.cosa))
         for s in RegoleScarichi.visti(elenco, elimina, Date().timeIntervalSince1970, inAttesa: attesa) { togli(s.cosa) }
         // Quelli fermati a metà dalla rete o dalla chiusura dell'app ripartono da dove erano.
-        for s in elenco where s.fase == .fallito && FileManager.default.fileExists(atPath: ripresa(s.file).path) { _ = await riprova(s, pc) }
+        for s in daRiprovare() { _ = await riprova(s, pc) }
         for (id, quanti) in seguite {
             guard let s = try? await pc.serie(id) else { continue }
             let (nuovi, vecchi) = RegoleScarichi.prossimi(s, quanti, elenco, inAttesa: attesa, elimina: elimina, rifiutati: rifiutati)
@@ -218,6 +222,13 @@ enum RegoleScarichi {
         }
         if elenco.contains(where: { $0.fase == .coda || $0.fase == .preparo }) { segui(pc) }
     }
+    /// Ciò che non è riuscito: subito se c'è un pezzo da cui ripartire, altrimenti al massimo una volta all'ora.
+    func daRiprovare(_ adesso: Date = Date()) -> [Scaricato] {
+        let quali = elenco.filter { $0.fase == .fallito && (FileManager.default.fileExists(atPath: ripresa($0.file).path) || adesso.timeIntervalSince(provati[$0.cosa] ?? .distantPast) > 3600) }
+        for s in quali { provati[s.cosa] = adesso }
+        return quali
+    }
+    private var provati: [Cosa: Date] = [:]
     static func sotto(_ e: Episodio) -> String { sigla(e.st, e.ep) + (e.titolo.isEmpty ? "" : " · " + e.titolo) }
 
     // ------------------------------------------------------------ elenco

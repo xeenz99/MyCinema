@@ -262,13 +262,3 @@ def schermo_intero_attivo():
         return stato.value in (3, 4)   # Direct3D a schermo intero, presentazione
     except Exception:
         return False
-
-
-def scheda_nvidia():
-    """Nome della scheda NVIDIA (es. «NVIDIA GeForce RTX 2070») o None."""
-    try:
-        out = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True,
-                             text=True, timeout=10, creationflags=NO_WINDOW).stdout.strip()
-        return out.splitlines()[0].strip() if out else None
-    except Exception:
-        return None

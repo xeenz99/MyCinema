@@ -339,6 +339,25 @@ class App(Prova):
         self.b.js("SIM.durata=120000")
         self.attendi("!Player.aperto")
 
+    def episodio_finito(self):
+        """Nothing goes on by itself, or the video fails: the PC may sleep and the TV may use its screen saver."""
+        self.sul_pc("/api/fai", {"azione": "imposta", "chiave": "prossimo_dopo", "valore": 0})
+        serie = next(x for x in self.chiedi("/api/home")["serie"] if x["titolo"] == "Dark")["id"]
+        self.b.js("window.DETTO=[];const v=Pc.chiedi;Pc.chiedi=function(p,c){if(p==='/api/posizioni')DETTO.push(c.in_corso);return v.apply(this,arguments)}")
+        for fine in ("SIM.velocita=60", "Player.fallito('err_video')"):
+            self.b.js(f"SIM.velocita=1;SIM.salvaschermo.length=0;Player.apri({{serie:{json.dumps(serie)},st:1,ep:4}},'Dark · S01E04',{{da:0}})")
+            self.attendi("Player.pronto&&DETTO.at(-1)===true", "the PC knows it is playing")
+            self.b.js(fine)
+            self.attendi("Player.finito||Player.errore", "ended")
+            time.sleep(1)
+            self.b.js("DETTO.length=0")
+            time.sleep(11)
+            self.verifica(self.b.js("return !DETTO.includes(true)&&SIM.salvaschermo.at(-1)===1"), "ended or failed is not watching: " + self.b.js("return JSON.stringify([DETTO,SIM.salvaschermo])"))
+            self.premi("stop")
+            self.attendi("!Player.aperto")
+        self.b.js("SIM.velocita=1")
+        self.sul_pc("/api/fai", {"azione": "imposta", "chiave": "prossimo_dopo", "valore": 10})
+
     def scelte_del_pc(self):
         """Jump length, countdown and intros follow what was chosen on the PC."""
         r = json.loads(self.b.js("""const v=Player.video,c={salto:30,prossimo_dopo:0,salta_sigle:true},p=Object.create(Player),fatto=[];
@@ -563,7 +582,7 @@ class App(Prova):
         try:
             for nome, passo in (("PC found, code refused and then allowed", self.collegamento), ("second start without a code", self.riavvio), ("PC restarted with the app open", self.pc_riavviato), ("a movie from the PC", self.film),
                                 ("jumps, audio and subtitles", self.comandi), ("resume point and end of the movie", self.ripresa), ("black bars inside the video", self.bande), ("episodes one after the other", self.serie),
-                                ("choices made on the PC", self.scelte_del_pc), ("credits of a film", self.titoli_del_film), ("file the TV cannot read", self.non_leggibile), ("orders from another device", self.ordini), ("search", self.ricerca), ("calendar", self.calendario), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
+                                ("an ended episode does not keep the PC awake", self.episodio_finito), ("choices made on the PC", self.scelte_del_pc), ("credits of a film", self.titoli_del_film), ("file the TV cannot read", self.non_leggibile), ("orders from another device", self.ordini), ("search", self.ricerca), ("calendar", self.calendario), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
                 passo()
                 self.verifica(not self.b.errori, f"errors of the page: {self.b.errori[:3]}")
                 print("OK", nome, flush=True)

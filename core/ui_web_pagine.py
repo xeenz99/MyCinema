@@ -18,7 +18,6 @@ import urllib.parse
 import sys
 import threading
 import time
-import webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -524,9 +523,8 @@ class Pagine:
             fid = self.dati._id_film(t, an)
             for nome, _, perc in copie:
                 fi = getattr(media.analizza_libreria, "film_info", {}).get(perc) or {}
-                info_film[catalogo.chiave(nome)] = fid
-                if fi.get("id"):
-                    info_film[f"id:{fi['id']}"] = fid
+                # Riconosciuto: conta il film, non il titolo. Dune del 1984 non è quello del 2021.
+                info_film[f"id:{fi['id']}" if fi.get("id") else catalogo.chiave(nome)] = fid
 
         def link(tipo, id_tmdb, titolo):
             if tipo == "film":
@@ -595,7 +593,7 @@ class Pagine:
         d["in_lista"] = False if d["link"] else da_vedere.contiene(voce)
         d["poster"], d["sfondo"] = _img(d.pop("immagine")), _img(d["sfondo"])
         if tipo == "film":
-            d["visto"] = visti.film_visto(dv, d["titolo"]) or visti.film_visto(dv, d["originale"])
+            d["visto"] = visti.film_visto(dv, d["titolo"], d["anno"]) or visti.film_visto(dv, d["originale"], d["anno"])
             if d.get("saga"):
                 try:
                     parti = self.dati._cache(f"saga:{d['saga']['id']}", 86400, lambda: tmdb.saga(d["saga"]["id"]))
@@ -604,7 +602,7 @@ class Pagine:
                 d["saga"] = dict(d["saga"], parti=[
                     {"titolo": x["titolo"], "anno": x["anno"], "poster": _img(x.get("immagine")), "questo": x["id"] == tid,
                      "link": mio("film", x["id"], x["titolo"]) or f"#/titolo/film-{x['id']}",
-                     "hai": bool(mio("film", x["id"], x["titolo"])), "visto": visti.film_visto(dv, x["titolo"])}
+                     "hai": bool(mio("film", x["id"], x["titolo"])), "visto": visti.film_visto(dv, x["titolo"], x["anno"])}
                     for x in parti])
         else:
             ep = self._episodi_visti_online(dv, d)
@@ -745,7 +743,7 @@ class Pagine:
                     if mio(tipo_libreria, x["id"], titolo_tmdb):
                         continue
                     chiave = catalogo.chiave(titolo_tmdb)
-                    if (tipo_libreria == "film" and visti.film_visto(dv, titolo_tmdb)) or (
+                    if (tipo_libreria == "film" and visti.film_visto(dv, titolo_tmdb, x.get("anno"))) or (
                             tipo_libreria == "serie" and bool((dv["serie"].get(chiave) or {}).get("episodi"))):
                         continue
                     voce = {"tipo": tipo_libreria, "nome": titolo_tmdb,
@@ -782,9 +780,9 @@ class Pagine:
         mio = self._miei()
         dv = visti.carica()
 
-        def visto(tipo, titolo):
+        def visto(tipo, titolo, anno):
             if tipo == "film":
-                return visti.film_visto(dv, titolo)
+                return visti.film_visto(dv, titolo, anno)
             return bool((dv["serie"].get(catalogo.chiave(titolo)) or {}).get("episodi"))
 
         def scheda(t):
@@ -795,7 +793,7 @@ class Pagine:
             link = mio(tipo, t.get("id"), titolo)
             return {"titolo": titolo, "anno": t.get("anno") or "", "voto": t.get("voto"), "poster": _img(t.get("immagine")),
                     "tipo": "anime" if t.get("anime") and tipo != "film" else tipo, "trama": t.get("trama") or "",
-                    "link": link, "voce": None if link else voce, "visto": visto(tipo, titolo),
+                    "link": link, "voce": None if link else voce, "visto": visto(tipo, titolo, t.get("anno")),
                     "id_lista": da_vedere.chiave_voce(voce),
                     "in_lista": False if link else da_vedere.contiene(voce)}
 
@@ -981,7 +979,7 @@ class Pagine:
             if x["iso"] < oggi:
                 continue
             k = catalogo.chiave(x["titolo"])
-            gia_visto = k in dv["film"] if x["tipo"] == "film" else bool((dv["serie"].get(k) or {}).get("episodi"))
+            gia_visto = visti.film_visto(dv, x["titolo"], x["iso"][:4]) if x["tipo"] == "film" else bool((dv["serie"].get(k) or {}).get("episodi"))
             if mio(x["tipo"], x["tmdb"], x["titolo"]) or gia_visto:
                 continue   # nel frattempo l'hai preso o l'hai visto: non è più un consiglio
             v = dict(x, poster=_img(x.get("immagine")), link=f"#/titolo/{x['tipo']}-{x['tmdb']}")
@@ -1013,7 +1011,7 @@ class Pagine:
 
         def visto(tipo, titolo):
             k = catalogo.chiave(titolo)
-            return k in dv["film"] if tipo == "film" else bool((dv["serie"].get(k) or {}).get("episodi"))
+            return visti.film_visto(dv, titolo, data[:4]) if tipo == "film" else bool((dv["serie"].get(k) or {}).get("episodi"))
 
         voci = []
         if pagina == 1:
@@ -2085,12 +2083,6 @@ class Pagine:
         if k == "riposo_min":
             from core import pc
             threading.Thread(target=lambda: pc.imposta_riposo(minuti), daemon=True).start()
-        return {"ok": True}
-
-    def a_apri_url(self, c):
-        url = str(c.get("url") or "")
-        if url.startswith(("https://", "http://")):
-            webbrowser.open(url)
         return {"ok": True}
 
     def a_apri_cartella(self, c):

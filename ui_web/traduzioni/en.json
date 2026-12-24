@@ -1247,5 +1247,9 @@
   "senza.prova_spiega": "I prepare a stretch of a few different videos of yours, as if you were watching them, so you know whether this PC can keep up. Your files are not changed.",
   "streaming.conf.home_network": "Home network",
   "streaming.body.adapter": "Adapter:",
-  "streaming.body.wol": "The TV cannot wake the PC on its own. The MyCinema app for Android wakes it when you open it, or use a “Wake On LAN” app: MAC {mac}, address {ip}, port 9. To make it automatic: SmartThings with the “Virtual WOL Switch” driver and the routine “when the TV turns on → wake the PC”."
+  "streaming.body.wol": "The TV cannot wake the PC on its own. The MyCinema app for Android wakes it when you open it, or use a “Wake On LAN” app: MAC {mac}, address {ip}, port 9. To make it automatic: SmartThings with the “Virtual WOL Switch” driver and the routine “when the TV turns on → wake the PC”.",
+  "pin.non_disponibile": "Access is not available right now.",
+  "pin.un_minuto": "Too many attempts: try again in 1 minute.",
+  "pin.minuti": "Too many attempts: try again in {n} minutes.",
+  "pin.sbagliato": "Wrong PIN."
 }

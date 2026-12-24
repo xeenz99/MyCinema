@@ -145,7 +145,7 @@ class Lavoro:
         self.stato, self.frazione, self.errore = "coda", 0.0, ""
         self.cartella = self.file = self.processo = None
         self.usato, self.preso, self.annullato = time.monotonic(), False, False
-        self.finito = threading.Event()
+        self.finito, self.in_uso = threading.Event(), 0
 
 
 class Scarichi:
@@ -193,6 +193,19 @@ class Scarichi:
                 threading.Thread(target=self._prepara, args=(l,), daemon=True, name="scarico-iphone").start()
             return l
 
+    def usa(self, file):
+        """Un telefono lo sta prendendo: fino a [quando finisce] nessuno lo toglie, nemmeno se un altro l'ha già tutto."""
+        with self.blocco:
+            l = next((l for l in self.lavori.values() if l.file == file), None)
+            if l:
+                l.in_uso += 1
+
+        def finito():
+            with self.blocco:
+                if l:
+                    l.in_uso, l.usato = l.in_uso - 1, time.monotonic()
+        return finito
+
     def consegnato(self, file, tutto):
         with self.blocco:
             for l in self.lavori.values():
@@ -229,7 +242,7 @@ class Scarichi:
     def _pulisci(self):
         ora = time.monotonic()
         for k, l in list(self.lavori.items()):
-            if l.finito.is_set() and ora - l.usato > (DOPO if l.preso or l.stato == "errore" else VECCHIO):
+            if l.finito.is_set() and not l.in_uso and ora - l.usato > (DOPO if l.preso or l.stato == "errore" else VECCHIO):
                 del self.lavori[k]
                 if l.cartella:
                     threading.Thread(target=_togli, args=(l.cartella,), daemon=True).start()

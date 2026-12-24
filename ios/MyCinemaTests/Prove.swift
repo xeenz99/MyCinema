@@ -118,6 +118,10 @@ final class RegoleNuoveProve: XCTestCase {
         XCTAssertEqual(b.elenco.map(\.posizione), [77, 0])
         XCTAssertEqual(b.dopo(b.elenco[0])?.ep, 2); XCTAssertNil(b.dopo(b.elenco[1]))
         XCTAssertNil(b.pronto(b.elenco[0].cosa), "listed but the file is not there")
+        var no = scaricato(3); no.fase = .fallito
+        b.aggiungi(no)   // it was never tried again
+        XCTAssertEqual(b.daRiprovare().map(\.sotto), ["S01E03"]); XCTAssertTrue(b.daRiprovare().isEmpty); XCTAssertEqual(b.daRiprovare(Date(timeIntervalSinceNow: 4000)).count, 1)
+        b.togli(no.cosa)
         b.togli(b.elenco[0].cosa)
         XCTAssertEqual(Scarichi(dove, rete: "").elenco.count, 1)
     }

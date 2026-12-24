@@ -157,11 +157,11 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
     }
     func nonSalvato() { di(tr("Non salvato: il PC non risponde.", "Not saved: the PC does not answer.")) }
     /// Un'azione sul PC, poi si rileggono le pagine aperte.
-    func fai(_ azione: String, _ dati: [String: Any] = [:], riuscita: String? = nil) {
+    func fai(_ azione: String, _ dati: [String: Any] = [:], riuscita: String? = nil, fallita: @escaping () -> Void = {}) {
         guard let pc else { return }
         Task {
-            guard let r = try? await pc.fai(azione, dati) else { return nonSalvato() }
-            if r.d["ok"] != nil, !r.si("ok") { di(r.testo("errore")) } else if let t = riuscita { di(t) }
+            guard let r = try? await pc.fai(azione, dati) else { fallita(); return nonSalvato() }
+            if r.d["ok"] != nil, !r.si("ok") { fallita(); di(r.testo("errore")) } else if let t = riuscita { di(t) }
             revisione += 1
         }
     }

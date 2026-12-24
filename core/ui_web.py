@@ -74,6 +74,19 @@ def _fmt_data(d):
     return f"{d.day} {mesi[d.month - 1]} {d.year}"
 
 
+class RichiestaSbagliata(ValueError):
+    """Dati di un tipo che nessuna app manda."""
+
+
+def _controlla_titolo(corpo):
+    def numero(v):
+        return v is None or type(v) is int or isinstance(v, str) and re.fullmatch(r"\d{1,6}", v)
+    if (not isinstance(corpo, dict) or any(not isinstance(corpo.get(k), (str, type(None))) for k in ("film", "serie"))
+            or not all(numero(corpo.get(k)) for k in ("st", "ep"))
+            or any(not isinstance(corpo.get(k), (list, type(None))) for k in ("voci", "episodi")) or not all(numero(e) for e in corpo.get("episodi") or [])):
+        raise RichiestaSbagliata("dati non validi")
+
+
 class Dati:
     """Costruisce le risposte JSON a partire dall'archivio della libreria del programma."""
 
@@ -236,7 +249,7 @@ class Dati:
                 "anno": str((fi.get("anno") or anno or "") if manuale else (anno or "")),
                 "poster": _img(fi.get("immagine")), "sfondo": _img(fi.get("sfondo")), "voto": fi.get("voto"),
                 "generi": _generi.lista_attiva(fi.get("generi")), "trama": fi.get("trama") or "",
-                "visto": any(visti.film_visto(d, t) for t in {titolo, *(x[0] for x in copie)}),
+                "visto": any(visti.film_visto(d, t, anno) for t in {titolo, *(x[0] for x in copie)}),
                 "tmdb": fi.get("id"), "aggiunto": aggiunto, **({"copie": len(copie)} if len(copie) > 1 else {})}
 
     def _trova_serie(self, sid):
@@ -1156,7 +1169,7 @@ class Dati:
         miei.pop(None, None)
         parti = [self._parte_serie(p, dv) if p.get("tipo") == "serie" else
                 {"tipo": "film", "titolo": p["titolo"], "anno": p["anno"], "poster": _img(p.get("immagine")), "film": mio, "hai": mio is not None, "questo": p["id"] == questo,
-                 "visto": visti.film_visto(dv, p["titolo"]),
+                 "visto": visti.film_visto(dv, p["titolo"], p["anno"]),
                  "voce": {"tipo": "film", "nome": p["titolo"], "anno": p["anno"], "immagine": p.get("immagine"), "trama": p.get("trama"), "url": p.get("url"), "tmdb_id": p["id"]}}
                 for p in elenco for mio in ((miei.get(p["id"]) or titoli.get((catalogo.chiave(p["titolo"]), str(p["anno"] or "")))) if p.get("tipo") != "serie" else None,)]
         in_lista = {da_vedere.chiave_voce(v) for v in da_vedere.elenco()}
@@ -1244,17 +1257,6 @@ class Dati:
         imp = impostazioni.carica()
         return dict(self._cache("stato", 5, calcola), lingua=lingua.lingua_attiva(), notifiche=nuove, comandi=impostazioni.comandi_player(imp),
                     riquadro_visione=imp.get("riquadro_visione", True), barra=[imp.get("barra_1", ""), imp.get("barra_2", "")])
-
-    def richiedi_libreria_episodio(self, ident):
-        """Un tentativo su un titolo noto ma non più disponibile richiede una nuova lettura."""
-        if not hasattr(self, "app") or not self._trova_serie(ident):
-            return
-        a = self.arc()
-        adesso = time.monotonic()
-        if a.in_corso or adesso - getattr(self, "_ultima_rilettura_file", -float("inf")) < 30:
-            return
-        self._ultima_rilettura_file = adesso
-        self.app.after(0, a.carica)
 
     def percorso(self, corpo):
         if corpo.get("film"):
@@ -1415,7 +1417,28 @@ class Server:
         if not tok:
             return False
         impronta = hashlib.sha256(tok.encode()).hexdigest()
-        return any(secrets.compare_digest(impronta, k) for k in self._impronte_valide())
+        if not any(secrets.compare_digest(impronta, k) for k in self._impronte_valide()):
+            return False
+        self._rinnova(impronta)
+        return True
+
+    @staticmethod
+    def _rinnova(impronta):
+        """Chi usa l'app non rimette il PIN: la sessione scade solo dopo un periodo intero senza usarla. Si scrive una volta al giorno."""
+        def scadenza(v):
+            return time.time() + (_numero(v.get("giorni")) or 30) * 24 * 3600
+        v = (impostazioni.carica().get("web_sessioni") or {}).get(impronta) or {}
+        if scadenza(v) - _numero(v.get("scadenza")) < 24 * 3600:
+            return
+
+        def rinnova(sessioni):   # revocata un attimo prima: non rinasce
+            if impronta in sessioni:
+                sessioni[impronta] = dict(sessioni[impronta], scadenza=scadenza(sessioni[impronta]))
+            return sessioni
+        try:
+            impostazioni.aggiorna_sessioni_web(rinnova)
+        except OSError:
+            logging.exception("sessione non rinnovata")
 
     def biglietto_tv(self, tok):
         return self.tv.biglietto(hashlib.sha256(tok.encode()).hexdigest())
@@ -1466,7 +1489,7 @@ class Server:
                 tentativi = self._carica_tentativi_pin()
             except (OSError, ValueError, UnicodeError):
                 logging.exception("lettura blocco tentativi PIN")
-                return None, "Accesso temporaneamente non disponibile."
+                return None, lingua.t("pin.non_disponibile")
             # via le voci vecchie e non più bloccate: il file non cresce e chi sbaglia di rado riparte da zero
             tentativi = {k: v for k, v in tentativi.items() if isinstance(v, dict) and (
                 _numero(v.get("bloccato_fino")) > ora or ora - _numero(v.get("ultimo")) < self.PIN_DIMENTICA_DOPO)}
@@ -1474,7 +1497,7 @@ class Server:
             bloccato_fino = _numero(stato.get("bloccato_fino"))
             if bloccato_fino > ora:
                 minuti = max(1, int((bloccato_fino - ora + 59) // 60))
-                return None, f"Troppi tentativi: riprova fra {minuti} {'minuto' if minuti == 1 else 'minuti'}."
+                return None, lingua.t("pin.un_minuto" if minuti == 1 else "pin.minuti", n=minuti)
             giusto = str(impostazioni.carica().get("web_pin") or "")
             if not giusto or not secrets.compare_digest(str(pin or "").strip(), giusto):
                 conteggio = max(0, int(_numero(stato.get("conteggio")))) + 1
@@ -1486,14 +1509,14 @@ class Server:
                     self._salva_tentativi_pin(tentativi)
                 except OSError:
                     logging.exception("salvataggio blocco tentativi PIN")
-                    return None, "Accesso temporaneamente non disponibile."
-                return None, "PIN sbagliato."
+                    return None, lingua.t("pin.non_disponibile")
+                return None, lingua.t("pin.sbagliato")
             tentativi.pop(impronta_ip, None)
             try:
                 self._salva_tentativi_pin(tentativi)
             except OSError:
                 logging.exception("salvataggio stato PIN")
-                return None, "Accesso temporaneamente non disponibile."
+                return None, lingua.t("pin.non_disponibile")
         return self._nuova_sessione(nome, modo), None
 
     @staticmethod
@@ -1509,7 +1532,7 @@ class Server:
             sessioni[hashlib.sha256(tok.encode()).hexdigest()] = {
                 "nome": str(nome or "Telefono")[:300], "modo": modo, "profilo": identificativo,
                 "creato": dt.datetime.now().strftime("%d/%m/%Y %H:%M"),
-                "scadenza": ora + giorni * 24 * 3600,
+                "scadenza": ora + giorni * 24 * 3600, "giorni": giorni,
             }
             return sessioni
 
@@ -1759,6 +1782,7 @@ class Server:
                     from core import coordinatore, peso
                     da_cavo = self.client_address[0] == "127.0.0.1" and self.remoto
                     velocita = peso.Misura(self.client_address[0])
+                    scarico = server.scarichi_iphone().usa(preparato) if preparato else None
                     pezzi = peso.in_anticipo(fh, a - da + 1, peso.disco(p) != "ssd")
                     try:
                         for blocco in pezzi:
@@ -1773,6 +1797,8 @@ class Server:
                         self.close_connection = True   # telefono uscito dalla rete: riprenderà da qui
                     finally:
                         pezzi.close()
+                        if scarico:
+                            scarico()
                         try:
                             velocita.fine()
                         except OSError:
@@ -2029,6 +2055,8 @@ class Server:
                     if u.path == "/api/scatto":   # la velocità si misura per indirizzo, e quello lo sappiamo noi
                         corpo = dict(corpo, chi=self.client_address[0])
                     return self._manda(200, server.azione(u.path, corpo))
+                except RichiestaSbagliata:
+                    return self._manda(400, {"errore": "Richiesta non valida"})
                 except Exception as exc:
                     logging.exception("ui web POST %s", u.path)
                     return self._manda(500, {"errore": "Operazione non riuscita" if self.remoto else str(exc)})
@@ -2200,6 +2228,8 @@ class Server:
     # ------------------------------------------------------------------ azioni (cambiano qualcosa)
     def azione(self, percorso, corpo):
         from core import ciclo_vita
+        if percorso != "/api/fai":
+            _controlla_titolo(corpo)
         stop = getattr(self.app, "_chiusura", None)
         if stop is None:
             return self._azione(percorso, corpo)

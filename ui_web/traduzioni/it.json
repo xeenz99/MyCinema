@@ -1247,5 +1247,9 @@
   "senza.prova_spiega": "Preparo un tratto di alcuni tuoi video, diversi fra loro, come se li guardassi: così sai se questo PC ce la fa. Non cambia niente nei file.",
   "streaming.conf.home_network": "Rete di casa",
   "streaming.body.adapter": "Scheda:",
-  "streaming.body.wol": "La TV da sola non sveglia il PC. Lo sveglia l'app MyCinema per Android quando la apri, oppure un'app «Wake On LAN»: MAC {mac}, indirizzo {ip}, porta 9. In automatico: SmartThings con il driver «Virtual WOL Switch» e la routine «quando la TV si accende → sveglia il PC»."
+  "streaming.body.wol": "La TV da sola non sveglia il PC. Lo sveglia l'app MyCinema per Android quando la apri, oppure un'app «Wake On LAN»: MAC {mac}, indirizzo {ip}, porta 9. In automatico: SmartThings con il driver «Virtual WOL Switch» e la routine «quando la TV si accende → sveglia il PC».",
+  "pin.non_disponibile": "Accesso temporaneamente non disponibile.",
+  "pin.un_minuto": "Troppi tentativi: riprova fra 1 minuto.",
+  "pin.minuti": "Troppi tentativi: riprova fra {n} minuti.",
+  "pin.sbagliato": "PIN sbagliato."
 }

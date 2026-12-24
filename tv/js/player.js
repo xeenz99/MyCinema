@@ -59,7 +59,7 @@ const Player = {
       webapis.avplay.setListener({
         onbufferingstart: qui(() => { this.attesa = true; this.scatto(); this.aggiorna(); }), onbufferingcomplete: qui(() => { this.attesa = false; this.aggiorna(); }),
         oncurrentplaytime: qui((ms) => { if (this.cerca === null) this.tempo(this.scarto + Number(ms) / 1000); }),
-        onstreamcompleted: qui(() => { this.finito = true; this.tempo(this.durata()); if (!this.haProssimo()) this.chiudi(); }),
+        onstreamcompleted: qui(() => { this.finito = true; this.tempo(this.durata()); if (!this.haProssimo() || this.annullato) return this.chiudi(); this.veglia(); this.salva(true); }),
         onsubtitlechange: qui((durata, testo) => this.sottotitolo(testo, Number(durata))),
         onerror: qui(() => this.guasto()),
       });
@@ -72,7 +72,7 @@ const Player = {
         if (punto > 1000) webapis.avplay.seekTo(punto, via, via); else via();
       };
       webapis.avplay.prepareAsync(qui(partenza), qui(() => this.guasto()));
-      this.av2(() => webapis.appcommon.setScreenSaver(webapis.appcommon.AppCommonScreenSaverState.SCREEN_SAVER_OFF));
+      this.veglia();
     } catch (e) { this.guasto(); }
   },
   /** La scorta è finita mentre si guardava (non dopo l'avvio o un salto): il PC se lo ricorda per la prossima volta. */
@@ -161,7 +161,15 @@ const Player = {
     if (this.video && this.video.diretto && !this.convertito) return this.apri(this.cosa, this.nome, { da: this.pos, converti: true });
     this.fallito("err_video");
   },
-  fallito(chiave) { this.ferma(); this.errore = chiave; this.disegna(); Fuoco.primo(); },
+  /** Il video va avanti davvero: finito, fermo o con un errore il PC può andare a riposo e la TV accendere il salvaschermo. */
+  inCorso() { return Boolean(this.aperto && this.pronto && !this.inPausa && !this.finito && !this.errore); },
+  veglia() {
+    const serve = this.inCorso() || Boolean(this.aperto && !this.pronto && !this.errore);
+    if (serve === this.sveglia) return;
+    this.sveglia = serve;
+    this.av2(() => webapis.appcommon.setScreenSaver(webapis.appcommon.AppCommonScreenSaverState[serve ? "SCREEN_SAVER_OFF" : "SCREEN_SAVER_ON"]));
+  },
+  fallito(chiave) { clearInterval(this.orologio); this.salva(false); this.ferma(); this.errore = chiave; this.veglia(); this.disegna(); Fuoco.primo(); },
 
   durata() { return (this.video && this.video.durata_secondi) || 0; },
   haProssimo() { return this.video && this.video.prossimo; },
@@ -181,6 +189,7 @@ const Player = {
     this.orologio = setInterval(() => {
       if (giro !== this.giro || !this.aperto) return clearInterval(this.orologio);
       giri++;
+      this.veglia();
       if (giri % 10 === 0) this.salva(true);
       if (this.scelte().prossimo_dopo && this.offriProssimo && !this.inPausa && Regole.contoAllaRovescia(this.video.segmenti || [], this.pos, this.finito)) {
         this.conto++;
@@ -196,6 +205,7 @@ const Player = {
     const ferma = forza === undefined ? !this.inPausa : forza;
     this.av(ferma ? "pause" : "play");
     this.inPausa = ferma;
+    this.veglia();
     this.mostra();
     this.salva(true);
     Ascolto.novita();
@@ -314,7 +324,7 @@ const Player = {
     // Fermi sullo stesso punto non è una visione nuova: un film lasciato in pausa qui non copre chi intanto va avanti altrove.
     if (this.puntoDetto === undefined || Math.abs(this.puntoDetto - this.pos) >= .5) { this.puntoDetto = this.pos; this.quandoDetto = Date.now() / 1000; }
     const ora = Date.now() / 1000;
-    return Pc.chiedi("/api/posizioni", { adesso: ora, dispositivo: Pc.nomeTv(), in_corso: aperto && !this.inPausa, aperto, voci: [Object.assign(corpo(this.cosa), { pos: this.pos, durata: this.durata(), quando: this.quandoDetto, finito: Regole.finito(this.pos, this.durata()) })] }).catch(() => {});
+    return Pc.chiedi("/api/posizioni", { adesso: ora, dispositivo: Pc.nomeTv(), in_corso: aperto && this.inCorso(), aperto, voci: [Object.assign(corpo(this.cosa), { pos: this.pos, durata: this.durata(), quando: this.quandoDetto, finito: Regole.finito(this.pos, this.durata()) })] }).catch(() => {});
   },
   chiudiSessione(v, pos) { Pc.chiedi("/api/video/chiudi?sid=" + v.sessione + (pos === null ? "" : "&pos=" + pos.toFixed(1) + "&seq=" + (++this.sequenza)), {}).catch(() => {}); },
   ferma() { this.av("stop"); this.av("close"); },
@@ -333,7 +343,7 @@ const Player = {
     Ascolto.novita();
     document.body.classList.remove("in-video");
     $("#player").hidden = true; $("#player").innerHTML = "";
-    this.av2(() => webapis.appcommon.setScreenSaver(webapis.appcommon.AppCommonScreenSaverState.SCREEN_SAVER_ON));
+    this.veglia();
     Fuoco.ambito = null;
     if (this.ritorno && this.ritorno.isConnected) Fuoco.metti(this.ritorno);
     await fatto;

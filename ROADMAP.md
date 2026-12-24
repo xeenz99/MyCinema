@@ -51,13 +51,18 @@ Done 24 Dec, search only: nothing corrected yet. 1104 tests pass, every address 
 
 **Tests:** the ones removed with Jellyfin left no hole in watched marks (94% of lines run), history (96%) and resume points (93%). Weak: collection and organising (74%), PC pages (59%), Tailscale and diagnostics (0%).
 
-**Before removing Tailscale:** connection timeouts and a global limit on PIN attempts, needed on the internet, not at home.
 
 **From the owner's check of beta.31:** TV icon not filling its frame (check the installed version first); vertical dark lines in the gradients next to the TV menu.
 
 ## Beta.32
-- **Away from home without Tailscale (owner request, 23 Dec; beta.32, owner decision 24 Dec 18:02):** MyCinema handles the remote connection itself. First check the owner line (public IPv4, IPv6 or carrier NAT). Idea to assess: pairing at home exchanges keys, then a direct encrypted connection (IPv6 or a router port), with a pinned certificate and only paired devices accepted; behind carrier NAT a relay is needed, which costs. The PC would be reachable from the internet: threat model and tests before any release. Tailscale stays until the replacement is proven. Owner line: Iliad fibre, public IPv4 shared by port range (MAP-E), full address on request, IPv6; to verify on the line.
+- **Tailscale removed, no access from away (owner decision, 24 Dec 23:39):** downloads on the phones replace it. The earlier plan of a connection without Tailscale is dropped.
+- **Defects 1-11 of the audit above:** corrected on the branch, each with a test; Android and iPhone still to run on GitHub.
 - **Queue of movies (owner idea, 24 Dec; beta.32, owner decision):** made on the PC from the library, add, remove and reorder, watched on the chosen device.
+- **Pictures while seeking (owner decision, 24 Dec 23:33):** moving on the bar shows the picture of that point on every app. Prepared by the PC when idle, never while watching or gaming; disk space limited and shown.
+- **Your rating (owner decision, 24 Dec 23:33):** thumb up or down at the end of a film or series and on its page, per profile; recommendations use it.
+- **Story so far (owner decision, 24 Dec 23:37):** on the page of every series, at any time, the story up to the episode reached and nothing after it. Built from the plots of TMDB; no outside AI service.
+- **A few seconds back after a long pause (owner decision, 24 Dec 23:37).**
+- **Phone as a remote control for MyCinema on the TV and on the PC (owner idea, 24 Dec 23:37):** the orders between devices already exist; to verify on a real TV: volume from the app.
 
 ## 1.8.0 stable
 - Several profiles at the same time: own watched marks, resume points and session on more devices together; revocation, separate backup and restore ([study](docs/PROFILI_MULTIPLI.md)).

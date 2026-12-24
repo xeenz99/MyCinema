@@ -503,7 +503,7 @@ def file_da_pesare(app):
         a_meta = {os.path.normcase(v["percorso"]) for v in ui.dati._attivita().get("continua") or [] if v.get("percorso")} if ui is not None else set()
     except Exception:
         a_meta = set()
-    voci = [(p, visti.film_visto(d, t)) for t, _, p in a.film or []]
+    voci = [(p, visti.film_visto(d, t, anno)) for t, anno, p in a.film or []]
     for s in a.analisi or []:
         gia = visti.episodi_visti(d, s["nome"], s.get("alias", []))
         voci += [(p, (st, ep) in gia) for st, eps in s.get("locale", {}).items() for ep, p in eps.items() if isinstance(p, str)]

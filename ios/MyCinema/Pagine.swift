@@ -525,7 +525,7 @@ struct GuardaSu: View {
     }
     static func icona(_ nome: String) -> String {
         let n = nome.lowercased()
-        return n.range(of: #"\btv\b|tizen"#, options: .regularExpression) != nil ? "tv" : ["iphone", "android", "telefono", "phone"].contains(where: n.contains) ? "iphone" : "desktopcomputer"
+        return n.range(of: #"\btv\b|tizen"#, options: .regularExpression) != nil ? "tv" : ["iphone", "android", "telefono", "phone"].contains { n.contains($0) } ? "iphone" : "desktopcomputer"
     }
     private func manda(_ d: J) {
         guard let pc = stato.pc else { return }

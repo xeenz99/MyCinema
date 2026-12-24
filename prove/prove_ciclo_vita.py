@@ -327,44 +327,6 @@ class ProveGiroDiProva(unittest.TestCase):
             self.assertNotIn("deiconify", chiamate, f.name)
 
 
-class ProveTelefonoSenzaGrafica(unittest.TestCase):
-    def _nuovo(self, **imp):
-        from core import telefono_sync
-        self.addCleanup(mock.patch.stopall)
-        mock.patch.object(telefono_sync.sincronizza, "carica_impostazioni", return_value=imp).start()
-        self.salva = mock.patch.object(telefono_sync.sincronizza, "salva_impostazioni").start()
-        self.thread = mock.patch.object(telefono_sync.ciclo_vita, "avvia_thread").start()
-        self.programma = mock.patch.object(telefono_sync.ciclo_vita, "programma").start()
-        return telefono_sync.SincronizzaTelefono(AppFinto())
-
-    def test_scelte_salvate_e_giro_automatico_programmato(self):
-        t = self._nuovo(cartella_pc="E:/x", auto=True, wifi=["a"])
-        self.assertEqual((t.pc.get(), t.auto.get(), t.prossimi.get(), t.specchio.get()), ("E:/x", True, True, False))
-        self.programma.assert_called_once_with(t.app, t.app._chiusura, 3000, t._ciclo_auto)
-        t.specchio.set(True)
-        t.salva()
-        self.assertEqual({k: self.salva.call_args.args[0][k] for k in ("cartella_pc", "auto", "specchio", "wifi")},
-                         {"cartella_pc": "E:/x", "auto": True, "specchio": True, "wifi": ["a"]})
-
-    def test_avvio_una_volta_sola_e_libero_dopo_il_rifiuto(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as d:
-            t = self._nuovo(cartella_pc=d)
-            t.avvia()
-            t.avvia()
-            self.assertEqual((self.thread.call_count, t.in_corso), (1, True))
-            t.in_corso = False
-            self.thread.return_value = None   # il programma sta chiudendo
-            t.avvia()
-            self.assertFalse(t.in_corso)
-
-    def test_cartella_non_valida_scritta_nel_registro(self):
-        t = self._nuovo(cartella_pc="/non/esiste")
-        t.avvia()
-        self.thread.assert_not_called()
-        self.assertIn("Scegli una cartella del PC valida.", t.righe)
-
-
 class ProveCicloVita(unittest.TestCase):
     def test_notifica_non_invia_se_app_chiusa(self):
         stop = threading.Event()

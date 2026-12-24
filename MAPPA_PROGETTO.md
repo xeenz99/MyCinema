@@ -16,11 +16,11 @@ Navigation index, not a dependency contract. Verified file headers/imports on ha
 | Language | core/lingua.py; ui_web/traduzioni/; ui_web/app.js (caricaLinguaWeb, t); core/impostazioni.py |
 | Samsung TV app | tv/ (Tizen web app); core/tv.py (pairing, media ticket) and core/ui_web.py; docs/APP_TV.md; strumenti/pacchetto_tv.py; prove/prove_app_tv.py, prove/prova_app_tv.py |
 | Android APK / mobile web | android/app/src/main/AndroidManifest.xml (AppActivity, PlayerActivity); docs/APP_ANDROID.md; shared ui_web and HTTP backend; core/tailscale.py (private Serve, never Funnel); prove/verifica_apk.py and .github/workflows/pubblica-beta.yml (official APK signature/pin gate), apk.yml (real signed artifact regression) |
-| USB phone copy (not playback sync) | core/android.py (ADB/data path); core/sincronizza.py (atomic file copy); MyCinema.py (PaginaSincronizza) |
+| Phone downloads over the USB cable (optional) | core/cavo.py (adb reverse, handshake); core/ui_web.py (`/api/cavo`); android Cavo.kt, Scarichi.kt |
 | Profiles, credentials, data isolation | core/profili.py; core/credenziali.py (DPAPI, no plaintext fallback); core/percorsi_profili.py (percorso_personale); core/impostazioni.py (atomic JSON); core/ui_web.py (access boundary) |
 | Backup/restore/migration | core/backup.py; core/archivio_db.py; core/migrazione.py; MyCinema.py (startup recovery before migration) |
 | Updates/rollback | core/aggiornamenti.py; core/recupero_aggiornamento.py; launcher.py; core/versione.py; installer/ (locate build files) |
 | Diagnostics | core/diagnostica.py (rotating/redacted logs); core/attivita.py |
-| Background app (no own UI) | MyCinema.py (hidden Tk loop, tray, updates); core/compiti.py (library, cleanup, collection, sleep guard); core/telefono_sync.py; core/giro_di_prova.py (packaged-app check) |
+| Background app (no own UI) | MyCinema.py (hidden Tk loop, tray, updates); core/compiti.py (library, cleanup, collection, sleep guard); core/giro_di_prova.py (packaged-app check) |
 ## Maintenance
 Update affected rows in the same batch when paths, ownership or entry points change. Keep concise; no line numbers, full symbol dumps or duplicate roadmap/test rules. Missing paths: use git ls-files/rg, verify before adding. Native Android internals, installer internals and complete call graphs are not indexed yet. Test selection remains per AGENTS.md; separate test map pending.

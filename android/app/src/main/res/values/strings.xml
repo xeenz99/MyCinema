@@ -257,4 +257,5 @@
     <string name="no_subtitles">Questo video non ha sottotitoli.</string>
     <string name="keep_landscape">Tieni il video in orizzontale</string>
     <string name="follows_phone">Il video gira insieme al telefono.</string>
+    <string name="avoid_camera">Lascia fuori la fotocamera</string>
 </resources>

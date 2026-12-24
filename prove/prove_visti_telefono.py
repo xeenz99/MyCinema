@@ -1,4 +1,4 @@
-"""«✓ L'ho visto» dal telefono: la richiesta salvata da chiedi() deve essere trovata da gestisci_risposte()."""
+"""«✓ L'ho visto»: le risposte alle notifiche mandate dalle versioni di prima contano ancora."""
 import os
 import sys
 import tempfile
@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from core import impostazioni, lingua, notifiche_tel, streaming, visti, visti_telefono  # noqa: E402
+from core import impostazioni, notifiche_tel, streaming, visti, visti_telefono  # noqa: E402
 
 
 class ProveVistiTelefono(unittest.TestCase):
@@ -21,23 +21,10 @@ class ProveVistiTelefono(unittest.TestCase):
         self._env.stop()
         self.tmp.cleanup()
 
-    def test_notifica_in_inglese(self):
-        inviate = []
-        with patch.object(lingua, "lingua_attiva", return_value="en"), \
-             patch.object(notifiche_tel, "attive", return_value=True), \
-             patch.object(notifiche_tel, "invia_con_pulsanti", side_effect=lambda *a, **k: inviate.append(a) or True):
-            visti_telefono.chiedi([("Serie TV/Dark/Stagione 01/Dark - S01E03 - T.mkv", r"C:\\x\\d.mkv")])
-        self.assertEqual(inviate[0][0], "Ready on your phone 📲")
-        self.assertIn("When you finish it", inviate[0][1])
-        self.assertEqual(inviate[0][2][0][0], "✓ Watched")
-
     def test_andata_e_ritorno(self):
-        inviate = []
-        with patch.object(notifiche_tel, "attive", return_value=True), \
-             patch.object(notifiche_tel, "invia_con_pulsanti", side_effect=lambda *a, **k: inviate.append(a) or True):
-            n = visti_telefono.chiedi([("Serie TV/Dark/Stagione 01/Dark - S01E03 - T.mkv", r"C:\x\d.mkv")])
-        self.assertEqual(n, 1)
-        risposta = inviate[0][2][0][1]                     # «visto:<token>» del pulsante
+        # A notification sent by an earlier version, answered now.
+        visti_telefono._salva_attesa({"ab12": {"tipo": "episodio", "serie": "Dark", "stagione": 1, "episodio": 3, "percorso": "x"}})
+        risposta = "visto:ab12"
         with patch.object(notifiche_tel, "risposte", return_value=[risposta]), \
              patch.object(streaming, "id_elemento", return_value=None):
             self.assertEqual(visti_telefono.gestisci_risposte(), ["Dark S01E03"])

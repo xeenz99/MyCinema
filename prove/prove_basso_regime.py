@@ -1,6 +1,5 @@
 """Mentre guardi: lavori a basso regime (o in pausa), Jellyfin rallentato e rimesso, copia sul telefono piano."""
 import os
-import stat
 import sys
 import tempfile
 import threading
@@ -11,7 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from core import coordinatore, impostazioni, sincronizza, streaming  # noqa: E402
+from core import coordinatore, impostazioni, streaming  # noqa: E402
 
 
 class Base(unittest.TestCase):
@@ -141,104 +140,6 @@ class ProveJellyfin(Base):
             self.assertEqual(sorted(streaming.ferma_lavori_pesanti()), ["1", "2", "3"])
 
 
-@unittest.skipIf(os.name == "nt", "adb finto scritto per una shell POSIX")
-class ProveCopiaLenta(Base):
-    def setUp(self):
-        super().setUp()
-        self.adb = Path(self.tmp.name) / "adb"
-        # adb finto: «adb -s X exec-in "cat > 'file'"» → esegue il comando con la shell
-        self.adb.write_text('#!/bin/sh\nshift 3\nexec sh -c "$1"\n')
-        self.adb.chmod(self.adb.stat().st_mode | stat.S_IEXEC)
-        self.sorgente = Path(self.tmp.name) / "film.mkv"
-        self.sorgente.write_bytes(os.urandom(2 * 1024 * 1024))
-        self.dest = Path(self.tmp.name) / "telefono.part"
-        self.p = [patch.object(sincronizza.android, "percorso_adb", return_value=str(self.adb)),
-                  patch.object(sincronizza, "_dimensione_remota",
-                               side_effect=lambda s, p, stop=None: os.path.getsize(p) if os.path.exists(p) else 0)]
-        for x in self.p:
-            x.start()
-
-    def tearDown(self):
-        for x in self.p:
-            x.stop()
-        sincronizza.limite_velocita = None
-        super().tearDown()
-
-    def test_copia_piano_mentre_guardi(self):
-        sincronizza.limite_velocita = lambda: 4 * 1024 * 1024
-        inizio = time.monotonic()
-        sincronizza._push_lento("X", str(self.sorgente), str(self.dest), timeout=60)
-        self.assertGreaterEqual(time.monotonic() - inizio, 0.4)       # 2 MB a 4 MB/s
-        self.assertEqual(self.dest.read_bytes(), self.sorgente.read_bytes())
-
-    def test_finito_di_guardare_torna_veloce(self):
-        sincronizza.limite_velocita = lambda: None
-        inizio = time.monotonic()
-        sincronizza._push_lento("X", str(self.sorgente), str(self.dest), timeout=60)
-        self.assertLess(time.monotonic() - inizio, 0.4)
-
-    def test_stop_interrompe(self):
-        sincronizza.limite_velocita = lambda: 512 * 1024
-        stop = threading.Event()
-        threading.Timer(0.3, stop.set).start()
-        with self.assertRaises(InterruptedError):
-            sincronizza._push_lento("X", str(self.sorgente), str(self.dest), timeout=60, stop=stop)
-
-
-class ProveCopiaLentaPortabile(Base):
-    """Verifica il ritmo e la cancellazione anche quando manca la shell POSIX."""
-
-    def esegui(self, limiti, *, arresta=False):
-        from io import BytesIO
-
-        sorgente = Path(self.tmp.name) / "film.mkv"
-        sorgente.write_bytes(b"a" * sincronizza.BLOCCO + b"b")
-        stop = threading.Event()
-        pause = []
-        stdin = BytesIO()
-        file_scritti = []
-
-        def chiudi():
-            file_scritti.append(stdin.getvalue())
-
-        def dormi(secondi):
-            pause.append(secondi)
-            if arresta:
-                stop.set()
-
-        with patch.object(stdin, "close", side_effect=chiudi), \
-                patch.object(sincronizza, "time", SimpleNamespace(monotonic=lambda: 0, sleep=dormi)), \
-                patch.object(sincronizza, "limite_velocita", side_effect=limiti), \
-                patch.object(sincronizza.android, "percorso_adb", return_value="adb-di-prova"), \
-                patch.object(sincronizza.subprocess, "Popen") as adb, \
-                patch.object(sincronizza, "_dimensione_remota", return_value=sorgente.stat().st_size) as dimensione:
-            processo = adb.return_value
-            processo.stdin = stdin
-            processo.stderr.read.return_value = b""
-            processo.wait.return_value = 0
-            if arresta:
-                with self.assertRaises(InterruptedError):
-                    sincronizza._push_lento("X", str(sorgente), "/prova.part", 10, stop=stop)
-                processo.kill.assert_called_once_with()
-                dimensione.assert_not_called()
-            else:
-                sincronizza._push_lento("X", str(sorgente), "/prova.part", 10, stop=stop)
-                processo.kill.assert_not_called()
-                dimensione.assert_called_once_with("X", "/prova.part", stop=stop)
-                self.assertEqual(file_scritti, [sorgente.read_bytes()])
-            self.assertEqual(adb.call_args.args[0][:4], ["adb-di-prova", "-s", "X", "exec-in"])
-        return pause
-
-    def test_rallenta_un_blocco_e_torna_veloce_al_successivo(self):
-        self.assertEqual(self.esegui([2 * sincronizza.BLOCCO, None]), [0.25, 0.25])
-
-    def test_senza_limite_non_attende(self):
-        self.assertEqual(self.esegui([None, None]), [])
-
-    def test_stop_interrompe_prima_del_blocco_successivo(self):
-        self.assertEqual(self.esegui([sincronizza.BLOCCO], arresta=True), [0.25])
-
-
 class ProveGioco(unittest.TestCase):
     def test_gioco_a_schermo_intero(self):
         from types import SimpleNamespace
@@ -262,7 +163,6 @@ class ProveGioco(unittest.TestCase):
 
 class ProveLavoroBloccato(unittest.TestCase):
     def test_lavoro_fermo_da_ore_non_blocca_gli_altri(self):
-        import time
         from core import attivita, coordinatore
         adesso = time.time()
         voci = [{"testo": "Backup di MyCinema e Jellyfin", "inizio": adesso - 3 * 3600},

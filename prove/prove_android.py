@@ -12,7 +12,7 @@ from unittest import mock
 QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
 
-from core import android, sincronizza
+from core import android
 
 
 def setUpModule():
@@ -152,28 +152,6 @@ class ProveADB(unittest.TestCase):
             self.assertEqual(android.dispositivi(stop=stop), [])
         self.assertIs(comando.call_args.kwargs["stop"], stop)
 
-    def test_riconnetti_interrompe_la_ricerca_wifi(self):
-        stop = threading.Event()
-        stop.set()
-        with mock.patch.object(android, "servizi_wifi") as servizi:
-            with self.assertRaises(InterruptedError):
-                android.riconnetti(stop=stop)
-        servizi.assert_not_called()
-
-    def test_attiva_wifi_propaga_stop_a_tutti_i_comandi(self):
-        stop = threading.Event()
-        with mock.patch.object(android, "ip_telefono", return_value="192.168.1.2") as ip:
-            with mock.patch.object(android, "adb", side_effect=["", "connected"]) as comando:
-                self.assertEqual(android.attiva_wifi_da_cavo("usb", stop=stop), "192.168.1.2:5555")
-        self.assertIs(ip.call_args.kwargs["stop"], stop)
-        self.assertIs(comando.call_args.kwargs["stop"], stop)
-
-    def test_associa_propaga_stop(self):
-        stop = threading.Event()
-        with mock.patch.object(android, "adb", return_value="Successfully paired") as comando:
-            self.assertTrue(android.associa("192.168.1.2:1234", "123456", stop=stop))
-        self.assertIs(comando.call_args.kwargs["stop"], stop)
-
     def test_scarica_adb_gia_interrotto_non_avvia_download(self):
         stop = threading.Event()
         stop.set()
@@ -195,51 +173,6 @@ class ProveADB(unittest.TestCase):
 
 
 
-
-class ProveCancellazioneScansione(unittest.TestCase):
-    def test_stop_monitoraggio_unisce_chiusura_e_fine_monitor(self):
-        chiusura = threading.Event()
-        fine_monitor = threading.Event()
-        stop = sincronizza._StopComposto(chiusura, fine_monitor)
-        self.assertFalse(stop.is_set())
-        chiusura.set()
-        self.assertTrue(stop.is_set())
-        chiusura.clear()
-        fine_monitor.set()
-        self.assertTrue(stop.is_set())
-
-    def test_elenco_remoto_propaga_stop(self):
-        stop = threading.Event()
-        with mock.patch.object(sincronizza.android, "shell", return_value="") as chiamata:
-            sincronizza.elenco_remoto("telefono", "/sdcard/Movies", stop=stop)
-        self.assertIs(chiamata.call_args_list[0].kwargs["stop"], stop)
-        self.assertIs(chiamata.call_args_list[1].kwargs["stop"], stop)
-
-    def test_spazio_libero_propaga_stop(self):
-        stop = threading.Event()
-        testo = "Filesystem 1K-blocks Used Available Use% Mounted on\\n/dev 100 20 80 20% /data"
-        with mock.patch.object(sincronizza.android, "shell", return_value=testo) as chiamata:
-            sincronizza.spazio_libero("telefono", "/sdcard/Movies", stop=stop)
-        self.assertIs(chiamata.call_args.kwargs["stop"], stop)
-
-    def test_id_stabile_propaga_stop(self):
-        stop = threading.Event()
-        with mock.patch.object(android, "shell", return_value="SERIALE") as chiamata:
-            self.assertEqual(android.id_stabile("telefono", stop=stop), "SERIALE")
-        self.assertIs(chiamata.call_args.kwargs["stop"], stop)
-
-    def test_sottocartelle_propaga_stop(self):
-        stop = threading.Event()
-        with mock.patch.object(sincronizza.android, "shell", return_value="") as chiamata:
-            sincronizza.sottocartelle("telefono", "/sdcard", stop=stop)
-        self.assertIs(chiamata.call_args.kwargs["stop"], stop)
-
-    def test_dimensione_remota_propaga_stop(self):
-        stop = threading.Event()
-        with mock.patch.object(sincronizza.android, "shell", return_value="123") as chiamata:
-            self.assertEqual(sincronizza._dimensione_remota("telefono-wifi", "/sdcard/file.part", stop=stop), 123)
-        self.assertEqual(chiamata.call_args.args[1], "telefono-wifi")
-        self.assertIs(chiamata.call_args.kwargs["stop"], stop)
 
 if __name__ == "__main__":
     unittest.main()

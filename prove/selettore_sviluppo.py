@@ -59,7 +59,7 @@ _registra(GRAFICA, "prove/schermo.py", "core/giro_di_prova.py",
     "core/cornice_web.py", "prove/prove_cornice_web.py", "prove/prove_schermo_intero_pc.py")
 _registra(LIBRERIA | GRAFICA, "core/compiti.py")
 _registra(PROFILI | GRAFICA, "MyCinema.py")
-_registra(ANDROID | GRAFICA, "core/telefono_sync.py")
+_registra(ANDROID | GRAFICA, "core/cavo.py", "core/esterni.py", "core/registri.py")
 _registra(DATI | {"lifecycle"},
     "prove/prove_backup.py", "prove/prove_ripristino.py",
     "prove/prove_archivio_db.py", "core/backup.py", "core/archivio_db.py",
@@ -87,11 +87,10 @@ _registra({"tecnico", "lifecycle"}, "core/segnale_launcher.py", "core/sfondo.py"
     "prove/prove_istanza_unica.py")
 _registra({"sync"}, "prove/prove_sincronia.py")
 _registra(ANDROID,
-    "core/android.py", "core/sincronizza.py", "prove/prove_android.py",
-    "prove/prove_ripresa_android.py")
+    "core/android.py", "core/sincronizza.py", "prove/prove_android.py")
 _registra(ANDROID | GRAFICA, "prove/prove_app_android.py")
 _registra(ANDROID | GRAFICA | SICUREZZA_WEB, "core/tv.py", "prove/prove_app_tv.py", "prove/prova_app_tv.py", "strumenti/pacchetto_tv.py")
-_registra(ANDROID, "prove/prove_telefono_copia.py")
+_registra(ANDROID, "prove/prove_cavo.py", "prove/prove_esterni.py", "prove/prove_protezioni.py")
 _registra(LIBRERIA | GRAFICA, "prove/prove_sottotitoli_scaricati.py", "prove/prove_controllo_file.py", "prove/prove_notte_e_guardiano.py",
     "prove/prove_jellyfin_simulato.py", "prove/prove_azioni_pagine.py", "prove/prove_raccolta_dal_vivo.py")
 _registra(STORICO, "prove/prove_pulizia_regole.py")
@@ -108,7 +107,6 @@ _registra(STORICO | {"collection"}, "core/riepilogo.py", "core/notifiche_tel.py"
     "core/attivita.py", "core/osserva.py", "core/pc_leggero.py", "core/coordinatore.py",
     "prove/prove_basso_regime.py", "prove/prove_backup_in_visione.py", "core/sincronia_sub.py", "core/sottotitoli.py",
     "prove/prove_sottotitoli.py")
-_registra(ANDROID, "core/telefono_scelta.py")
 _registra(SICUREZZA_WEB, "prove/prove_nome_dispositivo.py", "prove/prove_amministratore.py",
     "core/tema_jellyfin.py", "prove/prove_tema_jellyfin.py", "core/trame_tv.py", "prove/prove_trame_tv.py")
 _registra(DATI | {"collection", "lifecycle"},

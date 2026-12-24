@@ -176,7 +176,7 @@ jobs:
         id: lifecycle
         if: needs.piano.outputs.lifecycle == 'true'
         run: |
-          python -m py_compile MyCinema.py core/ciclo_vita.py core/streaming.py core/compiti.py core/telefono_sync.py prove/prove_ciclo_vita.py prove/prove_profili_web.py
+          python -m py_compile MyCinema.py core/ciclo_vita.py core/streaming.py core/compiti.py prove/prove_ciclo_vita.py prove/prove_profili_web.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python prove/prove_ciclo_vita.py -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

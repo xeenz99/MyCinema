@@ -257,4 +257,5 @@
     <string name="no_subtitles">This video has no subtitles.</string>
     <string name="keep_landscape">Keep the video horizontal</string>
     <string name="follows_phone">The video turns with the phone.</string>
+    <string name="avoid_camera">Keep the camera out of the picture</string>
 </resources>

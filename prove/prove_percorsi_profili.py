@@ -10,7 +10,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from core import archivio_db, da_vedere, profili, visti
+from core import archivio_db, da_vedere, percorsi_profili, profili, visti
 
 
 class ProvePercorsiProfili(unittest.TestCase):
@@ -190,7 +190,6 @@ class ProvePercorsiProfili(unittest.TestCase):
         self.assertEqual(sonno.segnalibri(), [altro])
 
     def test_ripristino_selettivo_sostituisce_solo_il_profilo_scelto(self):
-        import shutil
         from core import backup
         destinazione_backup = tempfile.TemporaryDirectory()
         self.addCleanup(destinazione_backup.cleanup)
@@ -396,23 +395,16 @@ class ProvePercorsiProfili(unittest.TestCase):
 
     def test_impostazioni_e_registro_sincronizzazione_separati(self):
         from core import sincronizza
-        config_a = {"cartella_pc": "C:/A", "cartella_tel": "/sdcard/A", "specchio": False,
-                    "auto": True, "wifi": ["rete-a"]}
-        sincronizza.salva_impostazioni(config_a)
-        sincronizza._salva_copiati("device-a", "/sdcard/A", {"a.mkv"})
+        def scrivi(d):
+            p = Path(percorsi_profili.percorso_personale("sincronizza.json"))
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(d), encoding="utf-8")
+        scrivi({"cartella_pc": "C:/A"})   # left by the versions that copied videos to the phone
         profili.imposta_attivo("secondo")
-        self.assertEqual(sincronizza.carica_impostazioni()["cartella_pc"], "")
-        self.assertEqual(sincronizza.copiati_prima("device-a", "/sdcard/A"), set())
-        config_b = {"cartella_pc": "D:/B", "cartella_tel": "/sdcard/B", "specchio": True,
-                    "auto": False, "wifi": ["rete-b"]}
-        sincronizza.salva_impostazioni(config_b)
-        sincronizza._salva_copiati("device-a", "/sdcard/B", {"b.mkv"})
+        self.assertEqual(sincronizza.carica_impostazioni(), {})
+        scrivi({"cartella_pc": "D:/B"})
         profili.imposta_attivo("principale")
-        self.assertEqual(sincronizza.carica_impostazioni(), config_a)
-        self.assertEqual(sincronizza.copiati_prima("device-a", "/sdcard/A"), {"a.mkv"})
-        profili.imposta_attivo("secondo")
-        self.assertEqual(sincronizza.carica_impostazioni(), config_b)
-        self.assertEqual(sincronizza.copiati_prima("device-a", "/sdcard/B"), {"b.mkv"})
+        self.assertEqual(sincronizza.carica_impostazioni(), {"cartella_pc": "C:/A"})
 
     def test_stato_pulizia_visti_separato_tra_profili(self):
         from core import pulizia_visti
@@ -459,7 +451,6 @@ class ProvePercorsiProfili(unittest.TestCase):
 
 
     def test_migrazione_principale_con_backup_verificato_conserva_legacy(self):
-        import shutil
         from core import percorsi_profili
         backup_temp = tempfile.TemporaryDirectory()
         self.addCleanup(backup_temp.cleanup)

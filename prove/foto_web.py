@@ -117,46 +117,6 @@ class Finta:
         pass
 
 
-class V:
-    def __init__(self, v):
-        self.v = v
-
-    def get(self):
-        return self.v
-
-    def set(self, v):
-        self.v = v
-
-
-class TelFinto:
-    """La copia sul telefono (tiene il ciclo automatico): qui solo i suoi valori."""
-    def __init__(self):
-        import collections
-        self.pc, self.tel = V(cart), V("/sdcard/Movies/MyCinema")
-        for k, v in (("auto", True), ("altrove", True), ("prossimi", True), ("togli_visti", True), ("specchio", False),
-                     ("doppia", True), ("ordina", True), ("titoli", True), ("ordina_pc", False)):
-            setattr(self, k, V(v))
-        self.wifi = ["192.168.1.40:37011"]
-        self.in_corso = True
-        self.stop = threading.Event()
-        self.ultimo_giro = time.time() - 900
-        self.righe = collections.deque(["Telefono: SM-S928B (cavo + Wi-Fi)", "Sul PC: 72 file · sul telefono: 9 file",
-                                        "Da copiare: 3 (4.2 GB)", "  + Serie TV/Dark/Stagione 01/Dark - S01E05.mkv",
-                                        "  + Serie TV/Dark/Stagione 01/Dark - S01E06.mkv", "  – Film/Inception (2010).mkv"])
-        self.avanz = {"file": "Dark - S01E05.mkv", "n": 1, "tot_file": 3, "byte": 2.7e9, "tot_byte": 4.2e9,
-                      "velocita": 38e6, "strade": 2}
-        self.finito_testo = ""
-
-    def salva(self):
-        pass
-
-    def _telefono(self, avvisa=True):
-        return None
-
-    def scrivi(self, msg):
-        self.righe.append(msg)
-
-
 class ArchivioFinto:
     in_corso = False
     errore = ""
@@ -198,8 +158,6 @@ for _s in app.archivio_media.analisi:
         "Frieren": ["Fantasy", "Avventura"], "Spy x Family": ["Animazione", "Commedia"],
         "Chernobyl": ["Dramma", "Storia"], "Lost": ["Dramma", "Avventura"],
     }.get(_s["nome"], ["Dramma"])
-app.sincronia = TelFinto()
-app.telefono = lambda: app.sincronia
 # dati finti per le altre pagine
 from core import attivita, da_vedere, raccolta, sonno  # noqa: E402
 scaricati = tempfile.mkdtemp()
@@ -271,7 +229,7 @@ def fai(corpo):
 
 
 for nome in ("avvisi", "da_recuperare", "uscite", "consigliati", "statistiche", "raccolta", "controllo", "attivita",
-             "streaming", "streaming_ora", "telefono", "impostazioni", "lavori"):
+             "streaming", "streaming_ora", "telefono_web", "impostazioni", "lavori"):
     try:
         d = chiedi_pagina(nome)
         esiti["p_" + nome] = sorted(d)[:25] if isinstance(d, dict) else d
@@ -1727,7 +1685,7 @@ pagine = [("01_home", "#/home"), ("02_home_scorri", "#/home"), ("03_serie", f"#/
           ("10_uscite", "#/uscite"), ("11_consigliati", "#/consigliati"), ("12_statistiche", "#/statistiche"),
           ("13_raccolta", "#/raccolta"), ("14_controllo", "#/controllo"), ("15_tv_ora", "#/streaming"),
           ("16_tv_configurazione", "#/streaming"), ("17_tv_comodita", "#/streaming"), ("18_tv_fuori_casa", "#/streaming"),
-          ("19_telefono", "#/telefono"), ("20_anteprima", "#/anteprima"), ("21_attivita", "#/attivita"),
+          ("20_anteprima", "#/anteprima"), ("21_attivita", "#/attivita"),
           ("22_impostazioni_generale", "#/impostazioni/generale"),
           ("23_impostazioni_visione", "#/impostazioni/visione"),
           ("23b_impostazioni_riposo", "#/impostazioni/riposo"),
@@ -1748,7 +1706,7 @@ if FOTO or GRUPPI:
             impostazioni.imposta("streaming_scheda", schede_tv[nome])
         dest = os.path.join(USCITA, f"{nome}.png")
         altezza = 2400 if nome in ("02_home_scorri", "12_statistiche", "13_raccolta", "17_tv_comodita",
-                                   "22_impostazioni_generale", "23_impostazioni_visione", "23b_impostazioni_riposo", "24_impostazioni_pulizia", "25_impostazioni_notifiche", "26_impostazioni_telefono", "27_impostazioni_profili", "28_impostazioni_backup", "28b_impostazioni_avanzate", "19_telefono", "29_genere_dramma") else 900
+                                   "22_impostazioni_generale", "23_impostazioni_visione", "23b_impostazioni_riposo", "24_impostazioni_pulizia", "25_impostazioni_notifiche", "26_impostazioni_telefono", "27_impostazioni_profili", "28_impostazioni_backup", "28b_impostazioni_avanzate", "29_genere_dramma") else 900
         cmd = [edge, "--headless=new", "--no-sandbox", "--force-prefers-reduced-motion", "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}",
                f"--window-size=1440,{altezza}", "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
         r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)

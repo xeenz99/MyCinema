@@ -34,7 +34,6 @@ class ProveUnioneFotoWeb(unittest.TestCase):
             "16_tv_configurazione",
             "17_tv_comodita",
             "18_tv_fuori_casa",
-            "19_telefono",
             "20_anteprima",
             "21_attivita",
             "22_impostazioni_generale",
@@ -113,7 +112,7 @@ class ProveUnioneFotoWeb(unittest.TestCase):
 
     def test_responsive_groups_preserve_both_widths(self):
         names = [n for group in GRUPPI_RESPONSIVE.values() for n in group]
-        self.assertEqual(len(names), 32)
+        self.assertEqual(len(names), 31)
         self.assertEqual(set(names), set(self.nomi_mobile + ["30_serie_lunga"]))
         for group, names in GRUPPI_RESPONSIVE.items():
             measures = {f"{n}@{w}": {"viewport": {"larghezza": w},
@@ -165,7 +164,7 @@ class ProveUnioneFotoWeb(unittest.TestCase):
 
     def test_gruppi_coprono_inventario_senza_duplicati(self):
         nomi = [n for gruppo in GRUPPI_SCHERMATE.values() for n in gruppo]
-        self.assertEqual(len(nomi), 45)
+        self.assertEqual(len(nomi), 44)
         self.assertEqual(set(nomi), set(self.nomi_mobile + self.nomi_extra))
 
     def test_gruppi_rifiutano_omissioni_sostituzioni_errori(self):
@@ -195,16 +194,16 @@ class ProveUnioneFotoWeb(unittest.TestCase):
     def test_rapporto_completo_include_entrambi_i_viewport(self):
         unisci(self.cartella, completa=True)
         rapporto = json.loads((self.cartella / "risposte.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(rapporto["responsive_mobile"]), 64)
-        self.assertEqual(len(rapporto["errori_js"]), 45)
+        self.assertEqual(len(rapporto["responsive_mobile"]), 62)
+        self.assertEqual(len(rapporto["errori_js"]), 44)
         self.assertEqual(len(rapporto["player_screenshot"]), 2)
 
     def test_rapporto_ordinario_valido_senza_412(self):
         (self.cartella / "risposte-412.json").unlink()
         unisci(self.cartella, completa=False)
         rapporto = json.loads((self.cartella / "risposte.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(rapporto["responsive_mobile"]), 32)
-        self.assertEqual(len(rapporto["errori_js"]), 45)
+        self.assertEqual(len(rapporto["responsive_mobile"]), 31)
+        self.assertEqual(len(rapporto["errori_js"]), 44)
         self.assertEqual(len(rapporto["player_screenshot"]), 2)
 
     def test_diagnostica_js_indica_pagine_fallite_e_numero_controlli(self):
@@ -212,7 +211,7 @@ class ProveUnioneFotoWeb(unittest.TestCase):
         dati["errori_js"]["01_home"] = ["errore simulato"]
         dati["errori_js"].pop("mobile_home")
         self.scrivi("schermate", dati)
-        with self.assertRaisesRegex(ValueError, r"44/45 controlli; pagine fallite: 01_home"):
+        with self.assertRaisesRegex(ValueError, r"43/44 controlli; pagine fallite: 01_home"):
             unisci(self.cartella, completa=True)
         self.assertFalse((self.cartella / "risposte.json").exists())
 
@@ -269,13 +268,13 @@ class ProveUnioneFotoWeb(unittest.TestCase):
         (self.cartella / f"{attesa}.png").rename(self.cartella / f"{sostituta}.png")
         dati = self.leggi("schermate")
         dati["errori_js"][sostituta] = dati["errori_js"].pop(attesa)
-        self.assertEqual(len(dati["errori_js"]), 45)
+        self.assertEqual(len(dati["errori_js"]), 44)
         self.scrivi("schermate", dati)
         for larghezza in (390, 412):
             dati = self.leggi(str(larghezza))
             misure = dati["responsive_mobile"]
             misure[f"{sostituta}@{larghezza}"] = misure.pop(f"{attesa}@{larghezza}")
-            self.assertEqual(len(misure), 32)
+            self.assertEqual(len(misure), 31)
             self.scrivi(str(larghezza), dati)
         for completa in (False, True):
             with self.subTest(completa=completa):
@@ -287,7 +286,7 @@ class ProveUnioneFotoWeb(unittest.TestCase):
         dati = self.leggi("schermate")
         dati["errori_js"]["mobile_sostituta"] = dati["errori_js"].pop("mobile_home")
         (self.cartella / "mobile_home.png").rename(self.cartella / "mobile_sostituta.png")
-        self.assertEqual(len(dati["errori_js"]), 45)
+        self.assertEqual(len(dati["errori_js"]), 44)
         self.scrivi("schermate", dati)
         with self.assertRaisesRegex(ValueError, "mancanti: mobile_home; inattese: mobile_sostituta"):
             unisci(self.cartella, completa=True)
@@ -324,7 +323,7 @@ class ProveUnioneFotoWeb(unittest.TestCase):
                 dati = self.misure(larghezza)
                 misure = dati["responsive_mobile"]
                 misure[f"30_sostituta@{larghezza}"] = misure.pop(f"30_serie_lunga@{larghezza}")
-                self.assertEqual(len(misure), 32)
+                self.assertEqual(len(misure), 31)
                 self.scrivi(str(larghezza), dati)
                 with self.assertRaisesRegex(ValueError, "Misure responsive incomplete"):
                     unisci(self.cartella, completa=completa)

@@ -59,9 +59,9 @@ class CompareReports(unittest.TestCase):
 
     def test_exact_identity(self):
         result = comparison.compare(self.root, self.reports)
-        self.assertEqual(len(result["page_captures"]), 45)
+        self.assertEqual(len(result["page_captures"]), 44)
         self.assertEqual(len(result["player_captures"]), 2)
-        self.assertEqual(len(result["responsive_measures"]), 64)
+        self.assertEqual(len(result["responsive_measures"]), 62)
 
     def test_substituted_responsive(self):
         data = self.reports["responsive-home"]["responsive_mobile"]

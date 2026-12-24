@@ -27,12 +27,20 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.view.WindowCompat
@@ -104,6 +112,8 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     private var regolando: Float? = null
 
     private var stato by mutableStateOf(StatoPlayer(""))
+    private var foroFuori by mutableStateOf(true)
+    private var aspetto by mutableStateOf(0f)
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(conLingua(base))
 
@@ -112,14 +122,21 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         volumeControlStream = AudioManager.STREAM_MUSIC
         pc = prefs.getString(Preferenze.INDIRIZZO, null)?.let { runCatching { Pc(it, versioneApp()) }.getOrNull() }
+        foroFuori = prefs.getBoolean("player_foro_fuori", true)
         creaPlayer()
         Ascolto.player(this)
         setContent {
             Tema {
                 BackHandler { if (stato.pannello != null) stato = stato.copy(pannello = null) else if (stato.bloccato) mostraComandi() else esci() }
-                Box(Modifier.fillMaxSize().background(Color.Black)) {
-                    AndroidView({ vista }, Modifier.fillMaxSize())
-                    if (!inRiquadro) ComandiPlayer(stato, gesti)
+                val foro = WindowInsets.displayCutout
+                val densita = LocalDensity.current
+                val verso = LocalLayoutDirection.current
+                val bordi = Bordi(foro.getLeft(densita, verso), foro.getTop(densita), foro.getRight(densita, verso), foro.getBottom(densita))
+                var schermo by remember { mutableStateOf(IntSize.Zero) }
+                Box(Modifier.fillMaxSize().background(Color.Black).onSizeChanged { schermo = it }) {
+                    val fuori = foroFuori && !inRiquadro && coperta(stato.formato, aspetto, schermo.width, schermo.height, bordi)
+                    AndroidView({ vista }, Modifier.fillMaxSize().then(if (fuori) Modifier.windowInsetsPadding(foro) else Modifier))
+                    if (!inRiquadro) ComandiPlayer(stato.copy(foroFuori = foroFuori.takeIf { bordi != Bordi() }), gesti)
                 }
             }
         }
@@ -218,7 +235,10 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         override fun onPositionDiscontinuity(vecchia: Player.PositionInfo, nuova: Player.PositionInfo, motivo: Int) {
             if (motivo == Player.DISCONTINUITY_REASON_SEEK && iniziato) { conto = 0; manda() }
         }
-        override fun onVideoSizeChanged(m: androidx.media3.common.VideoSize) = aggiornaRiquadro()
+        override fun onVideoSizeChanged(m: androidx.media3.common.VideoSize) {
+            aspetto = if (m.height > 0) m.width * m.pixelWidthHeightRatio / m.height else 0f
+            aggiornaRiquadro()
+        }
         override fun onTracksChanged(t: androidx.media3.common.Tracks) { accendiForzati(); aggiornaTracce() }
         override fun onPlayerError(e: PlaybackException) {
             val qui = if (iniziato) posizione() else video?.posizione
@@ -614,6 +634,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         riprova = { val da = stato.posizione.takeIf { it > 0 }; riprovato = false; lascia(tieni = da) { apri(da, audioScelto) } },
         velocita = { player.setPlaybackSpeed(it); stato = stato.copy(velocita = it) },
         formato = { prefs.edit().putInt("player_formato", it).apply(); stato = stato.copy(formato = it); applicaFormato() },
+        foroFuori = { prefs.edit().putBoolean("player_foro_fuori", it).apply(); foroFuori = it },
         saltaDaSolo = { prefs.edit().putBoolean("player_salta_sigle", it).apply(); stato = stato.copy(saltaDaSolo = it) },
         regola = ::regola, fineRegola = { regolando = null; stato = stato.copy(indicatore = null) },
     )

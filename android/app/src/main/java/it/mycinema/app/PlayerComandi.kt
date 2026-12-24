@@ -65,6 +65,19 @@ import androidx.compose.ui.unit.sp
 /** Quale pannello è aperto a destra. */
 enum class Pannello { TRACCE, OPZIONI }
 
+/** Quanto spazio prende la fotocamera su ogni lato dello schermo, in pixel. */
+data class Bordi(val sinistra: Int = 0, val alto: Int = 0, val destra: Int = 0, val basso: Int = 0)
+
+/** La fotocamera finisce sopra l'immagine? Se sta già nella fascia nera il video resta al centro. */
+fun coperta(formato: Int, aspetto: Float, larghezza: Int, altezza: Int, foro: Bordi): Boolean {
+    if (foro == Bordi()) return false
+    if (formato != 0 || aspetto <= 0f) return true
+    val lato = (larghezza - minOf(larghezza.toFloat(), altezza * aspetto)) / 2
+    val sopra = (altezza - minOf(altezza.toFloat(), larghezza / aspetto)) / 2
+    val (x, y) = maxOf(foro.sinistra, foro.destra) to maxOf(foro.alto, foro.basso)
+    return (x == 0 || x > lato) && (y == 0 || y > sopra)
+}
+
 data class Scelta(val nome: String, val attiva: Boolean, val premi: () -> Unit)
 
 /** Tutto ciò che si vede sopra il video. */
@@ -72,7 +85,7 @@ data class StatoPlayer(
     val titolo: String, val inPausa: Boolean = false, val caricamento: Boolean = false, val posizione: Double = 0.0, val durata: Double = 0.0, val caricato: Double = 0.0,
     val salta: String? = null, val prossimo: String? = null, val haProssimo: Boolean = false, val errore: String? = null, val diretto: Boolean? = null,
     val audio: List<Scelta> = emptyList(), val sottotitoli: List<Scelta> = emptyList(), val velocita: Float = 1f, val formato: Int = 0,
-    val saltaDaSolo: Boolean = false, val salto: Int = 10, val orizzontale: Boolean = true, val pip: Boolean = true, val bloccato: Boolean = false, val comandi: Boolean = true, val pannello: Pannello? = null,
+    val saltaDaSolo: Boolean = false, val salto: Int = 10, val orizzontale: Boolean = true, val pip: Boolean = true, /** Vuoto se lo schermo non ha il foro della fotocamera. */ val foroFuori: Boolean? = null, val bloccato: Boolean = false, val comandi: Boolean = true, val pannello: Pannello? = null,
     val indicatore: Pair<Boolean, Float>? = null, /** «Finisce alle 23:45». */ val finisce: String? = null,
 )
 
@@ -80,7 +93,7 @@ class GestiPlayer(
     val pausa: () -> Unit = {}, val vai: (Double) -> Unit = {}, val passo: (Int) -> Unit = {}, val chiudi: () -> Unit = {}, val comandi: () -> Unit = {},
     val pannello: (Pannello?) -> Unit = {}, val blocca: (Boolean) -> Unit = {}, val pip: () -> Unit = {}, val orizzontale: (Boolean) -> Unit = {}, val salta: () -> Unit = {},
     val prossimo: () -> Unit = {}, val annullaProssimo: () -> Unit = {}, val riprova: () -> Unit = {}, val velocita: (Float) -> Unit = {}, val formato: (Int) -> Unit = {},
-    val saltaDaSolo: (Boolean) -> Unit = {}, /** Luminosità (true) o volume: variazione da -1 a 1 dell'altezza dello schermo. */
+    val foroFuori: (Boolean) -> Unit = {}, val saltaDaSolo: (Boolean) -> Unit = {}, /** Luminosità (true) o volume: variazione da -1 a 1 dell'altezza dello schermo. */
     val regola: (Boolean, Float) -> Unit = { _, _ -> }, val fineRegola: () -> Unit = {},
 )
 
@@ -229,16 +242,17 @@ private fun PannelloPlayer(quale: Pannello, s: StatoPlayer, g: GestiPlayer) = Co
         if (s.sottotitoli.isEmpty()) nota(R.string.no_subtitles) else s.sottotitoli.forEach { voce(it) }
         return@Column
     }
-    titolo(R.string.picture)
-    listOf(R.string.picture_original, R.string.picture_fill, R.string.picture_stretch).forEachIndexed { i, n -> voce(Scelta(stringResource(n), s.formato == i) { g.formato(i) }) }
-    titolo(R.string.speed)
-    listOf(.75f, 1f, 1.25f, 1.5f, 2f).forEach { v -> voce(Scelta(if (v == 1f) stringResource(R.string.normal_speed) else "$v×", s.velocita == v) { g.velocita(v) }) }
     val interruttore: @Composable (Int, Boolean, (Boolean) -> Unit) -> Unit = { nome, acceso, cambia ->
         Row(Modifier.fillMaxWidth().clickable(role = Role.Switch) { cambia(!acceso) }.heightIn(min = 56.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Text(stringResource(nome), Modifier.weight(1f), color = Colori.testo, fontSize = 15.sp)
             Switch(acceso, null, colors = SwitchDefaults.colors(checkedTrackColor = Colori.accento))
         }
     }
+    titolo(R.string.picture)
+    listOf(R.string.picture_original, R.string.picture_fill, R.string.picture_stretch).forEachIndexed { i, n -> voce(Scelta(stringResource(n), s.formato == i) { g.formato(i) }) }
+    s.foroFuori?.let { interruttore(R.string.avoid_camera, it, g.foroFuori) }
+    titolo(R.string.speed)
+    listOf(.75f, 1f, 1.25f, 1.5f, 2f).forEach { v -> voce(Scelta(if (v == 1f) stringResource(R.string.normal_speed) else "$v×", s.velocita == v) { g.velocita(v) }) }
     interruttore(R.string.keep_landscape, s.orizzontale, g.orizzontale)
     if (!s.orizzontale) nota(R.string.follows_phone)
     interruttore(R.string.auto_skip, s.saltaDaSolo, g.saltaDaSolo)

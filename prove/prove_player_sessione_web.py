@@ -1016,7 +1016,7 @@ window.addEventListener("load", async () => {
     $("#stato").innerHTML = '<button class="pillola agg">Aggiorna alla 1.8.0-beta.25</button><span class="pillola"><span class="punto"></span>Jellyfin spento</span>';
     $("#campana-nuove").hidden = false; $("#campana-nuove").textContent = "9+";
     menuTelefono();
-    scegliBarra(["telefono", "attivita"]);   // the longest names there are
+    scegliBarra(["da_recuperare", "attivita"]);   // the longest names there are
     $('#barra a[data-pagina="uscite"]').classList.add("attiva");
     segnaAltro();
     await attesa();

@@ -1,15 +1,13 @@
-"""Actions of the pages, from the request to the effect on disk or on the phone: subtitles, file check, Collection folders, phone."""
+"""Actions of the pages, from the request to the effect on disk: subtitles, file check, Collection folders, file names."""
 import os
 import sys
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core import (android, catalogo, controllo_file, impostazioni, media, notifiche_tel, raccolta, sincronia_sub, sincronizza,  # noqa: E402
-                  sottotitoli, streaming, telefono_sync, ui_web_pagine, visti, visti_telefono)
+from core import (catalogo, controllo_file, impostazioni, media, raccolta, sincronia_sub, sottotitoli, streaming, ui_web_pagine)
 from prove.prove_difetti_beta27 import Base  # noqa: E402
 
 
@@ -124,71 +122,8 @@ class ProveCartelleRaccolta(Azioni):
         self.assertEqual(raccolta.cartelle(), [])
 
 
-class ProveTelefono(Azioni):
-    def setUp(self):
-        super().setUp()
-        self.applica(patch.object(telefono_sync.ciclo_vita, "programma"))
-        self.applica(patch.object(telefono_sync.ciclo_vita, "avvia_thread", side_effect=lambda a, s, f, **k: f() or True))
-        self.app._chiusura = MagicMock(is_set=lambda: False)
-        self.pg = telefono_sync.SincronizzaTelefono(self.app)
-        self.app.telefono = lambda: self.pg
-        self.seriale = self.applica(patch.object(self.pg, "_telefono", return_value="CAVO"))
-        self.applica(patch.object(android, "percorso_adb", return_value="adb"))
-
-    def test_avvio_solo_con_cartelle_valide(self):
-        for pc, tel, parola in (("", "/sdcard/x", "PC"), (str(self.lib), "/data", "/sdcard/")):
-            self.pg.pc.set(pc), self.pg.tel.set(tel)
-            for azione in (self.pagine.a_tel_avvia, self.pagine.a_tel_differenze):
-                self.assertIn(parola, azione({})["errore"])
-        self.pg.tel.set("/sdcard/x")
-        with patch.object(self.pg, "avvia") as avvia, patch.object(self.pg, "differenze") as differenze:
-            self.assertTrue(self.pagine.a_tel_avvia({})["ok"] and self.pagine.a_tel_differenze({})["ok"])
-            self.pg.in_corso = True
-            self.assertFalse(self.pagine.a_tel_avvia({})["ok"])
-            avvia.assert_called_once(), differenze.assert_called_once()
-        self.pagine.a_tel_ferma({})
-        self.assertTrue(self.pg.stop.is_set())
-
-    def test_sfoglia_le_cartelle_del_telefono(self):
-        create = self.applica(patch.object(sincronizza, "crea_cartella"))
-        self.applica(patch.object(sincronizza, "sottocartelle", return_value=["DCIM"]))
-        self.assertEqual(self.pagine.a_tel_cartelle({}), {"ok": True, "percorso": "/sdcard", "nomi": ["DCIM"], "radice": "/sdcard"})
-        self.assertEqual(self.pagine.a_tel_cartelle({"percorso": "/data/system"})["percorso"], "/sdcard")
-        self.assertEqual(self.pagine.a_tel_cartelle({"percorso": "/sdcard/Movies/", "nuova": "../Film"})["percorso"], "/sdcard/Movies/-Film")
-        create.assert_called_once_with("CAVO", "/sdcard/Movies/-Film")
-        self.seriale.return_value = None
-        self.assertIn("Nessun telefono", self.pagine.a_tel_cartelle({})["errore"])
-
-    def test_associa_senza_cavo(self):
-        self.assertFalse(self.pagine.a_tel_associa({"pair": "x"})["ok"])
-        dati = {"pair": "10.0.0.5:1", "connetti": "10.0.0.5:2", "codice": "123456"}
-        with patch.object(android, "associa") as associa, patch.object(android, "connetti", side_effect=[False, True]):
-            self.assertIn("connessione non riesce", self.pagine.a_tel_associa(dati)["errore"])
-            self.assertEqual(self.pg.wifi, [])
-            self.assertTrue(self.pagine.a_tel_associa(dati)["ok"])
-            self.assertEqual(associa.call_args.args[:2], ("10.0.0.5:1", "123456"))
-        self.assertEqual(self.pg.wifi, ["10.0.0.5:2"])
-
-    def test_chiede_i_visti_solo_dei_video_copiati_e_non_visti(self):
-        self.assertIn("notifiche", self.pagine.a_tel_chiedi_visti({})["errore"])
-        self.applica(patch.object(notifiche_tel, "attive", return_value=True))
-        self.pg.pc.set(str(self.lib))
-        for n in (1, 2, 3):
-            self.file(f"Serie TV/Dark/Stagione 01/Dark - S01E{n:02d}.mkv")
-        visti.segna("Dark", 1, 1, True)
-        rel = [f"Serie TV/Dark/Stagione 01/Dark - S01E{n:02d}.mkv" for n in (1, 2)]
-        with patch.object(sincronizza, "copiati_prima", return_value={*rel, "tolto.mkv"}), patch.object(android, "id_stabile", return_value="ID"), patch.object(visti_telefono, "chiedi") as chiedi:
-            impostazioni.imposta("tel_chiedi_visto", False)
-            self.assertIn("1 video", self.pagine.a_tel_chiedi_visti({})["testo"])
-            self.assertEqual([r for r, _ in chiedi.call_args.args[0]], [rel[1]])
-            self.assertFalse(impostazioni.carica()["tel_chiedi_visto"])   # the preference is put back
-        self.seriale.return_value = None
-        self.assertIn("Non trovo", self.pagine.a_tel_chiedi_visti({})["errore"])
-
-
 class ProveNomiDelPc(Azioni):
     def test_anteprima_scelte_riordino_e_annulla(self):
-        self.app.telefono = lambda: SimpleNamespace(pc=SimpleNamespace(get=lambda: str(self.lib)), titoli=SimpleNamespace(get=lambda: False), scrivi=self.log.append)
         a, b = self.file("dark.s01e01.mkv", b"a"), self.file("dark.s01e02.mkv", b"b")
         voci = [{"rel": f"dark.s01e0{n}.mkv", "originale": f"dark.s01e0{n}.mkv", "serie": "dark", "stato": media.CONTROLLARE, "motivo": ""} for n in (1, 2)]
         self.applica(patch.object(self.pagine.lavori, "risultato", return_value=voci))

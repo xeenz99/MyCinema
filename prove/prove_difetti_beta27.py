@@ -219,7 +219,7 @@ class ProveInterfaccia(unittest.TestCase):
         controllate = []
         for blocco in pagine:
             nome = re.match(r"P\.(\w+)", blocco)[1]
-            righe = blocco[:blocco.index("\n});")].split("\n")
+            righe = blocco[:blocco.find("\n});") if "\n});" in blocco else None].split("\n")
             attesa = next((i for i, r in enumerate(righe) if "await pagina(" in r), None)
             if attesa is None:
                 continue

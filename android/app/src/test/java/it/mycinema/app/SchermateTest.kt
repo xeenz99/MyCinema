@@ -209,7 +209,7 @@ class SchermateTest {
 class ComandiPlayerTest {
     @get:Rule val pagina = createAndroidComposeRule<ComponentActivity>()
     private val fatti = mutableListOf<String>()
-    private val gesti = GestiPlayer(pausa = { fatti += "pausa" }, passo = { fatti += "passo $it" }, salta = { fatti += "salta" }, prossimo = { fatti += "prossimo" }, blocca = { fatti += "blocca $it" }, orizzontale = { fatti += "orizzontale $it" }, pannello = { fatti += "pannello $it" }, chiudi = { fatti += "chiudi" })
+    private val gesti = GestiPlayer(pausa = { fatti += "pausa" }, passo = { fatti += "passo $it" }, salta = { fatti += "salta" }, prossimo = { fatti += "prossimo" }, blocca = { fatti += "blocca $it" }, orizzontale = { fatti += "orizzontale $it" }, foroFuori = { fatti += "foro $it" }, pannello = { fatti += "pannello $it" }, chiudi = { fatti += "chiudi" })
     private val stato = StatoPlayer("Le città di nebbia · S01E04", posizione = 1017.0, durata = 2900.0, haProssimo = true, diretto = true, finisce = "Finisce alle 23:45")
     private fun mostra(s: StatoPlayer) = pagina.setContent { Tema { Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF24303A))) { ComandiPlayer(s, gesti) } } }
     private fun foto(nome: String) = pagina.onRoot().captureRoboImage("build/schermate/$nome.png", roborazziOptions = RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(resizeScale = .6)))
@@ -236,11 +236,25 @@ class ComandiPlayerTest {
     }
 
     @Test fun opzioni() {
-        mostra(stato.copy(pannello = Pannello.OPZIONI))
+        mostra(stato.copy(pannello = Pannello.OPZIONI, foroFuori = true))
         foto("17-player-opzioni")
         assertEquals(0, pagina.onAllNodesWithText("Questo video non ha sottotitoli.").fetchSemanticsNodes().size)
         pagina.onNodeWithText("Tieni il video in orizzontale").performScrollTo().performClick()
-        assertEquals(listOf("orizzontale false"), fatti)
+        pagina.onNodeWithText("Lascia fuori la fotocamera").performScrollTo().performClick()
+        assertEquals(listOf("orizzontale false", "foro false"), fatti)
+    }
+
+    @Test fun fotocameraNonSopraLImmagine() {
+        val foro = Bordi(sinistra = 100)
+        // S24 Ultra: 16:9 leaves 210 px of black on each side, a 2.39 film and the filled formats do not.
+        assertEquals(listOf(false, true, true, true, true), listOf(coperta(0, 16 / 9f, 2340, 1080, foro), coperta(0, 2.39f, 2340, 1080, foro), coperta(1, 16 / 9f, 2340, 1080, foro), coperta(2, 16 / 9f, 2340, 1080, foro), coperta(0, 0f, 2340, 1080, foro)))
+        assertEquals(false, coperta(2, 16 / 9f, 2340, 1080, Bordi()))
+        assertEquals(false, coperta(0, 16 / 9f, 1080, 2340, Bordi(alto = 100)))
+    }
+
+    @Test fun senzaForoNienteScelta() {
+        mostra(stato.copy(pannello = Pannello.OPZIONI))
+        assertEquals(0, pagina.onAllNodesWithText("Lascia fuori la fotocamera").fetchSemanticsNodes().size)
     }
 
     @Test fun nascostiEBloccato() {

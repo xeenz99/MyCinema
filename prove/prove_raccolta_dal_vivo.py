@@ -232,12 +232,10 @@ class ProveLibreria(Dal):
 
 class ProveRisposteDalTelefono(Dal):
     def test_visto_dal_telefono(self):
-        self.applica(patch.object(notifiche_tel, "attive", return_value=True))
-        inviati = self.applica(patch.object(notifiche_tel, "invia_con_pulsanti"))
         from core import visti
         self.applica(patch.object(visti, "rifletti"))
-        self.assertTrue(visti_telefono.chiedi([("Serie TV/Dark/Stagione 01/Dark - S01E01.mkv", "x"), ("Serie TV/Dark/Stagione 01/Dark - S01E01.srt", "y")]))
-        risposta = inviati.call_args.args[2][0][1]
+        visti_telefono._salva_attesa({"ab12": {"tipo": "episodio", "serie": "Dark", "stagione": 1, "episodio": 1, "percorso": "x"}})
+        risposta = "visto:ab12"
         with patch.object(notifiche_tel, "risposte", return_value=[risposta, "visto:falso", "spam"]):
             fatti = visti_telefono.gestisci_risposte(lambda _p: None, app=self.app)
         self.assertEqual((len(fatti), visti.episodi_visti(visti.carica(), "Dark")), (1, {(1, 1)}))

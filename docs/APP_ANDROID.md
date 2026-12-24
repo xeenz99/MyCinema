@@ -36,6 +36,9 @@ DTS and Dolby Vision support, HDR colours, 4K bitrate over Wi-Fi and away from h
 - `Pc.kt` is the only place that talks to the PC; the PIN session is kept by the app (`SessioneApp`, taken over once from the old WebView), sent to the chosen address only and redirects are refused.
 - Video: the phone declares its decoders to `/api/riproduci`; original file from `/api/scarica` when possible, otherwise conversion by Jellyfin. After a decoding error it asks once for a conversion.
 - `Scarichi.kt`: system DownloadManager, private folder, resumable. "Next episodes ready" removes only what it downloaded by itself and only after the PC knows it was watched.
+- Downloads are chosen on the phone (beta.30; the PC no longer copies videos by itself). For a series the sheet asks: this episode, the next ones, a season. `Cavo.kt`: with the option on (PC Settings › Phone) and USB debugging allowed, the PC opens `adb reverse` 47673 → 47672 and downloads go through the cable; an HMAC handshake proves both ends before any request. Without cable they continue on Wi-Fi.
+- Player panels: «Audio and subtitles» (labelled button, always lists both and says when there is only one language or no subtitles) and the gear (picture, camera cutout, speed, orientation, auto skip). Subtitle files next to the video (`core/esterni.py`) are sideloaded, not yet in offline downloads.
+- Camera cutout: `coperta()` moves the picture only when the cutout would cover it; choice shown only on screens that have one.
 - `Visioni.kt`: queue of views kept on the phone, sent to `/api/posizioni`; the newest view wins, times are compared with the clock difference.
 - "Mark as watched" reaches the PC after the undo time, or at once when leaving the app.
 

@@ -1,10 +1,11 @@
-# Active checkpoint — beta.30 release in progress, beta.29 published
+# Active checkpoint — beta.30 published, owner acceptance pending
 Superseded checkpoint with full session 0 history: https://github.com/xeenz99/MyCinema/blob/0b723c18e6a9450238b56ea02f8ddd3df07ad98f/docs/STATO_LAVORI.md
 
 
 ## Beta.30 (24 Dec 2026)
 - Branches `chatgpt/beta30` and `chatgpt/beta31` (iPhone app) joined in one release. Merge to main and release as `v1.8.0-beta.30` authorized by the owner on 24 Dec 2026 (12:07), before his acceptance of beta.29: he checks everything once on beta.30. `pubblica-beta.yml`: only the new version added to the allowed list, gates unchanged. The owner pushes the tag.
 - Contents: `NOVITA.md`. Owner reports of 24 Dec addressed in code, checks on his devices open (skip intro on the TV included); the white window at Windows start and the X on it by `prove/prove_finestra_servizio.py` (real Windows check open).
+- Published 24 Dec 2026: tag `v1.8.0-beta.30` at `8ad49d0`; complete run [51575763664](https://github.com/xeenz99/MyCinema/actions/runs/51575763664), release run [51579482373](https://github.com/xeenz99/MyCinema/actions/runs/51579482373). Downloaded files match the SHA-256 listed by GitHub. iPhone corrections after the tag are on `chatgpt/beta31`.
 - The iPhone IPA is not part of the release job: it comes from the "App iPhone" run and is a trial, unsigned.
 - Not in it: complete removal of the Jellyfin code (after the owner acceptance), access without Tailscale, subtitles that follow the shot, adaptive quality.
 

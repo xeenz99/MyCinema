@@ -386,7 +386,7 @@ class PezzoInArrivo:
             try:
                 if sottotitoli is not None:
                     self.riempitivo = b"NOTE\n\n"
-                    self.dati = io.BytesIO(lavoro.testo_del_pezzo(sottotitoli, n)[len(self.inizio):].encode())
+                    self.dati = io.BytesIO(lavoro.testo_del_pezzo(sottotitoli, n)[len(lavoro.TESTA_VTT):].encode())
                 else:
                     self.dati = io.BytesIO(lavoro.pezzo_mp4(n)) if lavoro.mp4 else open(lavoro.pezzo(n), "rb")
             except (ErroreConversione, OSError, subprocess.TimeoutExpired) as exc:

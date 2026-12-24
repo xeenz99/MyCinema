@@ -538,10 +538,16 @@ private fun Scelta(nome: String, valori: List<Int>, valore: Int, testo: @Composa
     Pastiglie { valori.forEach { v -> Pastiglia(testo(v), v == valore) { scegli(v) } } }
 }
 
+private fun iconaDispositivo(d: Dispositivo) = (d.nome + " " + d.app).let { n -> when {
+    Regex("\\btv\\b|tizen", RegexOption.IGNORE_CASE).containsMatchIn(n) -> R.drawable.ic_serie
+    Regex("iphone|android|telefono|phone", RegexOption.IGNORE_CASE).containsMatchIn(n) -> R.drawable.ic_telefono
+    else -> R.drawable.ic_dispositivi
+} }
+
 @Composable
 fun SceltaDispositivo(dispositivi: List<Dispositivo>?, premi: (Dispositivo) -> Unit) = Column(Modifier.padding(bottom = 24.dp)) {
     Text(stringResource(R.string.watch_on), Modifier.padding(horizontal = 20.dp, vertical = 10.dp).semantics { heading() }, color = Colori.testo, fontSize = 19.sp, fontWeight = FontWeight.Bold)
     if (dispositivi == null) Text(stringResource(R.string.searching), Modifier.padding(20.dp), color = Colori.debole, fontSize = 15.sp)
     else if (dispositivi.isEmpty()) Text(stringResource(R.string.no_devices), Modifier.padding(20.dp), color = Colori.debole, fontSize = 15.sp, lineHeight = 21.sp)
-    else dispositivi.forEach { d -> RigaAzione(d.nome, listOf(d.app, d.guarda).filter { it.isNotEmpty() }.joinToString(" · "), R.drawable.ic_serie) { premi(d) } }
+    else dispositivi.forEach { d -> RigaAzione(d.nome, listOf(d.app, d.guarda).filter { it.isNotEmpty() }.joinToString(" · "), iconaDispositivo(d)) { premi(d) } }
 }

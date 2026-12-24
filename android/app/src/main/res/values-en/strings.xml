@@ -203,7 +203,7 @@
     <string name="sources_text" formatted="false">This product uses the TMDB API but is not endorsed or certified by TMDB.\nIt provides plots, posters and ratings. TV schedules and episodes: TVmaze, CC BY-SA license.</string>
     <string name="versions">App %1$s · PC %2$s</string>
     <string name="watch_on">Watch on another device</string>
-    <string name="no_devices">No device ready. Open the app on the TV and try again.</string>
+    <string name="no_devices">No device ready. Open MyCinema on the other device and try again.</string>
     <string name="sent_to">Started on %1$s</string>
     <string name="download">Download</string>
     <string name="on_phone">On this phone</string>
@@ -244,7 +244,7 @@
     <string name="rec_trending">Popular this week</string>
     <string name="rec_top">Among the top rated</string>
     <string name="rec_because">Because you watched %1$s</string>
-    <string name="on_tv">On TV</string>
+    <string name="on_other">Watch on…</string>
     <string name="season_watched">Season watched</string>
     <string name="download_choose">Choose what to download</string>
     <string name="next_n">Next %1$d</string>

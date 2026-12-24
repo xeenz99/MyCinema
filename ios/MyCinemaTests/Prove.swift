@@ -95,6 +95,9 @@ final class RegoleNuoveProve: XCTestCase {
         m.chiudi()
         XCTAssertNil(info.nowPlayingInfo)
     }
+    @MainActor func testIconaDelDispositivo() {
+        XCTAssertEqual(["Samsung TV Tizen", "S24 Ultra MyCinema Android", "iPhone", "DESKTOP Web"].map(GuardaSu.icona), ["tv", "iphone", "iphone", "desktopcomputer"])
+    }
     func testEpisodiPronti() throws {
         let s = try SchedaSerie(Esempi.di("serie")), d = try XCTUnwrap(s.daVedere)
         let (nuovi, vecchi) = RegoleScarichi.prossimi(s, 3, [scaricato(1, visto: true), scaricato(d.epFile), scaricato(2, visto: true, automatico: false)])

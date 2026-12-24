@@ -877,7 +877,7 @@ function vociMenuScheda(m) {
   return [
     { icona: ICONE.m_visto, testo: tr("home.mark_watched", "Mark as watched"), fai: () => segnaVistoDaHome(m.dati, m.nome) },
     m.puoi_guardare && { icona: ICONE.m_dacapo, testo: tr("home.restart", "Start from the beginning"), fai: () => apriPlayer(m.dati, m.nome, "inizio") },
-    m.puoi_guardare && { icona: ICONE.m_tv, testo: tr("home.watch_on_tv", "Watch on TV"), fai: () => guardaSu(m.dati, m.nome) },
+    m.puoi_guardare && { icona: ICONE.m_tv, testo: tr("web.watch_on", "Watch on…"), fai: () => guardaSu(m.dati, m.nome) },
     prossimo && { icona: ICONE.m_prossimo, testo: tr("home.next_episode", "Next episode ({episode})").replace("{episode}", nomeProssimo),
       fai: () => apriPlayer({ serie: m.dati.serie, st: prossimo.st, ep: prossimo.ep }, `${m.titolo} ${nomeProssimo}`) },
     m.puoi_guardare && !TELEFONO && { icona: ICONE.m_scudo, testo: tr("home.keep", "Do not delete"), spunta: m.protetto, fai: () => proteggiTitolo(m) },
@@ -1561,7 +1561,7 @@ async function paginaFilm(id, { silenziosa = false } = {}) {
             <button type="button" class="b b-vetro" id="b-visto-film" aria-pressed="${f.visto}">${ICONE.spunta}${f.visto ? tr("web.watched", "Watched") : tr("web.mark_watched", "Mark as watched")}</button>
             ${!TELEFONO ? `<button type="button" class="b b-vetro" id="b-tieni" aria-pressed="${!!f.protetto}">${ICONE.m_scudo}${tr("home.keep", "Do not delete")}</button>` : ""}
             <button type="button" class="b b-vetro" id="b-dacapo" hidden>${ICONE.m_dacapo}${tr("home.restart", "Start from the beginning")}</button>
-            <button type="button" class="b b-vetro" id="b-su-tv">${ICONE.m_tv}${tr("home.watch_on_tv", "Watch on TV")}</button>
+            <button type="button" class="b b-vetro" id="b-su-tv">${ICONE.m_tv}${tr("web.watch_on", "Watch on…")}</button>
             ${!TELEFONO ? `<button type="button" class="b b-vetro" id="b-identificazione">${esc(tr("identificazione.titolo", "Correggi identificazione"))}</button>` : ""}
             <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}Trailer</button>
           </div>
@@ -2518,7 +2518,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       <label class="player-traccia" data-player-centro-wrap hidden><span>${tr("player.picture_center", "Protect the center")} <b data-player-centro-valore></b></span> <input type="range" min="0" max="100" step="10" value="100" data-player-centro></label>
       <label class="player-traccia" data-player-nitidezza-wrap>${tr("player.sharpness", "Sharpness")} <select data-player-nitidezza><option value="0">${tr("player.sharpness_off", "Off")}</option><option value="0.08">${tr("player.sharpness_light", "Light")}</option><option value="0.14">${tr("player.sharpness_medium", "Medium")}</option><option value="0.19">${tr("player.sharpness_strong", "Strong")}</option></select></label>
       <p class="player-immagine" data-player-immagine hidden></p>
-      <button type="button" class="player-pannello-voce" data-azione="guarda-tv">${PIC.tv}<span>${tr("player.watch_tv", "Watch on TV…")}</span></button>
+      <button type="button" class="player-pannello-voce" data-azione="guarda-tv">${PIC.tv}<span>${tr("player.watch_tv", "Watch on another device…")}</span></button>
     </div>
     <div class="player-pip-barra" aria-hidden="true"><i></i></div>
     <div class="player-carica" aria-hidden="true"></div>

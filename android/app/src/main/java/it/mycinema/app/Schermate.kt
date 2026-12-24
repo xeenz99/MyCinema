@@ -302,7 +302,7 @@ fun SchermataFilm(f: SchedaFilm, visto: Boolean, punto: Int, gesti: Gesti, extra
                     AzioneScarica(scarico, gesti) { gesti.scarica(cosa, f.base.titolo, f.base.anno, f.base.poster) }
                     Azione(R.drawable.ic_spunta, stringResource(R.string.watched), stringResource(if (visto) R.string.watched else R.string.mark_watched), if (visto) Colori.ok else Colori.testo) { segna(!visto) }
                     extra.trailer?.let { Azione(R.drawable.ic_play, stringResource(R.string.trailer)) { gesti.url(it) } }
-                    Azione(R.drawable.ic_serie, stringResource(R.string.on_tv), stringResource(R.string.watch_on)) { gesti.guardaSu(cosa) }
+                    Azione(R.drawable.ic_dispositivi, stringResource(R.string.on_other), stringResource(R.string.watch_on)) { gesti.guardaSu(cosa) }
                 }
             }
         }
@@ -412,7 +412,7 @@ fun SchermataSerie(s: SchedaSerie, punto: (st: Int, ep: Int) -> Int, visto: (Epi
                     if (!s.archiviata && stagione != null) Azione(R.drawable.ic_scarica, if (pronti > 0) stringResource(R.string.next_n, pronti) else stringResource(R.string.download), stringResource(R.string.download_choose), if (pronti > 0) Colori.accento else Colori.testo) { gesti.scaricaSerie(s, null, stagione) }
                     if (!s.archiviata && usciti.isNotEmpty()) Azione(R.drawable.ic_spunta, stringResource(R.string.season_watched), stringResource(if (tuttaVista) R.string.unmark_season else R.string.mark_season), if (tuttaVista) Colori.ok else Colori.testo) { segna(usciti, !tuttaVista) }
                     extra.trailer?.let { Azione(R.drawable.ic_play, stringResource(R.string.trailer)) { gesti.url(it) } }
-                    s.daVedere?.let { d -> Azione(R.drawable.ic_serie, stringResource(R.string.on_tv), stringResource(R.string.watch_on)) { gesti.guardaSu(Cosa.Episodio(s.base.id, d.stFile, d.epFile)) } }
+                    s.daVedere?.let { d -> Azione(R.drawable.ic_dispositivi, stringResource(R.string.on_other), stringResource(R.string.watch_on)) { gesti.guardaSu(Cosa.Episodio(s.base.id, d.stFile, d.epFile)) } }
                 }
             }
         }

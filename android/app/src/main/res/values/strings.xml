@@ -203,7 +203,7 @@
     <string name="sources_text" formatted="false">This product uses the TMDB API but is not endorsed or certified by TMDB.\nTrame, locandine e voti vengono da TMDB, che non approva né certifica questa app. Uscite ed episodi delle serie: TVmaze, licenza CC BY-SA.</string>
     <string name="versions">App %1$s · PC %2$s</string>
     <string name="watch_on">Guarda su un altro dispositivo</string>
-    <string name="no_devices">Nessun dispositivo pronto. Apri l’app sulla TV e riprova.</string>
+    <string name="no_devices">Nessun dispositivo pronto. Apri MyCinema sull’altro dispositivo e riprova.</string>
     <string name="sent_to">Avviato su %1$s</string>
     <string name="download">Scarica</string>
     <string name="on_phone">Sul telefono</string>
@@ -244,7 +244,7 @@
     <string name="rec_trending">Molto seguito questa settimana</string>
     <string name="rec_top">Tra i più votati</string>
     <string name="rec_because">Perché hai visto %1$s</string>
-    <string name="on_tv">Sulla TV</string>
+    <string name="on_other">Guarda su…</string>
     <string name="season_watched">Stagione vista</string>
     <string name="download_choose">Scegli che cosa scaricare</string>
     <string name="next_n">Prossimi %1$d</string>

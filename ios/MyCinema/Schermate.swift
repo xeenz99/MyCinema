@@ -294,7 +294,7 @@ struct ContenutoFilm: View {
                         if ripresa > 0 { Azione(nome: tr("Dall'inizio", "From the start"), icona: "arrow.counterclockwise") { stato.guarda = DaGuardare(cosa: cosa, nome: t.titolo, da: 0) } }
                         Azione(nome: t.visto ? tr("Visto", "Watched") : tr("Segna visto", "Mark watched"), icona: t.visto ? "checkmark.circle.fill" : "checkmark", attiva: t.visto) { stato.segna([cosa], !t.visto) }
                         BottoneScarico(cosa: cosa) { stato.scarica(cosa, t.titolo, "", t.poster) }
-                        Azione(nome: tr("Sulla TV", "On TV"), icona: "tv") { stato.guardaSu = cosa }
+                        Azione(nome: tr("Guarda su…", "Watch on…"), icona: "laptopcomputer.and.iphone") { stato.guardaSu = cosa }
                     }
                     Text(t.trama).foregroundColor(Colori.tenue).lineSpacing(3)
                 }.padding(.horizontal, 18)
@@ -366,7 +366,7 @@ struct ContenutoSerie: View {
                     if let a = aperta {
                         HStack(alignment: .top) {
                             Azione(nome: tr("Scarica", "Download"), icona: "arrow.down", attiva: scarichi.seguite[t.id] != nil) { scarico = ScaricoDi(stagione: a, episodio: nil) }
-                            if let d = s.daVedere { Azione(nome: tr("Sulla TV", "On TV"), icona: "tv") { stato.guardaSu = .episodio(serie: t.id, st: d.stFile, ep: d.epFile) } }
+                            if let d = s.daVedere { Azione(nome: tr("Guarda su…", "Watch on…"), icona: "laptopcomputer.and.iphone") { stato.guardaSu = .episodio(serie: t.id, st: d.stFile, ep: d.epFile) } }
                         }
                     }
                     Text(t.trama).foregroundColor(Colori.tenue).lineSpacing(3).lineLimit(5)
@@ -420,7 +420,7 @@ struct ContenutoSerie: View {
                 FrecciaEpisodio(s: qui) { scarico = ScaricoDi(stagione: stagione, episodio: e) }
                 Menu {
                     Button { stato.segna([cosa(e)], !e.visto) } label: { Label(e.visto ? tr("Segna non visto", "Mark unwatched") : tr("Segna visto", "Mark watched"), systemImage: e.visto ? "arrow.uturn.backward" : "checkmark") }
-                    Button { stato.guardaSu = cosa(e) } label: { Label(tr("Guarda sulla TV", "Watch on TV"), systemImage: "tv") }
+                    Button { stato.guardaSu = cosa(e) } label: { Label(tr("Guarda su un altro dispositivo", "Watch on another device"), systemImage: "laptopcomputer.and.iphone") }
                     Section(tr("Quelli prima diventano visti, questo e i successivi no.", "The ones before become watched, this one and the next ones do not.")) {
                         Button { stato.arrivato(cosa(e), sigla(st, e.n)) } label: { Label(tr("Sono arrivato qui", "I am here"), systemImage: "bookmark") }
                     }

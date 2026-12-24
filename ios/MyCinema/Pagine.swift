@@ -510,10 +510,10 @@ struct GuardaSu: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(tr("Guarda su un altro dispositivo", "Watch on another device")).font(.title3.weight(.bold)).padding(.horizontal, 20).padding(.top, 24).accessibilityAddTraits(.isHeader)
                 if let t = trovati {
-                    if t.isEmpty { Vuoto(tr("Nessun dispositivo pronto. Apri l'app sulla TV e riprova.", "No device ready. Open the app on the TV and try again.")) }
+                    if t.isEmpty { Vuoto(tr("Nessun dispositivo pronto. Apri MyCinema sull'altro dispositivo e riprova.", "No device ready. Open MyCinema on the other device and try again.")) }
                     ForEach(Array(t.enumerated()), id: \.offset) { _, d in
                         Button { manda(d) } label: {
-                            HStack(spacing: 14) { Image(systemName: "tv").foregroundColor(Colori.accento); VStack(alignment: .leading) { Text(d.testo("nome")); Text([d.testo("app"), d.testo("sta_guardando")].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundColor(Colori.debole) } }
+                            HStack(spacing: 14) { Image(systemName: GuardaSu.icona(d.testo("nome") + " " + d.testo("app"))).frame(width: 28).foregroundColor(Colori.accento); VStack(alignment: .leading) { Text(d.testo("nome")); Text([d.testo("app"), d.testo("sta_guardando")].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundColor(Colori.debole) } }
                                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading).padding(.horizontal, 20).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                     }
@@ -522,6 +522,10 @@ struct GuardaSu: View {
         }
         .foregroundColor(Colori.testo).background(Colori.pannello.ignoresSafeArea()).presentationDetents([.medium])
         .task { trovati = ((try? await stato.pc?.dispositivi()) ?? []).filter { $0.testo("sessione") != "mc:" + Ascolto.dispositivo } }
+    }
+    static func icona(_ nome: String) -> String {
+        let n = nome.lowercased()
+        return n.range(of: #"\btv\b|tizen"#, options: .regularExpression) != nil ? "tv" : ["iphone", "android", "telefono", "phone"].contains(where: n.contains) ? "iphone" : "desktopcomputer"
     }
     private func manda(_ d: J) {
         guard let pc = stato.pc else { return }

@@ -1,4 +1,5 @@
 """TMDB asks for its exact notice in the information page of every app."""
+import hashlib
 import re
 import unittest
 from pathlib import Path
@@ -14,6 +15,12 @@ class Fonti(unittest.TestCase):
         ios = ROOT / "ios/MyCinema/Schermate.swift"
         if ios.exists():
             self.assertIn(AVVISO, ios.read_text(encoding="utf-8"))
+        ufficiale = "8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c"   # the digest TMDB puts in the file name
+        svg = (ROOT / "ui_web/vendor/tmdb.svg").read_bytes()
+        self.assertEqual(hashlib.sha256(svg).hexdigest(), ufficiale)
+        self.assertEqual((ROOT / "tv/tmdb.svg").read_bytes(), svg)
+        forma = re.search(r' d="([^"]+)"', svg.decode())[1]
+        self.assertIn(forma, (ROOT / "android/app/src/main/res/drawable/ic_tmdb.xml").read_text(encoding="utf-8"))
         self.assertRegex((ROOT / "android/app/src/main/java/it/mycinema/app/Pagine.kt").read_text(encoding="utf-8"), re.escape("R.string.sources_text"))
 
 

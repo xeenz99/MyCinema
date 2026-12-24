@@ -279,9 +279,14 @@ import SwiftUI
         let quale = scelto.flatMap { t -> AVMediaSelectionOption? in
             if t.url != nil { return nil }
             // Il PC scrive il numero della traccia davanti al nome; in un MP4 vale l'ordine.
-            return g.options.first { $0.displayName.hasPrefix("\(t.indice):") } ?? video?.sottotitoli.firstIndex(of: t).flatMap { $0 < g.options.count ? g.options[$0] : nil }
+            return g.options.first { $0.displayName.hasPrefix("\(t.indice):") } ?? video?.sottotitoli.filter { $0.url == nil }.firstIndex(of: t).flatMap { n in let l = Motore.scritte(g, video?.sottotitoli.filter { $0.url == nil }.count ?? 0); return n < l.count ? l[n] : nil }
         }
         i.select(quale, in: g)
+    }
+    /// iOS aggiunge da sé altre voci (i soli dialoghi stranieri di una traccia, i sottotitoli dentro il video): contandole si sceglierebbe la lingua sbagliata.
+    static func scritte(_ g: AVMediaSelectionGroup, _ attese: Int) -> [AVMediaSelectionOption] {
+        let vere = g.options.filter { $0.mediaType != .closedCaption && !$0.hasMediaCharacteristic(.containsOnlyForcedSubtitles) }
+        return vere.count == attese ? vere : g.options
     }
     private func chiaveTracce(_ tipo: String) -> String {
         switch cosa { case .film(let id): return "tracce_\(tipo)_film_" + id; case .episodio(let s, _, _): return "tracce_\(tipo)_" + s }

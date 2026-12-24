@@ -58,8 +58,10 @@ struct Foto: View {
 
 struct Pieno: ButtonStyle {
     var principale = true
+    /// Largo quanto serve al testo, invece che quanto lo spazio.
+    var stretto = false
     func makeBody(configuration c: Configuration) -> some View {
-        c.label.font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity, minHeight: 50)
+        c.label.font(.system(size: 16, weight: .bold)).padding(.horizontal, stretto ? 22 : 8).frame(maxWidth: stretto ? nil : .infinity, minHeight: 50)
             .foregroundColor(principale ? .black : Colori.testo)
             .background(Capsule().fill(principale ? Color.white : Colori.vetro)).overlay(Capsule().stroke(principale ? .clear : Colori.bordo))
             .opacity(c.isPressed ? 0.75 : 1)

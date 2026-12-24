@@ -98,9 +98,17 @@ final class DatiProve: XCTestCase {
 
 /// The real MyCinema server of this repository, with real files: sign-in, playback, track change, resume point.
 @MainActor final class ConIlPcProve: XCTestCase {
+    struct Fermo: Error {}
+    private weak var ora: Motore?
+    /// What the player was doing, for whoever reads the log.
+    private func stato() -> String {
+        guard let m = ora, let i = m.player.currentItem else { return "no item, error: \(ora?.errore ?? "-")" }
+        let l = i.errorLog()?.events.suffix(3).map { "\($0.errorStatusCode) \($0.errorDomain) \($0.errorComment ?? "") \($0.uri ?? "")" } ?? []
+        return "pos \(m.pos) attesa \(m.attesa) status \(i.status.rawValue) rate \(m.player.rate) error \(m.errore ?? "-") \(i.error.map { "\($0 as NSError)" } ?? "") log \(l) flow \(m.video?.flusso.prefix(40) ?? "")"
+    }
     private func finche(_ cosa: String, _ secondi: Double = 40, _ vero: () -> Bool) async throws {
         let fine = Date().addingTimeInterval(secondi)
-        while !vero() { if Date() > fine { XCTFail("not reached: " + cosa); throw CancellationError() }; try await Task.sleep(nanoseconds: 200_000_000) }
+        while !vero() { if Date() > fine { XCTFail("not reached: " + cosa + " | " + stato()); throw Fermo() }; try await Task.sleep(nanoseconds: 200_000_000) }
     }
     func testDalPinAlPuntoDiRipresa() async throws {
         guard let origine = ProcessInfo.processInfo.environment["MYCINEMA_PC"] else { throw XCTSkip("no PC here") }
@@ -117,6 +125,7 @@ final class DatiProve: XCTestCase {
         let film = try XCTUnwrap(home?.film.first { $0.titolo == "Thor" })
 
         let m = Motore(pc, DaGuardare(cosa: .film(film.id), nome: "Thor"))
+        ora = m
         m.avvia(nil)
         try await finche("Thor plays") { m.pos > 2 && !m.attesa || m.errore != nil }
         XCTAssertNil(m.errore)
@@ -139,6 +148,7 @@ final class DatiProve: XCTestCase {
         // HEVC in an MKV: only the container changes, so the size of the picture is the one of the file.
         let nuovo = try XCTUnwrap(home?.film.first { $0.titolo.hasPrefix("Blade Runner") })
         let h = Motore(pc, DaGuardare(cosa: .film(nuovo.id), nome: nuovo.titolo))
+        ora = h
         h.avvia(20)
         try await finche("HEVC plays from the middle") { h.pos > 23 || h.errore != nil }
         XCTAssertNil(h.errore)
@@ -150,6 +160,7 @@ final class DatiProve: XCTestCase {
         // A codec the iPhone cannot read: the PC converts it.
         let altro = try XCTUnwrap(home?.film.first { $0.titolo.hasPrefix("Iron Man") })
         let c = Motore(pc, DaGuardare(cosa: .film(altro.id), nome: altro.titolo))
+        ora = c
         c.avvia(0)
         try await finche("converted film plays", 60) { c.pos > 2 || c.errore != nil }
         XCTAssertNil(c.errore)

@@ -321,7 +321,7 @@ struct Comandi: View {
         VStack(alignment: .trailing, spacing: 12) {
             Spacer()
             if let s = m.salta {
-                Button(action: tocco(m.saltaOra)) { Label(s.tipo == "sigla" ? tr("Salta sigla", "Skip intro") : s.tipo == "coda" ? tr("Salta titoli di coda", "Skip credits") : tr("Salta riassunto", "Skip recap"), systemImage: "forward.end.fill") }.buttonStyle(Pieno()).fixedSize(horizontal: true, vertical: false).frame(minWidth: 170)
+                Button(action: tocco(m.saltaOra)) { Label(s.tipo == "sigla" ? tr("Salta sigla", "Skip intro") : s.tipo == "coda" ? tr("Salta titoli di coda", "Skip credits") : tr("Salta riassunto", "Skip recap"), systemImage: "forward.end.fill") }.buttonStyle(Pieno(stretto: true))
             }
             if m.offreProssimo, let p = m.video?.prossimo {
                 VStack(alignment: .leading, spacing: 10) {

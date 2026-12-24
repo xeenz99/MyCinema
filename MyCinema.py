@@ -91,7 +91,10 @@ class App(tk.Tk):
             pass
         super().__init__()
         self.withdraw()   # prima di qualsiasi altra cosa: Windows non deve mai mostrarla
-        self.title(APP)
+        # Titolo diverso da quello della finestra vera: chi la cerca per titolo non deve mai trovare questa.
+        self.title(APP + " - servizio")
+        # Se Windows la mostrasse comunque, la X la nasconde e basta: distruggerla lascerebbe il programma a metà.
+        self.protocol("WM_DELETE_WINDOW", self.withdraw)
         icona = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mycinema.ico")
         self.percorso_icona = icona if os.path.exists(icona) else None
         if self.percorso_icona:
@@ -471,6 +474,8 @@ class App(tk.Tk):
         if not self._ferma_lavori():
             logging.error("Chiusura finestra annullata: arresto o salvataggio non completato.")
             return False
+        if self.icona:   # senza ciclo di Tk l'icona vicino all'orologio non risponderebbe più
+            self.icona.chiudi()
         return super().destroy()
 
     def esci(self):
@@ -662,3 +667,5 @@ if __name__ == "__main__":
                 faulthandler.cancel_dump_traceback_later()
     else:
         app.mainloop()
+    # Finito il ciclo il programma è chiuso: se un lavoro rimasto lo tiene in vita, dopo poco esce comunque.
+    ciclo_vita.esci_entro(20)

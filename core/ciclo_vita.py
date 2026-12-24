@@ -1,6 +1,8 @@
 """Piccoli strumenti per non eseguire callback UI dopo la chiusura dell'app."""
 
 from contextlib import contextmanager
+import logging
+import os
 import subprocess
 import threading
 import time
@@ -200,3 +202,15 @@ def attendi_thread(app, timeout=0.25):
 def arresto_thread_completo(app, timeout=0.25):
     """True solo se tutti i worker registrati hanno terminato entro il limite."""
     return attendi_thread(app, timeout=timeout) == 0
+
+
+def esci_entro(secondi):
+    """Da chiamare a salvataggi finiti: se qualche lavoro impedisce al processo di finire, lo chiude dopo l'attesa."""
+    def chiudi():
+        logging.warning("MyCinema era ancora in memoria dopo la chiusura: lo termino.")
+        logging.shutdown()
+        os._exit(0)
+    timer = threading.Timer(secondi, chiudi)
+    timer.daemon = True   # se il processo finisce prima, non lo trattiene
+    timer.start()
+    return timer

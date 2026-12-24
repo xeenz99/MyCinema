@@ -2368,7 +2368,7 @@ class Server:
     def apri_finestra(self):
         """Apre la finestra della nuova grafica (o la porta davanti se è già aperta)."""
         if self.finestra and self.finestra.poll() is None:
-            porta_davanti(TITOLO_FINESTRA)
+            porta_davanti(TITOLO_FINESTRA, self.finestra.pid)
             return True
         if getattr(sys, "frozen", False):
             cmd = [sys.executable, "--finestra", self.indirizzo]
@@ -2382,16 +2382,45 @@ class Server:
             return False
 
 
-def porta_davanti(titolo):
+def scegli_finestra(finestre, titolo, pid, mio):
+    """La finestra da portare davanti tra (maniglia, processo, visibile, titolo): mai una nascosta né una di questo
+    processo, che ha solo quella di servizio."""
+    buone = [f for f in finestre if f[2] and f[3] == titolo and f[1] != mio]
+    return next((f[0] for f in buone if f[1] == pid), buone[0][0] if buone else None)
+
+
+def porta_davanti(titolo, pid=None):
     try:
         import ctypes
-        u = ctypes.windll.user32
-        h = u.FindWindowW(None, titolo)
+        from ctypes import wintypes
+        u = ctypes.WinDLL("user32")
+        for nome in ("IsWindowVisible", "IsIconic", "SetForegroundWindow"):
+            getattr(u, nome).argtypes = [wintypes.HWND]
+        u.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        u.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        u.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        trovate = []
+
+        @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def ogni(h, _):
+            p = wintypes.DWORD()
+            u.GetWindowThreadProcessId(h, ctypes.byref(p))
+            if p.value != os.getpid() and u.IsWindowVisible(h):
+                testo = ctypes.create_unicode_buffer(256)
+                u.GetWindowTextW(h, testo, 256)
+                trovate.append((h, p.value, True, testo.value))
+            return True
+        u.EnumWindows.argtypes = [type(ogni), wintypes.LPARAM]
+        u.EnumWindows(ogni, 0)
+        h = scegli_finestra(trovate, titolo, pid, os.getpid())
         if h:
-            u.ShowWindow(h, 9)   # SW_RESTORE
+            if u.IsIconic(h):   # solo se è ridotta a icona: altrimenti SW_RESTORE toglierebbe l'ingrandimento
+                u.ShowWindow(h, 9)
             u.SetForegroundWindow(h)
+        return bool(h)
     except Exception:
-        pass
+        logging.debug("finestra davanti", exc_info=True)
+        return False
 
 
 def finestra(indirizzo):

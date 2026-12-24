@@ -1,5 +1,13 @@
 # Registro delle modifiche
 
+## [1.8.0-beta.30](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.30)
+
+- App iPhone in versione di prova, da firmare con il proprio Apple ID.
+- Stesso player su telefono, TV e PC; audio nella lingua giusta, sottotitoli forzati, titoli di coda nei film.
+- Film collegati, "Sono arrivato qui", calendario sulla TV, impianto audio, notte personalizzabile, scorta adattiva per i film pesanti.
+- Avvisi dell'app Android senza ntfy; Impostazioni e Raccolta riordinate.
+- Corretti la finestrella bianca all'avvio e un difetto di sicurezza delle immagini. [Cosa provare](NOVITA.md).
+
 ## [1.8.0-beta.29](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.29)
 
 - App Android rifatta: schermate, player e scaricati sono dell'app, senza più pagine web.

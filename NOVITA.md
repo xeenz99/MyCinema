@@ -1,4 +1,62 @@
-# Novità della versione 1.8.0-beta.29
+# Novità della versione 1.8.0-beta.30
+
+## Novità
+
+- **App per iPhone (versione di prova):** app vera, con player, ricerca, calendario, consigliati, scaricati, avvisi e "Guarda su un altro dispositivo". Il file si firma con il proprio Apple ID: con quello gratuito la firma va rinnovata ogni 7 giorni, anche da sola. Guida: [installare sull'iPhone](docs/INSTALLA_IPHONE.md).
+- **Un solo stile di player** su telefono, TV e PC: comandi con icona e nome in fila sotto la barra, tacca più piccola, audio e sottotitoli in vista, il resto nell'ingranaggio.
+- **Lingua giusta da subito:** parte l'audio nella lingua del programma, se c'è. Se scegli un'altra lingua, la ricorda.
+- **Scene in lingua straniera:** i sottotitoli forzati si accendono da soli e restano il tempo di leggerli.
+- **Salta titoli di coda anche nei film.** Se dopo i titoli c'è una scena, non viene saltata.
+- **"Sono arrivato qui"** su un episodio: quelli prima diventano visti, gli altri no. Si può annullare.
+- **Film collegati:** i film di un universo, come Marvel, in ordine di uscita e con il prossimo da vedere.
+- **Film pesanti sulla TV:** MyCinema misura la rete e il peso del film e prepara una scorta più grande, per evitare le brevi pause.
+- **Impianto audio:** scegli se la TV suona da casse, cuffie, soundbar o impianto. Le voci più chiare si regolano di conseguenza.
+- **Notte:** orario, minuti e azione (sospendi o spegni) a tua scelta. "Sei sveglio?" può chiedere solo di notte.
+- **App TV:** calendario con le uscite e gli episodi che non hai.
+- **Android:** avvisi dell'app senza ntfy, che resta una scelta; foro della fotocamera fuori dall'immagine; luminosità e volume solo ai lati estremi; pulsanti utili nel riquadro.
+- **Scaricati:** si scelgono dal telefono. Il cavo USB resta come via più veloce, se lo accendi nelle Impostazioni.
+- **Impostazioni e Raccolta riordinate**, con icone. "Ultimi arrivi" è corto, con "Mostra altri".
+- **Consigliati** da tutto quello che hai visto, con il motivo di ogni consiglio.
+- **Notifiche:** puoi cancellarne una o tutte.
+
+## Correzioni
+
+- **Finestrella bianca** all'accensione di Windows: non compare più, e la X non può più lasciare il programma bloccato.
+- **Sicurezza:** un dispositivo già collegato poteva leggere file del PC fuori dalla libreria. Ora non può. Aggiorna appena puoi.
+- Un film in pausa sulla TV non tiene più acceso il PC tutta la notte.
+- Riportando indietro una serie, "Da riprendere" non resta più sull'episodio più avanti.
+- I film e le serie consigliate si caricano più in fretta.
+
+## COSA PROVARE
+
+1. **PC**: installa sopra, riavvia Windows e controlla che non compaia la finestrella bianca.
+2. **PC**: chiudi Jellyfin e guarda un film 4K HDR e uno con audio DTS. Deve funzionare tutto.
+3. **PC**: apri un film in più lingue: deve partire in italiano. Prova anche un film con scene in lingua straniera.
+4. **PC**: in una serie prova "Sono arrivato qui" e poi Annulla.
+5. **TV**: aggiorna l'app con lo zip di questa versione. Guarda Guardiani della Galassia dal minuto 37 al 41: nessuna pausa.
+6. **TV**: riprendi un film cominciato sul PC, poi il contrario.
+7. **Telefono**: installa l'APK sopra quello di prima. Prova il player nuovo, il riquadro e gli avvisi.
+8. **Telefono**: scarica un episodio, metti la modalità aereo e guardane un pezzo. Al ritorno della rete il PC deve avere il punto nuovo.
+9. **Telefono**: su iPhone, collega l'app con indirizzo e PIN e guarda un film.
+
+## Problemi noti
+
+- L'app iPhone è stata provata solo in un telefono simulato: HDR, audio e notifiche vanno controllati su uno vero. Non può accendere il PC da lontano.
+- MyCinema funziona senza Jellyfin, ma le voci che lo riguardano ci sono ancora: spariranno in una delle prossime versioni.
+- Nel player dell'app mancano "Allunga solo i bordi" e la nitidezza.
+- Sul telefono i sottotitoli dei Blu-ray si vedono solo quando il file viene letto direttamente.
+- Le sigle si trovano solo nelle stagioni con almeno due episodi. Con una libreria grande la prima ricerca dura ore, un po' alla volta.
+- Gli scaricamenti sul telefono partono solo se la rete ha anche Internet: è una regola di Android. Con il Wi-Fi di casa senza linea restano allo 0%.
+- Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
+- Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
+- Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
+- "Trame più corte" richiede un account amministratore di Jellyfin.
+- Torrent lenti durante lo streaming: causa non ancora trovata.
+- La quarantena non libera spazio finché non la svuoti, e non accetta librerie raggiunte da collegamenti o cartelle montate.
+- Se togli "visto" da Jellyfin a un film appena sostituito, MyCinema lo tiene come visto: toglilo da MyCinema.
+- "Continua a guardare" riceve da Jellyfin al massimo 12 titoli per profilo.
+
+## Novità della versione 1.8.0-beta.29
 
 ## Novità
 

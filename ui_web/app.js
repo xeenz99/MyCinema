@@ -440,14 +440,13 @@ function filaContinuaHome(elementi) {
     { descrizione: tr("web.riprendi_descrizione", "Riprendi film ed episodi dal punto in cui ti eri fermato"), icona: ICONE.m_riprendi,
       filtri: filtriHome("continua", elementi) });
 }
-// Filtri delle righe della Home: compaiono solo se c'è davvero qualcosa da dividere.
+// Filtri delle righe della Home: compaiono se c'è qualcosa da dividere, e allora ci sono sempre tutti.
 const FILTRI_HOME = { continua: "tutti", consigliati: "tutti" };
 function filtriHome(riga, elementi) {
   const presenti = ["serie", "film", "anime"].filter(g => (elementi || []).some(e => e.gruppo === g));
-  if (!presenti.includes(FILTRI_HOME[riga])) FILTRI_HOME[riga] = "tutti";
-  if (presenti.length < 2) return "";
+  if (presenti.length < 2) { FILTRI_HOME[riga] = "tutti"; return ""; }
   const nomi = { tutti: tr("web.tutti", "All"), serie: tr("menu.serie_tv", "TV shows"), film: tr("menu.film", "Movies"), anime: tr("menu.anime", "Anime") };
-  return `<div class="filtri-home" role="group" aria-label="${esc(tr("home.filter_row", "Filter titles"))}">${["tutti", ...presenti].map(g =>
+  return `<div class="filtri-home" role="group" aria-label="${esc(tr("home.filter_row", "Filter titles"))}">${["tutti", "serie", "film", "anime"].map(g =>
     `<button type="button" data-filtro-home="${riga}" data-valore="${g}" aria-pressed="${g === FILTRI_HOME[riga]}">${esc(nomi[g])}</button>`).join("")}</div>`;
 }
 function chiaveVisione(d) { return d.film ? `film:${d.film}` : `serie:${d.serie}:${d.st}:${d.ep}`; }
@@ -460,6 +459,9 @@ function applicaStatoFila(radice, riga) {
     card.classList.toggle("in-attesa", !!attesa);
     card.hidden = (filtro !== "tutti" && card.dataset.gruppo !== filtro) || !!attesa?.confermato;
   });
+  const scorri = $(".scorri", radice);
+  $(".niente-filtro", radice)?.remove();
+  if (scorri && filtro !== "tutti" && !$$(".card", radice).some(card => !card.hidden)) scorri.insertAdjacentHTML("afterbegin", `<p class="vuoto vuoto-piccolo niente-filtro" role="status">${esc(riga === "continua" ? tr("home.nothing_halfway", "Nothing left halfway here") : tr("web.nessun_titolo_filtro", "No titles match this filter"))}</p>`);
   $$("[data-filtro-home]", radice).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.valore === filtro)));
 }
 

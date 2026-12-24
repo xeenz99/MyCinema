@@ -329,12 +329,10 @@ def _():
     with open(os.path.join(d, "Serie TV", "Dark", "Stagione 01", "a.mkv"), "wb") as f:
         f.write(b"x" * 5000)
     visti.segna("Dark", 1, 1, True)
-    att = {"visti": [{"tipo": "episodio", "serie": "Dark", "percorso": "E:\\FILM\\Serie TV\\Dark\\Stagione 01\\a.mkv",
-                      "durata_min": 50, "volte": 2, "data": time.strftime("%Y-%m-%d")}]}
-    st = statistiche.calcola(d, att)
-    assert st["minuti"] == 100 and st["per_serie"][0] == ("Dark", 100) and st["spazio"][0][2] == 5000, st
+    st = statistiche.calcola(d, riproduzione={"giorni": [(time.strftime("%Y-%m-%d"), 6000)], "secondi_totali": 6000})
+    assert st["minuti"] == 100 and st["episodi_per_serie"][0] == ("Dark", 1) and st["spazio"][0][2] == 5000, st
     assert st["disco"] and st["disco"]["libero"] > 0
-    return {k: st[k] for k in ("minuti", "minuti_30", "per_serie", "episodi_visti")}
+    return {k: st[k] for k in ("minuti", "minuti_30", "episodi_per_serie", "episodi_visti")}
 
 
 @prova("sottotitoli: riallineati al parlato (sincronia)")

@@ -163,7 +163,7 @@ class SchermateTest {
         mostra { SchermataCalendario(Calendario(listOf(u, u.copy(ep = 2), u.copy(iso = "2027-01-10", giorno = "10 gennaio", quando = "fra 18 giorni", serie = "Rotaie")), listOf(u.copy(iso = "2026-12-20", ep = 7)), listOf(Mancante("drago", "Il drago di carta", 12, 30, 42, "2-4", null)), true), gesti.indietro, gesti.vai) {} }
         foto("10-calendario")
         pagina.onNodeWithText("Usciti e non li hai").performClick()
-        pagina.onNodeWithText("Il drago di carta").performClick()
+        pagina.onNodeWithContentDescription("Il drago di carta", substring = true).performClick()
         assertEquals(listOf("vai serie/drago"), fatti)
     }
 

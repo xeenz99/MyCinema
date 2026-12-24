@@ -402,9 +402,15 @@ class App(Prova):
         self.b.js("window.A_=Player.tracce.audio.findIndex(x=>x.attiva);Player.premi('tracce')")
         self.testo("Clearer voices")
         self.foto("15-voci")
+        alta = self.b.js("const b=document.querySelector('[data-p=\"voci\"]'),si=b.classList.contains('si');b.classList.add('si');const a=b.offsetHeight;b.classList.remove('si');const c=b.offsetHeight;b.classList.toggle('si',si);return a-c")
+        self.verifica(alta == 0, f"the tick does not make the row taller: {alta}")
         for si in (True, False):   # the PC mixes the sound, then the original file again; same point
             punto = self.b.js("const p=Player.pos;Player.premi('voci');return p")
             self.attendi(f"SIM.stato==='PLAYING'&&Player.pronto&&Player.voci==={json.dumps(si)}&&SIM.url.includes('flusso.m3u8')==={json.dumps(si)}", f"clearer voices {si}", 40)
+            if si:
+                self.b.js("Player.premi('tracce')")
+                self.foto("15b-voci-accese")
+                self.b.js("Player.pannello=false;Player.disegna()")
             self.verifica(abs(self.b.js("return Player.pos") - punto) < 6 and self.b.js("return Player.tracce.audio.findIndex(x=>x.attiva)===A_"), "same point and track")
         self.b.js("Ascolto.esegui({ordine:'sonno',tipo:'chiedi',titolo:'x'})")
         self.testo("Are you awake?")

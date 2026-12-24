@@ -844,7 +844,7 @@ window.addEventListener("load", async () => { try {
   aggiornaFilaHome(continua, "continua", [ep("b",2,{pct:12})]);
   verifica(schede(continua).length === 1 && schede(continua)[0] === b && $(".cc-ep b", b).textContent === "12%", "Continua: scheda rimasta ricreata");
   aggiornaFilaHome(continua, "continua", [ep("c",1,{gruppo:"anime"}), ep("b",2,{pct:12})]);
-  verifica(schede(continua)[1] === b && $$("[data-filtro-home]", continua).length === 3, "Continua: aggiunta o filtri errati");
+  verifica(schede(continua)[1] === b && $$("[data-filtro-home]", continua).length === 4, "Continua: aggiunta o filtri errati");
   $("#esito").textContent = "SUPERATO";
 } catch(e) { $("#esito").textContent = "FALLITO: " + e.message; } });
 </script>"""
@@ -918,10 +918,12 @@ window.addEventListener("load", async () => { try {
     && $(".play",serie).getAttribute("aria-label").includes("15:00") && $(".cc-ep b",serie).textContent === "61%", "aggiornamento non sul posto");
   // Filters
   const filtro = v => $(`[data-filtro-home][data-valore="${v}"]`);
-  verifica(!filtro("serie") && filtro("anime"), "filtro senza titoli mostrato");
+  verifica(filtro("serie") && filtro("film") && filtro("anime"), "manca un filtro");
+  FILTRI_HOME.continua = "serie"; applicaStatoFila(radice, "continua");
+  verifica($$(".niente-filtro").length === 1 && serie.hidden && film.hidden, "filtro vuoto senza spiegazione");
   // The delegated click handler lives with the online rows: apply the same state directly.
   FILTRI_HOME.continua = "film"; applicaStatoFila(radice, "continua");
-  verifica(serie.hidden && !film.hidden && filtro("film").getAttribute("aria-pressed") === "true", "filtro non applicato");
+  verifica(!$(".niente-filtro") && serie.hidden && !film.hidden && filtro("film").getAttribute("aria-pressed") === "true", "filtro non applicato");
   disegna([{...voci[0], ep_titolo:"cambiato"}, voci[1]]);
   verifica($$(".card-continua")[0].hidden, "filtro perso dopo il ridisegno");
   disegna([voci[0]]);

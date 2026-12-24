@@ -1,5 +1,8 @@
 """The iPhone app in Apple's simulator with the real PC server and real files. Runs only on macOS: `prova_iphone.py <pictures>`."""
+import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,10 +28,24 @@ class Casa(Prova):
 
 def simulatore():
     """The newest iPhone among those installed."""
-    import json
     tutti = json.loads(subprocess.run(["xcrun", "simctl", "list", "devices", "available", "-j"], capture_output=True, text=True, check=True).stdout)["devices"]
     scelte = [(tuple(int(x) for x in r.rsplit("iOS-", 1)[1].split("-")), d["name"], d["udid"]) for r, l in tutti.items() if "iOS-" in r for d in l if d["name"].startswith("iPhone")]
-    return max(scelte)
+    return max(scelte, key=lambda s: (s[0], int((re.match(r"iPhone (\d+)", s[1]) or [0, 0])[1])))
+
+
+def racconta(esito):
+    """One line per test, and why the failed ones failed: xcodebuild says neither."""
+    d = json.loads(subprocess.run(["xcrun", "xcresulttool", "get", "test-results", "tests", "--path", esito], capture_output=True, text=True).stdout or "{}")
+
+    def scendi(n, dentro=""):
+        if n.get("nodeType") == "Test Case":
+            print("TEST", n.get("result"), n.get("name"), n.get("duration", ""), flush=True)
+        if n.get("nodeType") == "Failure Message":
+            print("WHY", dentro, n.get("name"), flush=True)
+        for x in n.get("children") or []:
+            scendi(x, n.get("name", ""))
+    for n in d.get("testNodes") or []:
+        scendi(n)
 
 
 def principale(foto):
@@ -40,8 +57,12 @@ def principale(foto):
     versione, nome, ident = simulatore()
     print("simulator:", nome, versione, flush=True)
     try:
-        return subprocess.run(["xcodebuild", "test", "-project", str(ROOT / "ios/MyCinema.xcodeproj"), "-scheme", "MyCinema", "-destination", f"id={ident}", "-derivedDataPath", str(ROOT / "ios/build"),
-                               "-quiet", "CODE_SIGNING_ALLOWED=NO"], env=dict(os.environ, TEST_RUNNER_MYCINEMA_PC="http://127.0.0.1:47672", TEST_RUNNER_MYCINEMA_FOTO=str(foto))).returncode
+        esito = str(ROOT / "ios/build/esito.xcresult")
+        shutil.rmtree(esito, ignore_errors=True)
+        r = subprocess.run(["xcodebuild", "test", "-project", str(ROOT / "ios/MyCinema.xcodeproj"), "-scheme", "MyCinema", "-destination", f"id={ident}", "-derivedDataPath", str(ROOT / "ios/build"),
+                               "-resultBundlePath", esito, "-quiet", "CODE_SIGNING_ALLOWED=NO"], env=dict(os.environ, TEST_RUNNER_MYCINEMA_PC="http://127.0.0.1:47672", TEST_RUNNER_MYCINEMA_FOTO=str(foto))).returncode
+        racconta(esito)
+        return r
     finally:
         casa.pc.chiudi()
 

@@ -930,6 +930,11 @@ def verifica_impostazioni_dom():
             esito.chiusa=!$('#pannello-notifiche') && document.activeElement===campana && campana.getAttribute('aria-expanded')==='false';
             campana.click(); (await attendi(()=>$('#pannello-notifiche a.notifica[href="#/uscite"]'),'collegamento')).click();
             await attendi(()=>location.hash==='#/uscite','calendario'); await pausa(150); esito.portaAlCalendario=!$('#pannello-notifiche');
+            campana.click(); const via=await attendi(()=>$('#pannello-notifiche [data-notifica-via]'),'cancella');
+            const rv=via.getBoundingClientRect(); esito.viaGrande=rv.width>=44&&rv.height>=44&&rv.right<=innerWidth;
+            via.click(); await attendi(()=>$$('#pannello-notifiche .notifica').length===esito.voci-1,'una in meno');
+            $('[data-notifiche-via]').click(); await attendi(()=>$('#pannello-notifiche .notifiche-vuote')&&!$('#pannello-notifiche .notifica'),'tutte via');
+            esito.cancellate=(await api('/api/pagina?nome=notifiche')).voci.length===0; document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
           } catch(e) { esito.errore=String(e); }
           location.hash='#/impostazioni/backup';
           await attendi(()=>$('.impostazioni-menu') && $('#b-bk-ora') && !$('#impostazioni-backup').hidden,'impostazioni');
@@ -937,6 +942,7 @@ def verifica_impostazioni_dom():
         })()""")
         print("Home return and bell:", json.dumps(ritorno))
         assert ritorno and not ritorno.get("errore"), ritorno
+        assert ritorno["viaGrande"] and ritorno["cancellate"], ritorno
         for modo in ("pulsante", "cronologia"):
             scorso, prima, dopo, fuoco = ritorno[modo]   # what counts is where the opened card is on screen
             assert scorso > 300 and all(abs(a - b) <= 2 for a, b in zip(prima, dopo)) and fuoco and ritorno[modo + "Scheda"] == 0, ritorno

@@ -376,6 +376,11 @@ jobs:
           if (Get-Content risultati\schermate\errori.txt -ErrorAction SilentlyContinue) { throw "Errori nel giro delle pagine" }
           $fasi = Get-Content risultati\schermate\fasi.txt -Raw; $fasi
           if ("$fasi" -notmatch "una_sola_grafica:ok" -or "$fasi" -notmatch "shutdown:ok") { throw "Giro del programma incompleto" }
+      - name: Consumi del programma vero (a riposo, con la finestra, con un film in rete)
+        id: consumi
+        if: needs.piano.outputs.giro == 'true' && steps.giro.outcome == 'success'
+        continue-on-error: true
+        run: python prove/misura_consumi.py 40
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -383,7 +388,7 @@ jobs:
           path: risultati
           overwrite: true
       - name: Esito
-        if: always() && (steps.screen.outcome == 'failure' || steps.giro.outcome == 'failure')
+        if: always() && (steps.screen.outcome == 'failure' || steps.giro.outcome == 'failure' || steps.consumi.outcome == 'failure')
         run: exit 1
   risultati:
     needs: [piano, windows, funzioni, sicurezza, web, giro]

@@ -337,7 +337,7 @@ class AppActivity : ComponentActivity() {
 
     private suspend fun taglie(p: Pc, cosa: Cosa): List<Taglia> {
         val (adesso, massimo) = schermo()
-        val o = p.statoScarico(cosa, largo = adesso)
+        val o = try { p.statoScarico(cosa, largo = adesso) } catch (e: RispostaInattesa) { return listOf(Taglia(Qualita.ORIGINALE, 0, 0)) }   // il PC non sa leggere il file: si prende com'è
         if (!RegoleScarichi.sannoHevc10) return listOf(Taglia(Qualita.ORIGINALE, 0, o.optLong("byte")))
         val m = if (massimo > adesso * 1.1) p.statoScarico(cosa, largo = massimo).optJSONObject("adatto") else null
         return RegoleScarichi.taglie(o.optLong("byte"), adesso to o.optJSONObject("adatto"), massimo to m)

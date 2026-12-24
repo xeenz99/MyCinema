@@ -96,8 +96,12 @@ class PcTest {
         risposta = Triple(200, """{"sessione":"","modalita":"diretta","flusso":"/api/scarica?film=x","durata_secondi":100,"posizione_secondi":7}""", emptyMap())
         val v = pc.video(Cosa.Episodio("y", 1, 2), "h264,aac", 1920, null, null, false)
         assertTrue(v.diretto); assertEquals(7.0, v.posizione, 0.0)
-        assertEquals("/api/riproduci?serie=y&st=1&ep=2&dispositivo=h264,aac&larghezza=1920", ricevute[0]["percorso"])
+        assertEquals("/api/riproduci?serie=y&st=1&ep=2&dispositivo=h264,aac&larghezza=1920&qualita=auto", ricevute[0]["percorso"])
         assertEquals("http://" + ricevute[0]["host"], ricevute[0]["origin"])   // il PC rifiuta i video senza origine
+        pc.video(Cosa.Film("x"), "h264,aac", 1920, null, null, false, qualita = "5", ridotta = 8.4)   // scelta a mano, e la rete che non regge
+        assertTrue(ricevute.last()["percorso"]!!.endsWith("&qualita=5&rete=8.4"))
+        risposta = Triple(200, """{"ok":true,"riduci":8.4}""", emptyMap()); assertEquals(8.4, pc.scatto(Cosa.Film("x"), 100.0, 0.0)!!, 0.0)
+        risposta = Triple(200, """{"ok":true,"riduci":null}""", emptyMap()); assertNull(pc.scatto(Cosa.Film("x"), 100.0, 0.0))
         risposta = Triple(200, """{"flusso":"https://altro.test/video"}""", emptyMap())
         assertThrows(RispostaInattesa::class.java) { runBlocking { pc.video(Cosa.Film("x"), "h264,aac", 1, null, null, false) } }
         risposta = Triple(503, """{"errore":"Limite di riproduzioni contemporanee raggiunto"}""", emptyMap())

@@ -138,20 +138,31 @@ final class RegoleNuoveProve: XCTestCase {
 
 /// The screens as the phone draws them, with the sample answers.
 @MainActor final class SchermateProve: XCTestCase {
+    /// Every page on a small, a normal and a large phone; the pictures are the normal one's.
     private func foto<V: View>(_ nome: String, orizzontale: Bool = false, _ v: V) async throws {
+        if !orizzontale { for (largo, alto) in [(320, 568), (440, 956)] as [(CGFloat, CGFloat)] { try await disegna(nome, CGSize(width: largo, height: alto), 0.6, v, salva: false) } }
+        try await disegna(nome, orizzontale ? CGSize(width: 844, height: 390) : CGSize(width: 390, height: 844), 1.5, v, salva: true)
+    }
+    /// A page that scrolls down must not also scroll sideways: something in it would be wider than the phone.
+    private func troppoLarghe(_ v: UIView) -> [String] {
+        var out = v.subviews.flatMap(troppoLarghe)
+        if let s = v as? UIScrollView, s.contentSize.height > s.bounds.height + 1, s.contentSize.width > s.bounds.width + 1 { out.append("\(s.contentSize.width) in \(s.bounds.width)") }
+        return out
+    }
+    private func disegna<V: View>(_ nome: String, _ lati: CGSize, _ attesa: Double, _ v: V, salva: Bool) async throws {
         let scena = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let lati = orizzontale ? CGSize(width: 844, height: 390) : CGSize(width: 390, height: 844)
         let w = UIWindow(windowScene: scena)
         w.frame = CGRect(origin: .zero, size: lati)
         w.rootViewController = UIHostingController(rootView: v.foregroundColor(Colori.testo).background(Colori.fondo.ignoresSafeArea()).preferredColorScheme(.dark).tint(Colori.accento))
         w.overrideUserInterfaceStyle = .dark
         w.makeKeyAndVisible()
-        try await Task.sleep(nanoseconds: 1_500_000_000)
+        try await Task.sleep(nanoseconds: UInt64(attesa * 1e9))
+        XCTAssertEqual(troppoLarghe(w), [], "\(nome) on a phone \(lati.width) wide")
         let i = UIGraphicsImageRenderer(size: lati, format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1.5; return f }()).image { _ in w.drawHierarchy(in: w.bounds, afterScreenUpdates: true) }
         w.isHidden = true
         let d = try XCTUnwrap(i.jpegData(compressionQuality: 0.8))
         XCTAssertGreaterThan(d.count, 4000, nome)
-        if let dove = ProcessInfo.processInfo.environment["MYCINEMA_FOTO"] { try d.write(to: URL(fileURLWithPath: dove).appendingPathComponent(nome + ".jpg")) }
+        if salva, let dove = ProcessInfo.processInfo.environment["MYCINEMA_FOTO"] { try d.write(to: URL(fileURLWithPath: dove).appendingPathComponent(nome + ".jpg")) }
     }
     private var stato: Stato { let s = Stato(nil); s.home = .pronta(Esempi.home); return s }
     private func disegno(_ largo: CGFloat, _ alto: CGFloat) -> UIImage {

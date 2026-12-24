@@ -2026,7 +2026,9 @@ class Server:
                         # Un film fermo in pausa sulla TV non è uso: chi si addormenta non deve trovare il PC acceso al mattino.
                         if not (u.path == "/api/posizioni" and corpo.get("aperto") is True and corpo.get("in_corso") is False):
                             server.ultimo_telefono = time.monotonic()
-                    return self._manda(200, server.azione(u.path, corpo, self.client_address[0]))
+                    if u.path == "/api/scatto":   # la velocità si misura per indirizzo, e quello lo sappiamo noi
+                        corpo = dict(corpo, chi=self.client_address[0])
+                    return self._manda(200, server.azione(u.path, corpo))
                 except Exception as exc:
                     logging.exception("ui web POST %s", u.path)
                     return self._manda(500, {"errore": "Operazione non riuscita" if self.remoto else str(exc)})
@@ -2196,16 +2198,15 @@ class Server:
             return False
 
     # ------------------------------------------------------------------ azioni (cambiano qualcosa)
-    def azione(self, percorso, corpo, chi=""):
-        """[chi]: l'indirizzo di chi chiede, per la velocità della sua rete."""
+    def azione(self, percorso, corpo):
         from core import ciclo_vita
         stop = getattr(self.app, "_chiusura", None)
         if stop is None:
-            return self._azione(percorso, corpo, chi)
+            return self._azione(percorso, corpo)
         with ciclo_vita.lavoro_corrente(self.app, stop) as ammesso:
             if not ammesso:
                 return {"ok": False, "errore": "MyCinema si sta chiudendo."}
-            return self._azione(percorso, corpo, chi)
+            return self._azione(percorso, corpo)
 
     def _segmenti(self, corpo):
         """Sigla e titoli di coda: quelli già trovati da MyCinema, altrimenti i capitoli del file."""
@@ -2272,7 +2273,7 @@ class Server:
         except ValueError as exc:
             return {"ok": False, "errore": str(exc), "ordini": []}
 
-    def _azione(self, percorso, corpo, chi=""):
+    def _azione(self, percorso, corpo):
         from core import visti
         app, d = self.app, self.dati
         if percorso == "/api/visto":
@@ -2324,7 +2325,7 @@ class Server:
             peso.scatto(p, corpo.get("dispositivo") or "", pos)
             from core import diretto
             attuale = _numero(corpo.get("banda")) if corpo.get("banda") else 0
-            meno = peso.riduci(p, chi, float((diretto.tracce(p) or {}).get("durata") or 0) * 60, max(0, attuale))
+            meno = peso.riduci(p, corpo.get("chi") or "", float((diretto.tracce(p) or {}).get("durata") or 0) * 60, max(0, attuale))
             logging.info("scatto: scorta finita a %d s%s", pos, f", meglio {meno} Mbit/s" if meno else "")
             return {"ok": True, "riduci": meno}
         if percorso == "/api/segmenti":

@@ -94,7 +94,7 @@ def prova_file_completo_rilevato_durante_altro_download():
         rilevati = []
         oss = osserva.Osservatore(lambda: [sorg], lambda: None)
         oss.prossimo_completo = inizio + 7200
-        with patch.object(raccolta, "cartelle", return_value=[{"percorso": sorg, "modo": "sposta"}]):
+        with patch.object(raccolta, "cartelle", return_value=[{"percorso": sorg, "modo": "sposta"}]), patch.object(raccolta.in_uso, "aperto", return_value=None):
             for secondi in range(0, 221, 20):
                 ora = inizio + secondi
                 # Il secondo download continua a generare notifiche e a scrivere.

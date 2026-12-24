@@ -191,6 +191,8 @@
     <string name="set_weekly">Sunday summary</string>
     <string name="set_weekly_help">What you watched, what arrived, what is coming.</string>
     <string name="on_pc_only">Folders, cleanup, backup and updates are managed on the PC.</string>
+    <string name="sources">Data sources</string>
+    <string name="sources_text" formatted="false">This product uses the TMDB API but is not endorsed or certified by TMDB.\nIt provides plots, posters and ratings. TV schedules and episodes: TVmaze, CC BY-SA license.</string>
     <string name="versions">App %1$s · PC %2$s</string>
     <string name="watch_on">Watch on another device</string>
     <string name="no_devices">No device ready. Open the app on the TV and try again.</string>

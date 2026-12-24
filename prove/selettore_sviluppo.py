@@ -90,7 +90,7 @@ _registra(ANDROID,
     "core/android.py", "core/sincronizza.py", "prove/prove_android.py")
 _registra(ANDROID | GRAFICA, "prove/prove_app_android.py")
 _registra(ANDROID | GRAFICA | SICUREZZA_WEB, "core/tv.py", "prove/prove_app_tv.py", "prove/prova_app_tv.py", "strumenti/pacchetto_tv.py")
-_registra(ANDROID, "prove/prove_cavo.py", "prove/prove_esterni.py", "prove/prove_protezioni.py")
+_registra(ANDROID, "prove/prove_cavo.py", "prove/prove_fonti.py", "prove/prove_esterni.py", "prove/prove_protezioni.py")
 _registra(LIBRERIA | GRAFICA, "prove/prove_sottotitoli_scaricati.py", "prove/prove_controllo_file.py", "prove/prove_notte_e_guardiano.py",
     "prove/prove_jellyfin_simulato.py", "prove/prove_azioni_pagine.py", "prove/prove_raccolta_dal_vivo.py")
 _registra(STORICO, "prove/prove_pulizia_regole.py")

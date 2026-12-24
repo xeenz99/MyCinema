@@ -488,6 +488,8 @@ fun SchermataImpostazioni(app: String, indirizzo: String, avvisi: Boolean, soloW
         item { Interruttore(stringResource(R.string.set_other_recs), stringResource(R.string.set_other_recs_help), pc.optBoolean("consigli_altro", true)) { g.pc("consigli_altro", it) } }
         item { Text(stringResource(R.string.on_pc_only), Modifier.padding(horizontal = lato, vertical = 12.dp), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp) }
     }
+    sezione(R.string.sources)
+    item { Text(stringResource(R.string.sources_text), Modifier.padding(horizontal = lato), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp) }
     item { Text(stringResource(R.string.versions, app, pc?.testo("versione")?.ifEmpty { null } ?: "—"), Modifier.padding(lato), color = Colori.debole, fontSize = 13.sp) }
 }
 

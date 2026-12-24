@@ -1063,16 +1063,20 @@ class Pagine:
             return {"attivo": False}
         if not tmdb.attivo():
             return {"attivo": True, "tmdb": False}
-        r = self.lavori.risultato("uscite_extra")
+        # Quelle dell'ultima volta si vedono subito, anche appena acceso: intanto si cercano le nuove.
+        r = self.lavori.risultato("uscite_extra") or self._uscite_salvate()
         vecchio = r is None or time.time() - r.get("quando", 0) > 12 * 3600
         if vecchio and not self.lavori.in_corso("uscite_extra"):
-            self.lavori.avvia("uscite_extra", "Cerco le prossime uscite", self._calcola_uscite_extra, silenzioso=True)
+            self.lavori.avvia("uscite_extra", "Cerco le prossime uscite", self._calcola_uscite_extra, poi=self._salva_uscite, silenzioso=True)
         if r is None:
             return {"attivo": True, "tmdb": True, "pronta": False}
         mio = self._miei()
         dv = visti.carica()
         voci = []
+        oggi = dt.date.today().isoformat()
         for x in r["voci"]:
+            if x["iso"] < oggi:
+                continue
             k = catalogo.chiave(x["titolo"])
             gia_visto = k in dv["film"] if x["tipo"] == "film" else bool((dv["serie"].get(k) or {}).get("episodi"))
             if mio(x["tipo"], x["tmdb"], x["titolo"]) or gia_visto:
@@ -1165,6 +1169,36 @@ class Pagine:
         return {"voci": out[:8], "altri": pagina < 10 and (pagina == 1 or trovato.get("altri", False)),
                 "pagina": pagina}
 
+    @staticmethod
+    def _file_uscite():
+        from core import android, profili, tmdb
+        return os.path.join(android.cartella_dati(), "uscite_consigliate.json"), f"{profili.id_attivo()}|{tmdb.lingua_tmdb()}"
+
+    def _uscite_salvate(self):
+        percorso, di_chi = self._file_uscite()
+        try:
+            with open(percorso, encoding="utf-8") as f:
+                r = json.load(f)[di_chi]
+            return r if isinstance(r["voci"], list) and isinstance(r["quando"], (int, float)) else None
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def _salva_uscite(self, r):
+        if not r["voci"]:   # senza internet: meglio quelle di prima
+            return
+        percorso, di_chi = self._file_uscite()
+        try:
+            with open(percorso, encoding="utf-8") as f:
+                tutte = json.load(f)
+        except (OSError, ValueError):
+            tutte = {}
+        try:
+            with open(percorso + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(dict(tutte if isinstance(tutte, dict) else {}, **{di_chi: r}), f, ensure_ascii=False)
+            os.replace(percorso + ".tmp", percorso)
+        except OSError:
+            logging.debug("uscite consigliate non salvate", exc_info=True)
+
     def _calcola_uscite_extra(self, log):
         from core import tmdb, visti
         oggi = dt.date.today()
@@ -1207,11 +1241,15 @@ class Pagine:
             candidate.append((i["id"], "Anime in onda"))
         voci, viste = [], set()
         log("Cerco i prossimi episodi")
+        unici, schede = list(dict.fromkeys(sid for sid, _ in candidate)), {}
         for sid, motivo in candidate:
             if sid in viste or len(voci) >= 40:
                 continue
             viste.add(sid)
-            d = tmdb.chiama(f"/tv/{sid}", durata=12 * 3600) or {}
+            if sid not in schede:   # a gruppi, insieme: una alla volta erano decine di attese in fila
+                n = unici.index(sid)
+                schede.update(zip(unici[n:n + 24], tmdb.in_parallelo([f"/tv/{x}" for x in unici[n:n + 24]], 12 * 3600).values()))
+            d = schede.get(sid) or {}
             prossimo = d.get("next_episode_to_air") or {}
             g = nel_mese(prossimo.get("air_date"))
             nome = d.get("name") or d.get("original_name") or ""
@@ -2108,7 +2146,7 @@ class Pagine:
                 "riepilogo_settimana": imp.get("riepilogo_settimana", True),
                 "auto_cancella": imp.get("auto_cancella", True), "pulizia_cestino": imp.get("pulizia_cestino", True),
                 "cancella_finiti": imp.get("cancella_finiti", "giorno"),
-                "mentre_guardi": imp.get("mentre_guardi", "basso"), "sottotitoli_forzati": imp.get("sottotitoli_forzati", True), "impianto": imp.get("impianto") or "", "sottotitoli_extra": imp.get("sottotitoli_extra", 1), "riposo": self._riposo(imp),
+                "mentre_guardi": imp.get("mentre_guardi", "basso"), "sottotitoli_forzati": imp.get("sottotitoli_forzati", True), "impianto": imp.get("impianto") or "", "sottotitoli_extra": imp.get("sottotitoli_extra", 1), "scorta": imp.get("scorta") or "auto", "riposo": self._riposo(imp),
                 "recupera_nuovi": imp.get("recupera_nuovi", True),
                 "aggiorna_da_solo": imp.get("aggiorna_da_solo", False),
                 "senza_jellyfin": bool(imp.get("senza_jellyfin")), "jellyfin_guardiano": imp.get("jellyfin_guardiano", True), "trame_tv": imp.get("trame_tv", 0),
@@ -2380,7 +2418,7 @@ class Pagine:
                     "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi", "tel_chiedi_visto",
                     "aggiorna_da_solo", "jellyfin_guardiano", "cancella_finiti", "mentre_guardi",
                     "streaming_scheda", "uscite_extra", "lingua", "motore_mycinema",
-                    "riposo_min", "impianto", "sottotitoli_extra", "sonno_quando", "notte", "notte_min", "notte_da", "notte_a", "trame_tv"}
+                    "riposo_min", "impianto", "scorta", "sottotitoli_extra", "sonno_quando", "notte", "notte_min", "notte_da", "notte_a", "trame_tv"}
         k, v = c.get("chiave"), c.get("valore")
         if k not in permesse:
             return {"ok": False, "errore": "impostazione sconosciuta"}
@@ -2401,6 +2439,8 @@ class Pagine:
                 return {"ok": False, "errore": "Scrivi un numero di minuti tra 1 e 720 (12 ore)."}
             v = f"{minuti_riposo(v)} min"
         if k == "impianto" and v not in ("", "casse", "soundbar", "5.1", "7.1", "cuffie"):
+            return {"ok": False, "errore": "impostazione sconosciuta"}
+        if k == "scorta" and v not in ("auto", "normale", "grande"):
             return {"ok": False, "errore": "impostazione sconosciuta"}
         if k == "sottotitoli_extra":
             if str(v) not in ("0", "1", "2"):

@@ -1,0 +1,363 @@
+"""Quanto pesa un video da mandare in rete, quanto regge il collegamento e quanta scorta serve per non scattare.
+
+Ogni file si legge per intero una volta sola, quando entra in libreria o appena il PC è libero: peso medio, tratti pesanti e
+difetti. La velocità vera di ogni dispositivo si misura mentre guarda. I video non si toccano mai."""
+import collections
+import json
+import logging
+import os
+import queue
+import subprocess
+import threading
+import time
+
+from core import android, controllo_file
+
+PASSO = 5              # secondi di film per ogni misura
+VERSIONE = 1
+ATTESA_AVVIO = 8       # secondi che si aspettano volentieri prima che il film parta
+SCORTE = (0, 45)       # secondi: 0 lascia quella del lettore
+_blocco = threading.RLock()
+_letti = None
+_dischi = {}
+_BASSA = getattr(subprocess, "IDLE_PRIORITY_CLASS", 0) | controllo_file.NO_WINDOW
+
+
+def _file():
+    return os.path.join(android.cartella_dati(), "pesi.json")
+
+
+def _registro():
+    """Si usa con _blocco preso."""
+    global _letti
+    if _letti is None or _letti[0] != _file():
+        d = {}
+        try:
+            with open(_file(), encoding="utf-8") as f:
+                d = json.load(f)
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError):
+            logging.exception("peso: registro non leggibile, si rifà")
+        d = d if isinstance(d, dict) else {}
+        _letti = (_file(), {k: d[k] if isinstance(d.get(k), dict) else {} for k in ("video", "reti", "scatti")})
+    return _letti[1]
+
+
+def _salva():
+    tmp = _file() + ".tmp"
+    os.makedirs(os.path.dirname(tmp), exist_ok=True)
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(_registro(), f, ensure_ascii=False)
+    os.replace(tmp, _file())
+
+
+def _chiave(percorso):
+    return os.path.normcase(os.path.abspath(percorso))
+
+
+def _firma(percorso):
+    st = os.stat(percorso)
+    return [st.st_mtime_ns, st.st_size]
+
+
+# --------------------------------------------------------------------------- analisi del file
+def misura(righe):
+    """Righe «pts,dts,byte» dei pacchetti → {"medio", "picco", "durata", "tratti"}: Mbit/s, e i tratti pesanti [da, a, Mbit/s]."""
+    conti = collections.Counter()
+    for riga in righe:
+        campi = riga.strip().split(",")
+        try:
+            quando = campi[0] if campi[0] != "N/A" else campi[1]
+            conti[int(max(0.0, float(quando)) // PASSO)] += int(campi[2])
+        except (ValueError, IndexError):
+            continue
+    if not conti:
+        return None
+    curva = [conti[i] * 8 / PASSO / 1e6 for i in range(max(conti) + 1)]
+    medio, tratti = sum(curva) / len(curva), []
+    for i, v in enumerate(curva):
+        if v < medio * 1.5:
+            continue
+        if tratti and tratti[-1][1] == i * PASSO:
+            tratti[-1][1:] = [(i + 1) * PASSO, max(tratti[-1][2], round(v, 1))]
+        else:
+            tratti.append([i * PASSO, (i + 1) * PASSO, round(v, 1)])
+    pesanti = sorted(sorted(tratti, key=lambda t: -t[2])[:20])
+    return {"medio": round(medio, 1), "picco": round(max(curva), 1), "durata": len(curva) * PASSO, "tratti": pesanti}
+
+
+def analizza(percorso, stop=None):
+    """Legge tutto il file. {"medio", "picco", "durata", "tratti", "difetto"}; None se fermato prima della fine."""
+    info = controllo_file.leggi(percorso)
+    p = subprocess.Popen([controllo_file._strumento("ffprobe"), "-v", "error", "-show_entries", "packet=pts_time,dts_time,size", "-of", "csv=p=0", percorso],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", creationflags=_BASSA)
+    errori = collections.deque(maxlen=5)
+    lettore = threading.Thread(target=lambda: errori.extend(p.stderr), daemon=True)
+    lettore.start()
+
+    def righe():
+        for n, riga in enumerate(p.stdout):
+            if n % 2000 == 0 and stop is not None and stop.is_set():
+                return
+            yield riga
+    try:
+        esito = misura(righe())
+        if stop is not None and stop.is_set():
+            return None
+        p.wait(30)
+        lettore.join(5)
+    finally:
+        if p.poll() is None:
+            p.kill()
+        p.wait()
+        lettore.join(5)
+        p.stdout.close()
+        p.stderr.close()
+    durata = (info.get("durata") or 0) * 60
+    difetto = ""
+    if esito is None:
+        difetto = "vuoto"
+    elif durata and esito["durata"] < durata * .97 - PASSO:
+        difetto = "incompleto"   # il film finisce prima di quanto dichiara
+    elif errori:
+        difetto = "rovinato"
+        logging.info("peso: errori di lettura (%s)", errori[0].strip()[:200])
+    elif not info.get("audio"):
+        difetto = "muto"
+    return dict(esito or {"medio": 0, "picco": 0, "durata": 0, "tratti": []}, difetto=difetto)
+
+
+def noto(percorso):
+    """L'analisi già fatta di questo file, None se manca o se il file è cambiato."""
+    try:
+        with _blocco:
+            v = _registro()["video"].get(_chiave(percorso))
+        return v if v and v.get("versione") == VERSIONE and v.get("firma") == _firma(percorso) else None
+    except OSError:
+        return None
+
+
+def da_fare(percorsi):
+    """I file ancora da analizzare, nell'ordine dato."""
+    with _blocco:
+        video = dict(_registro()["video"])
+    fuori = []
+    for p in percorsi:
+        try:
+            v = video.get(_chiave(p))
+            if not v or v.get("versione") != VERSIONE or v.get("firma") != _firma(p):
+                fuori.append(p)
+        except OSError:
+            continue
+    return fuori
+
+
+def lavora(percorsi, stop=None, avanti=None, avanzamento=None):
+    """Un file alla volta finché avanti() dice di sì. Restituisce [(percorso, difetto)] dei file con un problema."""
+    guasti = []
+    for p in da_fare(percorsi):
+        if stop is not None and stop.is_set() or avanti is not None and not avanti():
+            break
+        if avanzamento:
+            avanzamento(p)
+        try:
+            firma = _firma(p)
+            esito = analizza(p, stop)
+            if esito is None:
+                break
+            if _firma(p) != firma:   # sta ancora arrivando
+                continue
+        except OSError:
+            continue
+        except Exception as exc:
+            logging.info("peso: file non letto (%s)", type(exc).__name__)
+            esito = {"medio": 0, "picco": 0, "durata": 0, "tratti": [], "difetto": "illeggibile"}
+        with _blocco:
+            d = _registro()
+            d["video"][_chiave(p)] = dict(esito, firma=firma, versione=VERSIONE)
+            _salva()
+        if esito["difetto"]:
+            guasti.append((p, esito["difetto"]))
+    return guasti
+
+
+def togli_persi():
+    """I file che non ci sono più; un disco staccato non cancella niente."""
+    with _blocco:
+        d = _registro()
+        persi = [k for k in d["video"] if not os.path.exists(k) and os.path.isdir(os.path.dirname(os.path.dirname(k)))]
+        for k in persi:
+            d["video"].pop(k, None)
+            d["scatti"].pop(k, None)
+        if persi:
+            _salva()
+
+
+# --------------------------------------------------------------------------- velocità vera del collegamento
+class Misura:
+    """La velocità migliore tenuta per qualche secondo da un dispositivo mentre riceve un file.
+
+    Quando la sua scorta è piena il dispositivo rallenta da solo: contano solo i momenti in cui prende tutto quello che può."""
+    TRATTO = 3.0
+    MINIMO = 30_000_000
+
+    def __init__(self, dispositivo, orologio=time.monotonic):
+        self.dispositivo, self.orologio = str(dispositivo), orologio
+        self.inizio, self.byte, self.totale, self.migliore = orologio(), 0, 0, 0.0
+
+    def mandati(self, n):
+        self.byte += n
+        self.totale += n
+        passati = self.orologio() - self.inizio
+        if passati >= self.TRATTO:
+            self.migliore = max(self.migliore, self.byte * 8 / passati / 1e6)
+            self.inizio, self.byte = self.orologio(), 0
+
+    def fine(self):
+        if self.totale < self.MINIMO or not self.migliore:
+            return
+        with _blocco:
+            d = _registro()
+            prima = d["reti"].get(self.dispositivo)
+            d["reti"][self.dispositivo] = ([*(prima if isinstance(prima, list) else []), round(self.migliore, 1)])[-7:]
+            _salva()
+
+
+def rete(dispositivo):
+    """Mbit/s che questo dispositivo regge di solito, None se non si sa ancora."""
+    with _blocco:
+        v = _registro()["reti"].get(str(dispositivo))
+    v = sorted(x for x in v or [] if isinstance(x, (int, float)))
+    return v[len(v) // 2] if v else None
+
+
+# --------------------------------------------------------------------------- disco
+def _ssd(volume):
+    """True se Windows dice che il disco non perde tempo a cercare (SSD), False se lo perde, None se non lo sa."""
+    if os.name != "nt" or volume.startswith("\\\\"):
+        return None
+    import ctypes
+    from ctypes import wintypes as w
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateFileW.restype = w.HANDLE
+    k.CreateFileW.argtypes = [w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.DWORD, w.DWORD, w.HANDLE]
+    k.DeviceIoControl.argtypes = [w.HANDLE, w.DWORD, w.LPVOID, w.DWORD, w.LPVOID, w.DWORD, w.LPVOID, w.LPVOID]
+    k.CloseHandle.argtypes = [w.HANDLE]
+    h = k.CreateFileW("\\\\.\\" + volume.rstrip("\\/"), 0, 3, None, 3, 0, None)   # nessun accesso ai dati: non servono permessi
+    if h in (None, w.HANDLE(-1).value):
+        return None
+    try:
+        domanda, risposta, letti = (ctypes.c_ulong * 3)(7, 0, 0), (ctypes.c_ubyte * 12)(), w.DWORD()   # StorageDeviceSeekPenaltyProperty
+        if not k.DeviceIoControl(h, 0x002D1400, domanda, 12, risposta, 12, ctypes.byref(letti), None) or letti.value < 9:
+            return None
+        return not risposta[8]
+    finally:
+        k.CloseHandle(h)
+
+
+def disco(percorso):
+    """"ssd", "hdd" o "" se non si sa (USB, rete): nel dubbio si tratta come un disco meccanico."""
+    volume = os.path.splitdrive(os.path.abspath(percorso))[0]
+    ora = time.monotonic()
+    if volume not in _dischi or ora - _dischi[volume][1] > 3600:   # una lettera può passare a un altro disco
+        try:
+            v = _ssd(volume)
+        except Exception:
+            logging.debug("tipo di disco", exc_info=True)
+            v = None
+        _dischi[volume] = ("" if v is None else "ssd" if v else "hdd", ora)
+    return _dischi[volume][0]
+
+
+# --------------------------------------------------------------------------- scorta
+def scatto(percorso, dispositivo, pos):
+    """La scorta è finita mentre si guardava: la prossima volta questo film parte con più margine."""
+    with _blocco:
+        d = _registro()
+        elenco = d["scatti"].setdefault(_chiave(percorso), [])
+        elenco.append({"pos": round(float(pos), 1), "quando": round(time.time()), "dispositivo": str(dispositivo)[:60]})
+        del elenco[:-20]
+        _salva()
+
+
+def scorta(percorso, dispositivo, durata=0, scelta="auto"):
+    """Secondi di film da avere pronti prima di partire; 0 lascia la scorta normale del lettore."""
+    if scelta == "normale":
+        return 0
+    v = noto(percorso)
+    try:
+        medio = (v or {}).get("medio") or (os.path.getsize(percorso) * 8 / durata / 1e6 if durata else 0)
+    except OSError:
+        medio = 0
+    picco = (v or {}).get("picco") or medio * 1.8
+    velocita = rete(dispositivo)
+    with _blocco:
+        scatti = _registro()["scatti"].get(_chiave(percorso)) or []
+    # Gli scatti vicini nel tempo sono lo stesso episodio.
+    episodi = len({int(x.get("quando") or 0) // 600 for x in scatti})
+    if scelta == "grande":
+        secondi = 30
+    elif velocita:
+        margine = velocita / max(picco, .1)
+        secondi = 0 if margine >= 3 else 15 if margine >= 1.8 else 25 if margine >= 1.2 else 40
+    else:
+        secondi = 0 if picco < 25 else 15 if picco < 60 else 25
+    secondi += 10 * min(episodi, 3)
+    if velocita and medio:   # riempirla non deve far aspettare troppo
+        secondi = min(secondi, max(10, ATTESA_AVVIO * velocita / medio))
+    return int(max(SCORTE[0], min(SCORTE[1], secondi)))
+
+
+# --------------------------------------------------------------------------- lettura anticipata
+def in_anticipo(fh, resta, meccanico=True, pezzo=262_144, dopo=8_000_000, grande=2_097_152):
+    """I pezzi di un file aperto. Dopo i primi MB (non una richiesta di pochi byte) un filo legge avanti
+    (96 MB con un disco meccanico, 24 con un SSD): un disco lento non ferma il film."""
+    letti = 0
+    while resta > 0 and letti < dopo:
+        blocco = fh.read(min(pezzo, resta))
+        if not blocco:
+            return
+        letti += len(blocco)
+        resta -= len(blocco)
+        yield blocco
+    if resta <= 0:
+        return
+    pronti, fermo = queue.Queue(maxsize=48 if meccanico else 12), threading.Event()
+
+    def metti(x):
+        while not fermo.is_set():
+            try:
+                pronti.put(x, timeout=.5)
+                return True
+            except queue.Full:
+                continue
+        return False
+
+    def leggi():
+        manca = resta
+        try:
+            while manca > 0 and not fermo.is_set():
+                blocco = fh.read(min(grande, manca))
+                if not blocco:
+                    break
+                manca -= len(blocco)
+                if not metti(blocco):
+                    return
+            metti(None)
+        except Exception as exc:   # un disco staccato: chi riceve chiude e riprende da qui
+            metti(exc)
+    filo = threading.Thread(target=leggi, daemon=True, name="lettura-anticipata")
+    filo.start()
+    try:
+        while True:
+            x = pronti.get()
+            if x is None:
+                return
+            if isinstance(x, Exception):
+                raise x if isinstance(x, OSError) else OSError(str(x))
+            for i in range(0, len(x), pezzo):
+                yield x[i:i + pezzo]
+    finally:
+        fermo.set()
+        filo.join(10)   # il file si chiude solo quando nessuno lo legge più

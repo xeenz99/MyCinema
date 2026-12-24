@@ -6,6 +6,7 @@ Serve una chiave personale gratuita (themoviedb.org › Impostazioni › API). S
 
 import datetime as dt
 import json
+import logging
 import os
 import re
 import time
@@ -144,6 +145,21 @@ def chiama(percorso, durata=DURATA, k=None, **parametri):
         return voce["d"] if voce else None
     _cache()[url.split("&api_key=")[0]] = {"t": time.time(), "d": dati}
     return dati
+
+
+def in_parallelo(percorsi, durata=DURATA, fili=8):
+    """Più richieste insieme invece che in fila: {percorso: risposta}, None per quelle non riuscite."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def una(p):
+        try:
+            return chiama(p, durata=durata)
+        except Exception:
+            logging.debug("TMDB in parallelo", exc_info=True)
+            return None
+    percorsi = list(dict.fromkeys(percorsi))
+    with ThreadPoolExecutor(fili) as gruppo:
+        return dict(zip(percorsi, gruppo.map(una, percorsi)))
 
 
 def prova_chiave(k):

@@ -1428,5 +1428,10 @@
   "settings.subs_longer_desc": "I testi lunghi restano ancora un po', per leggerli con calma. Quello dopo non aspetta mai.",
   "settings.subs_normal": "Normale",
   "settings.subs_plus1": "1 secondo in più",
-  "settings.subs_plus2": "2 secondi in più"
+  "settings.subs_plus2": "2 secondi in più",
+  "settings.buffer": "Film pronto in anticipo sulla TV",
+  "settings.buffer_desc": "Automatico guarda quanto pesa il film, com'è la rete e se ha già scattato: i film pesanti partono con più scorta, gli altri subito.",
+  "settings.buffer_auto": "Automatico",
+  "settings.buffer_normal": "Normale",
+  "settings.buffer_large": "Sempre grande"
 }

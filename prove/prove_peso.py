@@ -1,0 +1,159 @@
+"""How heavy a video is, how fast each device really gets it, and how much to keep ready before it starts."""
+import io
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from core import compiti, impostazioni, peso  # noqa: E402
+from prove.prove_difetti_beta27 import Base  # noqa: E402
+
+FFMPEG = shutil.which("ffmpeg")
+
+
+class Orologio:
+    def __init__(self):
+        self.ora = 0.0
+
+    def __call__(self):
+        return self.ora
+
+
+class Pesi(Base):
+    def setUp(self):
+        super().setUp()
+        self.applica(patch.object(peso, "_letti", None))
+        self.film = self.film_dir / "Pesante.mkv"
+        self.film.write_bytes(b"0" * 1000)
+
+    def ricorda(self, medio, picco, percorso=None):
+        with patch.object(peso, "analizza", return_value={"medio": medio, "picco": picco, "durata": 7200, "tratti": [], "difetto": ""}):
+            peso.lavora([str(percorso or self.film)])
+
+    def rete(self, mbit, chi="tv"):
+        o = Orologio()
+        m = peso.Misura(chi, o)
+        for _ in range(20):
+            o.ora += 1
+            m.mandati(int(mbit * 1e6 / 8))
+        m.fine()
+
+    def test_medio_picco_e_tratti_pesanti(self):
+        """The owner's movie stuttered around minute 38 only: a short heavy stretch, not the whole file."""
+        byte = lambda mbit: int(mbit * 1e6 / 8)   # noqa: E731
+        righe = [f"{s}.0,{s}.0,{byte(90 if 38 * 60 <= s < 40 * 60 else 40)}" for s in range(7200)] + ["N/A,7199.5,10", "sporco", "N/A,N/A,5"]
+        esito = peso.misura(righe)
+        self.assertEqual((esito["medio"], esito["picco"], esito["durata"], esito["tratti"]), (40.8, 90.0, 7200, [[2280, 2400, 90.0]]))
+        self.assertIsNone(peso.misura(["x"]))
+
+    def test_scorta_secondo_film_e_rete(self):
+        p = str(self.film)
+        self.ricorda(12, 20)
+        self.assertEqual(peso.scorta(p, "tv"), 0)                       # light movie: starts at once
+        self.ricorda_di_nuovo(50, 90)
+        self.assertEqual(peso.scorta(p, "tv"), 25)                      # heavy, network not known yet
+        self.rete(110)
+        self.assertEqual(peso.scorta(p, "tv"), 17)                      # little margin, but no more than about 8 s of waiting
+        self.rete(400, "svelta")
+        self.assertEqual(peso.scorta(p, "svelta"), 0)                   # same movie, fast network
+        self.assertEqual((peso.scorta(p, "tv", scelta="normale"), peso.scorta(p, "svelta", scelta="grande")), (0, 30))
+
+    def ricorda_di_nuovo(self, medio, picco):
+        self.film.write_bytes(b"1" * (self.film.stat().st_size + 1))     # another version of the file: the old analysis is gone
+        self.assertIsNone(peso.noto(str(self.film)))
+        self.ricorda(medio, picco)
+
+    def test_dopo_uno_scatto_piu_scorta(self):
+        p = str(self.film)
+        self.ricorda(12, 20)
+        with patch.object(peso.time, "time", side_effect=[600_000, 600_020, 900_000]):
+            peso.scatto(p, "TV", 2300)
+            peso.scatto(p, "TV", 2310)
+            self.assertEqual(peso.scorta(p, "tv"), 10)                   # seconds apart: the same trouble
+            peso.scatto(p, "TV", 2300)
+        self.assertEqual(peso.scorta(p, "tv"), 20)
+
+    def test_velocita_solo_da_file_veri(self):
+        o = Orologio()
+        m = peso.Misura("tv", o)
+        o.ora = 4
+        m.mandati(1_000_000)
+        m.fine()
+        self.assertIsNone(peso.rete("tv"))                               # too little to judge
+        for v in (100, 20, 110):
+            self.rete(v)
+        self.assertEqual(peso.rete("tv"), 100.0)                         # one bad evening does not count
+
+    def test_lettura_anticipata(self):
+        dati = os.urandom(5_000_000)
+        for meccanico in (True, False):
+            f = io.BytesIO(dati)
+            f.seek(100)
+            self.assertEqual(b"".join(peso.in_anticipo(f, 4_000_000, meccanico, dopo=1_000_000)), dati[100:4_000_100])
+        prima = threading.active_count()
+        g = peso.in_anticipo(io.BytesIO(dati), 5_000_000, dopo=100_000, grande=50_000)
+        next(g), next(g)
+        g.close()                                                        # the TV left: nobody goes on reading
+        self.assertEqual(threading.active_count(), prima)
+
+        class Staccato(io.BytesIO):
+            def read(self, n=-1):
+                if self.tell() > 2_000_000:
+                    raise OSError("disco staccato")
+                return super().read(n)
+        with self.assertRaises(OSError):
+            b"".join(peso.in_anticipo(Staccato(dati), 5_000_000, dopo=1_000_000))
+
+    def test_disco(self):
+        for vale, atteso in ((True, "ssd"), (False, "hdd"), (None, "")):
+            with patch.object(peso, "_dischi", {}), patch.object(peso, "_ssd", return_value=vale):
+                self.assertEqual(peso.disco(str(self.film)), atteso)
+
+    def test_si_ferma_e_riprende(self):
+        altri = [self.film_dir / f"{n}.mkv" for n in range(3)]
+        for a in altri:
+            a.write_bytes(b"0" * 10)
+        fatti, giri = [], iter([True, True, False])
+        with patch.object(peso, "analizza", side_effect=lambda p, stop: fatti.append(p) or {"medio": 1, "picco": 1, "durata": 1, "tratti": [], "difetto": "muto" if p.endswith("1.mkv") else ""}):
+            guasti = peso.lavora(map(str, altri), avanti=lambda: next(giri))
+            self.assertEqual((len(fatti), [Path(p).name for p, _ in guasti]), (2, ["1.mkv"]))
+            peso.lavora(map(str, altri))
+        self.assertEqual([Path(p).name for p in fatti], ["0.mkv", "1.mkv", "2.mkv"])   # next day: only the missing one
+
+    @unittest.skipUnless(FFMPEG, "ffmpeg")
+    def test_file_veri(self):
+        buono, tronco, muto = (self.film_dir / n for n in ("buono.mkv", "tronco.mkv", "muto.mkv"))
+        base = [FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:d=40", "-f", "lavfi", "-i", "sine=d=40", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac"]
+        subprocess.run([*base, str(buono)], check=True)
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(buono), "-an", "-c", "copy", str(muto)], check=True)
+        tronco.write_bytes(buono.read_bytes()[:buono.stat().st_size // 2])
+        firma = buono.stat()
+        self.assertEqual([peso.analizza(str(p))["difetto"] for p in (buono, tronco, muto)], ["", "incompleto", "muto"])
+        esito = peso.analizza(str(buono))
+        self.assertAlmostEqual(esito["medio"], firma.st_size * 8 / 40 / 1e6, delta=.3)
+        self.assertEqual((buono.stat().st_mtime_ns, buono.stat().st_size), (firma.st_mtime_ns, firma.st_size))
+        fermo = threading.Event()
+        fermo.set()
+        self.assertIsNone(peso.analizza(str(buono), fermo))
+
+
+class QuandoLavora(Base):
+    def test_il_pc_puo_andare_a_dormire(self):
+        """Late at night it finishes the current file and lets the PC switch off."""
+        impostazioni.imposta("notte", "Spegni")
+        with patch.object(compiti.time, "localtime", return_value=SimpleNamespace(tm_hour=2, tm_min=0)), patch("core.streaming.secondi_inattivo") as fermo:
+            fermo.return_value = 21 * 60
+            self.assertTrue(compiti.sta_per_riposare())
+            fermo.return_value = 60
+            self.assertFalse(compiti.sta_per_riposare())
+
+
+if __name__ == "__main__":
+    unittest.main()

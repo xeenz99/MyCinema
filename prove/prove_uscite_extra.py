@@ -71,6 +71,49 @@ function apriModale(t, h) { html = h; }
         risultato = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=15)
         self.assertEqual(risultato.returncode, 0, risultato.stderr)
 
+    def test_richieste_insieme(self):
+        """Dozens of series one after the other kept the calendar waiting."""
+        import threading
+        import time
+        insieme, massimo, blocco = [0], [0], threading.Lock()
+
+        def lenta(percorso, **k):
+            with blocco:
+                insieme[0] += 1
+                massimo[0] = max(massimo[0], insieme[0])
+            time.sleep(.02)
+            with blocco:
+                insieme[0] -= 1
+            if percorso == "/tv/3":
+                raise RuntimeError("rete")
+            return {"id": percorso}
+        with mock.patch.object(tmdb, "chiama", side_effect=lenta):
+            r = tmdb.in_parallelo([f"/tv/{n}" for n in range(30)] + ["/tv/1"])
+        self.assertEqual((len(r), r["/tv/3"], r["/tv/7"]), (30, None, {"id": "/tv/7"}))
+        self.assertGreater(massimo[0], 4)
+
+    def test_quelle_dell_ultima_volta_si_vedono_subito(self):
+        import datetime
+        import tempfile
+        import time
+        oggi = datetime.date.today()
+        voce = lambda n, g: {"tipo": "serie", "tmdb": n, "titolo": f"S{n}", "iso": (oggi + datetime.timedelta(days=g)).isoformat()}   # noqa: E731
+        avviati = []
+        lavori = SimpleNamespace(risultato=lambda k: None, in_corso=lambda k: False, avvia=lambda *a, **k: avviati.append(a[0]))
+        pag = ui_web_pagine.Pagine.__new__(ui_web_pagine.Pagine)
+        pag.lavori, pag._miei = lavori, lambda: (lambda *a: None)
+        with tempfile.TemporaryDirectory() as cartella, mock.patch("core.android.cartella_dati", return_value=cartella), \
+                mock.patch.object(tmdb, "attivo", return_value=True), mock.patch.object(visti, "carica", return_value={"serie": {}, "film": {}}), \
+                mock.patch("core.impostazioni.carica", return_value={}), mock.patch("core.da_vedere.contiene", return_value=False):
+            self.assertFalse(pag.p_uscite_extra({})["pronta"])
+            pag._salva_uscite({"quando": time.time() - 13 * 3600, "voci": [voce(1, -1), voce(2, 3)]})
+            r = pag.p_uscite_extra({})
+            self.assertEqual([v["titolo"] for v in r["voci"]], ["S2"])   # yesterday's one is gone
+            self.assertEqual(avviati, ["uscite_extra", "uscite_extra"])   # and the new ones are on their way
+            pag._salva_uscite({"quando": time.time(), "voci": [voce(2, 3)]})
+            pag.p_uscite_extra({})
+            self.assertEqual(len(avviati), 2)
+
     def test_calcolo(self):
         # ripristinata (era stata tolta riscrivendo il file): finestra di 30 giorni, soglia di popolarità,
         # titoli che hai esclusi, ordine per data

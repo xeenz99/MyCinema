@@ -48,10 +48,15 @@ const Player = {
     this.ferma();
     try {
       webapis.avplay.open(Pc.media(v.flusso));
+      // Un film pesante parte con più scorta: quanta lo dice il PC. Dopo un vuoto basta poco per ripartire.
+      if (v.scorta) {
+        this.av2(() => webapis.avplay.setBufferingParam("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", v.scorta));
+        this.av2(() => webapis.avplay.setBufferingParam("PLAYER_BUFFER_FOR_RESUME", "PLAYER_BUFFER_SIZE_IN_SECOND", Math.min(10, v.scorta)));
+      }
       this.audioVoluto = this.audioNumero; this.audioNumero = undefined;
       this.formato();
       webapis.avplay.setListener({
-        onbufferingstart: qui(() => { this.attesa = true; this.aggiorna(); }), onbufferingcomplete: qui(() => { this.attesa = false; this.aggiorna(); }),
+        onbufferingstart: qui(() => { this.attesa = true; this.scatto(); this.aggiorna(); }), onbufferingcomplete: qui(() => { this.attesa = false; this.aggiorna(); }),
         oncurrentplaytime: qui((ms) => { if (this.cerca === null) this.tempo(this.scarto + Number(ms) / 1000); }),
         onstreamcompleted: qui(() => { this.finito = true; this.tempo(this.durata()); if (!this.haProssimo()) this.chiudi(); }),
         onsubtitlechange: qui((durata, testo) => this.sottotitolo(testo, Number(durata))),
@@ -61,13 +66,20 @@ const Player = {
         const durataFlusso = (this.av("getDuration") || 0) / 1000;
         this.scarto = Regole.scarto(v.diretto, this.pos, durataFlusso, v.durata_secondi || 0);
         if (!v.durata_secondi) v.durata_secondi = durataFlusso;
-        const via = qui(() => { this.av("play"); this.pronto = true; this.attesa = false; this.inPausa = false; this.leggiTracce(); this.formato(); this.ritrova(); this.mostra(); this.salva(true); Ascolto.novita(); this.battito(giro); });
+        const via = qui(() => { this.av("play"); this.pronto = true; this.mosso = Date.now(); this.attesa = false; this.inPausa = false; this.leggiTracce(); this.formato(); this.ritrova(); this.mostra(); this.salva(true); Ascolto.novita(); this.battito(giro); });
         const punto = Math.round((this.pos - this.scarto) * 1000);
         if (punto > 1000) webapis.avplay.seekTo(punto, via, via); else via();
       };
       webapis.avplay.prepareAsync(qui(partenza), qui(() => this.guasto()));
       this.av2(() => webapis.appcommon.setScreenSaver(webapis.appcommon.AppCommonScreenSaverState.SCREEN_SAVER_OFF));
     } catch (e) { this.guasto(); }
+  },
+  /** La scorta è finita mentre si guardava (non dopo l'avvio o un salto): il PC se lo ricorda per la prossima volta. */
+  scatto() {
+    const ora = Date.now();
+    if (!this.pronto || !this.video.diretto || this.inPausa || this.cerca !== null || ora - (this.mosso || 0) < 8000 || ora - (this.scattato || 0) < 5000) return;
+    this.scattato = ora;
+    Pc.chiedi("/api/scatto", Object.assign({ pos: this.pos, dispositivo: Pc.nomeTv() }, corpo(this.cosa))).catch(() => {});
   },
   /** Il file intero, quando il PC o la TV non riescono con quello ritagliato. */
   senzaTaglio(opzioni) { App.avviso(tr("f_errore")); return this.apri(this.cosa, this.nome, Object.assign({}, opzioni, { intero: true })); },
@@ -181,7 +193,7 @@ const Player = {
   },
   sullaBarra() { const a = Fuoco.attivo(); return Boolean(a && a.dataset.p === "barra"); },
   vai(s) {
-    const giro = this.giro, fatto = () => { if (giro !== this.giro) return; this.cerca = null; this.tempo(s); this.salva(true); };
+    const giro = this.giro, fatto = () => { if (giro !== this.giro) return; this.mosso = Date.now(); this.cerca = null; this.tempo(s); this.salva(true); };
     this.conto = 0; this.finito = false; this.annullato = false;
     if (s < this.scarto) return this.apri(this.cosa, this.nome, Object.assign({ da: s, converti: this.convertito }, this.disegnati()));   // prima dell'inizio del flusso convertito
     try { webapis.avplay.seekTo(Math.round((s - this.scarto) * 1000), fatto, () => { this.cerca = null; }); } catch (e) { this.cerca = null; }

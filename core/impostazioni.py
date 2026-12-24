@@ -36,6 +36,7 @@ PREDEFINITE = {
     "notte_da": "23:00",
     "notte_a": "07:00",
     "impianto": "",               # con cosa si sente la TV: "casse", "soundbar", "5.1", "7.1", "cuffie"; vuoto = non scelto
+    "scorta": "auto",             # quanto film avere pronto sulla TV: "auto", "normale" o "grande"
     "sottotitoli_extra": 1,       # secondi in più a schermo per ogni sottotitolo: 0, 1 o 2
     "sottotitoli_forzati": True,  # le scene in lingua straniera di un film in italiano: accesi da soli
     "sonno_attesa_s": 75,

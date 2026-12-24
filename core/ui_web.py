@@ -426,9 +426,9 @@ class Dati:
         self._dopo_visione(accettate, corpo.get("aperto") is not True)
         return {"ok": True, "adesso": ora, "accettate": len(accettate), "riprese": self.riprese()}
 
-    def riproduci(self, corpo, dispositivo, lingua=""):
+    def riproduci(self, corpo, dispositivo, lingua="", chi=""):
         """Video letto direttamente dal file; None se va convertito (allora serve Jellyfin)."""
-        from core import diretto
+        from core import diretto, peso
         percorso = self.percorso(corpo)
         if not percorso or not os.path.isfile(percorso):
             return None
@@ -441,6 +441,7 @@ class Dati:
         q = {k: corpo[k] for k in ("film", "serie", "st", "ep") if corpo.get(k) not in (None, "")}
         return {"sessione": "", "modalita": "diretta", "flusso": "/api/scarica?" + urllib.parse.urlencode(q),
                 "durata_secondi": round((info.get("durata") or 0) * 60, 1), "posizione_secondi": self._ripresa_di(voce) if voce else 0,
+                "scorta": peso.scorta(percorso, chi, (info.get("durata") or 0) * 60, impostazioni.carica().get("scorta") or "auto"),
                 "sottotitoli_extra": impostazioni.carica().get("sottotitoli_extra", 1), "audio": [], "sottotitoli": [], "segmenti": [], "tracce": diretto.nomi(info, lingua), "copertina": self.copertina(tipo, ident),
                 "prossimo": GestorePlayer._next(self, ident, corpo["st"], corpo["ep"]) if tipo == "serie" else None}
 
@@ -1642,7 +1643,7 @@ class Server:
                 voci = server.dati.voci_chiare(corpo, arg("voci"), arg("audio"), arg("lingua"))
                 if arg("taglio") or arg("sottotitolo") or voci:
                     return self._con_mycinema(corpo, dispositivo, arg, voci)
-                pronto = None if arg("converti") else server.dati.riproduci(corpo, dispositivo, arg("lingua"))
+                pronto = None if arg("converti") else server.dati.riproduci(corpo, dispositivo, arg("lingua"), self.client_address[0])
                 if pronto:
                     return self._manda(200, pronto)
                 if server.motore_mycinema():
@@ -1724,16 +1725,21 @@ class Server:
                         self.send_header("Content-Range", f"bytes {da}-{a}/{totale}")
                     self.end_headers()
                     fh.seek(da)
-                    resta = a - da + 1
+                    from core import peso
+                    velocita = peso.Misura(self.client_address[0])
+                    pezzi = peso.in_anticipo(fh, a - da + 1, peso.disco(p) != "ssd")
                     try:
-                        while resta > 0:
-                            blocco = fh.read(min(262144, resta))
-                            if not blocco:
-                                break
+                        for blocco in pezzi:
                             self.wfile.write(blocco)
-                            resta -= len(blocco)
+                            velocita.mandati(len(blocco))
                     except OSError:
                         self.close_connection = True   # telefono uscito dalla rete: riprenderà da qui
+                    finally:
+                        pezzi.close()
+                        try:
+                            velocita.fine()
+                        except OSError:
+                            logging.debug("velocità non salvata", exc_info=True)
 
             def _manda_video(self, risultato):
                 risposta, corpo = risultato.get("response"), risultato.get("body")
@@ -2259,6 +2265,14 @@ class Server:
             return d.arrivato_qui(corpo)
         if percorso == "/api/posizioni":
             return d.posizioni(corpo)
+        if percorso == "/api/scatto":
+            from core import peso
+            p, pos = d.percorso(corpo), _numero(corpo.get("pos"))
+            if not p:
+                return {"ok": False}
+            peso.scatto(p, corpo.get("dispositivo") or "", pos)
+            logging.info("scatto: scorta finita a %d s", pos)
+            return {"ok": True}
         if percorso == "/api/segmenti":
             return {"segmenti": self._segmenti(corpo)}
         if percorso == "/api/guarda":

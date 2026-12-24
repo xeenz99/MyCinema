@@ -560,6 +560,89 @@ def avvia_sigle(app, primo=6 * 60_000, ogni=10 * 60_000):
     app.after(primo, giro)
 
 
+def sta_per_riposare():
+    """Nessuno usa il PC da quanto basta per mandarlo a riposo: non si comincia un altro lavoro lungo che lo terrebbe acceso."""
+    from core import streaming
+    imp = impostazioni.carica()
+    notte = di_notte(imp, time.time())
+    scelta = str(imp.get("riposo_min", "30 min")).split()[0]
+    if notte is None and (not imp.get("sospendi_da_solo", True) or not scelta.isdigit()):
+        return False
+    return streaming.secondi_inattivo() >= (notte[1] if notte else int(scelta)) * 60
+
+
+def file_da_pesare(app):
+    """Tutti i video, prima quelli lasciati a metà, poi quelli arrivati da poco; i già visti per ultimi."""
+    from core import visti
+    a, d = archivio(app), visti.carica()
+    ui = getattr(app, "ui", None)
+    try:
+        a_meta = {os.path.normcase(v["percorso"]) for v in ui.dati._attivita().get("continua") or [] if v.get("percorso")} if ui is not None else set()
+    except Exception:
+        a_meta = set()
+    voci = [(p, visti.film_visto(d, t)) for t, _, p in a.film or []]
+    for s in a.analisi or []:
+        gia = visti.episodi_visti(d, s["nome"], s.get("alias", []))
+        voci += [(p, (st, ep) in gia) for st, eps in s.get("locale", {}).items() for ep, p in eps.items() if isinstance(p, str)]
+
+    def ordine(v):
+        try:
+            nuovo = os.path.getmtime(v[0])
+        except OSError:
+            nuovo = 0
+        return os.path.normcase(v[0]) not in a_meta, v[1], -nuovo
+    return [p for p, _ in sorted(voci, key=ordine)]
+
+
+DIFETTI = {"vuoto": "non contiene video", "incompleto": "finisce prima della fine", "rovinato": "ha parti rovinate", "muto": "non ha l'audio", "illeggibile": "non si riesce a leggere"}
+
+
+def avvia_pesi(app, primo=8 * 60_000, ogni=5 * 60_000):
+    """Quanto pesa ogni video e se è integro, appena arriva in libreria. Mai mentre si guarda o si gioca; il PC può andare a dormire."""
+    from core import coordinatore, peso
+
+    def lavora():
+        fermo = threading.Event()
+        try:
+            a = archivio(app)
+
+            def libero():
+                return not (app._chiusura.is_set() or in_visione_ovunque(app) or getattr(app, "gioco", False))
+            if a.in_corso or not (a.film or a.analisi) or not libero() or sta_per_riposare():
+                return
+            da_fare = peso.da_fare(file_da_pesare(app))
+            if not da_fare:
+                return
+
+            def sorveglia():
+                while not fermo.wait(3):
+                    if not libero():
+                        fermo.set()
+            threading.Thread(target=sorveglia, daemon=True, name="pesi-sorveglia").start()
+            from core import attivita
+            with coordinatore.lavoro("Controllo i video", app, app._chiusura) as lav:
+                fine = time.monotonic() + 5 * 60   # poi lascia il posto agli altri lavori e riprende al prossimo giro
+                guasti = peso.lavora(da_fare, fermo, lambda: time.monotonic() < fine and not sta_per_riposare(),
+                                     lambda p: attivita.dettaglio(lav, os.path.basename(p)))
+                peso.togli_persi()
+            for p, difetto in guasti[:3]:
+                testo = f"{os.path.splitext(os.path.basename(p))[0]}: {DIFETTI[difetto]}. Meglio scaricarlo di nuovo prima di guardarlo."
+                app.after(0, lambda testo=testo: app.notifica("Un video ha un problema", testo))
+        except (coordinatore.Occupato, InterruptedError):
+            return
+        except Exception:
+            logging.exception("controllo dei video")
+        finally:
+            fermo.set()
+
+    def giro():
+        if app._chiusura.is_set():
+            return
+        ciclo_vita.avvia_thread(app, app._chiusura, lavora, nome="pesi")
+        app.after(ogni, giro)
+    app.after(primo, giro)
+
+
 def in_visione_ovunque(app):
     """Si sta guardando qualcosa, su qualunque dispositivo: i lavori pesanti aspettano."""
     return bool(getattr(app, "guardando", False)) or _player_protegge_riposo(app)

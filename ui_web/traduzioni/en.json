@@ -1428,5 +1428,10 @@
   "settings.subs_longer_desc": "Long lines stay a little more, to read them calmly. The next one never waits.",
   "settings.subs_normal": "Normal",
   "settings.subs_plus1": "1 second more",
-  "settings.subs_plus2": "2 seconds more"
+  "settings.subs_plus2": "2 seconds more",
+  "settings.buffer": "Movie ready in advance on the TV",
+  "settings.buffer_desc": "Automatic looks at how heavy the movie is, how the network is and whether it stuttered before: heavy movies start with more in advance, the others at once.",
+  "settings.buffer_auto": "Automatic",
+  "settings.buffer_normal": "Normal",
+  "settings.buffer_large": "Always large"
 }

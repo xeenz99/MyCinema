@@ -387,6 +387,10 @@ class App(Prova):
         self.testo("Back to Thor")
         self.premi("ok")
         self.attendi("Player.pronto&&SIM.stato==='PLAYING'&&Player.pos>=30&&Player.pos<45&&!Player.chiede", "back to where he was awake", 40)
+        # The buffer runs out while watching: the PC remembers it, but not after a start or a jump.
+        self.b.js("window.S_=[];window.VERO_=Pc.chiedi;Pc.chiedi=function(p){if(p==='/api/scatto')S_.push(p);return VERO_.apply(Pc,arguments)};Player.mosso=Date.now();Player.scatto();Player.mosso=0;Player.scatto();Player.scatto()")
+        self.verifica(self.b.js("return Player.video.diretto?S_.length:1") == 1, "one stutter told to the PC")
+        self.b.js("Pc.chiedi=VERO_")
         # The end of a movie offers the next one of the same universe; then the page with all of them.
         self.b.js("window.VERO_=Pc.chiedi;Pc.chiedi=function(p){return p.startsWith('/api/film_dopo')?Promise.resolve({film:'hulk2008',titolo:'Hulk',anno:'2008',gruppo:'Marvel Cinematic Universe'}):VERO_.apply(Pc,arguments)};Player.pos=Player.durata()-1;Player.chiudi()")
         self.testo("Next to watch", "Hulk · 2008")

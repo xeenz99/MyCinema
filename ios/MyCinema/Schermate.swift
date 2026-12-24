@@ -416,6 +416,10 @@ struct Impostazioni: View {
                 Button(tr("Esci da questo PC", "Sign out of this PC"), role: .destructive) { stato.pc?.esci(); stato.home = .pin }
                 Text("App \(Pc.versione) · PC \(delPc?.opz("versione") ?? "—")").font(.footnote).foregroundColor(Colori.debole)
             }.listRowBackground(Colori.pannello)
+            Section(tr("Fonti dei dati", "Data sources")) {
+                Text("This product uses the TMDB API but is not endorsed or certified by TMDB.").font(.footnote)
+                Text(tr("Trame, locandine e voti vengono da TMDB, che non approva né certifica questa app. Uscite ed episodi delle serie: TVmaze, licenza CC BY-SA.", "TMDB provides plots, posters and ratings. TV schedules and episodes: TVmaze, CC BY-SA license.")).font(.footnote).foregroundColor(Colori.debole)
+            }.listRowBackground(Colori.pannello)
         }.scrollContentBackground(.hidden).navigationTitle(tr("Impostazioni", "Settings"))
         .task { delPc = try? await stato.pc?.pagina("impostazioni") }
     }

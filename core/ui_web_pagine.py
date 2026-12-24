@@ -2106,7 +2106,7 @@ class Pagine:
                 "riepilogo_settimana": imp.get("riepilogo_settimana", True),
                 "auto_cancella": imp.get("auto_cancella", True), "pulizia_cestino": imp.get("pulizia_cestino", True),
                 "cancella_finiti": imp.get("cancella_finiti", "giorno"),
-                "mentre_guardi": imp.get("mentre_guardi", "basso"), "sottotitoli_forzati": imp.get("sottotitoli_forzati", True), "riposo": self._riposo(imp),
+                "mentre_guardi": imp.get("mentre_guardi", "basso"), "sottotitoli_forzati": imp.get("sottotitoli_forzati", True), "impianto": imp.get("impianto") or "", "sottotitoli_extra": imp.get("sottotitoli_extra", 1), "riposo": self._riposo(imp),
                 "recupera_nuovi": imp.get("recupera_nuovi", True),
                 "aggiorna_da_solo": imp.get("aggiorna_da_solo", False),
                 "senza_jellyfin": bool(imp.get("senza_jellyfin")), "jellyfin_guardiano": imp.get("jellyfin_guardiano", True), "trame_tv": imp.get("trame_tv", 0),
@@ -2128,13 +2128,14 @@ class Pagine:
             return {"tipo": "si_no", "chiave": chiave, "testo": t("streaming.comfort." + voce), "valore": imp.get(chiave, True)}
         minuti = {"personalizzabile": {"min": 1, "max": 720}}
         ore = lambda da, a: [f"{h % 24:02d}:00" for h in range(da, a)]   # noqa: E731
-        return {"notte": [scelta("notte", "night", ["Sospendi", "Spegni", "Come di giorno"], "Sospendi", [t("streaming.comfort.night_" + v) for v in ("sleep", "off", "as_day")]),
-                          scelta("notte_min", "night_wait", ["10 min", "20 min", "30 min", "60 min"], "20 min", **minuti),
-                          scelta("notte_da", "night_from", ore(20, 27), "23:00", tendina=True), scelta("notte_a", "night_to", ore(4, 12), "07:00", tendina=True)],
+        return {"ore": [scelta("notte_da", "night_from", ore(20, 27), "23:00", tendina=True), scelta("notte_a", "night_to", ore(4, 12), "07:00", tendina=True)],
+                "notte": [scelta("notte", "night", ["Sospendi", "Spegni", "Come di giorno"], "Sospendi", [t("streaming.comfort.night_" + v) for v in ("sleep", "off", "as_day")]),
+                          scelta("notte_min", "night_wait", ["10 min", "20 min", "30 min", "60 min"], "20 min", **minuti)],
                 "giorno": [si_no("sospendi_da_solo", "auto_sleep"), scelta("riposo_min", "sleep_after", ["15 min", "30 min", "60 min", "Mai"], "30 min", **minuti),
                            si_no("sveglio_streaming", "keep_awake"), si_no("torna_a_dormire", "sleep_if_idle"),
                            scelta("torna_a_dormire_min", "sleep_again_after", ["3 min", "5 min", "10 min"], "5 min")],
-                "sonno": [si_no("sonno_attivo", "awake_prompt"), si_no("sonno_film", "movie_prompt")]}
+                "sonno": [scelta("sonno_quando", "awake_when", ["notte", "sempre"], "notte", [t("streaming.comfort.awake_night"), t("streaming.comfort.awake_always")]),
+                          si_no("sonno_attivo", "awake_prompt"), si_no("sonno_film", "movie_prompt")]}
 
     @staticmethod
     def _profili():
@@ -2346,7 +2347,7 @@ class Pagine:
         "esito_riavvio_letto", "notifiche_lette", "imposta", "consigli_scarta", "consigli_ripristina",
     }
     # dal telefono solo le preferenze personali, non quelle del PC
-    IMPOSTA_DAL_TELEFONO = {"sonno_attivo", "sonno_film", "sottotitoli_forzati", "tel_chiedi_visto", "recupera_nuovi", "ntfy_attivo",
+    IMPOSTA_DAL_TELEFONO = {"sonno_attivo", "sonno_film", "sonno_quando", "sottotitoli_forzati", "sottotitoli_extra", "impianto", "tel_chiedi_visto", "recupera_nuovi", "ntfy_attivo",
                             "riepilogo_settimana", "uscite_extra", "lingua"}
 
     def fai(self, corpo):
@@ -2377,7 +2378,7 @@ class Pagine:
                     "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi", "tel_chiedi_visto",
                     "aggiorna_da_solo", "jellyfin_guardiano", "cancella_finiti", "mentre_guardi",
                     "streaming_scheda", "uscite_extra", "lingua", "motore_mycinema",
-                    "riposo_min", "notte", "notte_min", "notte_da", "notte_a", "trame_tv"}
+                    "riposo_min", "impianto", "sottotitoli_extra", "sonno_quando", "notte", "notte_min", "notte_da", "notte_a", "trame_tv"}
         k, v = c.get("chiave"), c.get("valore")
         if k not in permesse:
             return {"ok": False, "errore": "impostazione sconosciuta"}
@@ -2397,6 +2398,14 @@ class Pagine:
             if minuti_riposo(v) is None:
                 return {"ok": False, "errore": "Scrivi un numero di minuti tra 1 e 720 (12 ore)."}
             v = f"{minuti_riposo(v)} min"
+        if k == "impianto" and v not in ("", "casse", "soundbar", "5.1", "7.1", "cuffie"):
+            return {"ok": False, "errore": "impostazione sconosciuta"}
+        if k == "sottotitoli_extra":
+            if str(v) not in ("0", "1", "2"):
+                return {"ok": False, "errore": "impostazione sconosciuta"}
+            v = int(v)
+        if k == "sonno_quando" and v not in ("notte", "sempre"):
+            return {"ok": False, "errore": "impostazione sconosciuta"}
         if k == "notte" and v not in ("Sospendi", "Spegni", "Come di giorno") or k in ("notte_da", "notte_a") and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(v)):
             return {"ok": False, "errore": "impostazione sconosciuta"}
         if k == "raccolta_migliora" and type(v) is not bool:
@@ -3586,7 +3595,7 @@ class Pagine:
                 "libreria": {"pronta": a.analisi is not None, "errore": a.errore or "",
                              "serie": len(a.analisi or []), "film": len(self.dati.film_uniti())},
                 "tmdb": tmdb.attivo(), "jellyfin": bool(streaming.token_disponibile()), "senza_jellyfin": autonomia.attiva(),
-                "raccolta": len(raccolta.cartelle()),
+                "raccolta": len(raccolta.cartelle()), "impianto": impostazioni.carica().get("impianto") or "",
                 "telefono": bool(impostazioni.carica().get("web_telefono"))}
 
     def a_cartella_media(self, c):

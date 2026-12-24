@@ -17,6 +17,15 @@ TV = {"video": ["h264", "hevc"], "audio": ["aac", "ac3", "eac3"], "hdr": True}
 
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg missing")
+class SottotitoliConCalma(unittest.TestCase):
+    """Foreign scenes subtitles went away before they could be read."""
+    def test_un_po_di_piu_ma_mai_sopra_il_prossimo(self):
+        battute = [(1.0, 2.0, "Fermo!"), (2.5, 3.0, "Chi sei?"), (10.0, 11.0, "a" * 45), (30.0, 31.0, "Ultima")]
+        for extra, attesi in ((1, [2.45, 4.0, 13.0, 31.0]), (0, [2.0, 3.0, 11.0, 31.0]), (2, [2.45, 5.0, 13.0, 31.0])):
+            with patch("core.impostazioni.carica", lambda extra=extra: {"sottotitoli_extra": extra}):
+                self.assertEqual([round(a, 2) for _, a, _ in conversione.Conversione._con_calma(battute)], attesi)
+
+
 class Motore(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -43,6 +43,8 @@ const Regole = {
     }).filter((x) => !x.immagine).map((x, i, tutti) => ({ id: x.id, predefinito: x.predefinito, nome: x.dettaglio && tutti.filter((y) => y.nome === x.nome).length > 1 ? x.nome + " · " + x.dettaglio : x.nome }));
   },
   ora: (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"),
+  /** Quanto resta a schermo un sottotitolo (ms): un po' di più, e i testi lunghi il tempo di leggerli. La battuta dopo lo sostituisce comunque. */
+  durataSottotitolo: (durata, testo, extra) => extra > 0 ? Math.round(Math.min(Math.max(durata + extra * 1000, testo.length / 15 * 1000), durata + 4000)) : durata,
   FORMATI: ["originale", "meta", "allunga", "riempi"],
   /** Cosa deve togliere il PC prima di mandare il video: niente, le bande nere che ha dentro, o anche i bordi. */
   taglio(formato, bande, larghezza, altezza) {

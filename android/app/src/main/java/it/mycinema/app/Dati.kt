@@ -156,6 +156,8 @@ data class Video(
     val audioScelto: Int?, val sottotitoli: List<Traccia>, val segmenti: List<Segmento>, val prossimo: ProssimoVideo?, val copertina: String?,
     /** I sottotitoli delle sole scene in lingua straniera: quale, e quanti ce ne sono nel flusso. */
     val forzato: Pair<Int, Int>? = null,
+    /** Secondi in più a schermo per ogni sottotitolo. Quelli preparati dal PC li hanno già. */
+    val extraSottotitoli: Int = 0,
 )
 
 fun leggiVideo(o: JSONObject): Video {
@@ -168,7 +170,7 @@ fun leggiVideo(o: JSONObject): Video {
     val testi = o.optJSONObject("tracce")?.oggetti("sottotitoli") ?: o.oggetti("sottotitoli")
     val forzato = testi.indexOfFirst { it.optBoolean("predefinito") }.takeIf { it >= 0 }?.let { it to testi.size }
     return Video(
-        forzato = forzato,
+        forzato = forzato, extraSottotitoli = o.intero("sottotitoli_extra") ?: 0,
         sessione = o.testo("sessione"), flusso = flusso, diretto = o.testo("modalita") == "diretta", durata = o.optDouble("durata_secondi", 0.0),
         posizione = o.optDouble("posizione_secondi", 0.0), audio = tracce("audio"), audioScelto = o.intero("audio_selezionato"),
         sottotitoli = if (completo.isEmpty()) tracce("sottotitoli").filter { it.url != null } else emptyList(),

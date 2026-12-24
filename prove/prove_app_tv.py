@@ -208,6 +208,13 @@ class Sottotitoli(unittest.TestCase):
         self.assertEqual(self.nomi(tv, [file("ita"), file("eng", immagine=True), file("fra")]), [(4, "Italiano"), (6, "Francese")])
         self.assertEqual(self.nomi(tv, [file("ita"), file("eng"), file("fra"), file("ita", immagine=True)]), [(4, "Italiano"), (5, "Inglese"), (6, "Francese")])
 
+    def test_durata_dei_sottotitoli(self):
+        def d(*a):
+            testo = (ROOT / "tv/js/regole.js").read_text(encoding="utf-8") + f"console.log(Regole.durataSottotitolo({','.join(map(json.dumps, a))}))"
+            return int(subprocess.run(["node", "-e", testo], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual([d(1200, "Fermo!", 1), d(1200, "Fermo!", 2), d(1200, "Fermo!", 0)], [2200, 3200, 1200])
+        self.assertEqual([d(1200, "a" * 45, 1), d(1000, "a" * 300, 1)], [3000, 5000])   # time to read, never for ever
+
     def test_formato_immagine(self):
         def r(*a):
             testo = (ROOT / "tv/js/regole.js").read_text(encoding="utf-8") + f"console.log(JSON.stringify([Regole.riquadro({','.join(map(json.dumps, a))}).rect,Regole.haBande({a[1]},{a[2]})]))"

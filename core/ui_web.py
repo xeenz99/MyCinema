@@ -441,8 +441,23 @@ class Dati:
         q = {k: corpo[k] for k in ("film", "serie", "st", "ep") if corpo.get(k) not in (None, "")}
         return {"sessione": "", "modalita": "diretta", "flusso": "/api/scarica?" + urllib.parse.urlencode(q),
                 "durata_secondi": round((info.get("durata") or 0) * 60, 1), "posizione_secondi": self._ripresa_di(voce) if voce else 0,
-                "audio": [], "sottotitoli": [], "segmenti": [], "tracce": diretto.nomi(info, lingua), "copertina": self.copertina(tipo, ident),
+                "sottotitoli_extra": impostazioni.carica().get("sottotitoli_extra", 1), "audio": [], "sottotitoli": [], "segmenti": [], "tracce": diretto.nomi(info, lingua), "copertina": self.copertina(tipo, ident),
                 "prossimo": GestorePlayer._next(self, ident, corpo["st"], corpo["ep"]) if tipo == "serie" else None}
+
+    def voci_chiare(self, corpo, scelta, audio, lingua_audio):
+        """«auto»: sulle casse della TV una traccia a più canali si mescola con le voci davanti. La scelta a mano vince."""
+        from core import conversione, diretto
+        if scelta != "auto":
+            return scelta == "1"
+        if impostazioni.carica().get("impianto") != "casse":
+            return False
+        percorso = self.percorso(corpo)
+        info = diretto.tracce(percorso) if percorso and os.path.isfile(percorso) else None
+        try:
+            traccia = info and (conversione.scegli_audio(info, audio) if audio else diretto.scegli_audio(info, lingua_audio))
+        except conversione.ErroreConversione:
+            return False
+        return bool(traccia) and (traccia.get("canali") or 2) > 2
 
     def film_uniti(self):
         """Un film solo anche se ha più file: [(titolo, anno, percorso, [(titolo, anno, percorso), ...])].
@@ -1616,8 +1631,9 @@ class Server:
                         arg("serie") and not all(re.fullmatch(r"\d{1,6}", n) for n in numeri)):
                     return self._manda(400, {"errore": "parametri non validi"})
                 corpo = {"film": arg("film")} if arg("film") else {"serie": arg("serie"), "st": int(numeri[0]), "ep": int(numeri[1])}
-                if arg("taglio") or arg("sottotitolo") or arg("voci") == "1":
-                    return self._con_mycinema(corpo, dispositivo, arg)
+                voci = server.dati.voci_chiare(corpo, arg("voci"), arg("audio"), arg("lingua"))
+                if arg("taglio") or arg("sottotitolo") or voci:
+                    return self._con_mycinema(corpo, dispositivo, arg, voci)
                 pronto = None if arg("converti") else server.dati.riproduci(corpo, dispositivo, arg("lingua"))
                 if pronto:
                     return self._manda(200, pronto)
@@ -1635,7 +1651,7 @@ class Server:
                     return self._manda(exc.codice, {"errore": str(exc)})
                 return self._manda(200, dict(info, copertina=server.dati.copertina(tipo, ident)))
 
-            def _con_mycinema(self, corpo, dispositivo, arg):
+            def _con_mycinema(self, corpo, dispositivo, arg, voci=False):
                 """Il video preparato da MyCinema: perché richiesto (senza bande nere), scelto nelle impostazioni o Jellyfin non c'è."""
                 from core import diretto
                 from core.player import ErrorePlayer
@@ -1647,7 +1663,7 @@ class Server:
                 try:
                     posizione = float(arg("posizione") or server.dati.punto_avvio(corpo) or 0)
                     pronto = server._gestore_player().info_propria(server.dati, corpo, percorso, info, dispositivo, audio, max(0, posizione),
-                                                                   arg("larghezza"), arg("taglio"), self._suffisso(), arg("sottotitolo"), arg("voci") == "1")
+                                                                   arg("larghezza"), arg("taglio"), self._suffisso(), arg("sottotitolo"), voci)
                 except ValueError:
                     return self._manda(400, {"errore": "parametri non validi"})
                 except ErrorePlayer as exc:

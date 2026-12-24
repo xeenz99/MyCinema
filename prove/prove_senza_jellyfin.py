@@ -124,6 +124,7 @@ class Dispositivi(Base):
             voce = lambda v: dict(EP, episodio=v["ep"])   # noqa: E731
             return guardiano.controlla(sonno.sessioni_nostre(dispositivi.elenco(), voce), t)
         guardiano = sonno.Guardiano()
+        impostazioni.imposta("sonno_quando", "sempre")
         giro(1, 2380, 1000)
         self.assertEqual(giro(2, 5, 1030)[0][0], "chiedi")
         giro(2, 25, 1050, sveglio=True)

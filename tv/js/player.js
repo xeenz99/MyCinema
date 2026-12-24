@@ -21,10 +21,12 @@ const Player = {
       const taglio = opzioni.converti || opzioni.intero || disegna !== null ? "" : await this.serveTaglio();
       if (giro !== this.giro) return;
       this.taglio = taglio;
-      this.voci = Boolean(Memoria.leggi("voci")) && !opzioni.senzaVoci;
-      const v = await Pc.chiedi("/api/riproduci?" + chi(cosa) + "&dispositivo=" + Regole.DISPOSITIVO + "&larghezza=3840" + da + (opzioni.audio === undefined ? "" : "&audio=" + opzioni.audio) + (opzioni.converti ? "&converti=1" : "") + (taglio ? "&taglio=" + taglio : "") + (disegna === null ? "" : "&sottotitolo=" + disegna) + (this.voci ? "&voci=1" : "") + (opzioni.audio === undefined && Scelte.leggi(cosa).audio ? "&lingua=" + Scelte.leggi(cosa).audio : ""), null, 45000);
+      const voci = opzioni.senzaVoci ? "0" : Memoria.leggi("voci") || "auto";   // auto: decide il PC, che sa con cosa si sente la TV
+      this.voci = voci === "1";
+      const v = await Pc.chiedi("/api/riproduci?" + chi(cosa) + "&dispositivo=" + Regole.DISPOSITIVO + "&larghezza=3840" + da + (opzioni.audio === undefined ? "" : "&audio=" + opzioni.audio) + (opzioni.converti ? "&converti=1" : "") + (taglio ? "&taglio=" + taglio : "") + (disegna === null ? "" : "&sottotitolo=" + disegna) + "&voci=" + voci + (opzioni.audio === undefined && Scelte.leggi(cosa).audio ? "&lingua=" + Scelte.leggi(cosa).audio : ""), null, 45000);
       if (giro !== this.giro) { if (v.sessione) this.chiudiSessione(v, null); return; }
       this.video = v;
+      this.voci = Boolean(v.voci) || voci === "1";
       v.diretto = !v.sessione;
       this.subVoluto = opzioni.sub;
       this.convertito = Boolean(opzioni.converti) || disegna !== null;
@@ -33,7 +35,7 @@ const Player = {
       this.avvia(giro);
     } catch (e) {
       if (giro !== this.giro) return;
-      if (this.voci && e.tipo === "risposta") return this.apri(cosa, nome, Object.assign({}, opzioni, { senzaVoci: true }));
+      if (!opzioni.senzaVoci && Memoria.leggi("voci") !== "0" && e.tipo === "risposta") return this.apri(cosa, nome, Object.assign({}, opzioni, { senzaVoci: true }));
       if (this.taglio && e.tipo === "risposta") return this.senzaTaglio(opzioni);
       this.fallito(e.tipo === "assente" ? "pc_spento" : Regole.errore(e.message || ""));
     }
@@ -118,8 +120,8 @@ const Player = {
     return this.apri(this.cosa, this.nome, apri);
   },
   cambiaVoci() {
-    const si = !Memoria.leggi("voci");
-    Memoria.scrivi("voci", si ? "1" : "");
+    const si = !this.voci;
+    Memoria.scrivi("voci", si ? "1" : "0");   // scelta a mano: vale più dell'impianto indicato sul PC
     return this.riapri(si || Boolean(this.taglio));
   },
 
@@ -254,9 +256,11 @@ const Player = {
   },
   sottotitolo(testo, durata) {
     if (this.sub < 0 || this.vtt || this.disegnati().disegna !== undefined) return;
-    this.testoSub = String(testo || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/\{\\[^}]*\}/g, "").trim();
+    const pulito = String(testo || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/\{\\[^}]*\}/g, "").trim();
+    if (!pulito && this.testoSub && this.video.sottotitoli_extra) return;   // la TV dice che è finito: lo toglie il suo tempo, un po' dopo
+    this.testoSub = pulito;
     clearTimeout(this.viaSub);
-    if (durata > 0) this.viaSub = setTimeout(() => { this.testoSub = ""; this.aggiorna(); }, durata);
+    if (durata > 0) this.viaSub = setTimeout(() => { this.testoSub = ""; this.aggiorna(); }, Regole.durataSottotitolo(durata, pulito, this.video.sottotitoli_extra || 0));
     this.aggiorna();
   },
 

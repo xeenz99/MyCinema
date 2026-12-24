@@ -92,6 +92,17 @@ def sessioni_nostre(elenco, voce):
     return fuori
 
 
+def e_notte(imp, adesso):
+    """L'orario di notte scelto nelle impostazioni, anche a cavallo della mezzanotte."""
+    try:
+        da, a = (int(o) * 60 + int(m) for o, m in (str(imp.get(k) or v).split(":") for k, v in (("notte_da", "23:00"), ("notte_a", "07:00"))))
+    except ValueError:
+        da, a = 23 * 60, 7 * 60
+    qui = time.localtime(adesso)
+    ora = qui.tm_hour * 60 + qui.tm_min
+    return da <= ora < a if da < a else ora >= da or ora < a
+
+
 class Guardiano:
     """Va chiamato ogni minuto con le sessioni di Jellyfin (GET /Sessions)."""
 
@@ -111,6 +122,7 @@ class Guardiano:
         if not imp.get("sonno_attivo", True):
             return []
         attesa = int(imp.get("sonno_attesa_s", ATTESA))
+        chiedo = imp.get("sonno_quando", "notte") == "sempre" or e_notte(imp, adesso)   # di giorno si guarda senza domande
         azioni = []
         viste = set()
         for s in sessioni:
@@ -135,7 +147,7 @@ class Guardiano:
                 st.update(item=it["Id"], titolo=self._titolo(it), durata=durata, pos=pos, t=adesso)
                 if not finito:   # hai scelto tu un altro episodio
                     self._interazione(st, it["Id"], pos)
-                elif not st["avvisato"]:
+                elif not st["avvisato"] and chiedo:
                     # partito da solo: chiedo «Sei sveglio?»; se non rispondi entro poco, metto in pausa
                     st["chiesto_t"] = adesso
                     azioni.append(("chiedi", sid, {"titolo": st["titolo"]}))
@@ -147,7 +159,7 @@ class Guardiano:
                     for n, frazione in ((1, .25), (2, .5), (3, .75)):
                         if n not in fatti and st["pos"] < durata * frazione <= pos and naturale:
                             fatti.add(n)
-                            if not pausa:
+                            if not pausa and chiedo:
                                 azioni.append(("film", sid, {"titolo": self._titolo(it), "quarto": n}))
                         elif n not in fatti and pos >= durata * frazione + 120:
                             fatti.add(n)   # già oltre (ripreso più avanti o saltato): non lo chiedo

@@ -2735,14 +2735,15 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     track.srclang = metadati?.lingua || "und";
     if (stato.info?.motore === "mycinema") {
       // Il motore di MyCinema li legge insieme al video: arrivano un po' alla volta.
-      const messe = new Set();
+      const messe = new Map();
       const leggi = async () => {
         if (stato.chiuso || !track.isConnected) { clearInterval(stato.rileggiSottotitoli); return; }
         try {
           const r = await fetch(url);
           if (r.ok) for (const [da, a, testo] of battuteVtt(await r.text())) {
             const chiave = da + "|" + testo;
-            if (!messe.has(chiave)) { messe.add(chiave); track.track.addCue(new VTTCue(da, a, testo)); }
+            if (!messe.has(chiave)) { messe.set(chiave, new VTTCue(da, a, testo)); track.track.addCue(messe.get(chiave)); }
+            else if (messe.get(chiave).endTime !== a) messe.get(chiave).endTime = a;   // ora si sa quando arriva la battuta dopo
           }
         } catch (e) { /* al prossimo giro */ }
       };

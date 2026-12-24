@@ -28,9 +28,26 @@ class ProveSeiSveglio(Cartella):
     def setUp(self):
         super().setUp()
         self.g = sonno.Guardiano()
+        impostazioni.imposta("sonno_quando", "sempre")
 
     def vai(self, t, *sessioni):
         return [(a[0], a[2].get("titolo") or a[2].get("quarto")) for a in self.g.controlla(sessioni, 1000 + t)]
+
+    def test_di_giorno_nessuna_domanda(self):
+        """The owner was asked at a quarter of a movie in the afternoon: only at night, unless chosen."""
+        impostazioni.imposta("sonno_quando", "notte")
+        ora = self.applica(patch.object(sonno.time, "localtime", return_value=SimpleNamespace(tm_hour=16, tm_min=0)))
+        film = lambda pos: sessione("f", pos, 7200, serie=None)   # noqa: E731
+        self.vai(0, film(1750))
+        self.assertEqual(self.vai(60, film(1810)), [])
+        ora.return_value.tm_hour = 23
+        self.vai(1740, film(3490))
+        self.assertEqual(self.vai(1860, film(3610)), [("film", "Film")])   # half way, at night
+        self.g = sonno.Guardiano()
+        ora.return_value.tm_hour = 16
+        self.vai(0, sessione(pos=2600))
+        self.assertEqual(self.vai(120, sessione("e2", 5, ep=2)), [])
+        self.assertEqual(self.vai(400, sessione("e2", 285, ep=2)), [])     # and it goes on playing
 
     def test_episodio_partito_da_solo_senza_risposta(self):
         self.vai(0, sessione(pos=2500))
@@ -238,6 +255,7 @@ class Guardiano(Cartella):
         self.s.ferma_lavori_pesanti.assert_called_once_with(solo_non_rallentabili=False)
 
     def test_addormentato_il_punto_torna_dov_era(self):
+        impostazioni.imposta("sonno_quando", "sempre")
         ferma, chiedi, film, torna, togli = (self.applica(patch.object(streaming, n, return_value=v)) for n, v in
                                              (("pausa_sonno", None), ("chiedi_se_sveglio", None), ("pausa_film", None), ("torna_al_segnalibro", [("p", "Dark", 1, 1)]), ("sospendi", None)))
         togli = self.applica(patch.object(visti, "togli_da_jellyfin"))

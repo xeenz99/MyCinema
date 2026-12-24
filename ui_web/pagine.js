@@ -1458,6 +1458,8 @@ P.anteprima = () => apri(async () => {
   if ($("#ant-annulla")) $("#ant-annulla").onclick = async () => { const r = await fai("anteprima_annulla_pc"); if (r.ok) { avviso(tr("web.reorder_cancelled", "Reordering cancelled")); location.hash = "#/telefono"; } };
 });
 
+const scelteImpianto = () => [["", tr("settings.sound_unset", "Not chosen")], ["casse", tr("settings.sound_speakers", "TV speakers")], ["soundbar", "Soundbar"], ["5.1", tr("settings.sound_system", "{n} system").replace("{n}", "5.1")],
+  ["7.1", tr("settings.sound_system", "{n} system").replace("{n}", "7.1")], ["cuffie", tr("settings.sound_headphones", "Headphones")]];
 // Le spiegazioni lunghe: si legge la prima frase, il resto a richiesta.
 function accorciaSpiegazioni(radice) {
   for (const el of radice.querySelectorAll(".testo-op small")) {
@@ -1510,11 +1512,13 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const visione = sez(tr("settings.durante_visione","Durante la visione"),
     (d.senza_jellyfin ? "" : interr("jellyfin_guardiano", d.jellyfin_guardiano, tr("settings.riavvia_jellyfin","Riavvia Jellyfin se si blocca"), tr("settings.riavvia_jellyfin_desc","Se non risponde da qualche minuto lo faccio ripartire (al massimo 3 volte all'ora) e ti avviso sul telefono.")))
     + selettore(tr("settings.mentre_guardi","Mentre guardi qualcosa"), tr("settings.mentre_guardi_desc","A basso regime Raccolta, backup, anteprime e scansione continuano con la priorità più bassa e la copia sul telefono va piano (3 MB/s): la riproduzione ha sempre la precedenza. Se noti scatti, scegli la pausa."), "mentre_guardi", d.mentre_guardi === "pausa" ? "pausa" : "basso", [["basso",tr("settings.lavori_basso","Lavori a basso regime")],["pausa",tr("settings.lavori_pausa","Lavori in pausa")]]));
-  const sottotitoli = sez(tr("player.subtitles", "Sottotitoli"), interr("sottotitoli_forzati", d.sottotitoli_forzati, tr("settings.forced_subs"), tr("settings.forced_subs_desc")));
+  const audioTv = sez(tr("settings.sound", "Sound"), selettore(tr("settings.sound_tv", "What you hear the TV with"), tr("settings.sound_tv_desc"), "impianto", d.impianto || "", scelteImpianto()));
+  const sottotitoli = sez(tr("player.subtitles", "Sottotitoli"), interr("sottotitoli_forzati", d.sottotitoli_forzati, tr("settings.forced_subs"), tr("settings.forced_subs_desc"))
+    + selettore(tr("settings.subs_longer"), tr("settings.subs_longer_desc"), "sottotitoli_extra", String(d.sottotitoli_extra), [["0", tr("settings.subs_normal")], ["1", tr("settings.subs_plus1")], ["2", tr("settings.subs_plus2")]]));
   const notte = opzioni(d.riposo.notte);
-  const riposo = (notte.length ? sez(tr("settings.night"), `<p class="spiega">${tr("settings.night_desc")}</p>${notte[0]}<div id="notte-dettagli" ${d.riposo.notte[0].valore === "Come di giorno" ? "hidden" : ""}>${notte.slice(1).join("")}</div>`)
-      + sez(tr("settings.day"), opzioni(d.riposo.giorno).join("")) : "")
-    + sez(tr("settings.asleep"), `<p class="spiega">${tr("settings.asleep_desc")}</p>${opzioni(d.riposo.sonno).join("")}`);
+  const addormentato = sez(tr("settings.asleep"), `<p class="spiega">${tr("settings.asleep_desc")}</p>${opzioni(d.riposo.sonno).join("")}`);
+  const riposo = notte.length ? sez(tr("settings.night"), `<p class="spiega">${tr("settings.night_desc")}</p>${opzioni(d.riposo.ore).join("")}${notte[0]}<div id="notte-dettagli" ${d.riposo.notte[0].valore === "Come di giorno" ? "hidden" : ""}>${notte.slice(1).join("")}</div>`)
+    + addormentato + sez(tr("settings.day"), opzioni(d.riposo.giorno).join("")) : addormentato;
   const pulizia = sez(tr("settings.pulizia_auto","Pulizia automatica"),
     interr("auto_cancella", d.auto_cancella, tr("settings.auto_cancella","Cancella da solo quello che hai già visto"), tr("settings.auto_cancella_desc","Episodi: quando hai visto anche il successivo. Serie finita: anche l'ultimo. Mai quelli che hai scelto di tenere, né gli episodi andati avanti mentre dormivi."))
     + selettore(tr("settings.film_finiti","Film finiti e finale di una serie"), tr("settings.film_finiti_desc","Quando li cancello dopo che li hai finiti."), "cancella_finiti", d.cancella_finiti === "subito" ? "subito" : "giorno", [["subito",tr("settings.subito","Subito")],["giorno",tr("settings.giorno_dopo","Il giorno dopo")]])
@@ -1547,7 +1551,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     + `<div class="azioni" style="gap:8px;margin-top:8px">${bp("TMDB", 'data-url="https://www.themoviedb.org"', "piccolo")}${bp("TVmaze", 'data-url="https://www.tvmaze.com"', "piccolo")}</div>`);
   const htmlSezioni = [
     sezione("generale", `<h2 class="impostazioni-titolo">${tr("impostazioni.generale","Generale")}</h2>${sez(tr("settings.lingua","Lingua"), linguaScelta)}${libreria}${avvio}${!TELEFONO ? sez(tr("settings.restart_app", "Restart MyCinema"), `<p class="spiega">${tr("settings.restart_app_desc", "Close and reopen MyCinema safely.")}</p>${bp(IC.aggiorna + tr("settings.restart_app", "Restart MyCinema"), 'id="b-riavvia-mycinema"', "primario piccolo")}`) : ""}`),
-    sezione("visione", `<h2 class="impostazioni-titolo">${tr("impostazioni.visione","Visione")}</h2>${visione}${sottotitoli}${nuovi}`),
+    sezione("visione", `<h2 class="impostazioni-titolo">${tr("impostazioni.visione","Visione")}</h2>${audioTv}${sottotitoli}${visione}${nuovi}`),
     sezione("riposo", `<h2 class="impostazioni-titolo">${tr("impostazioni.riposo","Riposo e notte")}</h2>${riposo}`),
     sezione("pulizia", `<h2 class="impostazioni-titolo">${tr("impostazioni.pulizia","Pulizia e spazio")}</h2>${pulizia}`),
     sezione("notifiche", `<h2 class="impostazioni-titolo">${tr("impostazioni.notifiche","Notifiche")}</h2>${notificheWindows}${notificheTelefono}`),
@@ -2141,6 +2145,8 @@ P.inizio = () => apri(async () => {
     { id: "jellyfin", fatto: d.jellyfin || d.senza_jellyfin || d.telefono, titolo: tr("start.jellyfin", "Watch on the TV and other devices"),
       testo: tr("start.jellyfin_desc", "The MyCinema apps for the TV and the phone connect directly to this PC."),
       azione: `<a class="bp piccolo" href="#/streaming">${tr("start.open", "Open")}</a>` },
+    { id: "impianto", fatto: Boolean(d.impianto), titolo: tr("settings.sound_tv", "What you hear the TV with"), testo: tr("settings.sound_tv_desc"),
+      azione: `<select class="campo" data-sel-inizio="impianto" aria-label="${esc(tr("settings.sound_tv", "What you hear the TV with"))}">${scelteImpianto().map(([v, t]) => `<option value="${v}"${v === d.impianto ? " selected" : ""}>${t}</option>`).join("")}</select>` },
     { id: "raccolta", fatto: d.raccolta > 0, titolo: tr("raccolta.title", "Collection"),
       testo: tr("start.collection_desc", "Optional: choose the download folder and new videos are filed into the library by themselves."),
       azione: `<a class="bp piccolo" href="#/raccolta">${tr("start.open", "Open")}</a>` },
@@ -2157,6 +2163,7 @@ P.inizio = () => apri(async () => {
     contenuto.innerHTML = html; window.HTML_INIZIO = html;
     if (fuoco) $(`[data-passo="${fuoco}"]`)?.focus({ preventScroll: true });
   }
+  $$("[data-sel-inizio]").forEach((x) => x.onchange = async () => { await fai("imposta", { chiave: x.dataset.selInizio, valore: x.value }); if (ancoraQui("inizio")) P.inizio(); });
   $("#b-inizio-home").onclick = (ev) => { if (!d.cartella_ok) ev.preventDefault(); };
   $$("[data-passo]").forEach((b) => b.onclick = async () => {
     if (b.dataset.passo === "tmdb") return finestraTmdb();

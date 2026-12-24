@@ -208,6 +208,22 @@ class ProveCompatibilita(unittest.TestCase):
         self.assertFalse(self.prova({"trasferimento": "smpte2084", "codec": "hevc"}, ("aac", "ita"), dispositivo=leggi_dispositivo("h264,hevc,aac")))
 
 
+class VociDaSole(Preparazione):
+    def test_solo_sulle_casse_della_tv_e_con_piu_canali(self):
+        info = {"audio": [{"indice": 1, "lingua": "eng", "canali": 2}, {"indice": 2, "lingua": "ita", "canali": 8}]}
+        def voci(scelta, impianto, audio="", lingua=""):
+            with patch.object(diretto, "tracce", lambda p: info), patch("core.impostazioni.carica", lambda: {"impianto": impianto}), patch("core.lingua.lingua_attiva", lambda: "it"):
+                return self.dati.voci_chiare({"film": self.id}, scelta, audio, lingua)
+        self.assertTrue(voci("auto", "casse"))
+        self.assertFalse(voci("auto", "casse", lingua="eng"))        # stereo has nothing to mix
+        self.assertFalse(voci("auto", "casse", audio="99"))
+        for impianto in ("", "soundbar", "5.1", "7.1", "cuffie"):
+            self.assertFalse(voci("auto", impianto))
+        self.assertTrue(voci("1", "7.1"))                            # the choice made by hand wins
+        self.assertFalse(voci("0", "casse"))
+        self.assertFalse(voci("", "casse"))                          # the phone
+
+
 class FilmCollegati(Preparazione):
     """Marvel and similar: every movie by release date, seen, on the PC or missing."""
     def setUp(self):

@@ -666,7 +666,7 @@ class GestorePlayer:
                 "posizione_secondi": posizione, "posizione_ticks": int(posizione * 1e7), "misure": list(lavoro.misure),
                 "audio": [dict(traccia(a, n), attiva=a["indice"] == scelta) for a, n in zip(info["audio"], nomi["audio"])], "audio_selezionato": scelta,
                 "sottotitoli": [dict(traccia(s, n), url=risorsa + f"s{s['indice']}" + access_suffix) for s, n in zip(info["sottotitoli"], nomi["sottotitoli"]) if not n["immagine"]],
-                "da_disegnare": [traccia(s, n) for s, n in zip(info["sottotitoli"], nomi["sottotitoli"]) if n["immagine"]], "disegnato": lavoro.piano.get("incidi"),
+                "voci": bool(lavoro.piano.get("voci")), "da_disegnare": [traccia(s, n) for s, n in zip(info["sottotitoli"], nomi["sottotitoli"]) if n["immagine"]], "disegnato": lavoro.piano.get("incidi"),
                 "segmenti": [], "prossimo": None if film else self._next(dati, corpo["serie"], corpo["st"], corpo["ep"])}
 
     def _apri_propria(self, sid, sessione, resource):

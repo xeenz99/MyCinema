@@ -364,6 +364,9 @@ def togli_avanzi(ore=6):
         pass
 
 
+LETTERE_AL_SECONDO = 15   # quanto si legge senza fatica
+
+
 class Conversione:
     """Un film aperto da un dispositivo."""
 
@@ -575,6 +578,23 @@ class Conversione:
         buoni = [b for b in blocchi if "-->" in b and secondi(b.split(" ")[0]) < a and secondi(b.split("--> ")[1].split()[0]) > da]
         return f"WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:{int(SCARTO * 90000)},LOCAL:00:00:00.000\n\n" + "\n\n".join(buoni) + "\n"
 
+    @staticmethod
+    def _con_calma(battute):
+        """[(da, a, testo)] → le stesse, a schermo più a lungo (scelta nelle impostazioni) ma mai sopra la battuta dopo.
+
+        L'ultima letta resta com'è: non si sa ancora quando arriva la prossima."""
+        from core import impostazioni
+        extra = float(impostazioni.carica().get("sottotitoli_extra", 1) or 0)
+        if not extra:
+            return battute
+        fuori = []
+        for n, (da, a, testo) in enumerate(battute):
+            if n + 1 < len(battute):
+                lettura = da + len(re.sub(r"<[^>]+>", "", testo)) / LETTERE_AL_SECONDO
+                a = max(a, min(max(a + extra, lettura), a + 4, battute[n + 1][0] - .05))
+            fuori.append((da, a, testo))
+        return fuori
+
     def sottotitoli(self, indice):
         """Le battute lette finora di una traccia: arrivano insieme al video, chi le mostra le richiede ogni tanto."""
         battute = {}
@@ -586,9 +606,12 @@ class Conversione:
                             quando, _, testo = blocco.strip("\n").partition("\n")
                             if testo.strip():
                                 battute[quando] = testo.strip()
-        ordine = sorted(battute, key=lambda q: [float(x) for x in q.split(" ")[0].rjust(12, "0").replace(".", ":").split(":")] if q.count(":") >= 4
-                        else [0.0] + [float(x) for x in q.split(" ")[0].replace(".", ":").split(":")])
-        return "WEBVTT\n\n" + "".join(f"{q}\n{battute[q]}\n\n" for q in ordine)
+        def secondi(t):
+            return sum(float(x) * 60 ** i for i, x in enumerate(reversed(t.split(":"))))
+        def scritto(s):
+            return f"{int(s // 3600):02d}:{int(s // 60 % 60):02d}:{s % 60:06.3f}"
+        ordine = sorted((secondi(q.split(" ")[0]), secondi(q.split("--> ")[1].split()[0]), t) for q, t in battute.items())
+        return "WEBVTT\n\n" + "".join(f"{scritto(da)} --> {scritto(a)}\n{t}\n\n" for da, a, t in self._con_calma(ordine))
 
     def in_lavoro(self):
         with self.blocco:

@@ -455,7 +455,7 @@ def _():
 
 @prova("sei sveglio: domanda a ogni episodio partito da solo, pausa subito se non rispondi")
 def _():
-    from core import pulizia_visti, sonno
+    from core import impostazioni, pulizia_visti, sonno
 
     def sess(item, ep, pos, pausa=False):
         return [{"Id": "tv", "DeviceName": "TV", "Client": "Samsung",
@@ -463,6 +463,7 @@ def _():
                                     "RunTimeTicks": 3000 * 10_000_000},
                  "PlayState": {"PositionTicks": int(pos * 1e7), "IsPaused": pausa}}]
     # 1) ti addormenti durante l'episodio 1
+    impostazioni.imposta("sonno_quando", "sempre")
     g = sonno.Guardiano()
     t = time.time()
     g.controlla(sess("e1", 1, 100), t)
@@ -664,6 +665,7 @@ def _():
     fc = fuori_casa.stato()
     assert isinstance(fc, dict) and "installato" in fc
     assert streaming.schermo_intero_attivo() in (True, False)
+    impostazioni.imposta("sonno_quando", "sempre")
     g = sonno.Guardiano()
 
     def sess(pos):

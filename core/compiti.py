@@ -567,17 +567,14 @@ def in_visione_ovunque(app):
 
 def di_notte(imp, adesso):
     """Che cosa fare adesso se il PC resta fermo: ("Sospendi" o "Spegni", minuti), None se vale la regola del giorno."""
+    from core import sonno
     notte = str(imp.get("notte", "Sospendi"))
-    if notte not in ("Sospendi", "Spegni"):
+    if notte not in ("Sospendi", "Spegni") or not sonno.e_notte(imp, adesso):
         return None
     try:
-        da, a = (int(o) * 60 + int(m) for o, m in (str(imp.get(k) or v).split(":") for k, v in (("notte_da", "23:00"), ("notte_a", "07:00"))))
-        minuti = max(1, int(str(imp.get("notte_min", "20 min")).split()[0]))
+        return notte, max(1, int(str(imp.get("notte_min", "20 min")).split()[0]))
     except (ValueError, IndexError):
-        da, a, minuti = 23 * 60, 7 * 60, 20
-    qui = time.localtime(adesso)
-    ora = qui.tm_hour * 60 + qui.tm_min
-    return (notte, minuti) if (da <= ora < a if da < a else ora >= da or ora < a) else None
+        return notte, 20
 
 
 def _player_protegge_riposo(app):

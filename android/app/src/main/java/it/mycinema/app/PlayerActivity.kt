@@ -18,6 +18,7 @@ import android.media.MediaCodecList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Rational
 import android.view.Display
 import android.view.WindowManager
@@ -44,6 +45,8 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.text.CueGroup
+import androidx.media3.common.text.Cue
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
@@ -173,6 +176,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
             setShutterBackgroundColor(android.graphics.Color.BLACK)
             this.player = this@PlayerActivity.player
         }
+        player.addListener(calma)   // dopo la vista: lei toglie il sottotitolo, questo lo rimette ancora per un po'
         val torna = PendingIntent.getActivity(this, 21, Intent(this, PlayerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         sessioneMedia = MediaSession.Builder(this, player).setSessionActivity(torna).build()
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CANALE, getString(R.string.player), NotificationManager.IMPORTANCE_LOW))
@@ -258,6 +262,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
                 val dispositivo = if (soloConversione) "h264,aac" else dispositivo()
                 val v = p.video(c, dispositivo, lato(), da, audio, soloConversione, prefs.getString(chiaveTracce("audio"), null))
                 video = v
+                if (v.diretto) prefs.edit().putInt("sottotitoli_extra", v.extraSottotitoli).apply()   // vale anche per i video scaricati
                 if (v.segmenti.isEmpty()) launch { val s = runCatching { p.segmenti(c) }.getOrNull().orEmpty(); if (s.isNotEmpty() && video === v) video = v.copy(segmenti = s) }
                 caricaCopertina(p, v.copertina)
                 val m = MediaItem.Builder().setUri(p.origine + v.flusso).setMediaMetadata(dati())
@@ -472,6 +477,23 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, prefs.getString(chiaveTracce("sottotitoli"), null).isNullOrEmpty()).build()
     /** Per le serie la lingua scelta vale per tutti gli episodi. */
     private fun chiaveTracce(tipo: String) = "tracce_${tipo}_" + ((cosa as? Cosa.Episodio)?.serie ?: cosa?.chiave)
+
+    /** Un sottotitolo resta a schermo un po' di più, finché non arriva quello dopo. */
+    private val calma = object : Player.Listener {
+        var ultimi: List<Cue> = emptyList()
+        var da = 0L
+        val via = Runnable { ultimi = emptyList(); vista.subtitleView?.setCues(emptyList()) }
+        override fun onCues(g: CueGroup) {
+            val v = vista.subtitleView ?: return
+            if (g.cues.isNotEmpty()) { v.removeCallbacks(via); ultimi = g.cues; da = SystemClock.elapsedRealtime(); return }
+            val ancora = Regole.tieniSottotitolo(SystemClock.elapsedRealtime() - da, ultimi.sumOf { it.text?.length ?: 0 }, prefs.getInt("sottotitoli_extra", 1))
+            if (ultimi.isEmpty() || ancora <= 0 || video?.diretto == false) return
+            v.setCues(ultimi)
+            v.removeCallbacks(via)
+            v.postDelayed(via, ancora)
+        }
+        override fun onPositionDiscontinuity(prima: Player.PositionInfo, dopo: Player.PositionInfo, motivo: Int) { vista.subtitleView?.removeCallbacks(via); via.run() }
+    }
 
     /** Le scene in lingua straniera: accesi da soli, finché non si sceglie altro. Il PC dice quali sono, contando le tracce del file. */
     private fun accendiForzati() {

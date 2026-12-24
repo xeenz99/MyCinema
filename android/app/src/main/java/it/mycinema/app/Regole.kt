@@ -25,6 +25,10 @@ sealed interface Cosa {
 
 /** Quello che serve decidere mentre un video va avanti. Senza Android: si prova da solo. */
 object Regole {
+    /** Quanto ancora tenere un sottotitolo che sta per sparire (ms): un po' di più, e i testi lunghi il tempo di leggerli. */
+    fun tieniSottotitolo(mostratoMs: Long, lettere: Int, extra: Int): Long =
+        if (extra <= 0) 0 else maxOf(extra * 1000L, lettere * 1000L / 15 - mostratoMs).coerceAtMost(4000)
+
     const val CONTO = 10
 
     /** Sigla o riassunto in corso; nell'ultimo secondo non si offre più di saltare. */

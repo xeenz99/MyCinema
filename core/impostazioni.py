@@ -35,8 +35,11 @@ PREDEFINITE = {
     "notte_min": "20 min",
     "notte_da": "23:00",
     "notte_a": "07:00",
+    "impianto": "",               # con cosa si sente la TV: "casse", "soundbar", "5.1", "7.1", "cuffie"; vuoto = non scelto
+    "sottotitoli_extra": 1,       # secondi in più a schermo per ogni sottotitolo: 0, 1 o 2
     "sottotitoli_forzati": True,  # le scene in lingua straniera di un film in italiano: accesi da soli
     "sonno_attesa_s": 75,
+    "sonno_quando": "notte",       # «Sei sveglio?»: "notte" (stesso orario del riposo) o "sempre"
     "tel_chiedi_visto": True,
     "recupera_nuovi": True,       # episodi nuovi delle serie seguite in «Da recuperare»
     "ntfy_attivo": False,
@@ -51,7 +54,7 @@ _ultimo_recupero = None
 
 CHIAVI_PERSONALI = frozenset({
     "auto_cancella", "auto_cancella_dopo", "pulizia_cestino", "cancella_finiti", "consigli_scartati",
-    "sonno_attivo", "sonno_film", "sonno_attesa_s", "tel_chiedi_visto",
+    "sonno_attivo", "sonno_film", "sonno_quando", "sonno_attesa_s", "tel_chiedi_visto",
     "riepilogo_settimana", "riepilogo_ultimo", "uscite_extra",
     # ognuno riceve le notifiche sul proprio telefono e decide per la propria lista «Da recuperare»
     "ntfy_attivo", "ntfy_argomento", "ntfy_ultima_risposta", "recupera_nuovi",

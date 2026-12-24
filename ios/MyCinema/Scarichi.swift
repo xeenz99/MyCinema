@@ -55,6 +55,13 @@ enum RegoleScarichi {
     let cartella: URL
     private var registro: URL { cartella.appendingPathComponent("elenco.json") }
     private var rete: URLSession!
+    /// Riserva: se iOS rifiuta subito lo scaricamento in sottofondo, si scarica con l'app aperta.
+    private lazy var vicina: URLSession = {
+        let c = URLSessionConfiguration.default
+        c.httpMaximumConnectionsPerHost = 1; c.httpShouldSetCookies = false; c.httpCookieAcceptPolicy = .never; c.urlCache = nil
+        c.timeoutIntervalForRequest = 3600
+        return URLSession(configuration: c, delegate: self, delegateQueue: .main)
+    }()
     /// iOS vuole sapere quando si è finito di ascoltare ciò che è successo ad app chiusa.
     var finitoInSottofondo: (() -> Void)?
     private var salvato = Date.distantPast
@@ -141,7 +148,7 @@ enum RegoleScarichi {
         elenco.removeAll { $0.cosa == cosa }
         salva()
         let f = s.file
-        rete?.getAllTasks { $0.filter { $0.taskDescription == f }.forEach { $0.cancel() } }
+        for r in rete == nil ? [] : [rete!, vicina] { r.getAllTasks { $0.filter { $0.taskDescription == f }.forEach { $0.cancel() } } }
         try? FileManager.default.removeItem(at: url(s)); try? FileManager.default.removeItem(at: ripresa(f))
         if let pc, s.fase == .coda || s.fase == .preparo { Task { _ = try? await pc.chiedi("/api/scarica_annulla", corpo: cosa.corpo) } }
     }
@@ -163,7 +170,7 @@ enum RegoleScarichi {
             while let s = self?.elenco.first(where: { $0.fase == .coda || $0.fase == .preparo }), !Task.isCancelled {
                 if let o = try? await pc.statoScarico(s.cosa) {
                     let fase = o.testo("stato"), q = o.num("frazione")
-                    self?.cambia(s.file) { if $0.byte == 0 { $0.fase = fase == "preparo" ? .preparo : .coda; $0.frazione = q } }
+                    self?.cambia(s.file) { if $0.byte == 0, $0.fase == .coda || $0.fase == .preparo { $0.fase = fase == "preparo" ? .preparo : .coda; $0.frazione = q } }
                 }
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
             }
@@ -226,6 +233,13 @@ enum RegoleScarichi {
         do { try FileManager.default.moveItem(at: t, to: url(s)) } catch { return cambia(file) { $0.fase = .fallito; $0.errore = error.localizedDescription } }
         cambia(file) { $0.fase = .pronto; $0.byte = peso; $0.totale = peso; $0.errore = "" }
     }
+    /// true se riparte con l'app aperta: succede solo a chi non ha ancora ricevuto niente.
+    private func ripiega(_ file: String, _ e: NSError, _ richiesta: URLRequest?) -> Bool {
+        guard e.domain == NSURLErrorDomain, e.code == NSURLErrorUnknown, let richiesta, di(file: file)?.byte == 0 else { return false }
+        avvia(vicina.downloadTask(with: richiesta), file)
+        return true
+    }
+    private func di(file: String) -> Scaricato? { elenco.first { $0.file == file } }
     private func interrotto(_ file: String, _ e: NSError) {
         guard elenco.contains(where: { $0.file == file }) else { return }   // tolto da qui
         if let d = e.userInfo[NSURLSessionDownloadTaskResumeData] as? Data { try? d.write(to: ripresa(file)) }
@@ -244,7 +258,11 @@ extension Scarichi: URLSessionDownloadDelegate {
     }
     nonisolated func urlSession(_ s: URLSession, task t: URLSessionTask, didCompleteWithError e: Error?) {
         guard let e = e as NSError? else { return }
-        MainActor.assumeIsolated { interrotto(t.taskDescription ?? "", e) }
+        let sottofondo = s.configuration.identifier != nil
+        MainActor.assumeIsolated {
+            let file = t.taskDescription ?? ""
+            if !sottofondo || !ripiega(file, e, t.originalRequest) { interrotto(file, e) }
+        }
     }
     nonisolated func urlSessionDidFinishEvents(forBackgroundURLSession s: URLSession) {
         MainActor.assumeIsolated { finitoInSottofondo?(); finitoInSottofondo = nil }

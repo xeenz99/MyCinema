@@ -240,7 +240,7 @@ class AppActivity : ComponentActivity() {
         RegoleScarichi.visti(scarichi.elenco, scarichi.eliminaVisti, Visioni.ora(), inAttesa).forEach { scarichi.togli(it.chiave) }
         for ((id, quanti) in scarichi.seguite) {
             val s = runCatching { p.serie(id) }.getOrNull() ?: continue
-            val (nuovi, vecchi) = RegoleScarichi.prossimi(s, quanti, scarichi.elenco, inAttesa, scarichi.eliminaVisti)
+            val (nuovi, vecchi) = RegoleScarichi.prossimi(s, quanti, scarichi.elenco, inAttesa, scarichi.eliminaVisti, scarichi.rifiutati)
             vecchi.forEach { scarichi.togli(it.chiave) }
             for (e in nuovi) {
                 if (scarichi.spazioLibero() < RISERVA || scarichi.pieno) return
@@ -577,7 +577,7 @@ class AppActivity : ComponentActivity() {
     private fun Scaricati(indietro: (() -> Unit)?) = SchermataScaricati(scarichi.elenco, scarichi.spazioLibero(), scarichi.seguite,
         libreria()?.let { h -> (h.serie + h.anime).associate { it.id to it.titolo } }.orEmpty(), indietro,
         { s -> val c = s.cosa; if (c != null) { if (s.stato == Scaricato.Stato.FALLITO) scarica(c, s.titolo, s.sotto, s.poster) else guarda(c, s.titolo + if (c is Cosa.Episodio) " · " + sigla(c.st, c.ep) else "") } },
-        { scarichi.togli(it.chiave) }, { gesti.segui(it, 0) }, scelteScarichi())
+        scarichi::cancella, { gesti.segui(it, 0) }, scelteScarichi())
 
     @Composable
     private fun Impostazioni(p: Pc) {

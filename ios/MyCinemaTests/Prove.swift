@@ -86,6 +86,7 @@ final class RegoleNuoveProve: XCTestCase {
         let s = try SchedaSerie(Esempi.di("serie")), d = try XCTUnwrap(s.daVedere)
         let (nuovi, vecchi) = RegoleScarichi.prossimi(s, 3, [scaricato(1, visto: true), scaricato(d.epFile), scaricato(2, visto: true, automatico: false)])
         XCTAssertEqual(nuovi.map(\.ep), [d.epFile + 1, d.epFile + 2]); XCTAssertEqual(vecchi.map(\.sotto), ["S01E01"])
+        XCTAssertEqual(RegoleScarichi.prossimi(s, 3, [], rifiutati: [scaricato(d.epFile + 1).cosa]).nuovi.map(\.ep), [d.epFile, d.epFile + 2])   // uno cancellato a mano
         XCTAssertTrue(RegoleScarichi.prossimi(s, 3, [scaricato(1, visto: true)], elimina: .mai).vecchi.isEmpty)
         let tutti = [scaricato(1, visto: true), scaricato(2, visto: true, automatico: false, quando: 90_000), scaricato(3, visto: true, automatico: false), scaricato(4)]
         XCTAssertEqual(RegoleScarichi.visti(tutti, .tutti, 100_000).map(\.sotto), ["S01E01", "S01E03"])

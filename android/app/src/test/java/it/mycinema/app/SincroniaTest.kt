@@ -198,6 +198,7 @@ class SincroniaTest {
         assertEquals(listOf(4, 6), nuovi.map { it.ep })          // da quello che stai guardando; il 5 c'è già
         assertEquals(listOf("serie/nebbia/1/2"), vecchi.map { it.chiave })   // il 3 l'avevi scaricato tu
         assertEquals(listOf(4, 5, 6, 8), RegoleScarichi.prossimi(s, 9, emptyList()).first.map { it.ep })   // il 7 non è sul PC
+        assertEquals(listOf(4, 6), RegoleScarichi.prossimi(s, 3, emptyList(), rifiutati = setOf("serie/nebbia/1/5")).first.map { it.ep })   // il 5 cancellato a mano
         assertEquals(0, RegoleScarichi.prossimi(s, 3, listOf(copia(2, true)), setOf("serie/nebbia/1/2")).second.size)
     }
 }

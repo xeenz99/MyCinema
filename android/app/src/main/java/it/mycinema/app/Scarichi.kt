@@ -57,7 +57,7 @@ object RegoleScarichi {
      * Si toglie solo ciò che l'app ha scaricato da sola e che il PC sa già visto.
      */
     fun prossimi(serie: SchedaSerie, quanti: Int, presenti: List<Scaricato>,
-                 inAttesa: Set<String> = emptySet(), elimina: EliminaVisti = EliminaVisti.AUTOMATICI): Pair<List<Episodio>, List<Scaricato>> {
+                 inAttesa: Set<String> = emptySet(), elimina: EliminaVisti = EliminaVisti.AUTOMATICI, rifiutati: Set<String> = emptySet()): Pair<List<Episodio>, List<Scaricato>> {
         val miei = presenti.filter { (it.cosa as? Cosa.Episodio)?.serie == serie.base.id }
         val inOrdine = serie.stagioni.filter { it.n > 0 }.flatMap { it.episodi }
         val visti = inOrdine.filter { it.visto }.map { it.st to it.ep }.toSet()
@@ -65,7 +65,7 @@ object RegoleScarichi {
         val voluti = if (daQui < 0) emptyList() else inOrdine.drop(daQui).filter { it.hai && !it.visto }.take(quanti)
         val gia = miei.map { it.chiave }.toSet()
         val togli = miei.filter { m -> val c = m.cosa as Cosa.Episodio; elimina != EliminaVisti.MAI && m.automatico && m.chiave !in inAttesa && ((c.st to c.ep) in visti || m.visto) }
-        return voluti.filter { Cosa.Episodio(serie.base.id, it.st, it.ep).chiave !in gia } to togli
+        return voluti.filter { Cosa.Episodio(serie.base.id, it.st, it.ep).chiave.let { c -> c !in gia && c !in rifiutati } } to togli
     }
 }
 
@@ -79,6 +79,10 @@ class Scarichi private constructor(private val contesto: Context) {
     var elenco by mutableStateOf(leggi()); private set
     /** Serie di cui tenere pronti i prossimi episodi: id → quanti. */
     var seguite by mutableStateOf(leggiSeguite()); private set
+    /** Cancellati a mano: «tieni pronti i prossimi» non li riscarica. */
+    var rifiutati: Set<String>
+        get() = prefs.getStringSet("scarica_rifiutati", null)?.toSet().orEmpty()
+        private set(v) { prefs.edit().putStringSet("scarica_rifiutati", v).apply() }
     var soloWifi: Boolean
         get() = prefs.getBoolean("scarica_solo_wifi", true)
         set(v) { prefs.edit().putBoolean("scarica_solo_wifi", v).apply() }
@@ -107,6 +111,7 @@ class Scarichi private constructor(private val contesto: Context) {
         val prima = di(cosa)
         if (prima != null && prima.stato != Scaricato.Stato.FALLITO) return
         if (prima != null) togli(prima.chiave)
+        if (cosa.chiave in rifiutati) rifiutati = rifiutati - cosa.chiave
         val nome = cosa.chiave.replace(Regex("[^A-Za-z0-9]+"), "_").take(80) + "_" + Integer.toHexString(cosa.chiave.hashCode()) + ".video"
         File(cartella, nome).delete()
         val richiesta = DownloadManager.Request(Uri.parse(pc.scarico(cosa, cavo ?: pc.origine))).setTitle(titolo).setDescription(sotto)
@@ -142,7 +147,14 @@ class Scarichi private constructor(private val contesto: Context) {
         cambia(elenco - s)
     }
 
+    /** Lo cancella chi guarda, non una regola: resta cancellato. */
+    fun cancella(s: Scaricato) {
+        if ((s.cosa as? Cosa.Episodio)?.serie in seguite) rifiutati = rifiutati + s.chiave
+        togli(s.chiave)
+    }
+
     fun segui(serie: String, quanti: Int) {
+        rifiutati = rifiutati.filterTo(HashSet()) { !it.startsWith("serie/$serie/") }   // scelto di nuovo: si riparte da capo
         seguite = if (quanti > 0) seguite + (serie to quanti) else seguite - serie
         prefs.edit().putString("serie_pronte", JSONObject(seguite as Map<*, *>).toString()).apply()
     }

@@ -34,14 +34,14 @@ enum RegoleScarichi {
         }
     }
     /// Per una serie seguita: gli episodi da avere pronti e quelli già visti da togliere (solo se li ha scaricati l'app).
-    static func prossimi(_ s: SchedaSerie, _ quanti: Int, _ presenti: [Scaricato], inAttesa: Set<Cosa> = [], elimina: EliminaVisti = .automatici) -> (nuovi: [Episodio], vecchi: [Scaricato]) {
+    static func prossimi(_ s: SchedaSerie, _ quanti: Int, _ presenti: [Scaricato], inAttesa: Set<Cosa> = [], elimina: EliminaVisti = .automatici, rifiutati: Set<Cosa> = []) -> (nuovi: [Episodio], vecchi: [Scaricato]) {
         func cosa(_ e: Episodio) -> Cosa { .episodio(serie: s.base.id, st: e.st, ep: e.ep) }
         let ordine = s.stagioni.filter { $0.n > 0 }.flatMap(\.episodi), visti = Set(ordine.filter(\.visto).map(cosa))
         let miei = presenti.filter { if case .episodio(let x, _, _) = $0.cosa { return x == s.base.id }; return false }
         let da = s.daVedere.flatMap { d in ordine.firstIndex { $0.st == d.stFile && $0.ep == d.epFile } }
         let voluti = da.map { Array(ordine[$0...].filter { $0.hai && !$0.visto }.prefix(quanti)) } ?? []
         let gia = Set(miei.map(\.cosa))
-        return (voluti.filter { !gia.contains(cosa($0)) }, miei.filter { elimina != .mai && $0.automatico && !inAttesa.contains($0.cosa) && (visti.contains($0.cosa) || $0.visto) })
+        return (voluti.filter { !gia.contains(cosa($0)) && !rifiutati.contains(cosa($0)) }, miei.filter { elimina != .mai && $0.automatico && !inAttesa.contains($0.cosa) && (visti.contains($0.cosa) || $0.visto) })
     }
 }
 
@@ -52,6 +52,8 @@ enum RegoleScarichi {
     @Published private(set) var elenco: [Scaricato] = []
     /// Serie di cui tenere pronti i prossimi episodi: id → quanti.
     @Published private(set) var seguite: [String: Int]
+    /// Cancellati a mano: «tieni pronti i prossimi» non li riscarica.
+    private(set) var rifiutati: Set<Cosa> = [] { didSet { UserDefaults.standard.set(try? JSONEncoder().encode(rifiutati), forKey: "scarica_rifiutati") } }
     let cartella: URL
     private var registro: URL { cartella.appendingPathComponent("elenco.json") }
     private var rete: URLSession!
@@ -75,6 +77,7 @@ enum RegoleScarichi {
     init(_ cartella: URL, rete nome: String) {
         self.cartella = cartella
         seguite = (UserDefaults.standard.dictionary(forKey: "serie_pronte") as? [String: Int]) ?? [:]
+        rifiutati = UserDefaults.standard.data(forKey: "scarica_rifiutati").flatMap { try? JSONDecoder().decode(Set<Cosa>.self, from: $0) } ?? []
         super.init()
         try? FileManager.default.createDirectory(at: cartella, withIntermediateDirectories: true)
         var u = cartella, v = URLResourceValues(); v.isExcludedFromBackup = true
@@ -120,6 +123,7 @@ enum RegoleScarichi {
         if libero < peso + Scarichi.riserva { return tr("Sul telefono non c'è abbastanza spazio.", "Not enough space on the phone.") }
         let vecchio = di(cosa)
         if vecchio != nil { togli(cosa) }
+        rifiutati.remove(cosa)
         var s = Scaricato(cosa: cosa, titolo: titolo, sotto: sotto, poster: poster, file: Scarichi.nome(cosa))
         s.automatico = automatico; s.durata = o.num("durata"); s.totale = peso; s.segmenti = Video.segmenti(o)
         s.audio = o.ogg("tracce")?.lista("audio").map(Video.traccia) ?? []; s.sottotitoli = o.ogg("tracce")?.lista("sottotitoli").map(Video.traccia) ?? []
@@ -143,6 +147,11 @@ enum RegoleScarichi {
         return String(base.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }.suffix(80)) + "_" + String(UInt32.random(in: 0...UInt32.max), radix: 16) + ".mp4"
     }
 
+    /// Lo cancella chi guarda, non una regola: resta cancellato.
+    func cancella(_ cosa: Cosa, _ pc: Pc?) {
+        if case .episodio(let s, _, _) = cosa, seguite[s] != nil { rifiutati.insert(cosa) }
+        togli(cosa, pc)
+    }
     func togli(_ cosa: Cosa, _ pc: Pc? = nil) {
         guard let s = di(cosa) else { return }
         elenco.removeAll { $0.cosa == cosa }
@@ -180,6 +189,7 @@ enum RegoleScarichi {
 
     // ------------------------------------------------------------ episodi sempre pronti
     func segui(_ serie: String, _ quanti: Int) {
+        rifiutati = rifiutati.filter { if case .episodio(serie, _, _) = $0 { return false }; return true }   // scelto di nuovo: si riparte da capo
         seguite[serie] = quanti > 0 ? quanti : nil
         UserDefaults.standard.set(seguite, forKey: "serie_pronte")
     }
@@ -190,7 +200,7 @@ enum RegoleScarichi {
         for s in elenco where s.fase == .fallito && FileManager.default.fileExists(atPath: ripresa(s.file).path) { _ = await riprova(s, pc) }
         for (id, quanti) in seguite {
             guard let s = try? await pc.serie(id) else { continue }
-            let (nuovi, vecchi) = RegoleScarichi.prossimi(s, quanti, elenco, inAttesa: attesa, elimina: elimina)
+            let (nuovi, vecchi) = RegoleScarichi.prossimi(s, quanti, elenco, inAttesa: attesa, elimina: elimina, rifiutati: rifiutati)
             for v in vecchi { togli(v.cosa) }
             for e in nuovi {
                 let no = await scarica(pc, .episodio(serie: id, st: e.st, ep: e.ep), s.base.titolo, Scarichi.sotto(e), s.base.poster, automatico: true)

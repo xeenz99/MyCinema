@@ -467,7 +467,7 @@ struct PaginaScaricati: View {
                 let barra = x.fase == .pronto ? (x.visto || x.durata <= 0 ? 0 : Int(x.posizione * 100 / x.durata)) : x.pct
                 HStack(spacing: 0) {
                     Button { tocca(x) } label: { Riga(poster: x.poster, titolo: x.titolo, sotto: [x.sotto, PaginaScaricati.stato(x)].filter { !$0.isEmpty }.joined(separator: "\n"), barra: barra) }.buttonStyle(.plain)
-                    Croce(nome: tr("Togli dal telefono ", "Remove from the phone ") + x.titolo + " " + x.sotto) { s.togli(x.cosa, stato.pc) }.padding(.trailing, 12)
+                    Croce(nome: tr("Togli dal telefono ", "Remove from the phone ") + x.titolo + " " + x.sotto) { s.cancella(x.cosa, stato.pc) }.padding(.trailing, 12)
                 }
             }
             if !s.seguite.isEmpty {

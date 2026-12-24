@@ -444,6 +444,31 @@ class Prova:
             raise
         t.foto("scaricato")
 
+    def cancellato(self):
+        """An episode deleted from «Downloads» is no longer marked as downloaded on the page of its series."""
+        t = self.t
+        self.da_capo("series", "Dark")
+        riga = TESTI["download"] + ", "
+        t.attendi("S01E")
+        for _ in range(4):
+            if t.trova(riga):
+                break
+            adb("shell", "input", "swipe", "500", "1500", "500", "900", "400")
+            time.sleep(1)
+        t.tocca(riga)
+        t.tocca(TESTI["only_this"].split("%")[0])
+        t.attendi(TESTI["on_phone"], secondi=150, esatto=True)
+        t.foto("episodio-scaricato")
+        t.tocca(riga)
+        t.tocca(TESTI["go_downloads"], esatto=True)
+        t.tocca(TESTI["delete_download"].split("%")[0] + "Dark")
+        t.attendi("Thor")
+        t.indietro()
+        t.attendi(riga)
+        t.foto("episodio-cancellato")
+        if t.trova(TESTI["on_phone"], esatto=True):
+            raise Fallita("a deleted episode is still marked as downloaded")
+
     def senza_pc(self):
         t = self.t
         prima = self.punto("Thor", 1)
@@ -475,7 +500,7 @@ class Prova:
             for nome, passo in (("update over the previous version", self.aggiornamento), ("connection and PIN", self.accesso), ("a movie played by the phone, point on the PC", self.film),
                                 ("resume and return to the app", lambda: self.ripresa(punto)), ("player commands", self.comandi), ("an episode and the next one", self.serie),
                                 ("search, watched and undo", self.segna), ("large text and landscape", self.schermo),
-                                ("a file the phone cannot read", self.non_leggibile), ("download", self.scarica),
+                                ("a file the phone cannot read", self.non_leggibile), ("download", self.scarica), ("a deleted download", self.cancellato),
                                 ("PC off, then in sync again", self.senza_pc)):
                 inizio = time.monotonic()
                 try:

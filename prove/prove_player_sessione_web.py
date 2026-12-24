@@ -709,7 +709,7 @@ window.addEventListener("load", async () => {
     const t = $("[data-player-tempo]", root); t.classList.add("due"); t.innerHTML = "<span>1:02:03</span><i> / </i><span>2:04:05</span>";
     root.classList.remove("in-caricamento");
     await assesta(); misuraComandi();
-    for (const n of ["barra","volume","ingranaggio","pip","schermo","successivo"])
+    for (const n of ["barra","volume","tracce","ingranaggio","pip","schermo","successivo"])
       raggiungibile($(`.player-comandi [data-azione="${n}"]`, root), n);
     for (const n of ["play","indietro","avanti"]) raggiungibile($(`.player-centro [data-azione="${n}"]`, root), n);
     for (const ora of $$("[data-player-tempo] span", root)) raggiungibile(ora, "tempo");

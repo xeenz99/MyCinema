@@ -2040,7 +2040,7 @@ const PIC = {
   pausa: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
   indietro: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></g><path d="M8.6 10.1 9.8 9.3v6.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="14.2" cy="12.35" rx="1.75" ry="3.05" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
   avanti: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></g><path d="M8.6 10.1 9.8 9.3v6.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="14.2" cy="12.35" rx="1.75" ry="3.05" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
-  regola: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h2M11 17h9M13.2 7a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0M6.2 17a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  tracce: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5.5h17v13h-17zM7 11h4M13.5 11h3.5M7 14.8h7M16.5 14.8h.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   ingranaggio: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   schermo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   chiudi: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
@@ -2470,17 +2470,20 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       <span data-player-tempo>${tr("player.loading", "Loading…")}</span>
       <div class="player-strumenti">
         <label class="player-volume"><span>${tr("player.volume", "Volume")}</span>${PIC.volume} <input type="range" min="0" max="1" step="0.05" value="1" data-azione="volume" aria-label="${tr("player.volume", "Volume")}"></label>
-        <button type="button" data-azione="ingranaggio" aria-label="${tr("player.settings", "Audio, subtitles and more")}" aria-haspopup="true" aria-expanded="false">${PIC.regola}</button>
+        <button type="button" data-azione="tracce" data-nome="${tr("player.tracks", "Audio and subtitles")}" aria-label="${tr("player.tracks", "Audio and subtitles")}" aria-haspopup="true" aria-expanded="false">${PIC.tracce}</button>
+        <button type="button" data-azione="ingranaggio" data-nome="${tr("menu.impostazioni", "Impostazioni")}" aria-label="${tr("player.settings", "Audio, subtitles and more")}" aria-haspopup="true" aria-expanded="false">${PIC.ingranaggio}</button>
         <button type="button" data-azione="blocca" aria-label="${tr("player.lock_touches", "Lock touch controls")}">${PIC.lucchetto}</button>
-        <button type="button" data-azione="pip" aria-label="${tr("player.pip", "Picture in Picture (PiP)")}" hidden>${PIC.pip}</button>
+        <button type="button" data-azione="pip" data-nome="${tr("player.pip_short", "Mini window")}" aria-label="${tr("player.pip", "Picture in Picture (PiP)")}" hidden>${PIC.pip}</button>
         <button type="button" data-azione="rotazione" aria-label="${tr("player.rotation_locked", "Rotation: locked to landscape")}" aria-pressed="true">${PIC.rotazioneBloccata}</button>
-        <button type="button" data-azione="schermo" aria-label="${tr("player.fullscreen", "Full screen")}">${PIC.schermo}</button>
+        <button type="button" data-azione="schermo" data-nome="${tr("player.fullscreen", "Full screen")}" aria-label="${tr("player.fullscreen", "Full screen")}">${PIC.schermo}</button>
+        <button type="button" data-azione="successivo" hidden>${PIC.successivo}<span>${tr("player.next_episode", "Next episode")}</span></button>
       </div>
-      <button type="button" data-azione="successivo" hidden>${PIC.successivo}<span>${tr("player.next_episode", "Next episode")}</span></button>
     </div>
     <div class="player-pannello" hidden role="dialog" aria-label="${tr("player.settings", "Audio, subtitles and more")}">
       <label class="player-traccia" data-player-audio-wrap hidden>${tr("player.audio", "Audio")} <select data-player-audio aria-label="${tr("player.audio_track", "Audio track")}"></select></label>
       <label class="player-traccia" data-player-sottotitoli-wrap hidden>${tr("player.subtitles", "Subtitles")} <select data-player-sottotitoli aria-label="${tr("player.subtitles", "Subtitles")}"></select></label>
+      <p class="player-niente" data-player-niente="audio">${tr("player.one_audio", "This video has only one language.")}</p>
+      <p class="player-niente" data-player-niente="sottotitoli">${tr("player.no_subtitles", "This video has no subtitles.")}</p>
       <label class="player-traccia player-interruttore"><input type="checkbox" data-player-salta-auto> ${tr("player.auto_skip", "Skip intros automatically")}</label>
       <label class="player-traccia">${tr("player.speed", "Speed")} <select data-player-velocita aria-label="${tr("player.speed_label", "Playback speed")}"><option value="0.75">0.75×</option><option value="1" selected>${tr("player.speed_normal", "Normal")}</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>
       <label class="player-traccia">${tr("player.picture", "Picture format")} <select data-player-formato><option value="originale">${tr("player.picture_original", "Original")}</option><option value="riempi">${tr("player.picture_fill", "Fill, cropping the edges")}</option><option value="allunga">${tr("player.picture_stretch", "Stretch to fill")}</option><option value="graduale">${tr("player.picture_gradual", "Stretch the edges only")}</option><option value="zoom">${tr("player.picture_zoom", "Manual zoom")}</option></select></label>
@@ -3088,9 +3091,20 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   video.addEventListener("pause", () => $$('[data-azione="play"]', root).forEach((b) => { b.innerHTML = PIC.play; b.setAttribute("aria-label", tr("player.play", "Play")); }));
   // ⚙: Audio, Sottotitoli e Guarda su TV in un pannello; si chiude toccando fuori
   const pannello = $(".player-pannello", root), ingranaggio = $('[data-azione="ingranaggio"]', root);
-  const apriPannello = (aperto) => { pannello.hidden = !aperto; ingranaggio.setAttribute("aria-expanded", String(aperto)); };
-  ingranaggio.addEventListener("click", (ev) => { ev.stopPropagation(); apriPannello(pannello.hidden); });
-  root.addEventListener("click", (ev) => { if (!pannello.hidden && !ev.target.closest(".player-pannello, [data-azione='ingranaggio']")) apriPannello(false); });
+  // Sul PC, come nell'app Android, le tracce hanno il loro pulsante; dove c'è solo l'ingranaggio il pannello resta intero.
+  const tracce = $('[data-azione="tracce"]', root);
+  const apriPannello = (aperto, parte = "") => {
+    pannello.dataset.parte = parte;
+    pannello.hidden = !aperto;
+    ingranaggio.setAttribute("aria-expanded", String(aperto && parte !== "tracce"));
+    tracce.setAttribute("aria-expanded", String(aperto && parte === "tracce"));
+  };
+  for (const b of [ingranaggio, tracce]) b.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const parte = !tracce.getClientRects().length ? "" : b === tracce ? "tracce" : "opzioni";
+    apriPannello(pannello.hidden || pannello.dataset.parte !== parte, parte);
+  });
+  root.addEventListener("click", (ev) => { if (!pannello.hidden && !ev.target.closest(".player-pannello, [data-azione='ingranaggio'], [data-azione='tracce']")) apriPannello(false); });
   pannello.addEventListener("change", () => setTimeout(() => apriPannello(false), 150));
   // «Prossimo episodio» come nelle app di streaming: compare negli ultimi 30 secondi e, a fine episodio,
   // parte da solo dopo i secondi scelti (Annulla lo ferma). Resta visibile anche quando i comandi sono nascosti.

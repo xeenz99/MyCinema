@@ -2346,29 +2346,35 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
   .passi-inizio .corpo { flex-basis: calc(100% - 60px); }
 }
 
-/* Il player del PC ha la stessa disposizione dell'app Android: strumenti in alto a destra, tre tasti al centro, in basso
-   solo la barra con le due ore ai lati. Sul telefono in verticale resta la disposizione di prima. */
+/* Il player del PC ha la stessa disposizione dell'app Android: tre tasti al centro, in basso la barra con le
+   due ore ai lati e sotto gli strumenti, ognuno con il suo nome. Sul telefono in verticale resta la disposizione di prima. */
 .player-strumenti { display: contents; }
-.player-volume svg { display: none; }
+.player-volume svg, .player-strumenti [data-azione="tracce"], .player-niente { display: none; }
 .player-web.player-pc:not(.mini) {
   --tondo: 46px; --bordo-player: 18px; --alto-player: 14px; --spazio-player: 9px;
   --lato: calc(2 * var(--tondo) + var(--spazio-player));
-  .player-titolo { padding: 18px calc(var(--bordo-player) + 5 * var(--tondo) + 6 * var(--spazio-player) + 124px) 60px 22px; font-size: 19px; background: linear-gradient(rgba(0,0,0,.75), transparent); }
-  :is(.player-chiudi, .player-riduci), .player-strumenti button, .player-comandi [data-azione="successivo"] {
-    width: var(--tondo); height: var(--tondo); min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%;
-    display: grid; place-items: center; background: rgba(0,0,0,.5); backdrop-filter: none; }
-  :is(.player-chiudi, .player-riduci), .player-strumenti button, .player-comandi [data-azione="successivo"], .player-centro button { transition: background .15s, transform .1s, opacity .25s; }
-  :is(.player-chiudi, .player-riduci, .player-strumenti button, [data-azione="successivo"], .player-centro button):hover { background: rgba(60,60,70,.75); }
-  .player-strumenti { position: fixed; z-index: 3; top: var(--alto-player); right: calc(var(--bordo-player) + var(--lato) + var(--spazio-player)); display: flex; align-items: center; gap: var(--spazio-player); }
-  .player-volume { min-height: 0; height: var(--tondo); padding: 0 14px 0 11px; border-radius: 999px; background: rgba(0,0,0,.5); order: 0; }
+  .player-titolo { padding: 18px calc(var(--bordo-player) + var(--lato) + 20px) 60px 22px; font-size: 19px; background: linear-gradient(rgba(0,0,0,.75), transparent); }
+  .player-palco::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 60%, rgba(0,0,0,.7)), rgba(0,0,0,.28); pointer-events: none; transition: opacity .25s; }
+  &:is(.comandi-nascosti, .in-caricamento, .in-errore) .player-palco::after { opacity: 0; }
+  :is(.player-chiudi, .player-riduci) { width: var(--tondo); height: var(--tondo); min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: none; backdrop-filter: none; }
+  .player-strumenti { order: 5; flex: 1 0 100%; display: flex; align-items: center; justify-content: space-around; gap: 6px; }
+  .player-strumenti button { width: auto; height: var(--tondo); min-width: var(--tondo); min-height: 0; margin: 0; padding: 0 14px; border: 0; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 10px; flex: none; background: none; backdrop-filter: none; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .player-strumenti :is(button[hidden], [data-azione="blocca"], [data-azione="rotazione"]) { display: none; }
+  .player-centro svg text { stroke: none; }
+  .player-strumenti button svg { width: 22px; height: 22px; flex: none; }
+  .player-strumenti button[data-nome]::after { content: attr(data-nome); }
+  :is(.player-chiudi, .player-riduci), .player-strumenti button, .player-centro button { transition: background .15s, transform .1s, opacity .25s; }
+  :is(.player-chiudi, .player-riduci, .player-strumenti button, .player-centro button):hover { background: rgba(255,255,255,.14); }
+  :is(.player-chiudi, .player-riduci, .player-centro button) svg { filter: drop-shadow(0 0 3px rgba(0,0,0,.6)); }
+  .player-volume { min-height: 0; height: var(--tondo); padding: 0 10px; background: none; border: 0; order: 0; }
   .player-volume span { display: none; }
   .player-volume svg { display: block; width: 21px; height: 21px; }
   .player-volume input { width: 78px; min-width: 0; }
   .player-centro { display: flex; gap: 38px; }
-  .player-centro button { width: 68px; height: 68px; border: 0; background: rgba(0,0,0,.5); box-shadow: none; }
+  .player-centro button { width: 68px; height: 68px; border: 0; background: none; box-shadow: none; }
   .player-centro .player-centro-play { width: 92px; height: 92px; }
   &.in-caricamento .player-centro { visibility: hidden; }
-  .player-comandi { flex-wrap: nowrap; gap: 14px; padding: 90px 22px 18px; background: linear-gradient(transparent, rgba(0,0,0,.75)); pointer-events: none; }
+  .player-comandi { flex-wrap: wrap; gap: 4px 14px; padding: 14px 22px 10px; background: none; pointer-events: none; }
   .player-comandi > * { pointer-events: auto; }
   .player-comandi::after { content: none; }
   .player-comandi > :is([data-azione="play"], [data-azione="indietro"], [data-azione="avanti"]) { display: none; }
@@ -2378,20 +2384,25 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
   .player-comandi [data-player-tempo] span { font-size: 14px; font-variant-numeric: tabular-nums; }
   .player-comandi [data-player-tempo] span:first-child { order: 0; }
   .player-comandi [data-player-tempo] span:last-child { order: 3; color: var(--tenue); }
-  .player-comandi [data-azione="successivo"] { order: 4; flex: none; margin: 0; }
-  .player-comandi [data-azione="successivo"] span { display: none; }
-  .player-comandi [data-azione="successivo"] svg { width: 22px; height: 22px; }
-  /* La barra di Android: spessa, con il segno in verticale al centro esatto e un piccolo spazio ai lati. */
-  .player-comandi [data-azione="barra"] { order: 2; flex: 1 1 0; min-width: 0; height: 48px; margin: 0; appearance: none; background: none; --x: calc(2px + var(--p, 0) * (100% - 4px)); }
-  .player-comandi [data-azione="barra"]::-webkit-slider-runnable-track { height: 44px; background:
-    linear-gradient(to right, var(--accento) calc(var(--x) - 8px), transparent calc(var(--x) - 8px) calc(var(--x) + 8px), rgba(255,255,255,.3) calc(var(--x) + 8px)) center / 100% 16px no-repeat; clip-path: inset(0 round 6px); }
-  .player-comandi [data-azione="barra"]::-webkit-slider-thumb { appearance: none; width: 4px; height: 26px; margin-top: 9px; border: 0; border-radius: 2px; background: var(--accento); }
+  /* La barra di Android: sottile, con il segno in verticale al centro esatto. */
+  .player-comandi [data-azione="barra"] { order: 2; flex: 1 1 0; min-width: 0; height: 36px; margin: 0; appearance: none; background: none; --x: calc(2px + var(--p, 0) * (100% - 4px)); }
+  .player-comandi [data-azione="barra"]::-webkit-slider-runnable-track { height: 34px; background:
+    linear-gradient(to right, var(--accento) calc(var(--x) - 3px), transparent calc(var(--x) - 3px) calc(var(--x) + 3px), rgba(255,255,255,.3) calc(var(--x) + 3px)) center / 100% 6px no-repeat; clip-path: inset(14px 0 round 3px); }
+  .player-comandi [data-azione="barra"]::-webkit-slider-thumb { appearance: none; width: 4px; height: 18px; margin-top: 8px; border: 0; border-radius: 2px; background: var(--accento); }
   .player-comandi [data-azione="barra"]:focus-visible { outline: none; }
   .player-comandi [data-azione="barra"]:is(:focus-visible, :hover)::-webkit-slider-thumb { background: #fff; }
   .player-salta { right: 24px; border: 0; background: #fff; color: #111; font-weight: 700; min-height: 46px; padding: 0 22px; }
   .player-salta:is(:hover, :focus-visible) { background: var(--accento); }
   .player-prossimo { right: 24px; padding: 14px; border-radius: 16px; background: rgba(21,21,30,.96); }
-  .player-pannello { top: calc(var(--alto-player) + var(--tondo) + 10px); bottom: auto; right: var(--bordo-player); border-radius: 16px; background: rgba(21,21,30,.98); max-height: calc(100% - var(--altezza-comandi, 156px) - 74px); }
+  .player-pannello[data-parte="tracce"] > :not([data-player-audio-wrap], [data-player-sottotitoli-wrap], .player-niente) { display: none; }
+  .player-pannello[data-parte="opzioni"] > :is([data-player-audio-wrap], [data-player-sottotitoli-wrap]) { display: none; }
+  .player-pannello[data-parte="tracce"]:has([data-player-audio-wrap][hidden]) [data-player-niente="audio"],
+  .player-pannello[data-parte="tracce"]:has([data-player-sottotitoli-wrap][hidden]) [data-player-niente="sottotitoli"] { display: block; margin: 0; padding: 8px 4px; color: var(--tenue); font-size: 14px; }
+  .player-pannello { top: auto; bottom: calc(var(--altezza-comandi, 112px) + 10px); right: var(--bordo-player); border-radius: 16px; background: rgba(21,21,30,.98); max-height: calc(100% - var(--altezza-comandi, 112px) - 74px); }
+}
+@media (max-width: 980px) {
+  .player-web.player-pc:not(.mini) .player-strumenti button { padding: 0 6px; }
+  .player-web.player-pc:not(.mini) .player-strumenti button[data-nome]::after, .player-web.player-pc:not(.mini) .player-strumenti [data-azione="successivo"] span { display: none; }
 }
 
 /* Impostazioni: un'icona per gruppo, il comando sempre a destra, una frase per voce. */

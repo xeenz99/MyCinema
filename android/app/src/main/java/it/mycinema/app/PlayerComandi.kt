@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -156,7 +157,8 @@ fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
         val bordi = Modifier.windowInsetsPadding(WindowInsets.displayCutout)
 
         AnimatedVisibility(s.comandi && s.errore == null, enter = fadeIn(), exit = fadeOut()) {
-            Box(Modifier.fillMaxSize()) {
+            // I segni non hanno più un cerchio dietro: un velo leggero li fa leggere anche su una scena chiara.
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .3f))) {
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(110.dp).background(Brush.verticalGradient(sopra)))
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(190.dp).background(Brush.verticalGradient(sopra.reversed())))
                 Row(bordi.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
@@ -164,8 +166,8 @@ fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
                         Text(s.titolo, Modifier.semantics { heading() }, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (s.finisce != null) Text(s.finisce, color = Color.White.copy(alpha = .75f), fontSize = 13.sp, maxLines = 1)
                     }
-                    if (s.pip) PulsanteIcona(R.drawable.ic_pip, stringResource(R.string.pip), premi = g.pip)
-                    PulsanteIcona(R.drawable.ic_chiudi, stringResource(R.string.close_video), premi = g.chiudi)
+                    if (s.pip) Strumento(R.drawable.ic_pip, stringResource(R.string.pip), premi = g.pip)
+                    Strumento(R.drawable.ic_chiudi, stringResource(R.string.close_video), premi = g.chiudi)
                 }
                 if (!s.caricamento) Row(Modifier.align(Alignment.Center), Arrangement.spacedBy(38.dp), Alignment.CenterVertically) {
                     Grande(R.drawable.ic_meno10, stringResource(R.string.back_n, s.salto), 60) { g.passo(-s.salto) }
@@ -176,18 +178,15 @@ fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
                 // In basso, a portata di pollice: la barra e sotto ciò che si cambia guardando. In alto resta solo come uscire.
                 Column(bordi.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 10.dp)) {
                     BarraTempo(s, g, Modifier.fillMaxWidth())
-                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                            val tracce = stringResource(R.string.audio_subtitles)
-                            Row(Modifier.weight(1f, fill = false).clip(CircleShape).background(Color.Black.copy(alpha = .45f)).border(1.dp, Color.White.copy(alpha = .25f), CircleShape).clickable(role = Role.Button) { g.pannello(if (s.pannello == Pannello.TRACCE) null else Pannello.TRACCE) }
-                                .semantics { contentDescription = tracce }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                                Icon(painterResource(R.drawable.ic_sottotitoli), null, Modifier.size(22.dp), tint = Color.White)
-                                Text(tracce, Modifier.clearAndSetSemantics { }, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            PulsanteIcona(R.drawable.ic_impostazioni, stringResource(R.string.player_options)) { g.pannello(if (s.pannello == Pannello.OPZIONI) null else Pannello.OPZIONI) }
-                            PulsanteIcona(R.drawable.ic_lucchetto, stringResource(R.string.lock)) { g.blocca(true) }
+                    // Icona e nome in fila; con il telefono in verticale i nomi non ci stanno e restano le icone.
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val nomi = maxWidth >= 560.dp
+                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceAround, Alignment.CenterVertically) {
+                            Strumento(R.drawable.ic_lucchetto, stringResource(R.string.lock), stringResource(R.string.lock_short).takeIf { nomi }) { g.blocca(true) }
+                            Strumento(R.drawable.ic_sottotitoli, stringResource(R.string.audio_subtitles), stringResource(R.string.audio_subtitles).takeIf { nomi }) { g.pannello(if (s.pannello == Pannello.TRACCE) null else Pannello.TRACCE) }
+                            Strumento(R.drawable.ic_impostazioni, stringResource(R.string.player_options), stringResource(R.string.settings).takeIf { nomi }) { g.pannello(if (s.pannello == Pannello.OPZIONI) null else Pannello.OPZIONI) }
+                            if (s.haProssimo) Strumento(R.drawable.ic_prossimo, stringResource(R.string.next_episode), stringResource(R.string.next_episode).takeIf { nomi }, g.prossimo)
                         }
-                        if (s.haProssimo) PulsanteIcona(R.drawable.ic_prossimo, stringResource(R.string.next_episode), premi = g.prossimo)
                     }
                 }
             }
@@ -196,7 +195,7 @@ fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
             CircularProgressIndicator(Modifier.size(52.dp), color = Colori.accento)
             if (s.durata <= 0) Text(stringResource(R.string.loading_video), color = Colori.tenue, fontSize = 15.sp)
         }
-        val sollevato = if (s.comandi) 118.dp else 24.dp
+        val sollevato = if (s.comandi) 110.dp else 24.dp
         // Tutto ciò che si offre durante il video sta a destra, dove arriva il pollice.
         if (s.errore == null) Column(bordi.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = sollevato), Arrangement.spacedBy(12.dp), Alignment.End) {
             if (s.salta != null) Pulsante(s.salta, R.drawable.ic_prossimo, principale = true, premi = g.salta)
@@ -219,10 +218,19 @@ fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
     }
 }
 
+/** Un comando del player: il segno e, se c'è posto, il suo nome. */
+@Composable
+private fun Strumento(icona: Int, nome: String, scritta: String? = null, premi: () -> Unit) =
+    Row(Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = premi).semantics { contentDescription = nome }.heightIn(min = 48.dp).widthIn(min = 48.dp).padding(horizontal = 12.dp),
+        Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+        Icon(painterResource(icona), null, Modifier.size(23.dp), tint = Color.White)
+        if (scritta != null) Text(scritta, Modifier.clearAndSetSemantics { }, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+
 @Composable
 private fun Grande(icona: Int, nome: String, lato: Int, premi: () -> Unit) =
-    Box(Modifier.size(lato.dp).clip(CircleShape).background(Color.Black.copy(alpha = .5f)).clickable(role = Role.Button, onClick = premi).semantics { contentDescription = nome }, Alignment.Center) {
-        Icon(painterResource(icona), null, Modifier.size((lato * .5f).dp), tint = Color.White)
+    Box(Modifier.size(lato.dp).clip(CircleShape).clickable(role = Role.Button, onClick = premi).semantics { contentDescription = nome }, Alignment.Center) {
+        Icon(painterResource(icona), null, Modifier.size((lato * .62f).dp), tint = Color.White)
     }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -239,7 +247,8 @@ private fun BarraTempo(s: StatoPlayer, g: GestiPlayer, modifier: Modifier) {
         Text(orologio(valore.toInt()), color = Color.White, fontSize = 13.sp)
         Slider(value = valore, onValueChange = { trascina = true; scelta = it }, onValueChangeFinished = { g.vai(scelta.toDouble()); trascina = false }, valueRange = 0f..durata,
             enabled = s.durata > 0, modifier = Modifier.weight(1f).semantics { contentDescription = nome },
-            colors = colori, interactionSource = tocchi, thumb = { SliderDefaults.Thumb(tocchi, colors = colori, thumbSize = DpSize(4.dp, 26.dp)) })
+            colors = colori, interactionSource = tocchi, thumb = { SliderDefaults.Thumb(tocchi, colors = colori, thumbSize = DpSize(4.dp, 18.dp)) },
+            track = { SliderDefaults.Track(it, Modifier.height(6.dp), enabled = s.durata > 0, colors = colori, drawStopIndicator = null, thumbTrackGapSize = 2.dp) })
         Text(orologio(s.durata.toInt()), color = Colori.tenue, fontSize = 13.sp)
     }
 }

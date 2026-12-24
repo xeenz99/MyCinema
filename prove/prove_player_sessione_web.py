@@ -993,8 +993,10 @@ window.addEventListener("load", async () => { try {
         web = Path(__file__).resolve().parents[1] / "ui_web"
         app = (web / "app.js").read_text(encoding="utf-8")
         a = app.index("let BARRA =")
-        codice = app[a:app.index("if (!contenitoreMisuraMobile()) setInterval(aggiornaStato", a)]
+        codice = app[a:app.index("if (!contenitoreMisuraMobile()) { setInterval(aggiornaStato", a)]
         codice += app[app.index("let VISIONI_CHIUSE"):app.index("async function aggiornaStato(")]
+        pic = app.index("const PIC = {")
+        codice += app[pic:app.index("\n};", pic) + 3] + "\nvar api = async () => ({ ok: true }), aggiornaStato = () => {}, avviso = () => {};"
         interno = (web / "index.html").read_text(encoding="utf-8")
         interno = interno.replace('<link rel="stylesheet" href="/app.css">', "<style>" + (web / "app.css").read_text(encoding="utf-8") + "</style>")
         self.assertEqual(interno.count('<script src="/app.js"></script>'), 1)
@@ -1064,6 +1066,21 @@ window.addEventListener("load", async () => {
       $("#visione button").click(); if (carte()) errori.push("nascosto ma ancora lì");
       mostraVisione([film]); if (carte()) errori.push("tornato da solo");
       mostraVisione([{ ...film, titolo: "Un altro" }]); if (carte() !== 1) errori.push("non torna col titolo dopo");
+    }
+    if (quante) {   // commands inside the card: a film has no other episodes, nothing is cut, the bar in the hand is not taken away
+      const ep = { titolo: "Dark S01E02 con un titolo molto lungo", dove: "TV Samsung UE50U8090FUXZT", sessione: "mc:tv2", vai: "#/serie/x", pausa: true, mancano: 40, pos: 600, durata: 3000, prima: true, dopo: true };
+      const tasti = () => $$("#visione [data-visione-cmd]").map(x => x.dataset.visioneCmd).join();
+      mostraVisione([ep]); if (tasti() !== "prima,riprendi,dopo") errori.push("comandi della serie: " + tasti());
+      if ($$("#visione b, #visione small").some(x => x.scrollWidth > x.clientWidth || x.scrollHeight > x.clientHeight + 1)) errori.push("testo tagliato");
+      if ($(".visione").offsetHeight > 150 || $(".visione").offsetWidth > 380) errori.push("riquadro troppo grande: " + $(".visione").offsetHeight);
+      if ($(".visione-tempo").textContent !== "10:00") errori.push("tempo: " + $(".visione-tempo").textContent);
+      const mandati = [], prima = window.api; window.api = async (p, c) => { mandati.push(p + JSON.stringify(c)); return { ok: true, visione: [ep] }; };
+      const barra = $("#visione input"); barra.value = 1200; barra.dispatchEvent(new Event("input", { bubbles: true }));
+      mostraVisione([{ ...ep, mancano: 39 }]); if ($("#visione input") !== barra || barra.value !== "1200") errori.push("barra persa mentre si trascina");
+      barra.dispatchEvent(new Event("change", { bubbles: true })); $('[data-visione-cmd="dopo"]').click(); await attesa();
+      window.api = prima;
+      if (mandati.join() !== '/api/comanda{"sessione":"mc:tv2","comando":"vai","pos":1200},/api/comanda{"sessione":"mc:tv2","comando":"dopo"}') errori.push("ordini: " + mandati);
+      mostraVisione([{ ...ep, prima: false, dopo: false, pausa: false }]); if (tasti() !== "pausa") errori.push("comandi del film: " + tasti());
     }
     mostraVisione([]); if ($("#visione").innerHTML) errori.push("resta a visione finita");
   } catch (e) { errori.push(String(e)); }

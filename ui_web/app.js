@@ -3895,6 +3895,7 @@ const Ascolto = {
       chiudiModale();
       location.hash = "#/" + o.pagina;
     } else if (o.ordine === "ferma") { if (PLAYER) await chiudiPlayer(); } else if (PLAYER && o.ordine === "pausa") PLAYER.video.pause();
+    else if (PLAYER && o.ordine === "vai") PLAYER.comando("vai:" + Math.round(Number(o.pos) || 0));
     else if (PLAYER && o.ordine === "riprendi") PLAYER.video.play().catch(() => {});
   },
 };
@@ -3951,22 +3952,64 @@ async function sincronizzaLingua(codice) {
 // ------------------------------------------------------------------ stato in alto
 let richiestaStato = false;
 /* Quello che si sta guardando su un altro dispositivo: un riquadro in basso a destra, solo finché dura. Chiuso, torna col titolo dopo. */
-let VISIONI_CHIUSE = [];
+let VISIONI_CHIUSE = [], VISIONI = { voci: [], letto: 0 };
+const tempoVisione = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0"); };
 function mostraVisione(voci) {
   const chiave = (v) => v.dove + "|" + v.titolo;
-  VISIONI_CHIUSE = VISIONI_CHIUSE.filter((k) => voci.some((v) => chiave(v) === k));
-  const html = voci.filter((v) => v.sessione !== "mc:" + Ascolto.id() && !VISIONI_CHIUSE.includes(chiave(v))).map((v) => {
-    const dentro = `<b>${esc(v.titolo)}</b><small>${esc([v.dove, v.pausa ? tr("visione.paused", "Paused") : "", v.mancano ? tr("visione.left", "{n} min left").replace("{n}", v.mancano) : ""].filter(Boolean).join(" · "))}</small>`;
-    return `<div class="visione ${v.pausa ? "ferma" : ""}"><span class="punto"></span>${v.vai ? `<a href="${esc(v.vai)}">${dentro}</a>` : `<span>${dentro}</span>`}<button type="button" data-chiudi-visione="${esc(chiave(v))}" aria-label="${esc(tr("visione.hide", "Hide {title}").replace("{title}", v.titolo))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>${v.pct ? `<i style="width:${Math.min(100, Number(v.pct) || 0)}%"></i>` : ""}</div>`;
-  }).join("");
   const el = $("#visione");
+  VISIONI = { voci, letto: Date.now() };
+  VISIONI_CHIUSE = VISIONI_CHIUSE.filter((k) => voci.some((v) => chiave(v) === k));
+  const visibili = voci.filter((v) => v.sessione !== "mc:" + Ascolto.id() && !VISIONI_CHIUSE.includes(chiave(v)));
+  const tasto = (cmd, icona, nome) => `<button type="button" data-visione-cmd="${cmd}" aria-label="${esc(nome)}" title="${esc(nome)}">${icona}</button>`;
+  const html = visibili.map((v) => {
+    const dentro = `<b>${esc(v.titolo)}</b><small>${esc([v.dove, v.pausa ? tr("visione.paused", "Paused") : "", v.mancano ? tr("visione.left", "{n} min left").replace("{n}", v.mancano).replaceAll(" ", "\u00a0") : ""].filter(Boolean).join(" · "))}</small>`;
+    const comandi = v.sessione && v.durata ? `<div class="visione-comandi">${v.prima ? tasto("prima", PIC.successivo, tr("visione.previous", "Previous episode")) : ""}${v.pausa ? tasto("riprendi", PIC.play, tr("visione.resume", "Resume")) : tasto("pausa", PIC.pausa, tr("visione.pause", "Pause"))}${v.dopo ? tasto("dopo", PIC.successivo, tr("visione.next", "Next episode")) : ""}
+      <input type="range" min="0" max="${v.durata}" step="1" aria-label="${esc(tr("visione.seek", "Move in the video"))}"><span class="visione-tempo"></span></div>` : "";
+    return `<div class="visione ${v.pausa ? "ferma" : ""}" data-sessione="${esc(v.sessione || "")}"><div class="visione-testa"><span class="punto"></span>${v.vai ? `<a href="${esc(v.vai)}">${dentro}</a>` : `<span>${dentro}</span>`}<button type="button" data-chiudi-visione="${esc(chiave(v))}" aria-label="${esc(tr("visione.hide", "Hide {title}").replace("{title}", v.titolo))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>${comandi}</div>`;
+  }).join("");
   el.setAttribute("aria-label", tr("web.watching", "Watching"));
-  if (el.dataset.html === html) return;
-  const fuoco = el.contains(document.activeElement) ? document.activeElement.tagName : "";
-  el.dataset.html = html;
-  el.innerHTML = html;
-  $$("[data-chiudi-visione]", el).forEach((b) => b.onclick = () => { VISIONI_CHIUSE.push(b.dataset.chiudiVisione); mostraVisione(voci); });
-  if (fuoco) $(fuoco.toLowerCase(), el)?.focus({ preventScroll: true });   // ogni minuto cambia: chi è lì col tasto Tab ci resta
+  if (el.dataset.html !== html && !el.querySelector("input.in-mano")) {   // chi sta trascinando la barra non la perde
+    const attivo = el.contains(document.activeElement) ? document.activeElement : null;
+    const dove = attivo && (attivo.dataset.visioneCmd ? "[data-visione-cmd]" : attivo.tagName.toLowerCase());
+    el.dataset.html = html;
+    el.innerHTML = html;
+    if (dove) $(dove, el)?.focus({ preventScroll: true });   // ogni minuto cambia: chi è lì col tasto Tab ci resta
+  }
+  muoviVisione();
+}
+/** Tra una lettura e l'altra il video va avanti: la barra lo segue. */
+function muoviVisione() {
+  const { voci, letto } = VISIONI;
+  $$("#visione .visione").forEach((el) => {
+    const v = voci.find((x) => x.sessione && x.sessione === el.dataset.sessione), barra = $("input", el);
+    if (!v || !barra) return;
+    if (!barra.classList.contains("in-mano")) barra.value = Math.min(v.durata, (v.pos || 0) + (v.pausa ? 0 : (Date.now() - letto) / 1000));
+    barra.style.setProperty("--fatto", (100 * barra.value / v.durata) + "%");
+    const testo = tempoVisione(Number(barra.value));
+    barra.setAttribute("aria-valuetext", testo + " / " + tempoVisione(v.durata));
+    $(".visione-tempo", el).textContent = testo;
+  });
+}
+async function comandaVisione(el, comando, altro) {
+  const v = VISIONI.voci.find((x) => x.sessione === el.dataset.sessione);
+  if (!v) return;
+  const r = await api("/api/comanda", Object.assign({ sessione: v.sessione, comando }, altro)).catch(() => ({ ok: false }));
+  if (!r.ok) { avviso(r.errore || tr("login.pc_unavailable", "The PC does not answer")); return aggiornaStato(); }
+  // Si vede subito; quello che ha fatto davvero il dispositivo arriva poco dopo.
+  if (comando === "pausa" || comando === "riprendi") v.pausa = comando === "pausa";
+  if (altro) v.pos = altro.pos;
+  v.pos = v.pos + (v.pausa || altro ? 0 : (Date.now() - VISIONI.letto) / 1000);
+  mostraVisione(VISIONI.voci);
+  setTimeout(aggiornaStato, 1500);
+}
+function ascoltaVisione() {
+  $("#visione").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button"), el = ev.target.closest(".visione");
+    if (!b) return;
+    if (b.dataset.chiudiVisione) { VISIONI_CHIUSE.push(b.dataset.chiudiVisione); mostraVisione(VISIONI.voci); } else comandaVisione(el, b.dataset.visioneCmd);
+  });
+  $("#visione").addEventListener("input", (ev) => { ev.target.classList.add("in-mano"); muoviVisione(); });
+  $("#visione").addEventListener("change", (ev) => { ev.target.classList.remove("in-mano"); comandaVisione(ev.target.closest(".visione"), "vai", { pos: Number(ev.target.value) }); });
 }
 async function aggiornaStato() {
   if (richiestaStato) return;
@@ -4452,7 +4495,8 @@ function segnaAltro() {
   altro.classList.toggle("attiva", fuori);
   $$("#foglio-altro a[data-pagina-foglio]").forEach((a) => a.classList.toggle("attiva", !!attiva && a.dataset.paginaFoglio === attiva.dataset.pagina));
 }
-if (!contenitoreMisuraMobile()) setInterval(aggiornaStato, 8000);
+ascoltaVisione();
+if (!contenitoreMisuraMobile()) { setInterval(aggiornaStato, 8000); setInterval(() => { if (!document.hidden) muoviVisione(); }, 1000); }
 let ultimaRevisioneVisione = null, richiestaVisione = false;
 async function controllaVisione() {
   if (document.hidden || PLAYER || richiestaVisione || !["home", "serie"].includes(rotta().pagina)) return;

@@ -41,6 +41,7 @@ def _in_breve(x):
     ident = v.get("film") or v.get("serie")
     return {"titolo": x["titolo"], "dove": x["nome"], "sessione": x.get("sessione") or "", "pausa": bool(v.get("pausa")),
             "mancano": max(1, round((durata - pos) / 60)) if durata > pos > 0 else 0, "pct": round(100 * pos / durata) if durata else 0,
+            "pos": round(pos), "durata": round(durata), "prima": bool(x.get("prima")), "dopo": bool(x.get("dopo")),
             "vai": f"#/{'film' if v.get('film') else 'serie'}/{urllib.parse.quote(str(ident), safe='')}" if ident else ""}
 
 
@@ -249,8 +250,8 @@ class Dati:
     def _attivita(self):
         """Le riprese del profilo e, per le serie di cui hai finito un episodio, quello che viene dopo."""
         from core import riprese, visti
-        note, storico = riprese.attivita(), visti.carica()
-        analisi = self.arc().analisi if note["finiti"] else None
+        note = riprese.attivita()
+        analisi, storico = (self.arc().analisi, visti.carica()) if note["finiti"] else (None, None)
         prima = getattr(self, "_seguito", None)
         if prima is None or prima[0] is not note or prima[1] is not analisi or prima[2] != storico:
             prima = self._seguito = (note, analisi, storico, {"continua": note["continua"], "prossimi": self._prossimi(note["finiti"], analisi, storico)})
@@ -275,6 +276,16 @@ class Dati:
                 fuori.append({"tipo": "episodio", "serie": s["nome"], "stagione": dopo[0], "episodio": dopo[1], "titolo": "", "percorso": s["locale"][dopo[0]][dopo[1]],
                               "visto": False, "ultima_visione": v["ultima_visione"]})
         return fuori
+
+    def vicini(self, video):
+        """L'episodio prima e quello dopo che sono sul PC: (None, None) per un film."""
+        s = self._trova_serie(video["serie"]) if video.get("serie") else None
+        if not s:
+            return None, None
+        qui = video["st"], video["ep"]
+        tutti = sorted((st, ep) for st, eps in s["locale"].items() for ep in eps if st > 0 or not qui[0])
+        voce = lambda c: c and {"serie": video["serie"], "st": c[0], "ep": c[1]}   # noqa: E731
+        return voce(next((c for c in reversed(tutti) if c < qui), None)), voce(next((c for c in tutti if c > qui), None))
 
     def _voce_ripresa(self, corpo):
         """Dall'ID usato dalle app all'identità con cui MyCinema ricorda i titoli; None se non è in libreria."""
@@ -2186,8 +2197,30 @@ class Server:
     def in_visione(self):
         """Che cosa si guarda adesso e dove."""
         from core import dispositivi
-        return [{"sessione": "mc:" + d["id"], "nome": d["nome"], "titolo": self.titolo_video(d["video"]), "item": "", "posizione": int(d["video"]["pos"] * 1e7), "video": d["video"]}
+        return [{"sessione": "mc:" + d["id"], "nome": d["nome"], "titolo": self.titolo_video(d["video"]), "item": "", "posizione": int(d["video"]["pos"] * 1e7), "video": d["video"],
+                 **dict(zip(("prima", "dopo"), self.dati.vicini(d["video"])))}
                 for d in dispositivi.elenco() if d["video"]]
+
+    def comanda(self, corpo):
+        """Dal riquadro del PC: pausa, un altro punto, l'episodio prima o dopo sul dispositivo dove si sta guardando."""
+        from core import dispositivi
+        ident, comando = str(corpo.get("sessione") or "").removeprefix("mc:"), corpo.get("comando")
+        d = next((x for x in dispositivi.elenco() if x["id"] == ident and x["video"]), None)
+        if d is None:
+            return {"ok": False, "errore": lingua.t("server.non_guarda_piu")}
+        try:
+            if comando in ("pausa", "riprendi"):
+                dispositivi.ordina(ident, {"ordine": comando})
+            elif comando == "vai" and type(corpo.get("pos")) in (int, float) and 0 <= corpo["pos"] <= max(0, d["video"]["durata"] - 1):
+                dispositivi.ordina(ident, {"ordine": "vai", "pos": round(corpo["pos"], 1)})
+            elif comando in ("prima", "dopo") and (altro := self.dati.vicini(d["video"])[comando == "dopo"]):
+                dispositivi.guarda(ident, altro, 0, self.nome_video(altro))
+            else:
+                return {"ok": False, "errore": lingua.t("server.azione_sconosciuta")}
+        except RuntimeError as exc:
+            return {"ok": False, "errore": str(exc)}
+        self.dati._ricordo.pop("stato", None)
+        return {"ok": True}
 
     def comandi(self, corpo, remoto):
         """La richiesta che ogni app tiene aperta per ricevere ordini. Non conta come uso: il PC può andare a riposo."""
@@ -2255,6 +2288,8 @@ class Server:
             except (RuntimeError, ValueError) as exc:
                 return {"ok": False, "errore": str(exc)}
             return {"ok": True}
+        if percorso == "/api/comanda":
+            return self.comanda(corpo)
         if percorso == "/api/fai":
             return self.pagine.fai(corpo)
         if corpo.get("_remoto") and percorso in ("/api/apri", "/api/ricarica"):

@@ -104,6 +104,22 @@ class ProveRiprese(Preparazione):
         self.assertEqual([v["episodio"] for v in self.dati._attivita()["continua"]], [2])
         self.assertEqual(self.dati._scelta_ripresa(self.archivio.analisi[0])[0]["posizione_s"], 300)
 
+    def test_gia_visto_e_lasciato_di_nuovo_a_meta(self):
+        """Owner, beta.30: a finished film taken back to the middle said «Watch» on the TV and was not in «Continue watching»."""
+        ep = {"serie": "dark", "st": 1, "ep": 1}
+        for vecchio in (False, True):
+            for cosa in ({"film": self.id}, ep):
+                self.manda(dict(cosa, pos=5900, durata=6000, quando=self.ora - 300), dict(cosa, pos=3000, durata=6000, quando=self.ora - 200))
+            if vecchio:   # as beta.30 wrote it
+                d = visti.carica()
+                visti.segna_film("Prova", True, 2020, data="telefono")
+                visti.segna("Dark", 1, 1, True, data="telefono")
+                self.assertEqual(d["film"].keys(), visti.carica()["film"].keys())
+            voci = visti.voci_continua(self.dati._attivita())
+            self.assertEqual({(v["tipo"], v["posizione_s"]) for v in voci if "posizione_s" in v}, {("film", 3000), ("episodio", 3000)}, vecchio)
+        home = {c.get("film") or c["serie"]: c["punto_s"] for c in self.dati.home()["continua"]}
+        self.assertEqual(home, {self.id: 3000, "dark": 3000})
+
     def test_un_file_rinominato_tiene_il_punto(self):
         self.manda({"film": self.id, "pos": 600, "durata": 6000, "quando": self.ora - 100})
         nuovo = str(self.film) + ".nuovo.mkv"
@@ -237,6 +253,46 @@ class VociDaSole(Preparazione):
         self.assertTrue(voci("1", "7.1"))                            # the choice made by hand wins
         self.assertFalse(voci("0", "casse"))
         self.assertFalse(voci("", "casse"))                          # the phone
+
+
+class ComandaDalPC(Preparazione):
+    """The card «playing on the TV» commands the device: pause, another point, the episode before or after."""
+    def setUp(self):
+        super().setUp()
+        from core import dispositivi, ui_web
+        self.disp, self.breve = dispositivi, ui_web._in_breve
+        self.applica(patch.object(dispositivi, "_aperti", {}))
+        self.archivio.analisi = [{"nome": "Dark", "locale": {0: {1: "s"}, 1: {1: "a", 2: "b", 4: "d"}, 2: {1: "e"}}, "info": {}, "stagioni": {}}]
+        self.sid = self.dati._id_serie(self.archivio.analisi[0])
+        self.server = object.__new__(ui_web.Server)
+        self.server.dati, self.server.app = self.dati, SimpleNamespace(_chiusura=None)
+
+    def tv(self, **video):
+        return self.disp.ascolta("tv-12345", "TV", "MyCinema per TV", dict({"pos": 100, "durata": 3000, "pausa": False}, **video), 0)
+
+    def ordini(self, comando, video, **altro):
+        self.tv(**video)
+        r = self.server.azione("/api/comanda", dict({"sessione": "mc:tv-12345", "comando": comando}, **altro))
+        return r["ok"], self.tv(**video)
+
+    def test_episodi_e_punto(self):
+        ep = {"serie": self.sid, "st": 1, "ep": 4}
+        guarda = lambda st, n: (True, [{"ordine": "guarda", "serie": self.sid, "st": st, "ep": n, "nome": f"Dark · S0{st}E0{n}", "posizione": 0}])   # noqa: E731
+        self.assertEqual(self.ordini("prima", ep), guarda(1, 2))   # what is on the PC, never a special
+        self.assertEqual(self.ordini("dopo", ep), guarda(2, 1))
+        self.assertEqual(self.ordini("vai", ep, pos=1500.04), (True, [{"ordine": "vai", "pos": 1500.0}]))
+        self.assertEqual(self.ordini("pausa", ep), (True, [{"ordine": "pausa"}]))
+        for storto in (dict(pos="x"), dict(pos=-1), dict(pos=9999), dict(pos=True), {}):
+            self.assertEqual(self.ordini("vai", ep, **storto), (False, []))
+        self.assertEqual([(v["prima"], v["dopo"]) for v in map(self.breve, self.server.in_visione())], [(True, True)])
+        self.assertEqual(self.ordini("dopo", {"serie": self.sid, "st": 2, "ep": 1}), (False, []))
+
+    def test_un_film_non_ha_prima_e_dopo(self):
+        for c in ("prima", "dopo", "spegni", None):
+            self.assertEqual(self.ordini(c, {"film": self.id}), (False, []))
+        v = self.breve(self.server.in_visione()[0])
+        self.assertEqual((v["prima"], v["dopo"], v["durata"]), (False, False, 3000))
+        self.assertFalse(self.server.azione("/api/comanda", {"sessione": "mc:altro-1234", "comando": "pausa"})["ok"])
 
 
 class FilmCollegati(Preparazione):

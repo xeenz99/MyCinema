@@ -485,6 +485,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
             "ferma" -> { poniDomanda(null); esci() }
             "pausa" -> player.playWhenReady = false
             "riprendi" -> { poniDomanda(null); player.playWhenReady = true }
+            "vai" -> if (iniziato) vai(o.optDouble("pos", 0.0))
             "sonno" -> if (iniziato) {
                 val chiedi = o.optString("tipo") == "chiedi"
                 val segno = o.optJSONObject("segno")

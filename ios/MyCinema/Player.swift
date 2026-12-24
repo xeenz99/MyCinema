@@ -228,6 +228,7 @@ import SwiftUI
         case "ferma": domanda = nil; chiudi()
         case "pausa": player.pause()
         case "riprendi": rispondi(sveglio: true); player.playImmediately(atRate: velocita)
+        case "vai": if iniziato { vai(o.d["pos"] as? Double ?? Double(o.intero("pos") ?? 0)) }
         case "sonno": sonno(o)
         default: break
         }

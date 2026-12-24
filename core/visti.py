@@ -385,8 +385,14 @@ def segna_senza_gruppo(d, nome, st, ep, quando):
     d.setdefault("tolti_quando", {}).setdefault(k, {})[e] = quando
 
 
+DAL_TELEFONO = "telefono"   # until beta.30 a title finished on an app was marked with this word instead of the time
+
+
 def ripresa_ammessa(voce, d=None):
-    """Una ripresa precedente al reset non deve riapparire o diventare un visto."""
+    """Una ripresa precedente al reset non deve riapparire o diventare un visto.
+
+    Un titolo già visto e lasciato di nuovo a metà si riprende: chi l'ha finito con un'app fino alla beta 30 non ha l'ora,
+    ma il punto a metà è per forza venuto dopo, perché finendo il titolo quello di prima viene sostituito."""
     st, ep = voce.get("stagione"), voce.get("episodio")
     if d is None:
         d = carica(rigorosa=True)
@@ -403,6 +409,8 @@ def ripresa_ammessa(voce, d=None):
                     return False
                 if str(record["anno"]) != str(voce["anno"]):
                     continue
+                if record.get(campo) == DAL_TELEFONO:
+                    continue
                 visione = _istante(voce.get("ultima_visione"))
                 precedente = _istante(record.get(campo))
                 if visione is None or precedente is None or visione <= precedente:
@@ -412,9 +420,9 @@ def ripresa_ammessa(voce, d=None):
                 _, nomi = _nomi_verificati(nome_serie(voce))
                 date = [(d["serie"].get(catalogo.chiave(n)) or {}).get("episodi", {}).get(_ep(st, ep))
                         for n in nomi]
-                date = [x for x in date if x is not None]
+                date = [x for x in date if x not in (None, DAL_TELEFONO)]
                 visione = _istante(voce.get("ultima_visione"))
-                if not date or visione is None or not all(_istante(x) is not None and visione > _istante(x) for x in date):
+                if date and (visione is None or not all(_istante(x) is not None and visione > _istante(x) for x in date)):
                     return False
     if voce.get("tipo") != "episodio" or type(st) is not int or type(ep) is not int:
         return True

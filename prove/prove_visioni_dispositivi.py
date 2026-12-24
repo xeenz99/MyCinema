@@ -116,8 +116,8 @@ class Dispositivi(Base):
         self.apri("tv-12345", {"film": "a/b 1", "pos": 1800, "durata": 7200, "pausa": True})
         d = dispositivi.elenco()[0]
         r = _in_breve({"titolo": "A", "nome": "TV", "sessione": "mc:tv-12345", "video": d["video"]})
-        self.assertEqual(r, {"titolo": "A", "dove": "TV", "sessione": "mc:tv-12345", "pausa": True, "mancano": 90, "pct": 25, "vai": "#/film/a%2Fb%201"})
-        self.assertEqual(_in_breve({"titolo": "A", "nome": "TV"}), {"titolo": "A", "dove": "TV", "sessione": "", "pausa": False, "mancano": 0, "pct": 0, "vai": ""})
+        self.assertEqual(r, {"titolo": "A", "dove": "TV", "sessione": "mc:tv-12345", "pausa": True, "mancano": 90, "pct": 25, "pos": 1800, "durata": 7200, "prima": False, "dopo": False, "vai": "#/film/a%2Fb%201"})
+        self.assertEqual(_in_breve({"titolo": "A", "nome": "TV"}), {"titolo": "A", "dove": "TV", "sessione": "", "pausa": False, "mancano": 0, "pct": 0, "pos": 0, "durata": 0, "prima": False, "dopo": False, "vai": ""})
         self.assertEqual(_in_breve({"titolo": "A", "nome": "TV", "video": {"serie": "s1", "st": 1, "ep": 2}})["vai"], "#/serie/s1")
 
     def test_sposta(self):

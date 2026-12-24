@@ -18,9 +18,11 @@ Findings of the owner come before new features. Security, authentication, data i
 - **Forced subtitles that follow the shot (owner request, 24 Dec; beta.31, owner decision):** keep a foreign scene subtitle until the shot changes (scene detection only around each cue, once per movie, at most about 5 s); reading the sign itself is out of scope.
 - **Quality adapted to the network** on every device; a choice made by hand wins.
 - Quarantine: one folder per library instead of one next to every video, «Empty all» (owner request, 24 Dec). **Done on the branch.** Automatic emptying after some days: proposed, not decided.
-- Owner findings of 24 Dec, **done on the branch**: audio always starts in the language of the app (a manual choice lasts for that video), series tied to the movies in the Marvel row and the others in a row of their own, one-line «Up next» label, no redraw when coming back to a movie page, bell and settings swapped.
+- Owner findings of 24 Dec, **done on the branch**: audio always starts in the language of the app (a manual choice lasts for that video), series tied to the movies in the Marvel row and the others in a row of their own, one-line «Up next» label, no redraw when coming back to a movie page, bell and settings swapped, commands inside the card «playing on another device» (pause, bar, episode before and after).
 - Click on a Windows notification opens its page. **Done on the branch**; to check on the owner PC.
 - Resource measurement: CPU, RAM, disk and network, idle and in use.
+
+- Idea of the owner (24 Dec 19:34), version to be decided: a queue of movies from the library, made on the PC (add, remove, reorder), to watch on the chosen device.
 
 ## Audit after beta.31 (owner, 24 Dec)
 Reliability, correctness, security, performance, interface on every device, unused code and tests. Every defect gets a test that fails before the correction. Findings are listed here with their priority.

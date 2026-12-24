@@ -399,6 +399,11 @@ class App(Prova):
         self.verifica(tv[0]["sta_guardando"] == "Thor", f"the PC knows what the TV plays: {tv}")
         self.attendi("/^Ends at \\d\\d:\\d\\d$/.test(document.querySelector('#p-fine')?.textContent||'')", "end time on the screen")
         self.foto("14-finisce-alle")
+        self.verifica(self.sul_pc("/api/comanda", {"sessione": tv[0]["sessione"], "comando": "vai", "pos": 90})["ok"], "moved from the PC")
+        self.attendi("Math.abs(Player.pos-90)<4", "the TV goes to the point chosen on the PC")
+        for comando, fermo in (("pausa", "true"), ("riprendi", "false")):
+            self.sul_pc("/api/comanda", {"sessione": tv[0]["sessione"], "comando": comando})
+            self.attendi(f"Player.inPausa==={fermo}", comando)
         self.b.js("window.A_=Player.tracce.audio.findIndex(x=>x.attiva);Player.premi('tracce')")
         self.testo("Clearer voices")
         self.foto("15-voci")

@@ -390,7 +390,7 @@ const Player = {
     const cosa = this.offriProssimo ? "prossimo" : this.salta ? this.salta.tipo : "";
     if (cosa !== this.offertaMostrata) {
       this.offertaMostrata = cosa;
-      offerta.innerHTML = cosa === "prossimo" ? `<p id="p-conto"></p><div class="azioni">${pulsante(tr("guarda_ora"), 'data-p="vai-prossimo"')}${pulsante(tr("annulla"), 'data-p="annulla-prossimo"')}</div>` : cosa ? pulsante(tr("salta_" + cosa), 'data-p="salta"') : "";
+      offerta.innerHTML = cosa === "prossimo" ? `<p id="p-conto"></p><div class="azioni">${pulsante(tr("guarda_ora"), 'data-p="vai-prossimo"')}${pulsante(tr("annulla"), 'data-p="annulla-prossimo"')}</div>` : cosa ? pulsante(({ sigla: tr("salta_sigla"), coda: tr("salta_coda"), riassunto: tr("salta_riassunto") })[cosa], 'data-p="salta"') : "";
       if (cosa && !this.pannello) Fuoco.primo('[data-p="vai-prossimo"], [data-p="salta"]');
       else if (!cosa && !this.pannello && this.comandi && !Fuoco.attivo()) Fuoco.primo('[data-p="pausa"], [data-p="play"]');
     }

@@ -450,12 +450,14 @@ fun SchermataNotifiche(o: JSONObject, indietro: () -> Unit, cancella: (Long?) ->
     items(voci) { v ->
         val quando = android.text.format.DateUtils.getRelativeTimeSpanString((v.optDouble("quando", 0.0) * 1000).toLong()).toString()
         Riquadro {
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.Top) {
-                Text(v.testo("titolo"), Modifier.weight(1f), color = if (v.optBoolean("letta")) Colori.tenue else Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), Arrangement.spacedBy(5.dp)) {
+                    Text(v.testo("titolo"), color = if (v.optBoolean("letta")) Colori.tenue else Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(v.testo("testo"), color = Colori.tenue, fontSize = 14.sp, lineHeight = 19.sp)
+                    Text(quando, color = Colori.debole, fontSize = 12.sp)
+                }
                 PulsanteIcona(R.drawable.ic_chiudi, stringResource(R.string.delete_notification, v.testo("titolo"))) { cancella(v.optLong("id")) }
             }
-            Text(v.testo("testo"), color = Colori.tenue, fontSize = 14.sp, lineHeight = 19.sp)
-            Text(quando, color = Colori.debole, fontSize = 12.sp)
         }
     }
 }

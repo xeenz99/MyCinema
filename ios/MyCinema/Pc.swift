@@ -112,11 +112,40 @@ final class Pc {
     func serie(_ id: String) async throws -> SchedaSerie { try SchedaSerie(try await chiedi("/api/serie", [URLQueryItem(name: "id", value: id)])) }
     func segna(_ cosa: Cosa, _ visto: Bool) async throws -> Bool { try await chiedi("/api/visto", corpo: cosa.corpo.merging(["visto": visto]) { a, _ in a }).si("ok") }
 
-    func video(_ cosa: Cosa, posizione: Double?, audio: Int?, converti: Bool, larghezza: Int) async throws -> Video {
+    func pagina(_ nome: String, _ q: [URLQueryItem] = []) async throws -> J { try await chiedi("/api/pagina", [URLQueryItem(name: "nome", value: nome)] + q) }
+    @discardableResult func fai(_ azione: String, _ dati: [String: Any] = [:]) async throws -> J { try await chiedi("/api/fai", corpo: dati.merging(["azione": azione]) { _, b in b }) }
+    func extra(_ tipo: String, _ tmdb: Int) async throws -> J { try await chiedi("/api/extra", [URLQueryItem(name: "tipo", value: tipo), URLQueryItem(name: "id", value: "\(tmdb)")]) }
+    func dispositivi() async throws -> [J] { try await chiedi("/api/dispositivi").lista("dispositivi") }
+    /// nil se è partito, altrimenti il messaggio del PC.
+    func guardaSu(_ sessione: String, _ cosa: Cosa) async throws -> String? {
+        let r = try await chiedi("/api/guarda", corpo: cosa.corpo.merging(["sessione": sessione]) { a, _ in a })
+        return r.si("ok") ? nil : r.testo("errore")
+    }
+    /// «Sono arrivato qui»: quelli prima visti, da qui in poi no. Ritorna il codice per annullare.
+    func arrivato(_ cosa: Cosa) async throws -> String? { let r = try await chiedi("/api/arrivato", corpo: cosa.corpo); return r.si("ok") ? r.testo("annulla") : nil }
+    func annullaArrivato(_ serie: String, _ codice: String) async throws -> Bool { try await chiedi("/api/arrivato", corpo: ["serie": serie, "annulla": codice]).si("ok") }
+    func filmDopo(_ id: String) async throws -> (id: String, titolo: String)? {
+        let r = try await chiedi("/api/film_dopo", [URLQueryItem(name: "id", value: id)], attesa: 6)
+        return r.opz("film").map { ($0, [r.testo("titolo"), r.testo("anno")].filter { !$0.isEmpty }.joined(separator: " · ")) }
+    }
+    func sottotitolo(_ percorso: String) async -> String? {
+        guard let u = media(percorso), let (d, r) = try? await Pc.rete.data(from: u), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return String(data: d, encoding: .utf8)
+    }
+    /// L'indirizzo da cui il telefono scarica il file già pronto per lui.
+    func scarico(_ cosa: Cosa) -> URL? {
+        var c = URLComponents(); c.queryItems = cosa.domanda + [URLQueryItem(name: "apple", value: "1")]
+        return media("/api/scarica?" + (c.percentEncodedQuery ?? ""))
+    }
+    func statoScarico(_ cosa: Cosa) async throws -> J { try await chiedi("/api/scarica_stato", cosa.domanda, attesa: 60) }
+    var gettone: String? { sessione.leggi(origine) }
+
+    func video(_ cosa: Cosa, posizione: Double?, audio: Int?, converti: Bool, larghezza: Int, lingua: String? = nil) async throws -> Video {
         var q = cosa.domanda + [URLQueryItem(name: "dispositivo", value: Regole.dispositivo), URLQueryItem(name: "larghezza", value: "\(larghezza)")]
         if let p = posizione { q.append(URLQueryItem(name: "posizione", value: String(format: "%.1f", p))) }
         if let a = audio { q.append(URLQueryItem(name: "audio", value: "\(a)")) }
         if converti { q.append(URLQueryItem(name: "converti", value: "1")) }
+        if audio == nil, let l = lingua { q.append(URLQueryItem(name: "lingua", value: l)) }
         return try Video(try await chiedi("/api/riproduci", q, attesa: 90))   // il primo avvio di FFmpeg può essere lento
     }
     func segmenti(_ cosa: Cosa) async throws -> [Segmento] { Video.segmenti(try await chiedi("/api/segmenti", corpo: cosa.corpo)) }
@@ -147,16 +176,22 @@ actor Visioni {
         for v in (try? JSONDecoder().decode([Visione].self, from: Data(contentsOf: file))) ?? [] { coda[v.cosa] = v }
     }
     func inAttesa() -> [Visione] { Array(coda.values) }
-    func annota(_ cosa: Cosa, _ pos: Double, _ durata: Double, finito: Bool? = nil) {
+    func annota(_ cosa: Cosa, _ pos: Double, _ durata: Double, finito: Bool? = nil) async {
         coda[cosa] = Visione(cosa: cosa, pos: pos, durata: durata, quando: Date().timeIntervalSince1970, finito: finito ?? Regole.finito(pos, durata))
         salva()
+        let p = pos, d = durata, f = coda[cosa]?.finito ?? false, q = coda[cosa]?.quando ?? 0
+        await MainActor.run { Scarichi.qui.ricorda(cosa) { $0.posizione = p; if d > 0 { $0.durata = d }; $0.visto = f; $0.quando = q } }
     }
     @discardableResult func sincronizza(_ pc: Pc, inCorso: Bool = false, aperto: Bool = false) async -> Bool {
         let mandate = inAttesa()
         let corpo: [String: Any] = ["adesso": Date().timeIntervalSince1970, "dispositivo": "iPhone", "in_corso": inCorso, "aperto": aperto, "voci": mandate.map(\.corpo)]
-        guard (try? await pc.chiedi("/api/posizioni", corpo: corpo)) != nil else { return false }
+        guard let r = try? await pc.chiedi("/api/posizioni", corpo: corpo) else { return false }
+        let scarto = Date().timeIntervalSince1970 - (r.num("adesso") > 0 ? r.num("adesso") : Date().timeIntervalSince1970)
         for v in mandate where coda[v.cosa] == v { coda[v.cosa] = nil }   // ciò che è cambiato intanto resta da mandare
         salva()
+        // Un altro dispositivo è andato più avanti: vale anche per la copia che c'è qui.
+        let altri = r.lista("riprese").compactMap { o in Cosa(o).map { (cosa: $0, pos: o.num("pos"), quando: o.num("quando") + scarto, finito: o.si("finito")) } }.filter { coda[$0.cosa] == nil }
+        await MainActor.run { for a in altri { Scarichi.qui.ricorda(a.cosa) { if a.quando > $0.quando + 1 { $0.posizione = a.pos; $0.quando = a.quando; $0.visto = a.finito } } } }
         return true
     }
     private func salva() {

@@ -22,6 +22,7 @@ struct Collegamento: View {
                 if let e = errore { Text(e).foregroundColor(Colori.accento2) }
                 Button(chiediPin ? tr("Entra", "Sign in") : tr("Collega", "Connect"), action: vai).buttonStyle(Pieno()).disabled(attende || (chiediPin ? pin : indirizzo).isEmpty)
                 if chiediPin { Button(tr("Cambia indirizzo", "Change address")) { stato.collega(nil) }.frame(minHeight: 44) }
+                Text(tr("Versione ", "Version ") + Pc.versione).font(.footnote).foregroundColor(Colori.debole)
             }.padding(24).frame(maxWidth: 520).frame(maxWidth: .infinity)
         }
     }
@@ -60,6 +61,10 @@ struct Attesa<C: View>: View {
         VStack(spacing: 18) {
             Text(t).multilineTextAlignment(.center).foregroundColor(Colori.tenue)
             Button(tr("Riprova", "Retry")) { stato.home = .niente; stato.rileggi() }.buttonStyle(Pieno(principale: false)).frame(maxWidth: 220)
+            if Scarichi.qui.elenco.contains(where: { $0.fase == .pronto }) {
+                Text(tr("Intanto puoi guardare i video scaricati.", "Meanwhile you can watch the downloaded videos.")).foregroundColor(Colori.tenue)
+                NavigationLink(value: Pagina.scaricati) { Label(tr("Scaricati", "Downloads"), systemImage: "arrow.down.circle") }.buttonStyle(Pieno()).frame(maxWidth: 260)
+            }
         }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -111,14 +116,22 @@ struct PaginaHome: View {
                             }
                         }
                     }
-                    ForEach([(tr("Appena arrivati", "Just arrived"), h.nuovi), (tr("Serie", "TV Shows"), h.serie), ("Anime", h.anime), (tr("Film", "Movies"), h.film)], id: \.0) { nome, titoli in
+                    if let s = stato.scopri {
+                        ForEach([(tr("Consigliati per te", "Recommended for you"), s.consigliati), (tr("Popolari online", "Popular online"), s.online), (tr("Popolari nella tua libreria", "Popular in your library"), s.libreria)], id: \.0) { nome, titoli in
+                            if !titoli.isEmpty { Fila(nome: nome) { ForEach(titoli.prefix(30), id: \.chiave) { Locandina(t: $0) } } }
+                        }
+                    }
+                    ForEach([(tr("In uscita", "Coming soon"), h.uscita), (tr("Appena arrivati", "Just arrived"), h.nuovi), (tr("Serie", "TV Shows"), h.serie), ("Anime", h.anime), (tr("Film", "Movies"), h.film)], id: \.0) { nome, titoli in
                         if !titoli.isEmpty { Fila(nome: nome) { ForEach(titoli.prefix(30), id: \.chiave) { Locandina(t: $0) } } }
                     }
                 }.padding(.bottom, 30)
             }.refreshable { stato.rileggi() }
         }
         .navigationTitle("MyCinema").navigationBarTitleDisplayMode(.inline)
-        .toolbar { NavigationLink(value: Pagina.impostazioni) { Image(systemName: "gearshape").accessibilityLabel(tr("Impostazioni", "Settings")) } }
+        .toolbar {
+            NavigationLink(value: Pagina.cerca) { Image(systemName: "magnifyingglass").accessibilityLabel(tr("Cerca", "Search")) }
+            NavigationLink(value: Pagina.notifiche) { Image(systemName: stato.notificheNuove > 0 ? "bell.badge.fill" : "bell").accessibilityLabel(tr("Notifiche", "Notifications") + (stato.notificheNuove > 0 ? ", \(stato.notificheNuove)" : "")) }
+        }
     }
 }
 
@@ -174,18 +187,6 @@ struct Elenco: View {
     }
 }
 
-struct Cerca: View {
-    @State private var testo = ""
-    var body: some View {
-        Attesa { h in
-            ScrollView {
-                let r = cercaTitoli(h.tutti, testo)
-                if r.isEmpty { Text(testo.isEmpty ? tr("Cerca nella tua libreria.", "Search your library.") : tr("Niente con questo nome.", "Nothing with this name.")).foregroundColor(Colori.debole).padding(40) } else { Griglia(titoli: r).padding(.top, 10) }
-            }
-        }.searchable(text: $testo, placement: .navigationBarDrawer(displayMode: .always), prompt: tr("Titolo o anno", "Title or year")).navigationTitle(tr("Cerca", "Search"))
-    }
-}
-
 // ---------------------------------------------------------------- schede
 struct Testata: View {
     let t: Titolo
@@ -220,6 +221,8 @@ struct Azione: View {
 struct Lettura<D, C: View>: View {
     @EnvironmentObject var stato: Stato
     let leggi: (Pc) async throws -> D
+    /// Ciò che il PC calcola in sottofondo si rilegge dopo questi secondi.
+    var ancora: (D) -> Double? = { _ in nil }
     @ViewBuilder let contenuto: (D) -> C
     @State private var dati: D?
     @State private var errore: String?
@@ -229,8 +232,29 @@ struct Lettura<D, C: View>: View {
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: stato.revisione) {
             guard let pc = stato.pc else { return }
-            do { dati = try await leggi(pc); errore = nil } catch is CancellationError {} catch Guasto.pin { stato.home = .pin } catch Guasto.risposta(let m) { errore = m } catch { errore = tr("Il PC non risponde.", "The PC does not answer.") }
+            do {
+                while true {
+                    let d = try await leggi(pc)
+                    dati = d; errore = nil
+                    guard let s = ancora(d) else { break }
+                    try await Task.sleep(nanoseconds: UInt64(s * 1e9))
+                }
+            } catch is CancellationError {} catch Guasto.pin { stato.home = .pin } catch Guasto.risposta(let m) { errore = m } catch { errore = tr("Il PC non risponde.", "The PC does not answer.") }
         }
+    }
+}
+
+/// La freccia di un film o di un episodio: scarica, o porta a ciò che c'è già.
+struct BottoneScarico: View {
+    @ObservedObject var s = Scarichi.qui
+    let cosa: Cosa
+    let premi: () -> Void
+    var body: some View {
+        if let x = s.di(cosa), x.fase != .fallito {
+            NavigationLink(value: Pagina.scaricati) {
+                VStack(spacing: 7) { Image(systemName: x.fase == .pronto ? "iphone" : "arrow.down.circle").font(.title3); Text(x.fase == .pronto ? tr("Sul telefono", "On this phone") : "\(x.pct)%").font(.caption.weight(.semibold)) }.frame(maxWidth: .infinity, minHeight: 56)
+            }.buttonStyle(.plain).foregroundColor(Colori.ok)
+        } else { Azione(nome: tr("Scarica", "Download"), icona: "arrow.down", premi: premi) }
     }
 }
 
@@ -249,23 +273,27 @@ struct ContenutoFilm: View {
                 Testata(t: t, extra: s.durata.map { tr("\($0 / 60) h \($0 % 60) min", "\($0 / 60) h \($0 % 60) min") } ?? "")
                 VStack(alignment: .leading, spacing: 18) {
                     Button { stato.guarda = DaGuardare(cosa: cosa, nome: t.titolo, da: nil) } label: { Label(ripresa > 0 ? tr("Riprendi", "Resume") + " " + orologio(Double(ripresa)) : tr("Guarda", "Watch"), systemImage: "play.fill") }.buttonStyle(Pieno())
-                    HStack {
+                    HStack(alignment: .top) {
                         if ripresa > 0 { Azione(nome: tr("Dall'inizio", "From the start"), icona: "arrow.counterclockwise") { stato.guarda = DaGuardare(cosa: cosa, nome: t.titolo, da: 0) } }
                         Azione(nome: t.visto ? tr("Visto", "Watched") : tr("Segna visto", "Mark watched"), icona: t.visto ? "checkmark.circle.fill" : "checkmark", attiva: t.visto) { stato.segna([cosa], !t.visto) }
+                        BottoneScarico(cosa: cosa) { stato.scarica(cosa, t.titolo, "", t.poster) }
+                        Azione(nome: tr("Sulla TV", "On TV"), icona: "tv") { stato.guardaSu = cosa }
                     }
                     Text(t.trama).foregroundColor(Colori.tenue).lineSpacing(3)
                 }.padding(.horizontal, 18)
                 ForEach(s.gruppi, id: \.nome) { g in
                     Fila(nome: g.nome) {
                         ForEach(g.parti) { p in
-                            VStack(alignment: .leading, spacing: 5) {
+                            let carta = VStack(alignment: .leading, spacing: 5) {
                                 Foto(percorso: p.poster, titolo: p.titolo).frame(width: 104, height: 156).clipShape(RoundedRectangle(cornerRadius: 12)).opacity(p.hai ? 1 : 0.45)
                                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.questo ? Colori.accento : .clear, lineWidth: 2))
                                 Text(p.anno + (p.visto ? " · ✓" : p.hai ? "" : tr(" · Non sul PC", " · Not on the PC"))).font(.caption).foregroundColor(Colori.debole)
                             }.accessibilityElement(children: .ignore).accessibilityLabel(p.titolo + " " + p.anno)
+                            if let id = p.tmdb, !p.questo { NavigationLink(value: Pagina.online("film-\(id)")) { carta }.buttonStyle(.plain) } else { carta }
                         }
                     }
                 }
+                Contorno(t: t)
             }.padding(.bottom, 30)
         }.ignoresSafeArea(edges: .top)
     }
@@ -281,6 +309,9 @@ struct ContenutoSerie: View {
     @EnvironmentObject var stato: Stato
     let s: SchedaSerie
     @State private var scelta: Int?
+    @State private var scarico: ScaricoDi?
+    @ObservedObject private var scarichi = Scarichi.qui
+    private struct ScaricoDi: Identifiable { let id = UUID(); let stagione: Stagione; let episodio: Episodio? }
     var body: some View {
         let t = s.base
         let aperta = s.stagioni.first { $0.n == scelta } ?? s.stagioni.first { $0.n == s.daVedere?.st } ?? s.stagioni.first
@@ -291,6 +322,12 @@ struct ContenutoSerie: View {
                     if let d = s.daVedere {
                         Button { guarda(d.stFile, d.epFile, sigla(d.st, d.ep)) } label: { Label((d.aMeta ? tr("Riprendi ", "Resume ") : tr("Guarda ", "Watch ")) + sigla(d.st, d.ep), systemImage: "play.fill") }.buttonStyle(Pieno())
                     }
+                    if let a = aperta {
+                        HStack(alignment: .top) {
+                            Azione(nome: tr("Scarica", "Download"), icona: "arrow.down", attiva: scarichi.seguite[t.id] != nil) { scarico = ScaricoDi(stagione: a, episodio: nil) }
+                            if let d = s.daVedere { Azione(nome: tr("Sulla TV", "On TV"), icona: "tv") { stato.guardaSu = .episodio(serie: t.id, st: d.stFile, ep: d.epFile) } }
+                        }
+                    }
                     Text(t.trama).foregroundColor(Colori.tenue).lineSpacing(3).lineLimit(5)
                 }.padding(.horizontal, 18)
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -299,27 +336,46 @@ struct ContenutoSerie: View {
                 if let a = aperta {
                     let sulPc = a.episodi.filter(\.hai), tutti = !sulPc.isEmpty && sulPc.allSatisfy(\.visto)
                     if !sulPc.isEmpty { Button(tutti ? tr("Segna la stagione da vedere", "Mark season unwatched") : tr("Segna la stagione vista", "Mark season watched")) { stato.segna(sulPc.filter { $0.visto == tutti }.map(cosa), !tutti) }.frame(minHeight: 44).padding(.horizontal, 18) }
-                    ForEach(a.episodi) { e in riga(e, a.n) }
+                    let mancano = a.episodi.filter { !$0.hai && !$0.arrivo }
+                    if !mancano.isEmpty {
+                        Button(tr("Aggiungi i \(mancano.count) che mancano a Da recuperare", "Add the \(mancano.count) missing to To catch up")) {
+                            for (st, eps) in Dictionary(grouping: mancano, by: \.st) { stato.fai("lista_aggiungi", ["serie": t.id, "st": st, "episodi": eps.map { ["n": $0.ep, "titolo": $0.titolo] as [String: Any] }], riuscita: tr("Aggiunto a Da recuperare", "Added to To catch up")) }
+                        }.frame(minHeight: 44).padding(.horizontal, 18)
+                    }
+                    ForEach(a.episodi) { e in riga(e, a) }
                 }
+                Contorno(t: t)
             }.padding(.bottom, 30)
         }.ignoresSafeArea(edges: .top)
+        .sheet(item: $scarico) { ScegliScarico(serie: s, stagione: $0.stagione, episodio: $0.episodio).environmentObject(stato) }
     }
     private func cosa(_ e: Episodio) -> Cosa { .episodio(serie: s.base.id, st: e.st, ep: e.ep) }
     private func guarda(_ st: Int, _ ep: Int, _ nome: String) { stato.guarda = DaGuardare(cosa: .episodio(serie: s.base.id, st: st, ep: ep), nome: s.base.titolo + " · " + nome, da: nil) }
-    private func riga(_ e: Episodio, _ st: Int) -> some View {
-        HStack(spacing: 12) {
+    private func riga(_ e: Episodio, _ stagione: Stagione) -> some View {
+        let st = stagione.n, qui = scarichi.di(cosa(e))
+        var sotto: String = e.arrivo ? e.data : tr("Non sul PC", "Not on the PC")
+        if e.hai { sotto = e.durata.map { "\($0) min" } ?? "" }
+        if let x = qui { sotto += (sotto.isEmpty ? "" : " · ") + (x.fase == .pronto ? tr("Sul telefono", "On this phone") : PaginaScaricati.stato(x)) }
+        return HStack(spacing: 12) {
             Button { guarda(e.st, e.ep, sigla(st, e.n)) } label: {
                 HStack(spacing: 12) {
                     Foto(percorso: e.immagine).frame(width: 132, height: 74).clipShape(RoundedRectangle(cornerRadius: 10)).overlay { if e.hai { Image(systemName: "play.fill").shadow(radius: 5) } }.overlay(alignment: .bottom) { if e.pct > 0, !e.visto { Barretta(pct: e.pct).padding(6) } }
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(e.n). " + (e.titolo.isEmpty ? tr("Episodio", "Episode") : e.titolo)).font(.subheadline.weight(.semibold)).lineLimit(2)
-                        Text(e.hai ? e.durata.map { "\($0) min" } ?? "" : e.arrivo ? e.data : tr("Non sul PC", "Not on the PC")).font(.footnote).foregroundColor(Colori.debole)
+                        Text(sotto).font(.footnote).foregroundColor(Colori.debole)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(!e.hai).opacity(e.hai ? 1 : 0.55)
             if e.hai {
                 Button { stato.segna([cosa(e)], !e.visto) } label: { Image(systemName: e.visto ? "checkmark.circle.fill" : "circle").font(.title2).foregroundColor(e.visto ? Colori.ok : Colori.debole).frame(width: 44, height: 44) }
                     .buttonStyle(.plain).accessibilityLabel(e.visto ? tr("Visto", "Watched") : tr("Segna visto", "Mark watched"))
+                Menu {
+                    Button { scarico = ScaricoDi(stagione: stagione, episodio: e) } label: { Label(tr("Scarica", "Download"), systemImage: "arrow.down") }
+                    Button { stato.guardaSu = cosa(e) } label: { Label(tr("Guarda sulla TV", "Watch on TV"), systemImage: "tv") }
+                    Section(tr("Quelli prima diventano visti, questo e i successivi no.", "The ones before become watched, this one and the next ones do not.")) {
+                        Button { stato.arrivato(cosa(e), sigla(st, e.n)) } label: { Label(tr("Sono arrivato qui", "I am here"), systemImage: "bookmark") }
+                    }
+                } label: { Image(systemName: "ellipsis").foregroundColor(Colori.debole).frame(width: 36, height: 44).contentShape(Rectangle()) }.accessibilityLabel(tr("Altre scelte", "More choices"))
             }
         }.padding(.horizontal, 18)
     }
@@ -328,19 +384,48 @@ struct ContenutoSerie: View {
 // ---------------------------------------------------------------- impostazioni
 struct Impostazioni: View {
     @EnvironmentObject var stato: Stato
+    @ObservedObject private var scarichi = Scarichi.qui
     @AppStorage("player_orizzontale") private var orizzontale = true
+    @AppStorage("avvisi_app") private var avvisi = true
+    @State private var delPc: J?
     var body: some View {
         Form {
             Section(tr("Questo iPhone", "This iPhone")) {
+                Toggle(tr("Avvisi su questo iPhone", "Alerts on this iPhone"), isOn: $avvisi).onChange(of: avvisi) { _ in Avvisi.permesso(); Avvisi.programma() }
+                Text(delPc?.si("ntfy_attivo") == true ? tr("Ora arrivano con ntfy: spegnilo sul PC per riceverli da quest'app.", "They now arrive with ntfy: turn it off on the PC to get them from this app.") : tr("Nuovi episodi, arrivi e cose da controllare. Decide iOS ogni quanto guardare: possono arrivare con un po' di ritardo.", "New episodes, arrivals and things to check. iOS decides how often to look: they can arrive a little late.")).font(.footnote).foregroundColor(Colori.debole)
+                Toggle(tr("Scarica solo con il Wi-Fi", "Download on Wi-Fi only"), isOn: $scarichi.soloWifi)
                 Toggle(tr("Tieni il video in orizzontale", "Keep the video horizontal"), isOn: $orizzontale)
                 Picker(tr("Lingua", "Language"), selection: $stato.lingua) { Text("Italiano").tag("it"); Text("English").tag("en") }
+            }.listRowBackground(Colori.pannello)
+            if delPc != nil {
+                Section(tr("Player e consigli", "Player and suggestions")) {
+                    numero("salto_s", 10, tr("Tasti avanti e indietro", "Back and forward keys"), [5, 10, 15, 30])
+                    numero("prossimo_dopo", 10, tr("L'episodio dopo parte dopo", "The next episode starts after"), [0, 5, 10, 15, 30])
+                    numero("sonno_attesa_s", 75, tr("Tempo per rispondere a «Sei sveglio?»", "Time to answer “Are you awake?”"), [45, 75, 120, 180])
+                    si("salta_sigle", tr("Salta le sigle da solo", "Skip intros automatically"))
+                    si("consigli_altro", tr("Consigli di tendenza e più votati", "Popular and top rated suggestions"))
+                }.listRowBackground(Colori.pannello)
+                Section(tr("MyCinema sul PC", "MyCinema on the PC")) {
+                    si("recupera_nuovi", tr("Episodi appena usciti in Da recuperare", "New episodes in To catch up"))
+                    si("riepilogo_settimana", tr("Riepilogo della domenica", "Sunday summary"))
+                }.listRowBackground(Colori.pannello)
             }
             Section(tr("Il tuo PC", "Your PC")) {
                 Text(stato.pc?.origine ?? "").foregroundColor(Colori.debole)
                 Button(tr("Cambia indirizzo", "Change address")) { stato.collega(nil) }
                 Button(tr("Esci da questo PC", "Sign out of this PC"), role: .destructive) { stato.pc?.esci(); stato.home = .pin }
-            }
-            Section { Text("MyCinema " + Pc.versione).foregroundColor(Colori.debole) }
+                Text("App \(Pc.versione) · PC \(delPc?.opz("versione") ?? "—")").font(.footnote).foregroundColor(Colori.debole)
+            }.listRowBackground(Colori.pannello)
         }.scrollContentBackground(.hidden).navigationTitle(tr("Impostazioni", "Settings"))
+        .task { delPc = try? await stato.pc?.pagina("impostazioni") }
+    }
+    private func imposta(_ k: String, _ v: Any) {
+        var d = delPc?.d ?? [:]; d[k] = v; delPc = J(d)
+        guard let pc = stato.pc else { return }
+        Task { if (try? await pc.fai("imposta", ["chiave": k, "valore": v])) == nil { stato.nonSalvato(); delPc = try? await pc.pagina("impostazioni") } }
+    }
+    private func si(_ k: String, _ nome: String) -> some View { Toggle(nome, isOn: Binding(get: { delPc?.si(k) ?? false }, set: { imposta(k, $0) })) }
+    private func numero(_ k: String, _ base: Int, _ nome: String, _ valori: [Int]) -> some View {
+        Picker(nome, selection: Binding(get: { delPc?.intero(k) ?? base }, set: { imposta(k, $0) })) { ForEach(valori, id: \.self) { Text($0 == 0 ? tr("Solo se lo scelgo", "Only when I choose it") : "\($0) s").tag($0) } }
     }
 }

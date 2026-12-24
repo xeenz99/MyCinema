@@ -61,6 +61,64 @@ final class DatiProve: XCTestCase {
     }
 }
 
+final class RegoleNuoveProve: XCTestCase {
+    func testPagineDaLink() {
+        XCTAssertEqual(Pagina(link: "#/film/thor2011"), .film("thor2011")); XCTAssertEqual(Pagina(link: "#/serie/dark"), .serie("dark"))
+        for x in ["", "#/altro/x", "#/film/", "#/film/a/b", "http://x/#/film/a"] { XCTAssertNil(Pagina(link: x), x) }
+        XCTAssertEqual(Avvisi.destinazione("uscite"), .calendario); XCTAssertEqual(Avvisi.destinazione("film/thor2011"), .film("thor2011"))
+        XCTAssertEqual(Avvisi.destinazione("impostazioni/pulizia"), .notifiche); XCTAssertNil(Avvisi.destinazione("home"))
+        XCTAssertEqual(Voce(J(["titolo": "A", "tipo": "film", "tmdb": 7])).pagina, .online("film-7"))
+        XCTAssertEqual(Voce(J(["titolo": "A", "link": "#/serie/a", "voce": ["tipo": "tv", "tmdb_id": 7]])).pagina, .serie("a"))
+    }
+    func testBattute() {
+        let b = battute("WEBVTT\r\n\r\n1\r\n00:00:01.500 --> 00:00:02.000 line:90%\r\n<i>Ciao</i>\r\nmondo\r\n\r\nNOTE x\r\n\r\n01:00.000 --> 01:01.000\r\nDopo")
+        XCTAssertEqual(b.map(\.testo), ["Ciao\nmondo", "Dopo"]); XCTAssertEqual(b.map(\.da), [1.5, 60])
+    }
+    func testSottotitoliAccantoAlVideo() throws {
+        let v = try Video(J(["flusso": "/api/video/x", "sottotitoli": [["indice": 3, "lingua": "eng"]], "esterni": [["indice": "e0", "lingua": "it", "forzati": true, "predefinito": true, "url": "/api/sottotitolo?film=x&n=0"], ["indice": "e1", "url": "http://altrove/x"]]]))
+        XCTAssertEqual(v.sottotitoli.map(\.indice), [3, 1000]); XCTAssertEqual(v.sottotitoloScelto, 1000)
+    }
+    private func scaricato(_ ep: Int, visto: Bool = false, automatico: Bool = true, quando: Double = 0) -> Scaricato {
+        var s = Scaricato(cosa: .episodio(serie: "nebbia", st: 1, ep: ep), titolo: "Le città di nebbia", sotto: sigla(1, ep), poster: nil, file: "x\(ep).mp4")
+        s.fase = .pronto; s.visto = visto; s.automatico = automatico; s.quando = quando; return s
+    }
+    func testEpisodiPronti() throws {
+        let s = try SchedaSerie(Esempi.di("serie")), d = try XCTUnwrap(s.daVedere)
+        let (nuovi, vecchi) = RegoleScarichi.prossimi(s, 3, [scaricato(1, visto: true), scaricato(d.epFile), scaricato(2, visto: true, automatico: false)])
+        XCTAssertEqual(nuovi.map(\.ep), [d.epFile + 1, d.epFile + 2]); XCTAssertEqual(vecchi.map(\.sotto), ["S01E01"])
+        XCTAssertTrue(RegoleScarichi.prossimi(s, 3, [scaricato(1, visto: true)], elimina: .mai).vecchi.isEmpty)
+        let tutti = [scaricato(1, visto: true), scaricato(2, visto: true, automatico: false, quando: 90_000), scaricato(3, visto: true, automatico: false), scaricato(4)]
+        XCTAssertEqual(RegoleScarichi.visti(tutti, .tutti, 100_000).map(\.sotto), ["S01E01", "S01E03"])
+        XCTAssertEqual(RegoleScarichi.visti(tutti, .automatici, 100_000).map(\.sotto), ["S01E01"])
+        XCTAssertTrue(RegoleScarichi.visti(tutti, .tutti, 100_000, inAttesa: Set(tutti.map(\.cosa))).isEmpty)   // the PC does not know yet
+    }
+    @MainActor func testElencoResta() throws {
+        let dove = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let a = Scarichi(dove, rete: "")
+        a.aggiungi(scaricato(1)); a.aggiungi(scaricato(2))
+        a.ricorda(.episodio(serie: "nebbia", st: 1, ep: 1)) { $0.posizione = 77 }
+        let b = Scarichi(dove, rete: "")
+        XCTAssertEqual(b.elenco.map(\.posizione), [77, 0])
+        XCTAssertEqual(b.dopo(b.elenco[0])?.ep, 2); XCTAssertNil(b.dopo(b.elenco[1]))
+        XCTAssertNil(b.pronto(b.elenco[0].cosa), "listed but the file is not there")
+        b.togli(b.elenco[0].cosa)
+        XCTAssertEqual(Scarichi(dove, rete: "").elenco.count, 1)
+    }
+    @MainActor func testSeiSveglio() throws {
+        let m = Motore(Pc("http://127.0.0.1:9"), DaGuardare(cosa: .episodio(serie: "nebbia", st: 1, ep: 6), nome: "Le città di nebbia · S01E06"))
+        m.provaIniziato()
+        m.ordine(J(["ordine": "sonno", "tipo": "chiedi"]))
+        XCTAssertEqual(m.domanda?.titolo, tr("Sei sveglio?", "Are you awake?")); XCTAssertNil(m.domanda?.no)
+        m.domanda?.fai()
+        XCTAssertNil(m.domanda); XCTAssertTrue(Ascolto.qui.sveglio)
+        m.ordine(J(["ordine": "sonno", "tipo": "pausa", "segno": ["serie": "nebbia", "st": 1, "ep": 4, "posizione": 600, "nome": "Le città di nebbia · S01E04", "avanti": []]]))
+        XCTAssertEqual(m.domanda?.no, tr("Torna a ", "Back to ") + "S01E04 · 10:00")
+        m.domanda?.altro()
+        XCTAssertEqual(m.cosa, .episodio(serie: "nebbia", st: 1, ep: 4)); XCTAssertNil(m.domanda)
+        m.chiudi()
+    }
+}
+
 /// The screens as the phone draws them, with the sample answers.
 @MainActor final class SchermateProve: XCTestCase {
     private func foto<V: View>(_ nome: String, orizzontale: Bool = false, _ v: V) async throws {
@@ -87,11 +145,28 @@ final class DatiProve: XCTestCase {
         try await foto("2-home", Schede().environmentObject(s))
         try await foto("3-film", ContenutoFilm(s: try SchedaFilm(Esempi.di("film"))).environmentObject(s))
         try await foto("4-serie", ContenutoSerie(s: try SchedaSerie(Esempi.di("serie"))).environmentObject(s))
+        s.scopri = Stato.Scopri(consigliati: Esempi.di("scopri").lista("consigliati").map(Titolo.init), online: Esempi.di("scopri").lista("online").map(Titolo.init), libreria: [])
+        XCTAssertEqual(s.scopri?.online.first?.pagina, .online("film-99"))
+        func pagina<V: View>(_ v: V) -> some View { NavigationStack { v.navigationBarTitleDisplayMode(.inline) }.environmentObject(s) }
+        try await foto("7-altro", pagina(Altro()))
+        let u: [[String: Any]] = [["iso": "2026-12-28", "data": "lunedì 28 dicembre", "quando": "fra 4 giorni", "serie": "Rotaie", "id": "rotaie", "st": 1, "ep": 7, "titolo": "Il ponte"], ["iso": "2026-12-28", "data": "lunedì 28 dicembre", "quando": "fra 4 giorni", "serie": "Le città di nebbia", "id": "nebbia", "st": 2, "ep": 1, "titolo": ""]]
+        try await foto("8-calendario", pagina(ContenutoCalendario(c: Calendario(J(["arrivo": u])))))
+        let consigli: [String: Any] = ["consigli": ["film": Esempi.di("scopri").lista("consigliati").map(\.d), "serie": [["chiave": "s1", "titolo": "Porto vecchio", "tipo": "serie", "tmdb": 5, "anno": "2024", "motivo": "tendenza"]]]]
+        try await foto("9-consigliati", pagina(ContenutoConsigliati(o: J(consigli))))
+        try await foto("10-raccolta", pagina(ContenutoRaccolta(o: J(["auto": true, "dubbi": [["sorgente": "a", "rel": "Film/x.mkv", "nuovo": "Film\\Orbita zero (2024).mkv", "motivo": "Due titoli possibili", "confermabile": true]]]))))
+        try await foto("11-statistiche", pagina(ContenutoStatistiche(o: J(["pronta": true, "ore": "312 h", "ore_7": "9 h", "film_visti": 84, "per_serie": [["nome": "Rotaie", "valore": 20, "testo": "20 h"], ["nome": "Orbita", "valore": 8, "testo": "8 h"]]]))))
+        try await foto("12-notifiche", pagina(ContenutoNotifiche(o: J(["voci": [["id": 7, "titolo": "Nuovi episodi usciti", "testo": "Rotaie S01E07", "quando": Date().timeIntervalSince1970 - 7200, "letta": false]]]))))
+        try await foto("13-attivita", pagina(ContenutoAttivita(o: J(["in_corso": [["testo": "Cerco le sigle", "dettaglio": "Rotaie S01", "frazione": 0.4]], "finiti": [["ora": "12:10", "testo": "Backup", "ok": true]]]))))
+        try await foto("14-scegli-scarico", ScegliScarico(serie: try SchedaSerie(Esempi.di("serie")), stagione: try SchedaSerie(Esempi.di("serie")).stagioni[0], episodio: try SchedaSerie(Esempi.di("serie")).stagioni[0].episodi[3]).environmentObject(s))
+        try await foto("15-impostazioni", pagina(Impostazioni()))
+        XCTAssertEqual(ContenutoRaccolta.gruppi([J(["episodio": true, "confermabile": true, "serie": "A", "stagione": 1]), J(["sorgente": "z"]), J(["episodio": true, "confermabile": true, "serie": "A", "stagione": 1])]).map(\.count), [2, 1])
         let m = Motore(Pc("http://127.0.0.1:9"), DaGuardare(cosa: .episodio(serie: "nebbia", st: 1, ep: 4), nome: "Le città di nebbia · S01E04"))
         m.video = try Video(J(["flusso": "/api/scarica?x=1", "durata_secondi": 2900, "prossimo": ["st": 1, "ep": 5], "tracce": ["audio": [["indice": 1, "lingua": "ita", "titolo": "5.1", "preferita": true], ["indice": 2, "lingua": "eng"]], "sottotitoli": []]]))
         m.audio = 1; m.pos = 1017; m.attesa = false; m.salta = Segmento(tipo: "sigla", inizio: 1000, fine: 1100)
         try await foto("5-player", orizzontale: true, Comandi(m: m, formato: .constant(0), pip: {}))
         try await foto("6-player-tracce", orizzontale: true, Comandi(m: m, formato: .constant(0), pip: {}, foglio: .tracce))
+        m.domanda = Motore.Domanda(titolo: "Ti sei addormentato?", testo: "Ho messo in pausa e tengo il punto in cui eri arrivato.", si: "Continua da qui", fai: {}, no: "Torna a S01E02 · 12:40")
+        try await foto("16-sei-sveglio", orizzontale: true, Comandi(m: m, formato: .constant(0), pip: {}))
         XCTAssertEqual(m.video?.audio.map(\.nome), ["Italiano · 5.1", "Inglese"])
     }
 }
@@ -167,5 +242,62 @@ final class DatiProve: XCTestCase {
         XCTAssertNil(c.errore)
         c.chiudi()
         try await Task.sleep(nanoseconds: 1_000_000_000)
+
+        try await ordini(pc, film)
+        try await copiaSulTelefono(pc, film)
+    }
+
+    /// Another device starts a movie here and pauses it; the PC sees what this phone is doing.
+    private func ordini(_ pc: Pc, _ film: Titolo) async throws {
+        let s = Stato(pc.origine)
+        Ascolto.qui.stato = s
+        s.entra()
+        defer { s.esce(); s.pc = nil; Ascolto.qui.ferma() }
+        let io = "mc:" + Ascolto.dispositivo
+        var ci = false
+        for _ in 0..<40 where !ci { ci = try await pc.dispositivi().contains { $0.testo("sessione") == io }; if !ci { try await Task.sleep(nanoseconds: 500_000_000) } }
+        XCTAssertTrue(ci, "this phone is among the devices")
+        let no = try await pc.guardaSu(io, .film(film.id))
+        XCTAssertNil(no)
+        try await finche("the order to watch arrives", 25) { s.guarda?.cosa == .film(film.id) }
+        s.guarda = nil
+    }
+
+    /// Downloaded, then watched from the file alone: every language and the subtitles are inside.
+    private func copiaSulTelefono(_ pc: Pc, _ film: Titolo) async throws {
+        let q = Scarichi.qui, cosa = Cosa.film(film.id)
+        q.togli(cosa)
+        q.soloWifi = false
+        let no = await q.scarica(pc, cosa, film.titolo, "", film.poster)
+        XCTAssertNil(no)
+        do { try await finche("downloaded", 120) { q.di(cosa)?.fase == .pronto || q.di(cosa)?.fase == .fallito } } catch { XCTFail("download: \(String(describing: q.di(cosa)))"); throw error }
+        XCTAssertEqual(q.di(cosa)?.fase, .pronto, q.di(cosa)?.errore ?? "")
+        let s = try XCTUnwrap(q.pronto(cosa))
+        XCTAssertEqual(s.audio.count, 2); XCTAssertEqual(s.sottotitoli.count, 1); XCTAssertGreaterThan(s.durata, 100)
+        // The address of a PC that is off: only the file can play.
+        let m = Motore(Pc("http://127.0.0.1:9"), DaGuardare(cosa: cosa, nome: film.titolo))
+        ora = m
+        m.avvia(30)
+        try await finche("plays without the PC") { m.pos > 32 || m.errore != nil }
+        XCTAssertNil(m.errore); XCTAssertTrue(m.locale)
+        let i = try XCTUnwrap(m.player.currentItem)
+        let suoni = try await i.asset.loadMediaSelectionGroup(for: .audible), testi = try await i.asset.loadMediaSelectionGroup(for: .legible)
+        XCTAssertEqual(suoni?.options.count, 2); XCTAssertEqual(testi?.options.count, 1)
+        let altra = try XCTUnwrap(m.video?.audio.first { $0.indice != m.audio })
+        m.scegliAudio(altra)
+        await m.scegliSottotitolo(m.video?.sottotitoli.first?.indice)
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        XCTAssertEqual(suoni.flatMap { i.currentMediaSelection.selectedMediaOption(in: $0) }, suoni?.options[m.video!.audio.firstIndex(of: altra)!])
+        XCTAssertNotNil(testi.flatMap { i.currentMediaSelection.selectedMediaOption(in: $0) })
+        m.vai(100)
+        try await finche("jump in the file") { m.pos > 101 && m.pos < 120 }
+        m.chiudi()
+        try await Task.sleep(nanoseconds: 500_000_000)
+        XCTAssertEqual(q.di(cosa)?.posizione ?? 0, m.pos, accuracy: 3)
+        await Visioni.qui.sincronizza(pc)
+        let voce = try await pc.chiedi("/api/riprese").lista("riprese").first { $0.testo("film") == film.id }
+        XCTAssertEqual(voce?.num("pos") ?? 0, m.pos, accuracy: 6, "the PC learns it later")
+        q.togli(cosa)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: q.url(s).path))
     }
 }

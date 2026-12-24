@@ -1,30 +1,74 @@
 import AVFoundation
 import SwiftUI
+import UserNotifications
 
-enum Pagina: Hashable { case film(String), serie(String), impostazioni }
+enum Pagina: Hashable {
+    case film(String), serie(String), impostazioni
+    /// Un titolo che non è sul PC: «film-123», «serie-123» (TMDB).
+    case online(String), persona(Int)
+    case calendario, recuperare, consigliati, statistiche, raccolta, attivita, notifiche, scaricati, cerca
+
+    /// «#/film/id» o «#/serie/id», come li scrive il PC.
+    init?(link: String) {
+        guard let r = link.range(of: #"^#/(film|serie)/[^/]{1,200}$"#, options: .regularExpression) else { return nil }
+        let p = link[r].dropFirst(2).split(separator: "/", maxSplits: 1).map(String.init), id = p[1].removingPercentEncoding ?? p[1]
+        self = p[0] == "film" ? .film(id) : .serie(id)
+    }
+}
 
 /// Un video da aprire. [id] nuovo a ogni apertura, così lo stesso titolo si può riaprire.
 struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: String; var da: Double? }
 
 @MainActor final class Stato: ObservableObject {
     enum Esito { case niente, inLettura(String), pronta(Home), daConfigurare, guasto(String), assente, pin }
+    struct Scopri { let consigliati, online, libreria: [Titolo] }
     @Published var pc: Pc?
     @Published var home: Esito = .niente
+    /// Le righe che dipendono da internet: arrivano dopo.
+    @Published var scopri: Scopri?
     @Published var guarda: DaGuardare?
+    @Published var guardaSu: Cosa?
     @Published var lingua = Lingua.codice { didSet { Lingua.codice = lingua } }
-    @Published var avviso: String?
+    @Published private(set) var avviso: String?
+    private(set) var annulla: (() -> Void)?
+    @Published var notificheNuove = 0
+    /// Le schermate aperte sopra la Home: un avviso toccato apre la sua.
+    @Published var sopraHome: [Pagina] = []
+    @Published var scheda = 0
     /// Cambia quando qualcosa è stato visto o segnato: le schede aperte si rileggono.
     @Published var revisione = 0
+    private(set) var davanti = false
     private var giro: Task<Void, Never>?
+    private var vedetta: Task<Void, Never>?
 
     init(_ indirizzo: String? = UserDefaults.standard.string(forKey: "indirizzo")) { pc = indirizzo.map { Pc($0) } }
 
     func collega(_ origine: String?) {
         UserDefaults.standard.set(origine, forKey: "indirizzo")
         pc = origine.map { Pc($0) }
-        home = .niente
+        home = .niente; scopri = nil; sopraHome = []
         rileggi()
     }
+    func di(_ testo: String?, annulla f: (() -> Void)? = nil) { annulla = f; avviso = testo }
+
+    func entra() {
+        davanti = true
+        if guarda == nil { rileggi() }
+        vedetta?.cancel()
+        vedetta = Task { [weak self] in
+            // Un altro dispositivo ha guardato o segnato qualcosa: la Home si aggiorna da sola.
+            var nota: String?
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                guard !Task.isCancelled, let self else { return }
+                guard self.guarda == nil, let pc = self.pc, let r = try? await pc.chiedi("/api/visione").testo("revisione") else { continue }
+                if let n = nota, n != r { self.rileggi() }
+                nota = r
+            }
+        }
+    }
+    func esce() { davanti = false; vedetta?.cancel(); Ascolto.qui.ferma(); Avvisi.programma() }
+
     func rileggi() {
         giro?.cancel()
         guard let pc else { return }
@@ -34,35 +78,95 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
                 do {
                     try await pc.apri()
                     switch try await pc.home() {
-                    case .pronta(let h): home = .pronta(h); revisione += 1; return
+                    case .pronta(let h): home = .pronta(h); revisione += 1; return await dopo(pc)
                     case .inLettura(let m): home = .inLettura(m)
                     case .daConfigurare: home = .daConfigurare; return
                     case .guasta(let m): home = .guasto(m); return
                     }
                 } catch is CancellationError { return } catch Guasto.pin { home = .pin; return } catch Guasto.risposta(let m) { home = .guasto(m); return } catch {
-                    if case .pronta = home { avviso = tr("Il PC non risponde. Quello che vedi è di prima.", "The PC does not answer. This is what it said before.") } else { home = .assente }
+                    if case .pronta = home { di(tr("Il PC non risponde. Quello che vedi è di prima.", "The PC does not answer. This is what it said before.")) } else { home = .assente }
                     return
                 }
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
             }
         }
     }
+    /// La Home c'è: ascolto degli ordini, avvisi, episodi da tenere pronti e righe da internet.
+    private func dopo(_ pc: Pc) async {
+        Ascolto.qui.stato = self
+        Ascolto.qui.avvia()
+        if let v = try? await pc.pagina("notifiche").lista("voci") {
+            notificheNuove = v.filter { !$0.si("letta") }.count
+            Avvisi.visti(v.compactMap { $0.intero("id") }.max() ?? 0)
+        }
+        Avvisi.permesso()
+        await Scarichi.qui.prepara(pc)
+        for _ in 0..<20 {
+            guard !Task.isCancelled, let s = try? await pc.pagina("home_scopri") else { return }
+            func t(_ k: String) -> [Titolo] { s.lista(k).map(Titolo.init) }
+            scopri = Scopri(consigliati: t("consigliati"), online: t("online"), libreria: t("libreria"))
+            if !s.si("attesa") { return }
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+        }
+    }
+
     func segna(_ cose: [Cosa], _ visto: Bool) {
         guard let pc else { return }
         Task {
-            for c in cose where (try? await pc.segna(c, visto)) != true { avviso = tr("Non salvato: il PC non risponde.", "Not saved: the PC does not answer."); break }
+            for c in cose where (try? await pc.segna(c, visto)) != true { nonSalvato(); break }
             rileggi()
         }
     }
+    func arrivato(_ cosa: Cosa, _ nome: String) {
+        guard let pc, case .episodio(let serie, _, _) = cosa else { return }
+        Task {
+            guard let codice = try? await pc.arrivato(cosa) else { return nonSalvato() }
+            rileggi()
+            di(tr("Sei a \(nome)", "You are at \(nome)")) { [weak self] in
+                Task { if (try? await pc.annullaArrivato(serie, codice)) == true { self?.rileggi() } else { self?.nonSalvato() } }
+            }
+        }
+    }
+    func nonSalvato() { di(tr("Non salvato: il PC non risponde.", "Not saved: the PC does not answer.")) }
+    /// Un'azione sul PC, poi si rileggono le pagine aperte.
+    func fai(_ azione: String, _ dati: [String: Any] = [:], riuscita: String? = nil) {
+        guard let pc else { return }
+        Task {
+            guard let r = try? await pc.fai(azione, dati) else { return nonSalvato() }
+            if r.d["ok"] != nil, !r.si("ok") { di(r.testo("errore")) } else if let t = riuscita { di(t) }
+            revisione += 1
+        }
+    }
+    func scarica(_ cosa: Cosa, _ titolo: String, _ sotto: String, _ poster: String?) {
+        guard let pc else { return }
+        Task {
+            let no = await Scarichi.qui.scarica(pc, cosa, titolo, sotto, poster)
+            di(no ?? tr("Lo preparo e lo scarico: ", "Preparing and downloading: ") + titolo + (sotto.isEmpty ? "" : " " + sotto))
+        }
+    }
+    func apri(_ p: Pagina?) { guarda = nil; scheda = 0; sopraHome = p.map { [$0] } ?? [] }
 }
 
-final class Delegato: NSObject, UIApplicationDelegate {
+final class Delegato: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     /// Nel player il video sta in orizzontale; fuori decide il telefono.
     static var orientamenti: UIInterfaceOrientationMask = UIDevice.current.userInterfaceIdiom == .pad ? .all : .allButUpsideDown
+    /// La pagina di un avviso toccato quando l'app era chiusa.
+    @MainActor static var daAprire: Pagina?
+    @MainActor static weak var stato: Stato?
     func application(_ a: UIApplication, supportedInterfaceOrientationsFor w: UIWindow?) -> UIInterfaceOrientationMask { Delegato.orientamenti }
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        Avvisi.registra()
+        UNUserNotificationCenter.current().delegate = self
+        _ = Scarichi.qui   // iOS consegna qui ciò che ha scaricato ad app chiusa
         return true
+    }
+    func application(_ a: UIApplication, handleEventsForBackgroundURLSession i: String, completionHandler f: @escaping () -> Void) { Scarichi.qui.finitoInSottofondo = f }
+    func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification, withCompletionHandler f: @escaping (UNNotificationPresentationOptions) -> Void) { f([.banner, .list]) }
+    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse, withCompletionHandler f: @escaping () -> Void) {
+        let p = Avvisi.destinazione(r.notification.request.content.userInfo["pagina"] as? String ?? "")
+        Task { @MainActor in if let s = Delegato.stato { s.apri(p) } else { Delegato.daAprire = p } }
+        f()
     }
     static func gira(_ quali: UIInterfaceOrientationMask) {
         orientamenti = quali
@@ -80,7 +184,8 @@ final class Delegato: NSObject, UIApplicationDelegate {
     var body: some Scene {
         WindowGroup {
             Radice().environmentObject(stato).preferredColorScheme(.dark).tint(Colori.accento)
-                .onChange(of: fase) { f in if f == .active, stato.guarda == nil { stato.rileggi() } }
+                .onAppear { Delegato.stato = stato; Ascolto.qui.stato = stato; if let p = Delegato.daAprire { Delegato.daAprire = nil; stato.apri(p) } }
+                .onChange(of: fase) { f in if f == .active { stato.entra() } else if f == .background { stato.esce() } }
         }
     }
 }
@@ -94,41 +199,64 @@ struct Radice: View {
         .id(stato.lingua)
         .background(Colori.fondo.ignoresSafeArea()).foregroundColor(Colori.testo)
         .fullScreenCover(item: $stato.guarda) { g in if let pc = stato.pc { SchermoPlayer(pc: pc, primo: g).environmentObject(stato) } }
+        .sheet(item: Binding(get: { stato.guardaSu.map(Scelta.init) }, set: { stato.guardaSu = $0?.id })) { s in GuardaSu(cosa: s.id).environmentObject(stato) }
         .overlay(alignment: .bottom) {
             if let a = stato.avviso {
-                Text(a).font(.subheadline).padding(.horizontal, 18).padding(.vertical, 13).background(Capsule().fill(Colori.c(0x2A2A38))).padding(.bottom, 70).padding(.horizontal, 16)
-                    .task(id: a) { try? await Task.sleep(nanoseconds: 4_000_000_000); stato.avviso = nil }
+                HStack(spacing: 14) {
+                    Text(a).font(.subheadline)
+                    if let f = stato.annulla { Button(tr("Annulla", "Undo")) { stato.di(nil); f() }.font(.subheadline.weight(.bold)).foregroundColor(Colori.accento) }
+                }
+                .padding(.horizontal, 18).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 22).fill(Colori.c(0x2A2A38))).padding(.bottom, 70).padding(.horizontal, 16)
+                .task(id: a) { try? await Task.sleep(nanoseconds: stato.annulla == nil ? 4_000_000_000 : 9_000_000_000); if !Task.isCancelled { stato.di(nil) } }
             }
         }
     }
+    private struct Scelta: Identifiable { let id: Cosa }
 }
 
 struct Schede: View {
     @EnvironmentObject var stato: Stato
     var body: some View {
-        TabView {
-            Navigatore { PaginaHome() }.tabItem { Label("Home", systemImage: "house.fill") }
-            Navigatore { Elenco(titolo: tr("Serie", "TV Shows")) { $0.serie } }.tabItem { Label(tr("Serie", "TV Shows"), systemImage: "tv") }
-            Navigatore { Elenco(titolo: "Anime") { $0.anime } }.tabItem { Label("Anime", systemImage: "sparkles") }
-            Navigatore { Elenco(titolo: tr("Film", "Movies")) { $0.film } }.tabItem { Label(tr("Film", "Movies"), systemImage: "film") }
-            Navigatore { Cerca() }.tabItem { Label(tr("Cerca", "Search"), systemImage: "magnifyingglass") }
+        TabView(selection: $stato.scheda) {
+            Navigatore(percorso: $stato.sopraHome) { PaginaHome() }.tabItem { Label("Home", systemImage: "house.fill") }.tag(0)
+            Navigatore { Elenco(titolo: tr("Serie", "TV Shows")) { $0.serie } }.tabItem { Label(tr("Serie", "TV Shows"), systemImage: "tv") }.tag(1)
+            Navigatore { Elenco(titolo: "Anime") { $0.anime } }.tabItem { Label("Anime", systemImage: "sparkles") }.tag(2)
+            Navigatore { Elenco(titolo: tr("Film", "Movies")) { $0.film } }.tabItem { Label(tr("Film", "Movies"), systemImage: "film") }.tag(3)
+            Navigatore { Altro() }.tabItem { Label(tr("Altro", "More"), systemImage: "ellipsis") }.tag(4)
         }
     }
 }
 
 struct Navigatore<C: View>: View {
+    var percorso: Binding<[Pagina]>?
     @ViewBuilder let contenuto: () -> C
+    @State private var mio: [Pagina] = []
+    init(percorso: Binding<[Pagina]>? = nil, @ViewBuilder contenuto: @escaping () -> C) { self.percorso = percorso; self.contenuto = contenuto }
     var body: some View {
-        NavigationStack {
-            contenuto().background(Colori.fondo.ignoresSafeArea()).navigationDestination(for: Pagina.self) { p in
-                Group {
-                    switch p {
-                    case .film(let id): PaginaFilm(id: id)
-                    case .serie(let id): PaginaSerie(id: id)
-                    case .impostazioni: Impostazioni()
-                    }
-                }.background(Colori.fondo.ignoresSafeArea())
-            }
+        NavigationStack(path: percorso ?? $mio) {
+            contenuto().background(Colori.fondo.ignoresSafeArea()).navigationDestination(for: Pagina.self) { Contenuto(p: $0).background(Colori.fondo.ignoresSafeArea()) }
+        }
+    }
+}
+
+struct Contenuto: View {
+    let p: Pagina
+    var body: some View {
+        switch p {
+        case .film(let id): PaginaFilm(id: id)
+        case .serie(let id): PaginaSerie(id: id)
+        case .online(let r): PaginaOnline(riferimento: r)
+        case .persona(let id): PaginaPersona(id: id)
+        case .cerca: Cerca()
+        case .calendario: PaginaCalendario()
+        case .recuperare: PaginaDaRecuperare()
+        case .consigliati: PaginaConsigliati()
+        case .statistiche: PaginaStatistiche()
+        case .raccolta: PaginaRaccolta()
+        case .attivita: PaginaAttivita()
+        case .notifiche: PaginaNotifiche()
+        case .scaricati: PaginaScaricati()
+        case .impostazioni: Impostazioni()
         }
     }
 }

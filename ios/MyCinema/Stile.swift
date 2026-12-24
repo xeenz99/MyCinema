@@ -22,11 +22,18 @@ enum Colori {
 @MainActor final class Immagini {
     static let qui = Immagini()
     private let pronte = NSCache<NSString, UIImage>()
+    private func dati(_ p: String, _ pc: Pc) async -> Data? {
+        guard let u = pc.media(p), let (d, r) = try? await Pc.rete.data(from: u), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return d
+    }
+    /// La locandina di un video scaricato resta anche senza PC.
+    func tieni(_ p: String, _ pc: Pc) async { if let d = await dati(p, pc) { try? d.write(to: Immagini.sulTelefono(p)) } }
+    static func nome(_ p: String) -> String { "loc_" + String(p.utf8.reduce(14_695_981_039_346_656_037 as UInt64) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }, radix: 16) }
+    private static func sulTelefono(_ p: String) -> URL { Scarichi.qui.cartella.appendingPathComponent(nome(p)) }
     func gia(_ p: String) -> UIImage? { pronte.object(forKey: p as NSString) }
     func leggi(_ p: String, _ pc: Pc) async -> UIImage? {
         if let i = gia(p) { return i }
-        guard let u = pc.media(p), let (d, r) = try? await Pc.rete.data(from: u), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        guard let i = UIImage(data: d) else { return nil }
+        guard let d = await dati(p, pc) ?? (try? Data(contentsOf: Immagini.sulTelefono(p))), let i = UIImage(data: d) else { return nil }
         let pronta = await i.byPreparingForDisplay() ?? i
         pronte.setObject(pronta, forKey: p as NSString)
         return pronta

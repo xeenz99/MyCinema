@@ -1,0 +1,536 @@
+import SwiftUI
+
+// ---------------------------------------------------------------- pezzi comuni
+/// Copertina piccola, due righe di testo e qualcosa a destra.
+struct Riga<D: View>: View {
+    let poster: String?
+    let titolo, sotto: String
+    var pagina: Pagina?
+    var barra = 0
+    @ViewBuilder var destra: () -> D
+    var body: some View {
+        HStack(spacing: 14) {
+            if let p = pagina { NavigationLink(value: p) { corpo }.buttonStyle(.plain) } else { corpo }
+            destra()
+        }.padding(.horizontal, 18).padding(.vertical, 5)
+    }
+    private var corpo: some View {
+        HStack(spacing: 14) {
+            Foto(percorso: poster).frame(width: 54, height: 81).clipShape(RoundedRectangle(cornerRadius: 8)).overlay(alignment: .bottom) { if barra > 0 { Barretta(pct: barra).padding(5) } }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(titolo).font(.callout.weight(.semibold)).lineLimit(2)
+                if !sotto.isEmpty { Text(sotto).font(.footnote).foregroundColor(Colori.debole).lineLimit(3) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }.contentShape(Rectangle())
+    }
+}
+extension Riga where D == EmptyView {
+    init(poster: String?, titolo: String, sotto: String, pagina: Pagina? = nil, barra: Int = 0) { self.init(poster: poster, titolo: titolo, sotto: sotto, pagina: pagina, barra: barra) { EmptyView() } }
+}
+
+struct Croce: View {
+    let nome: String
+    let premi: () -> Void
+    var body: some View { Button(action: premi) { Image(systemName: "xmark").font(.body.weight(.semibold)).foregroundColor(Colori.debole).frame(width: 44, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel(nome) }
+}
+
+struct Sezione: View {
+    let t: String
+    init(_ t: String) { self.t = t }
+    var body: some View { Text(t).font(.title3.weight(.bold)).padding(.horizontal, 18).padding(.top, 14).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader) }
+}
+struct Vuoto: View {
+    let t: String
+    init(_ t: String) { self.t = t }
+    var body: some View { Text(t).font(.subheadline).foregroundColor(Colori.debole).padding(.horizontal, 18).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading) }
+}
+struct Riquadro<C: View>: View {
+    @ViewBuilder let contenuto: () -> C
+    var body: some View { VStack(alignment: .leading, spacing: 9, content: contenuto).padding(16).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 16).fill(Colori.pannello)).padding(.horizontal, 16) }
+}
+struct Pagina1<C: View>: View {
+    let titolo: String
+    @ViewBuilder let contenuto: () -> C
+    var body: some View { ScrollView { LazyVStack(alignment: .leading, spacing: 8, content: contenuto).padding(.bottom, 30) }.navigationTitle(titolo) }
+}
+
+struct CartaVoce: View {
+    let v: Voce
+    var body: some View {
+        let carta = VStack(alignment: .leading, spacing: 5) {
+            Foto(percorso: v.poster, titolo: v.titolo).frame(width: 118, height: 177).clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(alignment: .topLeading) {
+                    if v.visto { Image(systemName: "checkmark.circle.fill").foregroundStyle(.black, Colori.ok).padding(6) }
+                    else if !v.sulPc { Text(tr("Non sul PC", "Not on the PC")).font(.caption2.weight(.semibold)).padding(.horizontal, 7).padding(.vertical, 3).background(Capsule().fill(.black.opacity(0.65))).padding(6) }
+                }
+            Text(v.titolo).font(.footnote.weight(.semibold)).lineLimit(1)
+            Text(v.sotto.isEmpty ? v.anno : v.sotto).font(.caption).foregroundColor(Colori.debole).lineLimit(1)
+        }.frame(width: 118, alignment: .leading).accessibilityElement(children: .combine)
+        if let p = v.pagina { NavigationLink(value: p) { carta }.buttonStyle(.plain) } else { carta }
+    }
+}
+struct FilaPersone: View {
+    let persone: [Persona]
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(alignment: .top, spacing: 14) {
+                ForEach(persone) { p in
+                    NavigationLink(value: Pagina.persona(p.id)) {
+                        VStack(spacing: 4) {
+                            Foto(percorso: p.foto, titolo: p.nome.split(separator: " ").prefix(2).compactMap { $0.first.map(String.init) }.joined()).frame(width: 80, height: 80).clipShape(Circle())
+                            Text(p.nome).font(.footnote.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
+                            Text(p.sotto).font(.caption).foregroundColor(Colori.debole).lineLimit(1)
+                        }.frame(width: 92)
+                    }.buttonStyle(.plain).accessibilityElement(children: .combine)
+                }
+            }.padding(.horizontal, 18)
+        }
+    }
+}
+
+/// Trailer, dove si trova in streaming e attori: da internet, dopo la scheda.
+struct Contorno: View {
+    @EnvironmentObject var stato: Stato
+    let t: Titolo
+    @State private var cast: [Persona] = []
+    @State private var trailer: URL?
+    @State private var dove: [String] = []
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let u = trailer { Link(destination: u) { Label("Trailer", systemImage: "play.rectangle") }.buttonStyle(Pieno(principale: false)).padding(.horizontal, 18) }
+            if !dove.isEmpty { Vuoto(tr("Anche su ", "Also on ") + dove.joined(separator: ", ")) }
+            if !cast.isEmpty { Sezione("Cast"); FilaPersone(persone: cast) }
+        }
+        .task(id: t.tmdb) {
+            guard let id = t.tmdb, let pc = stato.pc, cast.isEmpty else { return }
+            let genere = t.film ? "movie" : "tv"
+            cast = ((try? await pc.pagina("cast", [URLQueryItem(name: "tipo", value: genere), URLQueryItem(name: "id", value: "\(id)")]))?.lista("cast") ?? []).map { Persona($0, "ruolo") }
+            guard let x = try? await pc.extra(genere, id) else { return }
+            if let u = x.opz("trailer"), u.hasPrefix("https://") { trailer = URL(string: u) }
+            var visti: [String] = []
+            for n in ["abbonamento", "gratis"].flatMap({ x.ogg("dove")?.testi($0) ?? [] }) where !visti.contains(n) { visti.append(n) }
+            dove = Array(visti.prefix(6))
+        }
+    }
+}
+
+// ---------------------------------------------------------------- cerca, titoli online, persone
+struct Cerca: View {
+    @EnvironmentObject var stato: Stato
+    @State private var testo = ""
+    @State private var trovati: Ricerca?
+    @State private var cerca = false
+    var body: some View {
+        Attesa { h in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    let miei = cercaTitoli(h.tutti, testo)
+                    if !miei.isEmpty { Sezione(tr("Nella tua libreria", "In your library")); ForEach(miei.prefix(20), id: \.chiave) { t in Riga(poster: t.poster, titolo: t.titolo, sotto: [t.anno, t.generi.prefix(2).joined(separator: " · ")].filter { !$0.isEmpty }.joined(separator: "  "), pagina: t.pagina) } }
+                    if let r = trovati { RisultatiOnline(r: r) }
+                    if cerca { Vuoto(tr("Cerco…", "Searching…")) }
+                    else if testo.isEmpty { Vuoto(tr("Titoli, attori e saghe: prima nella tua libreria, poi online.", "Titles, actors and collections: your library first, then online.")) }
+                    else if miei.isEmpty, trovati?.vuota == true { Vuoto(tr("Nessun risultato.", "No results.")) }
+                }.padding(.bottom, 30)
+            }
+        }
+        .searchable(text: $testo, placement: .navigationBarDrawer(displayMode: .always), prompt: tr("Titoli, attori, saghe", "Titles, actors, collections")).navigationTitle(tr("Cerca", "Search"))
+        .task(id: testo) {
+            let q = testo.trimmingCharacters(in: .whitespaces)
+            guard q.count >= 2, let pc = stato.pc else { trovati = nil; cerca = false; return }
+            try? await Task.sleep(nanoseconds: 350_000_000)   // si cerca quando si smette di scrivere
+            if Task.isCancelled { return }
+            cerca = true
+            let r = try? await pc.pagina("cerca", [URLQueryItem(name: "q", value: q)])
+            if Task.isCancelled { return }
+            trovati = r.map(Ricerca.init); cerca = false
+        }
+    }
+}
+struct RisultatiOnline: View {
+    let r: Ricerca
+    var body: some View {
+        if !r.persone.isEmpty { Sezione(tr("Persone", "People")); FilaPersone(persone: r.persone) }
+        ForEach(Array(r.saghe.enumerated()), id: \.offset) { _, s in Fila(nome: s.nome) { ForEach(s.parti) { CartaVoce(v: $0) } }.padding(.top, 14) }
+        if !r.titoli.isEmpty {
+            Sezione("Online")
+            ForEach(r.titoli) { v in Riga(poster: v.poster, titolo: v.titolo, sotto: [v.anno, v.inLista ? tr("In lista", "In list") : v.sulPc ? tr("Sul PC", "On the PC") : ""].filter { !$0.isEmpty }.joined(separator: " · "), pagina: v.pagina) }
+        }
+        if !r.tmdb { Vuoto(tr("Per cercare online serve la chiave TMDB nelle impostazioni del PC.", "Online search needs the TMDB key in the PC settings.")) }
+    }
+}
+
+struct PaginaOnline: View {
+    let riferimento: String
+    var body: some View { Lettura(leggi: { try SchedaOnline(try await $0.pagina("titolo", [URLQueryItem(name: "id", value: riferimento)])) }) { ContenutoOnline(s: $0) } }
+}
+struct ContenutoOnline: View {
+    @EnvironmentObject var stato: Stato
+    let s: SchedaOnline
+    @State private var segno: Bool?
+    var body: some View {
+        let inLista = segno ?? s.inLista
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Testata(t: s.base, extra: s.durata.map { "\($0 / 60) h \($0 % 60) min" } ?? "")
+                VStack(alignment: .leading, spacing: 18) {
+                    if let p = s.pagina { NavigationLink(value: p) { Label(tr("Apri nella libreria", "Open in the library"), systemImage: "play.fill") }.buttonStyle(Pieno()) } else {
+                        Text(tr("Non è sul PC.", "It is not on the PC.")).foregroundColor(Colori.debole)
+                        if let v = s.voce {
+                            Button {
+                                segno = !inLista
+                                stato.fai(inLista ? "lista_togli" : "lista_aggiungi", ["voci": [v]], riuscita: inLista ? nil : tr("Aggiunto a Da recuperare", "Added to To catch up"))
+                            } label: { Label(inLista ? tr("In lista · togli", "In list · remove") : tr("Aggiungi a Da recuperare", "Add to To catch up"), systemImage: inLista ? "checkmark" : "plus") }.buttonStyle(Pieno(principale: !inLista))
+                        }
+                    }
+                    if !s.base.trama.isEmpty { Text(s.base.trama).foregroundColor(Colori.tenue).lineSpacing(3) }
+                }.padding(.horizontal, 18)
+                if !s.stagioni.isEmpty { Sezione(tr("Stagioni", "Seasons")); ForEach(Array(s.stagioni.enumerated()), id: \.offset) { _, x in Text(x).font(.subheadline).foregroundColor(Colori.tenue).padding(.horizontal, 18) } }
+                Contorno(t: s.base)
+            }.padding(.bottom, 30)
+        }.ignoresSafeArea(edges: .top)
+    }
+}
+
+struct PaginaPersona: View {
+    let id: Int
+    var body: some View { Lettura(leggi: { try SchedaPersona(try await $0.pagina("persona", [URLQueryItem(name: "id", value: "\(id)")])) }) { ContenutoPersona(p: $0) } }
+}
+struct ContenutoPersona: View {
+    let p: SchedaPersona
+    @State private var estesa = false
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                HStack(alignment: .top, spacing: 16) {
+                    Foto(percorso: p.foto, titolo: p.nome).frame(width: 110, height: 165).clipShape(RoundedRectangle(cornerRadius: 12))
+                    VStack(alignment: .leading, spacing: 7) {
+                        if !p.nascita.isEmpty { Text(p.nascita).font(.footnote).foregroundColor(Colori.debole) }
+                        if !p.bio.isEmpty { Text(p.bio).font(.subheadline).foregroundColor(Colori.tenue).lineLimit(estesa ? nil : 7).onTapGesture { estesa.toggle() } }
+                    }
+                }.padding(.horizontal, 18)
+                ForEach(Array(p.gruppi.enumerated()), id: \.offset) { _, g in Fila(nome: g.nome) { ForEach(g.voci) { CartaVoce(v: $0) } } }
+            }.padding(.vertical, 12)
+        }.navigationTitle(p.nome)
+    }
+}
+
+// ---------------------------------------------------------------- calendario, lista, consigliati
+struct PaginaCalendario: View {
+    var body: some View { Lettura(leggi: { Calendario(try await $0.pagina("uscite")) }) { ContenutoCalendario(c: $0) } }
+}
+struct ContenutoCalendario: View {
+    let c: Calendario
+    @State private var passate = false
+    var body: some View {
+        let voci = passate ? c.recenti : c.arrivo
+        Pagina1(titolo: tr("Calendario", "Calendar")) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack { Pastiglia(testo: tr("In arrivo", "Upcoming"), attiva: !passate) { passate = false }; Pastiglia(testo: tr("Usciti e non li hai", "Aired and missing"), attiva: passate) { passate = true } }.padding(.horizontal, 18)
+            }.padding(.top, 8)
+            ForEach(Calendario.giorni(voci), id: \.iso) { g in
+                Text(g.iso.isEmpty ? tr("Data da annunciare", "Date to be announced") : [g.voci[0].giorno, g.voci[0].quando].filter { !$0.isEmpty }.joined(separator: "  ·  ")).font(.subheadline.weight(.bold)).foregroundColor(Colori.accento).padding(.horizontal, 18).padding(.top, 14).accessibilityAddTraits(.isHeader)
+                ForEach(g.voci) { u in Riga(poster: u.poster, titolo: u.serie, sotto: sigla(u.st, u.ep) + (u.titolo.isEmpty ? "" : " · " + u.titolo), pagina: .serie(u.chi)) }
+            }
+            if voci.isEmpty { Vuoto(passate ? tr("Negli ultimi 30 giorni non ti manca niente.", "Nothing missing from the last 30 days.") : tr("Nessuna uscita in programma per le tue serie.", "No scheduled releases for your shows.")) }
+            if passate, !c.prima.isEmpty {
+                Sezione(tr("Mancanti da prima", "Missing from before"))
+                ForEach(c.prima, id: \.id) { p in NavigationLink(value: Pagina.serie(p.id)) { HStack { Text(p.titolo); Spacer(); Text(tr("\(p.n) episodi", "\(p.n) episodes")).foregroundColor(Colori.debole) }.frame(minHeight: 44).padding(.horizontal, 18).contentShape(Rectangle()) }.buttonStyle(.plain) }
+            }
+        }
+    }
+}
+
+struct PaginaDaRecuperare: View {
+    @EnvironmentObject var stato: Stato
+    var body: some View {
+        Lettura(leggi: { try await $0.pagina("da_recuperare").lista("voci").map(DaRecuperare.init) }) { voci in
+            Pagina1(titolo: tr("Da recuperare", "To catch up")) {
+                if voci.isEmpty { Vuoto(tr("La lista è vuota. Aggiungi titoli dalla ricerca o dalle schede.", "The list is empty. Add titles from search or from their page.")) }
+                ForEach(voci) { v in
+                    Riga(poster: v.poster, titolo: v.nome, sotto: [v.sotto, v.episodi].filter { !$0.isEmpty }.joined(separator: "\n"), pagina: v.pagina) {
+                        Croce(nome: tr("Togli \(v.nome) dalla lista", "Remove \(v.nome) from the list")) { stato.fai("lista_togli", ["ids": v.ids]) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct PaginaConsigliati: View { var body: some View { Lettura(leggi: { try await $0.pagina("consigliati") }, ancora: { $0.si("calcolo") ? 3 : nil }) { ContenutoConsigliati(o: $0) } } }
+struct ContenutoConsigliati: View {
+    @EnvironmentObject var stato: Stato
+    let o: J
+    @State private var tolti: Set<String> = []
+    var body: some View {
+        Pagina1(titolo: tr("Consigliati per te", "Recommended for you")) {
+            if let g = o.ogg("consigli") {
+                ForEach([("serie", tr("Serie", "TV Shows")), ("anime", "Anime"), ("film", tr("Film", "Movies"))], id: \.0) { k, nome in
+                    let voci = g.lista(k).map(Voce.init).filter { !tolti.contains($0.chiave) }.prefix(30)
+                    if !voci.isEmpty {
+                        Sezione(nome)
+                        ForEach(voci, id: \.chiave) { v in
+                            Riga(poster: v.poster, titolo: v.titolo, sotto: [v.anno, ContenutoConsigliati.perche(v), v.trama].filter { !$0.isEmpty }.joined(separator: " · "), pagina: v.pagina) {
+                                Croce(nome: tr("\(v.titolo) non mi interessa", "Not interested in \(v.titolo)")) { tolti.insert(v.chiave); stato.fai("consigli_scarta", ["chiave": v.chiave]) }
+                            }
+                        }
+                    }
+                }
+            } else { Vuoto(o.d["tmdb"] == nil || o.si("tmdb") ? tr("MyCinema sta calcolando: fra poco compare qui.", "MyCinema is working on it: it will appear here shortly.") : tr("Per i consigli serve la chiave TMDB nelle impostazioni del PC.", "Suggestions need the TMDB key in the PC settings.")) }
+        }
+    }
+    static func perche(_ v: Voce) -> String {
+        if v.motivo == "tendenza" { return tr("Molto seguito questa settimana", "Popular this week") }
+        if !v.motivo.isEmpty { return tr("Tra i più votati", "Among the top rated") }
+        return v.perche.isEmpty ? "" : tr("Perché hai visto ", "Because you watched ") + v.perche.prefix(2).joined(separator: ", ")
+    }
+}
+
+// ---------------------------------------------------------------- strumenti di MyCinema
+struct PaginaStatistiche: View { var body: some View { Lettura(leggi: { try await $0.pagina("statistiche") }, ancora: { $0.si("pronta") ? nil : 3 }) { ContenutoStatistiche(o: $0) } } }
+struct ContenutoStatistiche: View {
+    @EnvironmentObject var stato: Stato
+    let o: J
+    var body: some View {
+        Pagina1(titolo: tr("Statistiche", "Statistics")) {
+            if !o.si("pronta") { Vuoto(tr("MyCinema sta calcolando: fra poco compare qui.", "MyCinema is working on it: it will appear here shortly.")) } else {
+                let numeri = [("ore", tr("in tutto", "in total")), ("ore_oggi", tr("oggi", "today")), ("ore_7", tr("ultimi 7 giorni", "last 7 days")), ("ore_30", tr("ultimi 30 giorni", "last 30 days")), ("episodi_visti", tr("episodi visti", "episodes watched")), ("film_visti", tr("film visti", "movies watched")), ("spazio_tot", tr("sul disco", "on disk"))].filter { !o.testo($0.0).isEmpty }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
+                    ForEach(numeri, id: \.0) { k, nome in
+                        VStack(alignment: .leading, spacing: 2) { Text(o.testo(k)).font(.title3.weight(.heavy)); Text(nome).font(.footnote).foregroundColor(Colori.debole) }
+                            .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 14).fill(Colori.pannello)).accessibilityElement(children: .combine)
+                    }
+                }.padding(.horizontal, 16).padding(.top, 8)
+                ForEach([("per_serie", tr("Per serie", "By show")), ("per_mese", tr("Per mese", "By month")), ("spazio", tr("Spazio per titolo", "Space by title"))], id: \.0) { k, nome in
+                    let voci = Array(o.lista(k).prefix(10)), massimo = max(1, voci.map { $0.num("valore") }.max() ?? 1)
+                    if !voci.isEmpty {
+                        Sezione(nome)
+                        Riquadro { ForEach(Array(voci.enumerated()), id: \.offset) { _, v in HStack { Text(v.testo("nome")).font(.subheadline).lineLimit(1); Spacer(); Text(v.testo("testo")).font(.footnote).foregroundColor(Colori.debole) }; Barretta(pct: Int(v.num("valore") / massimo * 100)) } }
+                    }
+                }
+            }
+        }.toolbar { Button { stato.fai("statistiche") } label: { Image(systemName: "arrow.clockwise").accessibilityLabel(tr("Aggiorna", "Refresh")) } }
+    }
+}
+
+struct PaginaRaccolta: View { var body: some View { Lettura(leggi: { try await $0.pagina("raccolta") }, ancora: { _ in 4 }) { ContenutoRaccolta(o: $0) } } }
+struct ContenutoRaccolta: View {
+    @EnvironmentObject var stato: Stato
+    let o: J
+    /// Gli episodi pronti della stessa stagione si confermano insieme.
+    static func gruppi(_ dubbi: [J]) -> [[J]] {
+        var chiavi: [String] = [], out: [String: [J]] = [:]
+        for d in dubbi {
+            let k = d.si("episodio") && d.si("confermabile") ? d.testo("serie") + "|" + d.testo("stagione") : d.testo("sorgente")
+            if out[k] == nil { chiavi.append(k) }
+            out[k, default: []].append(d)
+        }
+        return chiavi.compactMap { out[$0] }
+    }
+    private func nome(_ p: String) -> String { p.components(separatedBy: CharacterSet(charactersIn: "\\/")).last ?? p }
+    private func dati(_ v: J) -> [String: Any] { ["sorgente": v.testo("sorgente"), "revisione": v.d["revisione"] ?? NSNull()] }
+    var body: some View {
+        let dubbi = ContenutoRaccolta.gruppi(o.lista("dubbi")), storico = Array(o.lista("storico").prefix(20))
+        Pagina1(titolo: tr("Raccolta", "Collection")) {
+            Riquadro {
+                Text(o.si("in_corso") ? tr("MyCinema sta controllando i file.", "MyCinema is checking the files.") : o.si("auto") ? tr("I file nuovi vengono sistemati da soli.", "New files are filed automatically.") : tr("I file nuovi si sistemano solo quando lo chiedi.", "New files are filed only when you ask.")).font(.subheadline)
+                if !o.si("in_corso") { Button(tr("Controlla ora", "Check now")) { stato.fai("raccogli") }.buttonStyle(Pieno(principale: false)) }
+            }.padding(.top, 8)
+            Sezione(tr("Da controllare", "To check"))
+            if dubbi.isEmpty { Vuoto(tr("Niente da controllare.", "Nothing to check.")) }
+            ForEach(Array(dubbi.enumerated()), id: \.offset) { _, g in
+                Riquadro {
+                    Text(g.count > 1 ? g[0].testo("serie") + tr(" · Stagione ", " · Season ") + g[0].testo("stagione") + tr(" · \(g.count) episodi", " · \(g.count) episodes") : g[0].testo("rel")).font(.subheadline.weight(.semibold))
+                    Text(g.count > 1 ? g.map { nome($0.testo("nuovo")) }.joined(separator: "\n") : [g[0].testo("nuovo"), g[0].testo("motivo")].filter { !$0.isEmpty }.joined(separator: "\n")).font(.footnote).foregroundColor(Colori.debole).lineLimit(12)
+                    HStack {
+                        // Sostituire un file è una scelta da fare davanti al confronto, sul PC.
+                        if g.allSatisfy({ $0.si("confermabile") && ($0.d["sostituisce"] == nil || $0.d["sostituisce"] is NSNull) }) {
+                            Button(g.count > 1 ? tr("Vanno bene tutti", "All correct") : tr("Va bene", "Correct")) { if g.count > 1 { stato.fai("raccolta_conferma_gruppo", ["voci": g.map(dati)]) } else { stato.fai("raccolta_conferma", dati(g[0])) } }.buttonStyle(Pieno())
+                        }
+                        if g.count == 1 { Button(tr("Ignora", "Ignore")) { stato.fai("raccolta_ignora", dati(g[0])) }.buttonStyle(Pieno(principale: false)) }
+                    }
+                }
+            }
+            if !storico.isEmpty { Sezione(tr("Ultimi spostamenti", "Recent moves")); ForEach(Array(storico.enumerated()), id: \.offset) { _, v in Text(nome(v.testo("nuovo")) + "\n" + v.testo("quando")).font(.footnote).foregroundColor(Colori.tenue).padding(.horizontal, 18).padding(.vertical, 4) } }
+        }
+    }
+}
+
+struct PaginaAttivita: View { var body: some View { Lettura(leggi: { try await $0.pagina("attivita") }, ancora: { _ in 2 }) { ContenutoAttivita(o: $0) } } }
+struct ContenutoAttivita: View {
+    let o: J
+    var body: some View {
+        let ora = o.lista("in_corso"), finiti = o.lista("finiti"), attese = o.testi("attese")
+        Pagina1(titolo: tr("Cosa sta facendo", "What it is doing")) {
+            Sezione(tr("Adesso", "Now"))
+            if ora.isEmpty { Vuoto(tr("Nessun lavoro in corso.", "No work in progress.")) }
+            ForEach(Array(ora.enumerated()), id: \.offset) { _, v in
+                Riquadro {
+                    Text(v.testo("testo")).font(.subheadline.weight(.semibold))
+                    if !v.testo("dettaglio").isEmpty { Text(v.testo("dettaglio")).font(.footnote).foregroundColor(Colori.debole) }
+                    if v.d["frazione"] is NSNumber { Barretta(pct: min(100, Int(v.num("frazione") * 100))) }
+                }
+            }
+            if !attese.isEmpty { Sezione(tr("In attesa di partire", "Waiting to start")); ForEach(attese, id: \.self) { Vuoto($0) } }
+            if !finiti.isEmpty { Sezione(tr("Appena finiti", "Just finished")); ForEach(Array(finiti.enumerated()), id: \.offset) { _, v in Vuoto(v.testo("ora") + "  " + v.testo("testo") + (v.si("ok") ? "" : "  ⚠")) } }
+        }
+    }
+}
+
+struct PaginaNotifiche: View {
+    @EnvironmentObject var stato: Stato
+    var body: some View {
+        Lettura(leggi: { pc in
+            let o = try await pc.pagina("notifiche")
+            if let fino = o.lista("voci").compactMap({ $0.intero("id") }).max() { Avvisi.visti(fino); _ = try? await pc.fai("notifiche_lette", ["fino": fino]); await MainActor.run { stato.notificheNuove = 0 } }
+            return o
+        }) { ContenutoNotifiche(o: $0) }
+    }
+}
+struct ContenutoNotifiche: View {
+    @EnvironmentObject var stato: Stato
+    let o: J
+    var body: some View {
+        let voci = o.lista("voci")
+        Pagina1(titolo: tr("Notifiche", "Notifications")) {
+            if voci.isEmpty { Vuoto(tr("Nessuna notifica.", "No notifications.")) }
+            ForEach(Array(voci.enumerated()), id: \.offset) { _, v in
+                Riquadro {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(v.testo("titolo")).font(.subheadline.weight(.semibold)).foregroundColor(v.si("letta") ? Colori.tenue : Colori.testo)
+                            Text(v.testo("testo")).font(.subheadline).foregroundColor(Colori.tenue)
+                            Text(Date(timeIntervalSince1970: v.num("quando")).formatted(.relative(presentation: .named).locale(Lingua.locale))).font(.caption).foregroundColor(Colori.debole)
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                        Croce(nome: tr("Cancella «\(v.testo("titolo"))»", "Delete “\(v.testo("titolo"))”")) { Avvisi.togli(v.intero("id")); stato.fai("notifiche_cancella", ["id": v.intero("id") ?? 0]) }
+                    }
+                }
+            }
+        }.toolbar { if !voci.isEmpty { Button(tr("Cancella tutte", "Delete all")) { Avvisi.togli(nil); stato.fai("notifiche_cancella", ["fino": voci.compactMap { $0.intero("id") }.max() ?? 0]) } } }
+    }
+}
+
+// ---------------------------------------------------------------- altro, scaricati, guarda su
+struct Altro: View {
+    @EnvironmentObject var stato: Stato
+    var body: some View {
+        List {
+            Section { voce(.cerca, tr("Cerca", "Search"), "magnifyingglass"); voce(.scaricati, tr("Scaricati", "Downloads"), "arrow.down.circle"); voce(.calendario, tr("Calendario", "Calendar"), "calendar"); voce(.recuperare, tr("Da recuperare", "To catch up"), "list.bullet"); voce(.consigliati, tr("Consigliati per te", "Recommended for you"), "star") }
+            Section { voce(.statistiche, tr("Statistiche", "Statistics"), "chart.bar"); voce(.raccolta, tr("Raccolta", "Collection"), "tray.and.arrow.down"); voce(.attivita, tr("Cosa sta facendo", "What it is doing"), "waveform.path.ecg"); voce(.notifiche, tr("Notifiche", "Notifications"), "bell") }
+            Section { voce(.impostazioni, tr("Impostazioni", "Settings"), "gearshape") }
+        }.scrollContentBackground(.hidden).navigationTitle(tr("Altro", "More"))
+    }
+    private func voce(_ p: Pagina, _ nome: String, _ icona: String) -> some View { NavigationLink(value: p) { Label(nome, systemImage: icona).frame(minHeight: 36) }.listRowBackground(Colori.pannello) }
+}
+
+func peso(_ b: Int64) -> String { b >= 1_000_000_000 ? String(format: "%.1f GB", Double(b) / 1e9) : "\(b / 1_000_000) MB" }
+
+struct PaginaScaricati: View {
+    @EnvironmentObject var stato: Stato
+    @ObservedObject var s = Scarichi.qui
+    var body: some View {
+        Pagina1(titolo: tr("Scaricati", "Downloads")) {
+            Vuoto(tr("Occupati \(peso(s.occupati)) · liberi \(peso(s.libero))", "Used \(peso(s.occupati)) · free \(peso(s.libero))"))
+            if s.elenco.isEmpty { Vuoto(tr("Qui trovi i video tenuti sul telefono: si guardano anche senza PC e senza rete. Usa «Scarica» nella scheda di un film o di un episodio.", "Videos kept on this phone: watch them without the PC and without a network. Use “Download” on a movie or episode.")) }
+            ForEach(s.elenco) { x in
+                let barra = x.fase == .pronto ? (x.visto || x.durata <= 0 ? 0 : Int(x.posizione * 100 / x.durata)) : x.pct
+                HStack(spacing: 0) {
+                    Button { tocca(x) } label: { Riga(poster: x.poster, titolo: x.titolo, sotto: [x.sotto, PaginaScaricati.stato(x)].filter { !$0.isEmpty }.joined(separator: "\n"), barra: barra) }.buttonStyle(.plain)
+                    Croce(nome: tr("Togli dal telefono ", "Remove from the phone ") + x.titolo + " " + x.sotto) { s.togli(x.cosa, stato.pc) }.padding(.trailing, 12)
+                }
+            }
+            if !s.seguite.isEmpty {
+                Sezione(tr("Sempre pronti", "Always ready"))
+                ForEach(s.seguite.sorted { $0.key < $1.key }, id: \.key) { id, n in
+                    HStack { VStack(alignment: .leading) { Text(titolo(id)); Text(tr("Prossimi \(n) episodi", "Next \(n) episodes")).font(.footnote).foregroundColor(Colori.debole) }; Spacer(); Croce(nome: tr("Smetti con ", "Stop ") + titolo(id)) { s.segui(id, 0) } }.padding(.horizontal, 18)
+                }
+            }
+            Sezione(tr("Opzioni", "Options"))
+            Riquadro {
+                Picker(tr("Elimina quelli già visti", "Delete watched ones"), selection: $s.elimina) { ForEach(EliminaVisti.allCases, id: \.self) { Text($0.testo).tag($0) } }
+                Picker(tr("Spazio massimo per i video", "Maximum space for videos"), selection: $s.limiteGb) { ForEach([0, 10, 20, 50, 100, 200], id: \.self) { Text($0 == 0 ? tr("Nessun limite", "No limit") : "\($0) GB").tag($0) } }
+                Toggle(tr("Scarica solo con il Wi-Fi", "Download on Wi-Fi only"), isOn: $s.soloWifi)
+            }
+        }
+    }
+    static func stato(_ x: Scaricato) -> String {
+        switch x.fase {
+        case .pronto: return x.visto ? tr("Visto", "Watched") : x.posizione > 30 ? tr("Riprendi ", "Resume ") + orologio(x.posizione) : peso(x.totale)
+        case .corso: return tr("Scarico: \(x.pct)% di \(peso(x.totale))", "Downloading: \(x.pct)% of \(peso(x.totale))")
+        case .preparo: return tr("Il PC lo prepara: \(x.pct)%", "The PC is preparing it: \(x.pct)%")
+        case .coda: return tr("In attesa", "Waiting")
+        case .fallito: return x.errore.isEmpty ? tr("Interrotto: tocca per riprendere", "Stopped: tap to resume") : x.errore + tr(" · Tocca per riprovare", " · Tap to retry")
+        }
+    }
+    private func titolo(_ id: String) -> String { if case .pronta(let h) = stato.home { return h.tutti.first { $0.id == id }?.titolo ?? id }; return id }
+    private func tocca(_ x: Scaricato) {
+        if x.fase == .pronto { stato.guarda = DaGuardare(cosa: x.cosa, nome: x.titolo + (x.sotto.isEmpty ? "" : " · " + (x.sotto.components(separatedBy: " · ").first ?? "")), da: nil) }
+        else if x.fase == .fallito, let pc = stato.pc { Task { if let no = await s.riprova(x, pc) { stato.di(no) } } }
+    }
+}
+
+struct GuardaSu: View {
+    @EnvironmentObject var stato: Stato
+    @Environment(\.dismiss) private var chiudi
+    let cosa: Cosa
+    @State private var trovati: [J]?
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(tr("Guarda su un altro dispositivo", "Watch on another device")).font(.title3.weight(.bold)).padding(.horizontal, 20).padding(.top, 24).accessibilityAddTraits(.isHeader)
+                if let t = trovati {
+                    if t.isEmpty { Vuoto(tr("Nessun dispositivo pronto. Apri l'app sulla TV e riprova.", "No device ready. Open the app on the TV and try again.")) }
+                    ForEach(Array(t.enumerated()), id: \.offset) { _, d in
+                        Button { manda(d) } label: {
+                            HStack(spacing: 14) { Image(systemName: "tv").foregroundColor(Colori.accento); VStack(alignment: .leading) { Text(d.testo("nome")); Text([d.testo("app"), d.testo("sta_guardando")].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundColor(Colori.debole) } }
+                                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading).padding(.horizontal, 20).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                    }
+                } else { ProgressView().frame(maxWidth: .infinity).padding(30) }
+            }
+        }
+        .foregroundColor(Colori.testo).background(Colori.pannello.ignoresSafeArea()).presentationDetents([.medium])
+        .task { trovati = ((try? await stato.pc?.dispositivi()) ?? []).filter { $0.testo("sessione") != "mc:" + Ascolto.dispositivo } }
+    }
+    private func manda(_ d: J) {
+        guard let pc = stato.pc else { return }
+        chiudi()
+        Task {
+            do { stato.di(try await pc.guardaSu(d.testo("sessione"), cosa) ?? tr("Avviato su ", "Started on ") + d.testo("nome")) } catch { stato.di(tr("Il PC non risponde.", "The PC does not answer.")) }
+        }
+    }
+}
+
+/// Che cosa scaricare di una serie.
+struct ScegliScarico: View {
+    @EnvironmentObject var stato: Stato
+    @Environment(\.dismiss) private var chiudi
+    @ObservedObject var s = Scarichi.qui
+    let serie: SchedaSerie
+    let stagione: Stagione
+    var episodio: Episodio?
+    private func cosa(_ e: Episodio) -> Cosa { .episodio(serie: serie.base.id, st: e.st, ep: e.ep) }
+    private func prendi(_ e: Episodio) { stato.scarica(cosa(e), serie.base.titolo, Scarichi.sotto(e), serie.base.poster) }
+    var body: some View {
+        let mancano = stagione.episodi.filter { $0.hai && !$0.arrivo && s.di(cosa($0)) == nil }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(serie.base.titolo).font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader)
+                if let e = episodio { Button(tr("Solo questo, ", "Only this one, ") + sigla(stagione.n, e.n)) { chiudi(); prendi(e) }.buttonStyle(Pieno()) }
+                if !mancano.isEmpty {
+                    Button(tr("Tutta la stagione (\(mancano.count) episodi)", "The whole season (\(mancano.count) episodes)")) {
+                        chiudi()
+                        guard let pc = stato.pc else { return }
+                        Task { for e in mancano { if let no = await s.scarica(pc, cosa(e), serie.base.titolo, Scarichi.sotto(e), serie.base.poster) { stato.di(no); return } } }
+                    }.buttonStyle(Pieno(principale: false))
+                }
+                if serie.daVedere != nil {
+                    Text(tr("Tieni pronti i prossimi episodi", "Keep the next episodes ready")).font(.subheadline.weight(.semibold)).padding(.top, 6)
+                    Text(tr("Si scaricano da soli man mano che vai avanti, e quelli visti lasciano il posto.", "They download by themselves as you go on, and watched ones make room.")).font(.footnote).foregroundColor(Colori.debole)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack { ForEach([0, 1, 3, 5, 10], id: \.self) { n in Pastiglia(testo: n == 0 ? "No" : "\(n)", attiva: n == s.seguite[serie.base.id] ?? 0) { s.segui(serie.base.id, n); chiudi(); if let pc = stato.pc { Task { await s.prepara(pc) } } } } }
+                    }
+                }
+            }.padding(24)
+        }.foregroundColor(Colori.testo).background(Colori.pannello.ignoresSafeArea()).presentationDetents([.medium, .large])
+    }
+}

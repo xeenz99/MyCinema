@@ -53,7 +53,7 @@ struct Titolo: Identifiable {
     var film: Bool { tipo == "film" }
     var chiave: String { tipo + "/" + (id.isEmpty ? "\(tmdb ?? 0)" : id) }
     var finito: Bool { film ? visto : totale > 0 && visti >= totale }
-    var pagina: Pagina? { online ? nil : film ? .film(id) : .serie(id) }
+    var pagina: Pagina? { online ? tmdb.map { Pagina.online((film ? "film-" : "serie-") + "\($0)") } : film ? .film(id) : .serie(id) }
 
     init(_ o: J) {
         id = o.testo("id"); tipo = o.opz("tipo") ?? o.opz("gruppo") ?? "film"; titolo = o.testo("titolo"); anno = o.testo("anno"); voto = o.testo("voto")
@@ -102,6 +102,7 @@ enum EsitoHome {
 struct ParteSaga: Identifiable {
     let id = UUID()
     let titolo, anno: String
+    let tmdb: Int?
     let poster: String?
     let hai, visto, questo: Bool
 }
@@ -115,7 +116,7 @@ struct SchedaFilm {
         base = Titolo(o); durata = o.intero("durata")
         gruppi = ["saga", "collegati"].compactMap { k -> (nome: String, parti: [ParteSaga])? in
             guard let g = o.ogg(k) else { return nil }
-            let p = g.lista("parti").map { ParteSaga(titolo: $0.testo("titolo"), anno: $0.testo("anno"), poster: $0.opz("poster"), hai: $0.si("hai"), visto: $0.si("visto"), questo: $0.si("questo")) }
+            let p = g.lista("parti").map { ParteSaga(titolo: $0.testo("titolo"), anno: $0.testo("anno"), tmdb: $0.ogg("voce")?.intero("tmdb_id"), poster: $0.opz("poster"), hai: $0.si("hai"), visto: $0.si("visto"), questo: $0.si("questo")) }
             return p.isEmpty ? nil : (g.testo("nome"), p)
         }
     }
@@ -160,13 +161,15 @@ struct SchedaSerie {
     }
 }
 
-struct Traccia: Identifiable, Equatable {
+struct Traccia: Identifiable, Equatable, Codable {
+    /// Da 1000 in su: un file accanto al video, da leggere a [url].
     let indice: Int
     let nome, lingua: String
     let forzati: Bool
+    var url: String?
     var id: Int { indice }
 }
-struct Segmento: Equatable { let tipo: String; let inizio, fine: Double }
+struct Segmento: Equatable, Codable { let tipo: String; let inizio, fine: Double }
 
 struct Video {
     let sessione, flusso: String
@@ -185,18 +188,135 @@ struct Video {
         flusso = f; sessione = o.testo("sessione"); durata = o.num("durata_secondi"); posizione = o.num("posizione_secondi")
         let dentro = o.ogg("tracce") ?? o
         func t(_ k: String) -> [J] { dentro.lista(k).filter { !$0.si("immagine") } }
-        func traccia(_ x: J) -> Traccia {
-            Traccia(indice: x.intero("indice") ?? -1, nome: Regole.nomeTraccia(x.opz("titolo") ?? "", x.testo("lingua")), lingua: x.testo("lingua"), forzati: x.si("forzati"))
+        let accanto = o.lista("esterni").enumerated().compactMap { n, x -> (Traccia, Bool)? in
+            guard let u = x.opz("url"), u.hasPrefix("/api/sottotitolo?") else { return nil }
+            return (Traccia(indice: 1000 + n, nome: Regole.nomeTraccia(x.testo("titolo"), x.testo("lingua")), lingua: x.testo("lingua"), forzati: x.si("forzati"), url: u), x.si("predefinito"))
         }
-        audio = t("audio").map(traccia); sottotitoli = t("sottotitoli").map(traccia)
+        audio = t("audio").map(Video.traccia); sottotitoli = t("sottotitoli").map(Video.traccia) + accanto.map(\.0)
         audioScelto = o.intero("audio_selezionato") ?? t("audio").first { $0.si("preferita") }?.intero("indice")
-        sottotitoloScelto = t("sottotitoli").first { $0.si("predefinito") }?.intero("indice")
+        sottotitoloScelto = t("sottotitoli").first { $0.si("predefinito") }?.intero("indice") ?? accanto.first(where: \.1)?.0.indice
         segmenti = Video.segmenti(o)
         prossimo = o.ogg("prossimo").flatMap { p in p.intero("st").flatMap { st in p.intero("ep").map { (st, $0) } } }
         let c = o.ogg("comandi")
         salto = c?.intero("salto") ?? 10; prossimoDopo = c?.intero("prossimo_dopo") ?? 10; saltaSigle = c?.si("salta_sigle") ?? false
     }
+    /// Un video che sta sul telefono: nessuna sessione con il PC.
+    @MainActor init(_ s: Scaricato) {
+        flusso = ""; sessione = ""; durata = s.durata; posizione = s.visto ? 0 : s.posizione; audio = s.audio; sottotitoli = s.sottotitoli
+        audioScelto = (s.audio.first { $0.lingua.hasPrefix(Lingua.codice) } ?? s.audio.first)?.indice; sottotitoloScelto = nil
+        segmenti = s.segmenti; prossimo = Scarichi.qui.dopo(s).map { ($0.st, $0.ep) }; salto = 10; prossimoDopo = 10; saltaSigle = false
+    }
+    static func traccia(_ x: J) -> Traccia {
+        Traccia(indice: x.intero("indice") ?? -1, nome: Regole.nomeTraccia(x.testo("titolo"), x.testo("lingua")), lingua: x.testo("lingua"), forzati: x.si("forzati"))
+    }
     static func segmenti(_ o: J) -> [Segmento] { o.lista("segmenti").map { Segmento(tipo: $0.testo("tipo"), inizio: $0.num("inizio"), fine: $0.num("fine")) }.filter { $0.fine > $0.inizio } }
+}
+
+/// Un titolo in un elenco: sul PC se ha un link («#/film/id»), altrimenti trovato online.
+struct Voce: Identifiable {
+    let id = UUID()
+    let titolo, anno, tipo, sotto, motivo, trama, chiave: String
+    let poster: String?
+    let visto, inLista, sulPc: Bool
+    let perche: [String]
+    let pagina: Pagina?
+    init(_ o: J) {
+        let v = o.ogg("voce"), t = o.opz("tipo") ?? v?.testo("tipo") ?? "", link = Pagina(link: o.testo("link"))
+        titolo = o.testo("titolo"); anno = o.testo("anno"); tipo = t; sotto = o.testo("ruolo"); motivo = o.testo("motivo"); trama = o.testo("trama"); chiave = o.testo("chiave")
+        poster = o.opz("poster"); visto = o.si("visto"); inLista = o.si("in_lista"); perche = o.testi("perche"); sulPc = link != nil
+        pagina = link ?? (o.intero("tmdb") ?? v?.intero("tmdb_id")).map { .online((t == "film" ? "film-" : "serie-") + "\($0)") }
+    }
+}
+struct Persona: Identifiable {
+    let id: Int
+    let nome, sotto: String
+    let foto: String?
+    init(_ o: J, _ sotto: String) { id = o.intero("id") ?? 0; nome = o.testo("nome"); self.sotto = o.testo(sotto); foto = o.opz("foto") }
+}
+struct Ricerca {
+    let persone: [Persona]
+    let saghe: [(nome: String, parti: [Voce])]
+    let titoli: [Voce]
+    let tmdb: Bool
+    var vuota: Bool { persone.isEmpty && saghe.isEmpty && titoli.isEmpty }
+    init(_ o: J) {
+        persone = o.lista("persone").map { Persona($0, "mestiere") }; saghe = o.lista("saghe").map { ($0.testo("nome"), $0.lista("parti").map(Voce.init)) }
+        titoli = o.lista("titoli").map(Voce.init); tmdb = o.d["tmdb"] == nil || o.si("tmdb")
+    }
+}
+struct SchedaOnline {
+    let base: Titolo
+    let durata: Int?
+    let pagina: Pagina?
+    let inLista: Bool
+    let voce: [String: Any]?
+    let stagioni: [String]
+    init(_ o: J) throws {
+        if let e = o.opz("errore") { throw Guasto.risposta(e) }
+        base = Titolo(o); durata = o.intero("durata"); pagina = Pagina(link: o.testo("link")); inLista = o.si("in_lista"); voce = o.ogg("voce")?.d
+        stagioni = o.lista("stagioni").map { s in [s.testo("nome"), tr("\(s.intero("episodi") ?? 0) episodi", "\(s.intero("episodi") ?? 0) episodes"), s.testo("anno")].filter { !$0.isEmpty }.joined(separator: "  ·  ") }
+    }
+}
+struct SchedaPersona {
+    let nome, bio, nascita: String
+    let foto: String?
+    let gruppi: [(nome: String, voci: [Voce])]
+    init(_ o: J) throws {
+        if let e = o.opz("errore") { throw Guasto.risposta(e) }
+        nome = o.testo("nome"); bio = o.testo("bio"); foto = o.opz("foto"); nascita = [o.testo("nascita"), o.testo("luogo")].filter { !$0.isEmpty }.joined(separator: " · ")
+        gruppi = o.lista("gruppi").map { ($0.testo("titolo"), $0.lista("voci").map(Voce.init)) }.filter { !$0.1.isEmpty }
+    }
+}
+struct Uscita: Identifiable {
+    let id = UUID()
+    let iso, giorno, quando, serie, chi, titolo: String
+    let st, ep: Int
+    let poster: String?
+    init(_ o: J) {
+        iso = o.testo("iso"); giorno = o.testo("data"); quando = o.testo("quando"); serie = o.testo("serie"); chi = o.testo("id"); titolo = o.testo("titolo")
+        st = o.intero("st") ?? 0; ep = o.intero("ep") ?? 0; poster = o.opz("poster")
+    }
+}
+struct Calendario {
+    let arrivo, recenti: [Uscita]
+    let prima: [(id: String, titolo: String, n: Int)]
+    init(_ o: J) {
+        arrivo = o.lista("arrivo").map(Uscita.init); recenti = o.lista("recenti").map(Uscita.init)
+        prima = o.lista("mancanti_prima").map { ($0.testo("id"), $0.testo("titolo"), $0.intero("n") ?? 0) }
+    }
+    /// Una riga di titolo per ogni giorno, nell'ordine del PC.
+    static func giorni(_ l: [Uscita]) -> [(iso: String, voci: [Uscita])] {
+        var out: [(iso: String, voci: [Uscita])] = []
+        for u in l { if let n = out.firstIndex(where: { $0.iso == u.iso }) { out[n].voci.append(u) } else { out.append((u.iso, [u])) } }
+        return out
+    }
+}
+struct DaRecuperare: Identifiable {
+    let nome, sotto, episodi: String
+    let poster: String?
+    let ids: [String]
+    let pagina: Pagina?
+    var id: String { nome + ids.joined() }
+    init(_ o: J) {
+        nome = o.testo("nome"); sotto = o.testo("sotto"); poster = o.opz("poster"); ids = o.testi("ids"); episodi = o.lista("episodi").map { $0.testo("testo") }.joined(separator: ", ")
+        pagina = o.intero("tmdb").map { .online((o.testo("tipo") == "film" ? "film-" : "serie-") + "\($0)") }
+    }
+}
+
+/// Un file WebVTT letto per intero: (da, a, testo) in secondi, in ordine.
+func battute(_ vtt: String) -> [(da: Double, a: Double, testo: String)] {
+    func secondi(_ t: Substring) -> Double? {
+        let p = t.split(separator: ":").map { Double($0) }
+        return p.contains { $0 == nil } || p.isEmpty ? nil : p.reduce(0) { $0 * 60 + $1! }
+    }
+    return vtt.replacingOccurrences(of: "\r", with: "").components(separatedBy: "\n\n").compactMap { b in
+        let righe = b.split(separator: "\n", omittingEmptySubsequences: true)
+        guard let n = righe.firstIndex(where: { $0.contains("-->") }) else { return nil }
+        let t = righe[n].components(separatedBy: "-->").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard t.count == 2, let da = secondi(Substring(t[0])), let a = secondi(t[1].split(separator: " ").first ?? "") else { return nil }
+        let testo = righe[(n + 1)...].joined(separator: "\n").replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+        return testo.isEmpty ? nil : (da, a, testo)
+    }.sorted { $0.0 < $1.0 }
 }
 
 func sigla(_ st: Int, _ ep: Int) -> String { String(format: "S%02dE%02d", st, ep) }

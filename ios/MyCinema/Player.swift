@@ -19,6 +19,16 @@ import SwiftUI
     @Published var sottotitolo: Int?
     @Published var audio: Int?
     @Published var fine = false
+    /// Una domanda a cui rispondere: «Sei sveglio?», oppure il film dopo.
+    struct Domanda { let titolo, testo, si: String; let fai: () -> Void; var no: String?; var altro: () -> Void = {} }
+    @Published var domanda: Domanda?
+    /// Le parole di un sottotitolo in un file accanto al video: le scrive l'app.
+    @Published var scritta = ""
+    private var parole: [(da: Double, a: Double, testo: String)] = []
+    /// Il video è una copia sul telefono.
+    private(set) var locale = false
+    /// Nel riquadro una domanda non si può leggere.
+    var inRiquadro: () -> Bool = { false }
     private var sequenza = 0
     private var annullato = false
     private var iniziato = false
@@ -30,7 +40,10 @@ import SwiftUI
     private var osserva: [NSKeyValueObservation] = []
     private var chiuso = false
 
-    init(_ pc: Pc, _ g: DaGuardare) { self.pc = pc; cosa = g.cosa; nome = g.nome; super.init(); player.allowsExternalPlayback = true }
+    init(_ pc: Pc, _ g: DaGuardare) { self.pc = pc; cosa = g.cosa; nome = g.nome; super.init(); player.allowsExternalPlayback = true; Ascolto.qui.motore = self }
+
+    /// Solo per le prove: come se il video fosse partito.
+    func provaIniziato() { iniziato = true }
 
     var durata: Double {
         if let d = video?.durata, d > 0 { return d }
@@ -41,8 +54,8 @@ import SwiftUI
 
     func avvia(_ da: Double?) {
         try? AVAudioSession.sharedInstance().setActive(true)
-        orologioPlayer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] t in MainActor.assumeIsolated { self?.tempo(t.seconds) } }
-        osserva = [player.observe(\.timeControlStatus) { [weak self] p, _ in Task { @MainActor in self?.attesa = p.timeControlStatus == .waitingToPlayAtSpecifiedRate; if p.timeControlStatus != .waitingToPlayAtSpecifiedRate { self?.inPausa = p.timeControlStatus == .paused } } }]
+        orologioPlayer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main) { [weak self] t in MainActor.assumeIsolated { self?.tempo(t.seconds) } }
+        osserva = [player.observe(\.timeControlStatus) { [weak self] p, _ in Task { @MainActor in self?.attesa = p.timeControlStatus == .waitingToPlayAtSpecifiedRate; if p.timeControlStatus != .waitingToPlayAtSpecifiedRate { self?.mosso(p.timeControlStatus == .paused) } } }]
         NotificationCenter.default.addObserver(self, selector: #selector(finito), name: .AVPlayerItemDidPlayToEndTime, object: nil)
         giro = Task { [weak self] in
             var n = 0
@@ -51,38 +64,54 @@ import SwiftUI
         apri(da, nil)
     }
 
+    /// Pausa o ripresa, anche dai tasti del riquadro o delle cuffie. Riprendere vale come risposta: chi preme è sveglio.
+    private func mosso(_ fermo: Bool) {
+        if inPausa == fermo { return }
+        inPausa = fermo
+        if !fermo, iniziato, let d = domanda, chiesto { domanda = nil; d.fai() }
+        Ascolto.qui.novita()
+    }
+
     private func apri(_ da: Double?, _ traccia: Int?) {
         apertura?.cancel()
         lasciaSessione()
-        iniziato = false; attesa = true; errore = nil; salta = nil; offreProssimo = false; conto = 0
+        iniziato = false; attesa = true; errore = nil; salta = nil; offreProssimo = false; conto = 0; parole = []; scritta = ""
         let c = cosa, prima = audio
         apertura = Task {
             do {
-                if pc.biglietto.isEmpty { try await pc.apri() }
-                let largo = Int(max(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height))
-                var v = try await pc.video(c, posizione: da, audio: traccia, converti: convertito || traccia != nil, larghezza: largo)
-                if Task.isCancelled { try? await pc.chiudi(v.sessione, da ?? 0, 1); return }
-                guard let u = pc.media(v.flusso) else { throw Guasto.risposta("flusso") }
+                var v: Video, u: URL
+                if let s = Scarichi.qui.pronto(c) {
+                    locale = true; v = Video(s); u = Scarichi.qui.url(s)
+                } else {
+                    locale = false
+                    if pc.biglietto.isEmpty { try await pc.apri() }
+                    let largo = Int(max(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height))
+                    v = try await pc.video(c, posizione: da, audio: traccia, converti: convertito || traccia != nil, larghezza: largo, lingua: ricordata("audio") ?? Lingua.codice)
+                    if Task.isCancelled { try? await pc.chiudi(v.sessione, da ?? 0, 1); return }
+                    guard let x = pc.media(v.flusso) else { throw Guasto.risposta("flusso") }
+                    u = x
+                }
                 let item = AVPlayerItem(asset: AVURLAsset(url: u))
                 osserva.append(item.observe(\.status) { [weak self] i, _ in Task { @MainActor in self?.stato(i) } })
-                audio = traccia ?? v.audioScelto ?? prima
-                sottotitolo = v.sottotitoloScelto
+                audio = traccia ?? (locale ? ricordata("audio").flatMap { l in v.audio.first { $0.lingua == l }?.indice } : nil) ?? v.audioScelto ?? prima
+                // La scelta fatta vale per tutta la serie; senza una scelta, i soli dialoghi stranieri che indica il PC.
+                sottotitolo = ricordata("sottotitoli").map { l -> Int? in l.isEmpty ? nil : v.sottotitoli.first { $0.lingua == l && !$0.forzati }?.indice ?? v.sottotitoli.first { $0.lingua == l }?.indice } ?? v.sottotitoloScelto
                 pos = da ?? v.posizione
-                if v.segmenti.isEmpty { video = v; v.segmenti = (try? await pc.segmenti(c)) ?? [] ; if Task.isCancelled { return } }
+                if v.segmenti.isEmpty, !locale { video = v; v.segmenti = (try? await pc.segmenti(c)) ?? [] ; if Task.isCancelled { return } }
                 video = v
                 player.replaceCurrentItem(with: item)
                 if pos > 1 { await player.seek(to: CMTime(seconds: pos, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: CMTime(seconds: 1, preferredTimescale: 600)) }
-                if !Task.isCancelled { player.playImmediately(atRate: velocita) }
+                if !Task.isCancelled { player.playImmediately(atRate: velocita); Ascolto.qui.novita(); Ascolto.qui.avvia() }
             } catch is CancellationError {} catch Guasto.risposta(let m) { errore = m } catch { errore = tr("Il PC non risponde.", "The PC does not answer.") }
         }
     }
 
     private func stato(_ i: AVPlayerItem) {
         guard i === player.currentItem else { return }
-        if i.status == .readyToPlay { iniziato = true; Task { await scegliSottotitolo(sottotitolo) } }
+        if i.status == .readyToPlay { iniziato = true; Task { if locale { await suona(audio) }; await mostraSottotitolo(sottotitolo) } }
         if i.status == .failed {
             // Il file com'è non si apre: una volta sola lo si fa preparare dal PC.
-            if !convertito, video?.sessione.isEmpty == true { convertito = true; return apri(pos, nil) }
+            if !convertito, !locale, video?.sessione.isEmpty == true { convertito = true; return apri(pos, nil) }
             errore = tr("Questo video non parte.", "This video does not start.")
         }
     }
@@ -91,6 +120,7 @@ import SwiftUI
     private func tempo(_ s: Double) {
         guard iniziato, s.isFinite else { return }
         pos = s
+        if !parole.isEmpty { let t = parole.filter { s >= $0.da && s < $0.a }.map(\.testo).joined(separator: "\n"); if t != scritta { scritta = t } }
         let seg = video?.segmenti ?? []
         salta = Regole.daSaltare(seg, s, ultimo: !haProssimo)
         if let x = salta, x.tipo != "coda", video?.saltaSigle == true, !saltate.contains(x.inizio) { saltate.insert(x.inizio); salta = nil; return vai(x.fine) }
@@ -101,10 +131,10 @@ import SwiftUI
     private func battito(_ n: Int) {
         guard iniziato, let v = video else { return }
         // Il lettore ogni tanto si arrende dopo un salto o un buco di rete: si riparte dallo stesso punto.
-        fermoDa = attesa && !inPausa ? fermoDa + 1 : 0
+        fermoDa = attesa && !inPausa && !locale ? fermoDa + 1 : 0
         if fermoDa >= 25 { fermoDa = 0; return apri(pos, audio) }
         let arrivato = durata > 0 && pos >= durata - 0.5
-        if offreProssimo, v.prossimoDopo > 0, !inPausa || arrivato, Regole.contoAllaRovescia(v.segmenti, pos, finito: arrivato) {
+        if offreProssimo, domanda == nil, v.prossimoDopo > 0, !inPausa || arrivato, Regole.contoAllaRovescia(v.segmenti, pos, finito: arrivato) {
             conto += 1
             if conto > v.prossimoDopo { return prossimo() }
         }
@@ -139,40 +169,127 @@ import SwiftUI
     func saltaOra() {
         guard let s = salta else { return }
         salta = nil
-        if Regole.allaFine(s, durata) { chiudi(fino: durata) } else { vai(s.fine) }
+        if Regole.allaFine(s, durata) { esci(fino: durata) } else { vai(s.fine) }
     }
     func annullaProssimo() { annullato = true; offreProssimo = false }
     func prossimo() {
         guard let p = video?.prossimo, case .episodio(let serie, _, _) = cosa else { return }
-        lasciaSessione(fino: durata)   // lasciato ai titoli di coda è finito, anche se mancano minuti
-        iniziato = false
-        nome = nome.replacingOccurrences(of: #"\s*·?\s*S\d+E\d+.*$"#, with: "", options: .regularExpression) + " · " + sigla(p.st, p.ep)
-        cosa = .episodio(serie: serie, st: p.st, ep: p.ep)
-        annullato = false; saltate = []; convertito = false; pos = 0
-        apri(0, nil)
+        let n = nome.replacingOccurrences(of: #"\s*·?\s*S\d+E\d+.*$"#, with: "", options: .regularExpression) + " · " + sigla(p.st, p.ep)
+        let nuovo = Cosa.episodio(serie: serie, st: p.st, ep: p.ep)
+        passaA(nuovo, n, Scarichi.qui.pronto(nuovo) == nil ? 0 : nil, fino: durata)   // lasciato ai titoli di coda è finito, anche se mancano minuti
+    }
+    /// Un altro video nello stesso player. [annota] falso: il punto di adesso non vale, chi guardava dormiva.
+    func passaA(_ c: Cosa, _ n: String, _ da: Double?, fino: Double? = nil, annota: Bool = true) {
+        if !annota { iniziato = false }
+        lasciaSessione(fino: fino)
+        iniziato = false; domanda = nil; dorme = nil; chiesto = false
+        nome = n; cosa = c; annullato = false; saltate = []; convertito = false; pos = 0; audio = nil
+        apri(da, nil)
     }
     @objc nonisolated private func finito(_ n: Notification) {
-        Task { @MainActor in guard (n.object as? AVPlayerItem) === player.currentItem else { return }; pos = durata; if !haProssimo || annullato { chiudi(fino: durata) } else { offreProssimo = true } }
+        Task { @MainActor in guard (n.object as? AVPlayerItem) === player.currentItem else { return }; pos = durata; if !haProssimo || annullato { esci(fino: durata) } else { offreProssimo = true } }
     }
+    /// Chiudere. Finito un film, il PC può averne uno collegato da proporre.
+    func esci(fino: Double? = nil) {
+        guard case .film(let id) = cosa, iniziato, !locale, domanda == nil, Regole.finito(fino ?? pos, durata) else { return chiudi(fino: fino) }
+        player.pause()
+        lasciaSessione(fino: fino)
+        iniziato = false; salta = nil; attesa = true
+        Task {
+            guard let d = try? await pc.filmDopo(id), !chiuso, !inRiquadro() else { return chiudi() }
+            attesa = false
+            domanda = Domanda(titolo: tr("Il prossimo da vedere", "Next to watch"), testo: d.titolo, si: tr("Guarda ora", "Watch now"),
+                              fai: { [weak self] in self?.passaA(.film(d.id), d.titolo.components(separatedBy: " · ")[0], nil) }, no: tr("Chiudi", "Close"), altro: { [weak self] in self?.chiudi() })
+        }
+    }
+
+    // ------------------------------------------------------------ ordini da altri dispositivi
+    func videoOra() -> [String: Any]? { iniziato && !chiuso ? cosa.corpo.merging(["pos": pos, "durata": durata, "pausa": inPausa]) { a, _ in a } : nil }
+    /// Dove si era addormentato, e gli episodi passati intanto.
+    private var dorme: (cosa: Cosa, avanti: [J])?
+    private var chiesto = false
+    func ordine(_ o: J) {
+        switch o.testo("ordine") {
+        case "ferma": domanda = nil; chiudi()
+        case "pausa": player.pause()
+        case "riprendi": rispondi(sveglio: true); player.playImmediately(atRate: velocita)
+        case "sonno": sonno(o)
+        default: break
+        }
+    }
+    private func sonno(_ o: J) {
+        guard iniziato else { return }
+        let tipo = o.testo("tipo"), chiedi = tipo == "chiedi", segno = o.ogg("segno"), prima = segno.flatMap { Cosa($0) }
+        dorme = prima.map { ($0, segno?.lista("avanti") ?? []) }; chiesto = true
+        if !chiedi { player.pause(); inPausa = true }
+        var d = Domanda(titolo: tipo == "pausa" ? tr("Ti sei addormentato?", "Did you fall asleep?") : tr("Sei sveglio?", "Are you awake?"),
+                        testo: tipo == "film" ? tr("Sei a \(o.intero("quarto") ?? 2)/4 del film: l'ho messo in pausa.", "You are at \(o.intero("quarto") ?? 2)/4 of the movie: I paused it.")
+                            : chiedi ? tr("L'episodio è partito da solo. Se non rispondi, fra poco metto in pausa.", "The episode started by itself. If you do not answer I will pause soon.")
+                            : tr("Ho messo in pausa e tengo il punto in cui eri arrivato.", "I paused and kept the point you had reached."),
+                        si: chiedi ? tr("Sì, sto guardando", "Yes, I am watching") : prima != nil ? tr("Continua da qui", "Continue from here") : tr("Continua", "Continue"),
+                        fai: { [weak self] in self?.rispondi(sveglio: true); if !chiedi { self?.riprendi() } })
+        if let prima, let segno {
+            let da = segno.num("posizione"), n = segno.testo("nome")
+            d.no = tr("Torna a ", "Back to ") + (n.components(separatedBy: " · ").last ?? n) + " · " + orologio(da)
+            d.altro = { [weak self] in self?.passaA(prima, n, da, annota: false) }
+        }
+        domanda = d
+    }
+    private func riprendi() { player.playImmediately(atRate: velocita) }
+    /// Era sveglio: gli episodi passati intanto li ha visti davvero.
+    private func rispondi(sveglio: Bool) {
+        if let x = dorme {
+            let pc = pc
+            Task { for v in x.avanti { _ = try? await pc.chiedi("/api/visto", corpo: v.d.merging(["visto": true]) { _, b in b }) } }
+        }
+        dorme = nil; domanda = nil; chiesto = false
+        Ascolto.qui.sveglio = sveglio; Ascolto.qui.novita()
+    }
+
     /// Nel flusso preparato dal PC c'è una sola lingua: per cambiarla il video riparte dallo stesso punto.
-    func scegliAudio(_ t: Traccia) { if t.indice != audio { audio = t.indice; apri(pos, t.indice) } }
+    /// Nella copia sul telefono ci sono tutte, e si cambia al volo.
+    func scegliAudio(_ t: Traccia) {
+        guard t.indice != audio else { return }
+        audio = t.indice; ricorda("audio", t.lingua)
+        if locale { Task { await suona(t.indice) } } else { apri(pos, t.indice) }
+    }
+    private func suona(_ indice: Int?) async {
+        guard let i = player.currentItem, let n = video?.audio.firstIndex(where: { $0.indice == indice }), let g = try? await i.asset.loadMediaSelectionGroup(for: .audible), n < g.options.count else { return }
+        i.select(g.options[n], in: g)
+    }
+    /// La scelta fatta a mano: vale anche per gli episodi dopo.
     func scegliSottotitolo(_ indice: Int?) async {
-        sottotitolo = indice
+        ricorda("sottotitoli", indice.flatMap { n in video?.sottotitoli.first { $0.indice == n }?.lingua } ?? "")
+        await mostraSottotitolo(indice)
+    }
+    private func mostraSottotitolo(_ indice: Int?) async {
+        sottotitolo = indice; parole = []; scritta = ""
+        let scelto = indice.flatMap { n in video?.sottotitoli.first { $0.indice == n } }
+        if let u = scelto?.url, let t = await pc.sottotitolo(u), sottotitolo == indice { parole = battute(t) }
         guard let i = player.currentItem, let g = try? await i.asset.loadMediaSelectionGroup(for: .legible) else { return }
-        let quale = indice.flatMap { n -> AVMediaSelectionOption? in
+        let quale = scelto.flatMap { t -> AVMediaSelectionOption? in
+            if t.url != nil { return nil }
             // Il PC scrive il numero della traccia davanti al nome; in un MP4 vale l'ordine.
-            g.options.first { $0.displayName.hasPrefix("\(n):") } ?? video?.sottotitoli.firstIndex { $0.indice == n }.flatMap { $0 < g.options.count ? g.options[$0] : nil }
+            return g.options.first { $0.displayName.hasPrefix("\(t.indice):") } ?? video?.sottotitoli.firstIndex(of: t).flatMap { $0 < g.options.count ? g.options[$0] : nil }
         }
         i.select(quale, in: g)
     }
+    private func chiaveTracce(_ tipo: String) -> String {
+        switch cosa { case .film(let id): return "tracce_\(tipo)_film_" + id; case .episodio(let s, _, _): return "tracce_\(tipo)_" + s }
+    }
+    private func ricordata(_ tipo: String) -> String? { UserDefaults.standard.string(forKey: chiaveTracce(tipo)) }
+    private func ricorda(_ tipo: String, _ lingua: String) { UserDefaults.standard.set(lingua, forKey: chiaveTracce(tipo)) }
+
     func chiudi(fino: Double? = nil) {
         guard !chiuso else { return }
         chiuso = true
         apertura?.cancel(); giro?.cancel()
         lasciaSessione(fino: fino)
         if let o = orologioPlayer { player.removeTimeObserver(o) }
-        osserva = []
+        osserva = []; domanda = nil
         fine = true
+        if Ascolto.qui.motore === self { Ascolto.qui.motore = nil }
+        Ascolto.qui.novita()
     }
 }
 
@@ -202,7 +319,11 @@ struct SchermoPlayer: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            Strato(player: m.player, riempi: [.resizeAspect, .resizeAspectFill, .resize][min(2, max(0, formato))]) { riquadro = $0 }.ignoresSafeArea()
+            Strato(player: m.player, riempi: [.resizeAspect, .resizeAspectFill, .resize][min(2, max(0, formato))]) { p in riquadro = p; m.inRiquadro = { [weak p] in p?.isPictureInPictureActive == true } }.ignoresSafeArea()
+            if !m.scritta.isEmpty {
+                Text(m.scritta).font(.system(size: 21, weight: .semibold)).multilineTextAlignment(.center).foregroundColor(.white).shadow(color: .black, radius: 2).shadow(color: .black, radius: 3)
+                    .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 26).padding(.horizontal, 60).allowsHitTesting(false)
+            }
             Comandi(m: m, formato: $formato, pip: riquadro.map { p in { p.isPictureInPictureActive ? p.stopPictureInPicture() : p.startPictureInPicture() } })
         }
         .statusBarHidden().persistentSystemOverlays(.hidden)
@@ -238,7 +359,7 @@ struct Comandi: View {
                 if bloccato {
                     if visibili { VStack { Spacer(); Button { bloccato = false; ultimo = Date() } label: { Label(tr("Sblocca", "Unlock"), systemImage: "lock.open").padding(18) }.background(Capsule().fill(.black.opacity(0.6))) }.padding(30) }
                 } else {
-                    if visibili, m.errore == nil { principali(nomi).transition(.opacity) }
+                    if visibili, m.errore == nil, m.domanda == nil { principali(nomi).transition(.opacity) }
                     if m.attesa, m.errore == nil { ProgressView().controlSize(.large).tint(Colori.accento) }
                     if m.errore == nil { offerte.padding(.bottom, visibili ? 118 : 28) }
                     if let f = foglio { pannello(f).frame(width: min(400, g.size.width * 0.9)).frame(maxWidth: .infinity, alignment: .trailing).transition(.move(edge: .trailing)) }
@@ -246,6 +367,15 @@ struct Comandi: View {
                         VStack(spacing: 18) { Text(e).multilineTextAlignment(.center); HStack { Button(tr("Riprova", "Retry")) { m.riprova() }.buttonStyle(Pieno()); Button(tr("Chiudi", "Close")) { m.chiudi() }.buttonStyle(Pieno(principale: false)) }.frame(maxWidth: 360) }
                             .padding(30).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black.opacity(0.85).ignoresSafeArea())
                     }
+                }
+                if let d = m.domanda, m.errore == nil {
+                    VStack(spacing: 14) {
+                        Text(d.titolo).font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
+                        Text(d.testo).multilineTextAlignment(.center).foregroundColor(Colori.tenue)
+                        Button(d.si, action: tocco { m.domanda = nil; d.fai() }).buttonStyle(Pieno())
+                        if let n = d.no { Button(n, action: tocco { m.domanda = nil; d.altro() }).buttonStyle(Pieno(principale: false)) }
+                    }.padding(24).frame(maxWidth: 400).background(RoundedRectangle(cornerRadius: 22).fill(Colori.pannello)).padding(20)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black.opacity(0.6).ignoresSafeArea())
                 }
             }.animation(.easeOut(duration: 0.2), value: visibili)
         }
@@ -275,7 +405,7 @@ struct Comandi: View {
                     }.padding(.top, 8)
                     Spacer()
                     if let p = pip { comando("pip.enter", tr("Riquadro", "Mini window"), false, p) }
-                    comando("xmark", tr("Chiudi il video", "Close the video"), false) { m.chiudi() }
+                    comando("xmark", tr("Chiudi il video", "Close the video"), false) { m.esci() }
                 }
                 Spacer()
                 barra

@@ -1,0 +1,252 @@
+import SwiftUI
+
+/// Un video tenuto sul telefono. [posizione] e [visto] sono gli ultimi conosciuti, di qui o di un altro dispositivo.
+struct Scaricato: Codable, Identifiable, Equatable {
+    enum Fase: String, Codable { case coda, preparo, corso, pronto, fallito }
+    let cosa: Cosa
+    let titolo, sotto: String
+    let poster: String?
+    let file: String
+    var fase = Fase.coda
+    var byte: Int64 = 0, totale: Int64 = 0
+    /// Quanto manca al PC per preparare il file, da 0 a 1.
+    var frazione = 0.0
+    var durata = 0.0, posizione = 0.0, quando = 0.0
+    var visto = false, automatico = false
+    var segmenti: [Segmento] = []
+    var audio: [Traccia] = [], sottotitoli: [Traccia] = []
+    var errore = ""
+    var id: Cosa { cosa }
+    var pct: Int { fase == .preparo ? Int(frazione * 100) : totale > 0 ? min(100, Int(byte * 100 / totale)) : 0 }
+}
+
+enum EliminaVisti: String, CaseIterable { case mai, automatici, tutti
+    var testo: String { switch self { case .mai: return tr("Mai", "Never"); case .automatici: return tr("Solo quelli scaricati da soli", "Only automatic ones"); case .tutti: return tr("Tutti", "All") } }
+}
+
+/// Le regole degli scaricamenti, le stesse di Android.
+enum RegoleScarichi {
+    /// Quelli scelti a mano aspettano mezza giornata: il finale si può voler rivedere.
+    static func visti(_ presenti: [Scaricato], _ scelta: EliminaVisti, _ adesso: Double, inAttesa: Set<Cosa> = []) -> [Scaricato] {
+        presenti.filter { s in
+            guard s.visto, s.fase == .pronto, !inAttesa.contains(s.cosa) else { return false }
+            switch scelta { case .mai: return false; case .automatici: return s.automatico; case .tutti: return s.automatico || adesso - s.quando > 12 * 3600 }
+        }
+    }
+    /// Per una serie seguita: gli episodi da avere pronti e quelli già visti da togliere (solo se li ha scaricati l'app).
+    static func prossimi(_ s: SchedaSerie, _ quanti: Int, _ presenti: [Scaricato], inAttesa: Set<Cosa> = [], elimina: EliminaVisti = .automatici) -> (nuovi: [Episodio], vecchi: [Scaricato]) {
+        func cosa(_ e: Episodio) -> Cosa { .episodio(serie: s.base.id, st: e.st, ep: e.ep) }
+        let ordine = s.stagioni.filter { $0.n > 0 }.flatMap(\.episodi), visti = Set(ordine.filter(\.visto).map(cosa))
+        let miei = presenti.filter { if case .episodio(let x, _, _) = $0.cosa { return x == s.base.id }; return false }
+        let da = s.daVedere.flatMap { d in ordine.firstIndex { $0.st == d.stFile && $0.ep == d.epFile } }
+        let voluti = da.map { Array(ordine[$0...].filter { $0.hai && !$0.visto }.prefix(quanti)) } ?? []
+        let gia = Set(miei.map(\.cosa))
+        return (voluti.filter { !gia.contains(cosa($0)) }, miei.filter { elimina != .mai && $0.automatico && !inAttesa.contains($0.cosa) && (visti.contains($0.cosa) || $0.visto) })
+    }
+}
+
+/// I video sul telefono. Li scarica iOS, anche con l'app chiusa, e riprendono dopo un'interruzione; il PC prima li prepara.
+@MainActor final class Scarichi: NSObject, ObservableObject {
+    static let qui = Scarichi(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("video"), rete: "it.mycinema.scarichi")
+    static let riserva: Int64 = 1_500_000_000
+    @Published private(set) var elenco: [Scaricato] = []
+    /// Serie di cui tenere pronti i prossimi episodi: id → quanti.
+    @Published private(set) var seguite: [String: Int]
+    let cartella: URL
+    private var registro: URL { cartella.appendingPathComponent("elenco.json") }
+    private var rete: URLSession!
+    /// iOS vuole sapere quando si è finito di ascoltare ciò che è successo ad app chiusa.
+    var finitoInSottofondo: (() -> Void)?
+    private var salvato = Date.distantPast
+    private var segue: Task<Void, Never>?
+
+    @AppStorage("scarica_solo_wifi") var soloWifi = true
+    @AppStorage("elimina_visti") var elimina = EliminaVisti.automatici
+    @AppStorage("scarica_limite_gb") var limiteGb = 0
+
+    /// [rete] vuoto: niente rete, solo l'elenco (prove).
+    init(_ cartella: URL, rete nome: String) {
+        self.cartella = cartella
+        seguite = (UserDefaults.standard.dictionary(forKey: "serie_pronte") as? [String: Int]) ?? [:]
+        super.init()
+        try? FileManager.default.createDirectory(at: cartella, withIntermediateDirectories: true)
+        var u = cartella, v = URLResourceValues(); v.isExcludedFromBackup = true
+        try? u.setResourceValues(v)   // sono copie: non riempiono iCloud
+        elenco = (try? JSONDecoder().decode([Scaricato].self, from: Data(contentsOf: registro))) ?? []
+        guard !nome.isEmpty else { return }
+        let c = URLSessionConfiguration.background(withIdentifier: nome)
+        c.sessionSendsLaunchEvents = true; c.isDiscretionary = false; c.httpMaximumConnectionsPerHost = 1   // uno alla volta: il PC li prepara in fila
+        c.httpShouldSetCookies = false; c.httpCookieAcceptPolicy = .never; c.urlCache = nil
+        c.timeoutIntervalForRequest = 3600      // il PC risponde quando il file è pronto
+        c.timeoutIntervalForResource = 7 * 24 * 3600
+        rete = URLSession(configuration: c, delegate: self, delegateQueue: .main)
+        rete.getAllTasks { [weak self] t in
+            let vivi = Set(t.compactMap(\.taskDescription))
+            Task { @MainActor in self?.perduti(vivi) }
+        }
+    }
+
+    // ------------------------------------------------------------ che cosa c'è
+    func di(_ c: Cosa) -> Scaricato? { elenco.first { $0.cosa == c } }
+    func url(_ s: Scaricato) -> URL { cartella.appendingPathComponent(s.file) }
+    func pronto(_ c: Cosa) -> Scaricato? { di(c).flatMap { $0.fase == .pronto && FileManager.default.fileExists(atPath: url($0).path) ? $0 : nil } }
+    var occupati: Int64 { elenco.reduce(0) { $0 + max($1.byte, $1.totale) } }
+    var libero: Int64 { (try? cartella.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage ?? 0 }
+    var pieno: Bool { limiteGb > 0 && occupati >= Int64(limiteGb) * 1_000_000_000 }
+    /// L'episodio dopo, se è sul telefono anche lui.
+    func dopo(_ s: Scaricato) -> (st: Int, ep: Int)? {
+        guard case .episodio(let serie, let st, let ep) = s.cosa else { return nil }
+        return elenco.compactMap { x -> (st: Int, ep: Int)? in
+            guard x.fase == .pronto, case .episodio(serie, let a, let b) = x.cosa, a == st && b == ep + 1 || a == st + 1 && b == 1 else { return nil }
+            return (a, b)
+        }.min { ($0.st, $0.ep) < ($1.st, $1.ep) }
+    }
+
+    // ------------------------------------------------------------ scaricare
+    /// nil se è partito, altrimenti perché no.
+    @discardableResult func scarica(_ pc: Pc, _ cosa: Cosa, _ titolo: String, _ sotto: String, _ poster: String?, automatico: Bool = false) async -> String? {
+        if let p = di(cosa) { if p.fase != .fallito { return nil } }
+        if pieno { return tr("Hai raggiunto il limite di \(limiteGb) GB per i video.", "You reached the \(limiteGb) GB limit for videos.") }
+        guard let o = try? await pc.statoScarico(cosa) else { return tr("Il PC non risponde.", "The PC does not answer.") }
+        if di(cosa).map({ $0.fase != .fallito }) == true { return nil }
+        let peso = Int64(o.num("byte"))
+        if libero < peso + Scarichi.riserva { return tr("Sul telefono non c'è abbastanza spazio.", "Not enough space on the phone.") }
+        let vecchio = di(cosa)
+        if vecchio != nil { togli(cosa) }
+        var s = Scaricato(cosa: cosa, titolo: titolo, sotto: sotto, poster: poster, file: Scarichi.nome(cosa))
+        s.automatico = automatico; s.durata = o.num("durata"); s.totale = peso; s.segmenti = Video.segmenti(o)
+        s.audio = o.ogg("tracce")?.lista("audio").map(Video.traccia) ?? []; s.sottotitoli = o.ogg("tracce")?.lista("sottotitoli").map(Video.traccia) ?? []
+        s.posizione = vecchio?.posizione ?? 0; s.quando = vecchio?.quando ?? 0
+        elenco.append(s); salva()
+        if pc.biglietto.isEmpty { try? await pc.apri() }
+        guard let u = pc.scarico(cosa) else { togli(cosa); return tr("Il PC non risponde.", "The PC does not answer.") }
+        var r = URLRequest(url: u, timeoutInterval: 3600)
+        r.allowsCellularAccess = !soloWifi; r.allowsExpensiveNetworkAccess = !soloWifi
+        r.setValue("MyCinemaiOS/\(Pc.versione) (iPhone)", forHTTPHeaderField: "User-Agent")
+        avvia(rete?.downloadTask(with: r), s.file)
+        if let l = poster { Task { await Immagini.qui.tieni(l, pc) } }
+        segui(pc)
+        return nil
+    }
+    private func avvia(_ t: URLSessionDownloadTask?, _ file: String) { t?.taskDescription = file; t?.resume() }
+
+    static func nome(_ c: Cosa) -> String {
+        let base: String
+        switch c { case .film(let id): base = "film_" + id; case .episodio(let s, let st, let ep): base = "\(s)_\(sigla(st, ep))" }
+        return String(base.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }.suffix(80)) + "_" + String(UInt32.random(in: 0...UInt32.max), radix: 16) + ".mp4"
+    }
+
+    func togli(_ cosa: Cosa, _ pc: Pc? = nil) {
+        guard let s = di(cosa) else { return }
+        elenco.removeAll { $0.cosa == cosa }
+        salva()
+        let f = s.file
+        rete?.getAllTasks { $0.filter { $0.taskDescription == f }.forEach { $0.cancel() } }
+        try? FileManager.default.removeItem(at: url(s)); try? FileManager.default.removeItem(at: ripresa(f))
+        if let pc, s.fase == .coda || s.fase == .preparo { Task { _ = try? await pc.chiedi("/api/scarica_annulla", corpo: cosa.corpo) } }
+    }
+    func riprova(_ s: Scaricato, _ pc: Pc) async -> String? {
+        if let d = try? Data(contentsOf: ripresa(s.file)), let rete {   // da dove si era fermato
+            try? FileManager.default.removeItem(at: ripresa(s.file))
+            cambia(s.file) { $0.fase = .corso; $0.errore = "" }
+            avvia(rete.downloadTask(withResumeData: d), s.file)
+            return nil
+        }
+        return await scarica(pc, s.cosa, s.titolo, s.sotto, s.poster, automatico: s.automatico)
+    }
+    private func ripresa(_ f: String) -> URL { cartella.appendingPathComponent(f + ".ripresa") }
+
+    /// Finché l'app è aperta si dice a che punto è il PC con il prossimo della fila.
+    func segui(_ pc: Pc) {
+        guard segue == nil else { return }
+        segue = Task { [weak self] in
+            while let s = self?.elenco.first(where: { $0.fase == .coda || $0.fase == .preparo }), !Task.isCancelled {
+                if let o = try? await pc.statoScarico(s.cosa) {
+                    let fase = o.testo("stato"), q = o.num("frazione")
+                    self?.cambia(s.file) { if $0.byte == 0 { $0.fase = fase == "preparo" ? .preparo : .coda; $0.frazione = q } }
+                }
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+            }
+            self?.segue = nil
+        }
+    }
+
+    // ------------------------------------------------------------ episodi sempre pronti
+    func segui(_ serie: String, _ quanti: Int) {
+        seguite[serie] = quanti > 0 ? quanti : nil
+        UserDefaults.standard.set(seguite, forKey: "serie_pronte")
+    }
+    func prepara(_ pc: Pc) async {
+        let attesa = Set(await Visioni.qui.inAttesa().map(\.cosa))
+        for s in RegoleScarichi.visti(elenco, elimina, Date().timeIntervalSince1970, inAttesa: attesa) { togli(s.cosa) }
+        // Quelli fermati a metà dalla rete o dalla chiusura dell'app ripartono da dove erano.
+        for s in elenco where s.fase == .fallito && FileManager.default.fileExists(atPath: ripresa(s.file).path) { _ = await riprova(s, pc) }
+        for (id, quanti) in seguite {
+            guard let s = try? await pc.serie(id) else { continue }
+            let (nuovi, vecchi) = RegoleScarichi.prossimi(s, quanti, elenco, inAttesa: attesa, elimina: elimina)
+            for v in vecchi { togli(v.cosa) }
+            for e in nuovi {
+                let no = await scarica(pc, .episodio(serie: id, st: e.st, ep: e.ep), s.base.titolo, Scarichi.sotto(e), s.base.poster, automatico: true)
+                if no != nil { return }   // spazio finito o PC andato via
+            }
+        }
+        if elenco.contains(where: { $0.fase == .coda || $0.fase == .preparo }) { segui(pc) }
+    }
+    static func sotto(_ e: Episodio) -> String { sigla(e.st, e.ep) + (e.titolo.isEmpty ? "" : " · " + e.titolo) }
+
+    // ------------------------------------------------------------ elenco
+    func ricorda(_ c: Cosa, _ f: (inout Scaricato) -> Void) { if let s = di(c) { cambia(s.file, f) } }
+    func aggiungi(_ s: Scaricato) { elenco.append(s); salva() }
+    private func cambia(_ file: String, _ f: (inout Scaricato) -> Void) {
+        guard let n = elenco.firstIndex(where: { $0.file == file }) else { return }
+        var s = elenco[n]; f(&s)
+        if s == elenco[n] { return }
+        let soloByte = s.fase == elenco[n].fase && s.byte != elenco[n].byte
+        elenco[n] = s
+        if !soloByte || Date().timeIntervalSince(salvato) > 5 { salva() }
+    }
+    private func salva() { salvato = Date(); try? JSONEncoder().encode(elenco).write(to: registro, options: .atomic) }
+    private func perduti(_ vivi: Set<String>) {
+        for s in elenco where s.fase != .pronto && s.fase != .fallito && !vivi.contains(s.file) { cambia(s.file) { $0.fase = .fallito } }
+        // I file che nessuno conosce più occuperebbero spazio per sempre.
+        let noti = Set(elenco.flatMap { [$0.file, $0.file + ".ripresa"] } + elenco.compactMap { $0.poster.map(Immagini.nome) } + ["elenco.json"])
+        for f in (try? FileManager.default.contentsOfDirectory(atPath: cartella.path)) ?? [] where !noti.contains(f) { try? FileManager.default.removeItem(at: cartella.appendingPathComponent(f)) }
+    }
+
+    /// [t]: il file appena arrivato, che iOS cancella subito dopo.
+    private func arrivato(_ file: String, _ t: URL, _ r: URLResponse?) {
+        guard let s = elenco.first(where: { $0.file == file }) else { return }
+        let codice = (r as? HTTPURLResponse)?.statusCode ?? 0
+        let peso = ((try? FileManager.default.attributesOfItem(atPath: t.path))?[.size] as? NSNumber)?.int64Value ?? 0
+        guard codice == 200 || codice == 206 else {
+            let o = peso < 4096 ? (try? Data(contentsOf: t)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] : nil
+            return cambia(file) { $0.fase = .fallito; $0.errore = o.map { J($0).testo("errore") } ?? "HTTP \(codice)" }
+        }
+        try? FileManager.default.removeItem(at: url(s))
+        do { try FileManager.default.moveItem(at: t, to: url(s)) } catch { return cambia(file) { $0.fase = .fallito; $0.errore = error.localizedDescription } }
+        cambia(file) { $0.fase = .pronto; $0.byte = peso; $0.totale = peso; $0.errore = "" }
+    }
+    private func interrotto(_ file: String, _ e: NSError) {
+        guard elenco.contains(where: { $0.file == file }) else { return }   // tolto da qui
+        if let d = e.userInfo[NSURLSessionDownloadTaskResumeData] as? Data { try? d.write(to: ripresa(file)) }
+        cambia(file) { if $0.fase != .pronto { $0.fase = .fallito; $0.errore = e.code == NSURLErrorCancelled ? "" : e.localizedDescription } }
+    }
+}
+
+/// iOS chiama sulla coda principale, quella scelta sopra.
+extension Scarichi: URLSessionDownloadDelegate {
+    nonisolated func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo l: URL) {
+        MainActor.assumeIsolated { arrivato(t.taskDescription ?? "", l, t.response) }
+    }
+    nonisolated func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didWriteData n: Int64, totalBytesWritten b: Int64, totalBytesExpectedToWrite tot: Int64) {
+        guard (t.response as? HTTPURLResponse)?.statusCode ?? 200 < 300 else { return }
+        MainActor.assumeIsolated { cambia(t.taskDescription ?? "") { $0.fase = .corso; $0.byte = b; if tot > 0 { $0.totale = tot } } }
+    }
+    nonisolated func urlSession(_ s: URLSession, task t: URLSessionTask, didCompleteWithError e: Error?) {
+        guard let e = e as NSError? else { return }
+        MainActor.assumeIsolated { interrotto(t.taskDescription ?? "", e) }
+    }
+    nonisolated func urlSessionDidFinishEvents(forBackgroundURLSession s: URLSession) {
+        MainActor.assumeIsolated { finitoInSottofondo?(); finitoInSottofondo = nil }
+    }
+}

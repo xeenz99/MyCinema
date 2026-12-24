@@ -133,11 +133,15 @@ final class Pc {
         return String(data: d, encoding: .utf8)
     }
     /// L'indirizzo da cui il telefono scarica il file già pronto per lui.
-    func scarico(_ cosa: Cosa) -> URL? {
-        var c = URLComponents(); c.queryItems = cosa.domanda + [URLQueryItem(name: "apple", value: "1")]
+    /// [adatto]: la copia grande quanto lo schermo, invece del file com'è.
+    func scarico(_ cosa: Cosa, adatto: Int = 0) -> URL? {
+        var c = URLComponents(); c.queryItems = cosa.domanda + [URLQueryItem(name: "apple", value: "1")] + (adatto > 0 ? [URLQueryItem(name: "adatto", value: "\(adatto)")] : [])
         return media("/api/scarica?" + (c.percentEncodedQuery ?? ""))
     }
-    func statoScarico(_ cosa: Cosa) async throws -> J { try await chiedi("/api/scarica_stato", cosa.domanda, attesa: 60) }
+    /// [largo] chiede quanto peserebbe adattato, [adatto] parla della copia già scelta.
+    func statoScarico(_ cosa: Cosa, largo: Int = 0, adatto: Int = 0) async throws -> J {
+        try await chiedi("/api/scarica_stato", cosa.domanda + [("largo", largo), ("adatto", adatto)].filter { $0.1 > 0 }.map { URLQueryItem(name: $0.0, value: "\($0.1)") }, attesa: 60)
+    }
     var gettone: String? { sessione.leggi(origine) }
 
     func video(_ cosa: Cosa, posizione: Double?, audio: Int?, converti: Bool, larghezza: Int, hdr: Bool = false, lingua: String? = nil) async throws -> Video {

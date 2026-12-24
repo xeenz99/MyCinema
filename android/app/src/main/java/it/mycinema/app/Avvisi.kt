@@ -30,6 +30,7 @@ object Avvisi {
     private const val CANALE = "avvisi"
     private const val LAVORO = 47674
     const val INVIO = 47675
+    const val PREPARATI = 47676
     private const val ULTIMO = "avvisi_ultimo"
     private const val ACCESI = "avvisi_app"
 
@@ -43,6 +44,12 @@ object Avvisi {
         if (!accesi(c) || prefs(c).getString(Preferenze.INDIRIZZO, null) == null) return s.cancel(LAVORO)
         if (s.getPendingJob(LAVORO) != null) return
         s.schedule(JobInfo.Builder(LAVORO, ComponentName(c, AvvisiJob::class.java)).setPeriodic(15 * 60_000L)
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build())
+    }
+
+    /** Il PC sta preparando un video: si torna a prenderlo quando dovrebbe essere pronto, anche ad app chiusa. */
+    fun guardaPreparati(c: Context, fra: Long) {
+        c.getSystemService(JobScheduler::class.java).schedule(JobInfo.Builder(PREPARATI, ComponentName(c, AvvisiJob::class.java)).setMinimumLatency(fra * 1000)
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build())
     }
 
@@ -100,17 +107,20 @@ class AvvisiJob : JobService() {
     override fun onStartJob(p: JobParameters): Boolean {
         lavoro = CoroutineScope(Dispatchers.IO).launch {
             var riprova = false
+            var dopo: Long? = null
             runCatching {
                 SessioneApp.apri(applicationContext)
                 val indirizzo = getSharedPreferences(Preferenze.FILE, MODE_PRIVATE).getString(Preferenze.INDIRIZZO, null)
                 val visioni = Visioni.di(applicationContext)
                 if (indirizzo != null && visioni.inAttesa().isNotEmpty()) riprova = !visioni.sincronizza(Pc(indirizzo, "avvisi"))
-                if (p.jobId != Avvisi.INVIO && indirizzo != null && Avvisi.accesi(this@AvvisiJob)) Avvisi.controlla(applicationContext, Pc(indirizzo, "avvisi"))
+                if (p.jobId == Avvisi.PREPARATI && indirizzo != null) dopo = kotlinx.coroutines.withContext(Dispatchers.Main) { Scarichi.di(applicationContext).avanzaPreparati(Pc(indirizzo, "avvisi")) }
+                if (p.jobId !in listOf(Avvisi.INVIO, Avvisi.PREPARATI) && indirizzo != null && Avvisi.accesi(this@AvvisiJob)) Avvisi.controlla(applicationContext, Pc(indirizzo, "avvisi"))
             }
+            dopo?.let { Avvisi.guardaPreparati(applicationContext, it) }
             jobFinished(p, riprova && p.jobId == Avvisi.INVIO)
         }
         return true
     }
 
-    override fun onStopJob(p: JobParameters): Boolean { lavoro?.cancel(); return p.jobId == Avvisi.INVIO }
+    override fun onStopJob(p: JobParameters): Boolean { lavoro?.cancel(); return p.jobId == Avvisi.PREPARATI || p.jobId == Avvisi.INVIO }
 }

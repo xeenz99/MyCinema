@@ -1385,7 +1385,8 @@ class Server:
         from core import compiti, scarico_iphone
         with self._player_lock:
             if self._scarichi_iphone is None:
-                self._scarichi_iphone = scarico_iphone.Scarichi(lambda: compiti.in_visione_ovunque(self.app) or bool(getattr(self.app, "gioco", False)))
+                self._scarichi_iphone = scarico_iphone.Scarichi(lambda: compiti.in_visione_ovunque(self.app) or bool(getattr(self.app, "gioco", False)),
+                                                               lambda: setattr(self, "ultimo_telefono", time.monotonic()))
             return self._scarichi_iphone
 
     def telefono_attivo(self, secondi=10 * 60):
@@ -2277,6 +2278,17 @@ class Server:
                 numeri = [int(ep) for ep in eps]
                 d._azzera_dopo(corpo, int(corpo["st"]), max(numeri))
             app.after(0, lambda: d.arc().dopo_segna())
+            return {"ok": True}
+        if percorso == "/api/scarica_prepara":   # Android non aspetta a lungo una risposta: chiede, poi torna a prendere il file
+            from core import diretto, scarico_iphone
+            p, largo = d.percorso(corpo), _larghezza(corpo.get("adatto"))
+            info = diretto.tracce(p) if p and largo and os.path.isfile(p) else None
+            if not info:
+                return {"ok": False, "errore": "non trovato"}
+            try:
+                self.scarichi_iphone().avvia(p, info, largo)
+            except scarico_iphone.ErroreScarico as exc:
+                return {"ok": False, "errore": str(exc)}
             return {"ok": True}
         if percorso == "/api/scarica_annulla":
             p = d.percorso(corpo)

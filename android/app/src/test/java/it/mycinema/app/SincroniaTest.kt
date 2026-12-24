@@ -161,6 +161,32 @@ class SincroniaTest {
         assertFalse(scarichi.di(film)!!.cavo)
     }
 
+    @Test fun taglieDaScegliere() {
+        fun o(largo: Int, gb: Long) = JSONObject().put("larghezza", largo).put("byte", gb * 1_000_000_000)
+        fun q(adesso: JSONObject?, massimo: JSONObject?) = RegoleScarichi.taglie(40_000_000_000, 2340 to adesso, 3120 to massimo).map { it.qualita }
+        assertEquals(listOf(Qualita.ADATTA, Qualita.MASSIMA, Qualita.ORIGINALE), q(o(2340, 5), o(3120, 9)))
+        assertEquals("un film Full HD non diventa più nitido", listOf(Qualita.ADATTA, Qualita.ORIGINALE), q(o(1920, 5), o(1920, 5)))
+        assertEquals("va già bene: niente da scegliere", listOf(Qualita.ORIGINALE), q(null, null))
+    }
+
+    @Test fun laCopiaAdattataSiPrendeQuandoIlPcLHaPronta() = runBlocking {
+        fun pc(testo: String) = server.enqueue(MockResponse().setBody(testo))
+        pc("""{"ok":true}"""); scarichi.prepara(pc, film, "Il faro", "2021", null, 2340, 5_000_000_000)
+        assertEquals(2340, JSONObject(server.takeRequest().body.readUtf8()).getInt("adatto"))
+        assertFalse("non è uno scaricamento di Android", scarichi.aggiorna())
+        pc("""{"stato":"preparo","frazione":0.4}"""); assertEquals(120L, scarichi.avanzaPreparati(pc))
+        assertTrue(server.takeRequest().path!!.contains("adatto=2340"))
+        assertEquals(40, scarichi.di(film)!!.percentuale)
+        val dopo = Scarichi.nuovoPerProve(contesto)   // app chiusa e riaperta
+        assertEquals(Scaricato.Stato.PREPARO to 2340, dopo.di(film)!!.let { it.stato to it.largo })
+        assertEquals("PC spento: resta in attesa", 300L, dopo.avanzaPreparati(Pc("http://127.0.0.1:9", "1", sessione)))
+        pc("""{"stato":"pronto","frazione":1}"""); assertNull(dopo.avanzaPreparati(pc))
+        val s = dopo.di(film)!!
+        val gestore = shadowOf(contesto.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager)
+        assertEquals(Scaricato.Stato.IN_CODA, s.stato)
+        assertTrue(shadowOf(gestore.getRequest(s.lavoro)).uri.toString().endsWith("adatto=2340"))
+    }
+
     @Test fun eliminareQuelliVisti() {
         fun copia(n: String, automatico: Boolean, visto: Boolean = true, quando: Double = 0.0) = Scaricato("film/$n", n, "", null, n, 1, Scaricato.Stato.PRONTO, automatico = automatico, visto = visto, quando = quando)
         val tutti = listOf(copia("a", true), copia("b", false), copia("c", false, quando = 99_000.0), copia("d", true, visto = false), copia("e", true))

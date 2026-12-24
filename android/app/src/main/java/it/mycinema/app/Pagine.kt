@@ -377,6 +377,7 @@ fun SchermataScaricati(voci: List<Scaricato>, libero: Long, seguite: Map<String,
                 Scaricato.Stato.PRONTO -> if (s.visto) stringResource(R.string.watched) else if (s.posizione >= 10) stringResource(R.string.resume_at, orologio(s.posizione.toInt())) else peso(s.totale)
                 Scaricato.Stato.IN_CORSO -> stringResource(R.string.downloading, s.percentuale, peso(s.totale)) + if (s.cavo) " · " + stringResource(R.string.by_cable) else ""
                 Scaricato.Stato.IN_ATTESA_WIFI -> stringResource(R.string.waiting_wifi)
+                Scaricato.Stato.PREPARO -> stringResource(R.string.preparing, s.percentuale)
                 Scaricato.Stato.IN_CODA -> stringResource(R.string.queued)
                 Scaricato.Stato.FALLITO -> stringResource(R.string.download_failed)
             }

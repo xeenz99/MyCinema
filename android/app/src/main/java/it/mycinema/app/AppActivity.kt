@@ -106,6 +106,8 @@ class AppActivity : ComponentActivity() {
     private var cavo by mutableStateOf<String?>(null)
     /** Che cosa scaricare di una serie: si sceglie dopo aver toccato la freccia. */
     private var sceltaScarico by mutableStateOf<SceltaScarico?>(null)
+    /** Adattato allo schermo o originale: si sceglie vedendo quanto pesano. */
+    private var sceltaTaglia by mutableStateOf<SceltaTaglia?>(null)
     private val avvisi = SnackbarHostState()
     private var inSospeso: (() -> Unit)? = null
     private var fermataDa = 0L
@@ -145,6 +147,7 @@ class AppActivity : ComponentActivity() {
         runCatching { getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(rete) }
         ambito.launch { while (visibile) { scarichi.aggiorna(); delay(1500) } }
         ambito.launch { while (visibile) { seguiCavo(); delay(5000) } }
+        ambito.launch { while (visibile) { pc?.let { scarichi.avanzaPreparati(it) }; delay(5000) } }
     }
 
     override fun onStop() {
@@ -233,7 +236,7 @@ class AppActivity : ComponentActivity() {
     /** Con qualcosa da scaricare si guarda se c'è il cavo; se è stato staccato si torna alla rete. */
     private suspend fun seguiCavo() {
         val p = pc ?: return
-        val aperti = scarichi.elenco.filter { it.stato != Scaricato.Stato.PRONTO }
+        val aperti = scarichi.elenco.filter { it.stato != Scaricato.Stato.PRONTO && it.stato != Scaricato.Stato.PREPARO }
         if (aperti.isEmpty()) { cavo = null; return }
         val ora = withContext(Dispatchers.IO) { Cavo.cerca(p) }
         val staccato = ora == null && cavo == null   // due volte di seguito: un istante di silenzio non conta
@@ -252,7 +255,8 @@ class AppActivity : ComponentActivity() {
             vecchi.forEach { scarichi.togli(it.chiave) }
             for (e in nuovi) {
                 if (scarichi.spazioLibero() < RISERVA || scarichi.pieno) return
-                scarichi.scarica(p, Cosa.Episodio(id, e.st, e.ep), s.base.titolo, sigla(e.st, e.ep) + if (e.titolo.isEmpty()) "" else " · " + e.titolo, s.base.poster, automatico = true, cavo = cavo)
+                try { prendiComeSempre(p, Cosa.Episodio(id, e.st, e.ep), s.base.titolo, sigla(e.st, e.ep) + if (e.titolo.isEmpty()) "" else " · " + e.titolo, s.base.poster, automatico = true) }
+                catch (x: CancellationException) { throw x } catch (x: Exception) { return }
             }
         }
         if (scarichi.elenco.size > prima) visioni.sincronizza(p)
@@ -319,9 +323,37 @@ class AppActivity : ComponentActivity() {
         val p = pc ?: return
         if (scarichi.spazioLibero() < RISERVA) return avviso(getString(R.string.no_space))
         if (scarichi.pieno) return avviso(getString(R.string.limit_reached, scarichi.limiteGb))
-        scarichi.scarica(p, cosa, titolo, sotto, poster, cavo = cavo)
-        ambito.launch { visioni.sincronizza(p) }   // la copia parte dal punto di adesso, anche se poi il PC si spegne
-        avviso(if (scarichi.aspettaWifi) getString(R.string.download_waits, titolo) else getString(R.string.download_started, "$titolo $sotto".trim()))
+        ambito.launch {
+            val taglie = try { taglie(p, cosa) } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch avviso(getString(R.string.offline_title)) }
+            if (taglie.size > 1) sceltaTaglia = SceltaTaglia(cosa, titolo, sotto, poster, taglie) else prendi(p, cosa, titolo, sotto, poster, taglie.first())
+        }
+    }
+
+    /** Il lato lungo dello schermo: com'è impostato adesso, e quanto può al massimo il pannello. */
+    private fun schermo(): Pair<Int, Int> {
+        @Suppress("DEPRECATION") val d = windowManager.defaultDisplay
+        return d.mode.let { maxOf(it.physicalWidth, it.physicalHeight) } to d.supportedModes.maxOf { maxOf(it.physicalWidth, it.physicalHeight) }
+    }
+
+    private suspend fun taglie(p: Pc, cosa: Cosa): List<Taglia> {
+        val (adesso, massimo) = schermo()
+        val o = p.statoScarico(cosa, largo = adesso)
+        if (!RegoleScarichi.sannoHevc10) return listOf(Taglia(Qualita.ORIGINALE, 0, o.optLong("byte")))
+        val m = if (massimo > adesso * 1.1) p.statoScarico(cosa, largo = massimo).optJSONObject("adatto") else null
+        return RegoleScarichi.taglie(o.optLong("byte"), adesso to o.optJSONObject("adatto"), massimo to m)
+    }
+
+    private suspend fun prendi(p: Pc, cosa: Cosa, titolo: String, sotto: String, poster: String?, t: Taglia, automatico: Boolean = false) {
+        if (t.largo > 0) scarichi.prepara(p, cosa, titolo, sotto, poster, t.largo, t.byte, automatico) else scarichi.scarica(p, cosa, titolo, sotto, poster, automatico, cavo)
+        if (automatico) return
+        visioni.sincronizza(p)   // la copia parte dal punto di adesso, anche se poi il PC si spegne
+        avviso(if (t.largo > 0) getString(R.string.download_preparing, "$titolo $sotto".trim()) else if (scarichi.aspettaWifi) getString(R.string.download_waits, titolo) else getString(R.string.download_started, "$titolo $sotto".trim()))
+    }
+
+    /** Senza chiedere: la stagione intera e gli episodi tenuti pronti seguono l'ultima scelta. */
+    private suspend fun prendiComeSempre(p: Pc, cosa: Cosa, titolo: String, sotto: String, poster: String?, automatico: Boolean = false) {
+        val t = if (scarichi.qualita == Qualita.ORIGINALE) null else taglie(p, cosa).let { l -> l.firstOrNull { it.qualita == scarichi.qualita } ?: l.first() }
+        prendi(p, cosa, titolo, sotto, poster, t ?: Taglia(Qualita.ORIGINALE, 0, 0), automatico)
     }
 
     private fun cerca(testo: String) {
@@ -429,8 +461,26 @@ class AppActivity : ComponentActivity() {
                     val id = x.serie.base.id
                     val scaricaEpisodio = { e: Episodio -> scarica(Cosa.Episodio(id, e.st, e.ep), x.serie.base.titolo, x.sotto(e), x.serie.base.poster) }
                     val mancano = x.stagione.episodi.filter { it.hai && !it.arrivo && scarichi.di(Cosa.Episodio(id, it.st, it.ep)) == null }
-                    ScegliScarico(x, mancano.size, scarichi.seguite[id] ?: 0, { sceltaScarico = null; scaricaEpisodio(it) }, { sceltaScarico = null; mancano.forEach(scaricaEpisodio) },
+                    ScegliScarico(x, mancano.size, scarichi.seguite[id] ?: 0, { sceltaScarico = null; scaricaEpisodio(it) }, {
+                        sceltaScarico = null
+                        p?.let { pc -> ambito.launch {
+                            try { for (e in mancano) {
+                                if (scarichi.spazioLibero() < RISERVA) return@launch avviso(getString(R.string.no_space))
+                                if (scarichi.pieno) return@launch avviso(getString(R.string.limit_reached, scarichi.limiteGb))
+                                prendiComeSempre(pc, Cosa.Episodio(id, e.st, e.ep), x.serie.base.titolo, x.sotto(e), x.serie.base.poster, automatico = false)
+                            } } catch (e: CancellationException) { throw e } catch (e: Exception) { avviso(getString(R.string.offline_title)) }
+                        } }
+                    },
                         { n -> gesti.segui(id, n); sceltaScarico = null; avviso(if (n > 0) getString(R.string.keep_ready_on, n) else getString(R.string.keep_ready_off)) }, { sceltaScarico = null; vai("scaricati") })
+                }
+            }
+            sceltaTaglia?.let { x ->
+                ModalBottomSheet(onDismissRequest = { sceltaTaglia = null }, containerColor = Colori.pannello) {
+                    ScegliTaglia(x) { t ->
+                        sceltaTaglia = null
+                        scarichi.qualita = t.qualita
+                        p?.let { pc -> ambito.launch { try { prendi(pc, x.cosa, x.titolo, x.sotto, x.poster, t) } catch (e: CancellationException) { throw e } catch (e: Exception) { avviso(getString(R.string.offline_title)) } } }
+                    }
                 }
             }
             guardaSu?.let { cosa ->
@@ -587,7 +637,7 @@ class AppActivity : ComponentActivity() {
     private fun Scaricati(indietro: (() -> Unit)?) = SchermataScaricati(scarichi.elenco, scarichi.spazioLibero(), scarichi.seguite,
         libreria()?.let { h -> (h.serie + h.anime).associate { it.id to it.titolo } }.orEmpty(), indietro,
         { s -> val c = s.cosa; if (c != null) { if (s.stato == Scaricato.Stato.FALLITO) scarica(c, s.titolo, s.sotto, s.poster) else guarda(c, s.titolo + if (c is Cosa.Episodio) " · " + sigla(c.st, c.ep) else "") } },
-        scarichi::cancella, { gesti.segui(it, 0) }, scelteScarichi())
+        { s -> if (s.stato == Scaricato.Stato.PREPARO) pc?.let { p -> SCRITTURE.launch { runCatching { s.cosa?.let { p.annullaScarico(it) } } } }; scarichi.cancella(s) }, { gesti.segui(it, 0) }, scelteScarichi())
 
     @Composable
     private fun Impostazioni(p: Pc) {
@@ -609,7 +659,7 @@ class AppActivity : ComponentActivity() {
                 scarichi.soloWifi = solo
                 preferenze++
                 // Quelli fermi per la rete ripartono con la nuova regola.
-                if (!solo) scarichi.elenco.filter { it.stato == Scaricato.Stato.IN_ATTESA_WIFI }.forEach { s -> s.cosa?.let { c -> scarichi.togli(s.chiave); scarichi.scarica(p, c, s.titolo, s.sotto, s.poster, s.automatico) } }
+                if (!solo) scarichi.elenco.filter { it.stato == Scaricato.Stato.IN_ATTESA_WIFI }.forEach { s -> s.cosa?.let { c -> scarichi.togli(s.chiave); scarichi.scarica(p, c, s.titolo, s.sotto, s.poster, s.automatico, largo = s.largo) } }
             }, saltaSigle = { prefs.edit().putBoolean("player_salta_sigle", it).apply(); preferenze++ },
             indirizzo = { chiediIndirizzo = true }, sveglia = if (prefs.getString("mac", null) == null) null else ({ sveglia(); avviso(getString(R.string.waking)) }),
             esci = {

@@ -148,8 +148,9 @@ class Lavoro:
 
 class Scarichi:
     """[occupato]: qualcuno sta guardando; FFmpeg lavora un secondo ogni quattro, il disco è di chi guarda."""
-    def __init__(self, occupato=lambda: False):
-        self.occupato = occupato
+    def __init__(self, occupato=lambda: False, vivo=lambda: None):
+        """[vivo]: chiamato mentre si prepara, anche se nessuno sta aspettando: il PC non deve addormentarsi a metà."""
+        self.occupato, self.vivo = occupato, vivo
         self.blocco, self.turno = threading.RLock(), threading.Lock()
         self.lavori, self.chiuso = {}, False
 
@@ -166,6 +167,17 @@ class Scarichi:
 
     def file(self, percorso, info, vivo=lambda: None, largo=0):
         """Il file pronto; aspetta quanto serve. [vivo] viene chiamato mentre si aspetta. [largo]: copia adatta a uno schermo di tanti punti."""
+        l = self.avvia(percorso, info, largo)
+        while not l.finito.wait(1):
+            l.usato = time.monotonic()
+            vivo()
+        if l.stato != "pronto":
+            raise ErroreScarico(l.errore or "Non preparato")
+        l.usato = time.monotonic()
+        return l.file
+
+    def avvia(self, percorso, info, largo=0):
+        """Mette in fila la preparazione, se non c'è già, e ritorna subito: Android viene a prendere il file quando è pronto."""
         k, adatto = self._chiave(percorso, largo), adatta(percorso, info, largo) if largo else None
         if largo and not adatto:
             raise ErroreScarico("Questo video si scarica già com'è")
@@ -177,13 +189,7 @@ class Scarichi:
             if l is None or l.stato == "errore" or l.stato == "pronto" and not os.path.isfile(l.file):
                 l = self.lavori[k] = Lavoro(percorso, info, adatto)
                 threading.Thread(target=self._prepara, args=(l,), daemon=True, name="scarico-iphone").start()
-        while not l.finito.wait(1):
-            l.usato = time.monotonic()
-            vivo()
-        if l.stato != "pronto":
-            raise ErroreScarico(l.errore or "Non preparato")
-        l.usato = time.monotonic()
-        return l.file
+            return l
 
     def consegnato(self, file, tutto):
         with self.blocco:
@@ -297,6 +303,7 @@ class Scarichi:
             lettore = threading.Thread(target=leggi, daemon=True)
             lettore.start()
             while l.processo.poll() is None:
+                self.vivo()
                 if self.chiuso or l.annullato:
                     self._uccidi(l)
                 elif self.occupato():

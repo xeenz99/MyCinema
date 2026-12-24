@@ -180,6 +180,13 @@ class Preparazione(unittest.TestCase):
             with patch.object(scarico_iphone, "adatta", return_value={"larghezza": 160, "mbit": 1, "byte": 999}), patch.object(scarico_iphone, "codificatori", return_value=["libx265"]):
                 stato = json.loads(chiedi("/api/scarica_stato?film=x&adatto=1600")[2])
                 self.assertEqual((stato["stato"], stato["byte"]), ("nuovo", 999))
+                self.assertEqual(json.loads(chiedi("/api/scarica_prepara", b'{"film":"x","adatto":1600}')[2]), {"ok": True})   # Android asks, then comes back
+                for _ in range(200):
+                    if json.loads(chiedi("/api/scarica_stato?film=x&adatto=1600")[2])["stato"] == "pronto":
+                        break
+                    time.sleep(.1)
+                self.assertGreater(server.ultimo_telefono, 0)
+                self.assertFalse(json.loads(chiedi("/api/scarica_prepara", b'{"film":"x"}')[2])["ok"])
                 codice, _, piccolo = chiedi("/api/scarica?film=x&adatto=1600")
                 self.assertEqual((codice, piccolo[4:8], piccolo != dati), (200, b"ftyp", True))
             self.assertEqual(json.loads(chiedi("/api/scarica_annulla", b'{"film":"x"}')[2]), {"ok": True})

@@ -132,8 +132,12 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
         cookie()?.let { put("Cookie", it) }
     }
 
-    /** Il file originale, riprendibile. */
-    fun scarico(cosa: Cosa, da: String = origine): String = "$da/api/scarica?" + chi(cosa)
+    /** Il file originale, riprendibile; con [adatto] la copia già preparata per uno schermo largo così. */
+    fun scarico(cosa: Cosa, da: String = origine, adatto: Int = 0): String = "$da/api/scarica?" + chi(cosa) + if (adatto > 0) "&adatto=$adatto" else ""
+    /** Quanto pesa e a che punto è: [largo] chiede quanto peserebbe adattato, [adatto] parla della copia già scelta. */
+    suspend fun statoScarico(cosa: Cosa, largo: Int = 0, adatto: Int = 0) = chiedi("/api/scarica_stato?" + chi(cosa) + "&apple=0" + (if (largo > 0) "&largo=$largo" else "") + if (adatto > 0) "&adatto=$adatto" else "")
+    suspend fun preparaScarico(cosa: Cosa, adatto: Int) = chiedi("/api/scarica_prepara", corpo(cosa).put("adatto", adatto)).optBoolean("ok")
+    suspend fun annullaScarico(cosa: Cosa) = chiedi("/api/scarica_annulla", corpo(cosa)).optBoolean("ok")
 
     private fun chi(cosa: Cosa) = when (cosa) {
         is Cosa.Film -> "film=" + Uri.encode(cosa.id)

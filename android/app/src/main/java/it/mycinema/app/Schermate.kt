@@ -377,6 +377,16 @@ class SceltaScarico(val serie: SchedaSerie, val episodio: Episodio?, val stagion
 }
 
 @Composable
+fun ScegliTaglia(x: SceltaTaglia, scegli: (Taglia) -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), Arrangement.spacedBy(12.dp)) {
+    Text(listOf(x.titolo, x.sotto).filter { it.isNotEmpty() }.joinToString(" "), Modifier.semantics { heading() }, color = Colori.testo, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+    x.taglie.forEachIndexed { n, t ->
+        val nome = stringResource(when (t.qualita) { Qualita.ADATTA -> R.string.size_fit; Qualita.MASSIMA -> R.string.size_max; Qualita.ORIGINALE -> R.string.size_original })
+        Pulsante(nome + " · " + (if (t.largo > 0) stringResource(R.string.about, peso(t.byte)) else peso(t.byte)), if (n == 0) R.drawable.ic_scarica else null, principale = n == 0, modifier = Modifier.fillMaxWidth()) { scegli(t) }
+    }
+    Text(stringResource(R.string.size_help), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp)
+}
+
+@Composable
 fun ScegliScarico(x: SceltaScarico, mancano: Int, pronti: Int, uno: (Episodio) -> Unit, stagione: () -> Unit, segui: (Int) -> Unit, scaricati: () -> Unit) =
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), Arrangement.spacedBy(12.dp)) {
         Text(x.serie.base.titolo, Modifier.semantics { heading() }, color = Colori.testo, fontSize = 19.sp, fontWeight = FontWeight.Bold)

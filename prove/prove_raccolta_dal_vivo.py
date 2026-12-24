@@ -101,6 +101,7 @@ class ProveDaSola(Dal):
     def setUp(self):
         super().setUp()
         self.applica(patch.object(osserva.Osservatore, "start"))
+        self.applica(patch.object(raccolta.in_uso, "aperto", return_value=None))   # Windows would answer for real
         compiti.avvia_raccolta_automatica(self.app)
         self.oss = self.app.osservatore_raccolta
 

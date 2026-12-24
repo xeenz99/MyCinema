@@ -16,6 +16,8 @@ struct Scaricato: Codable, Identifiable, Equatable {
     var segmenti: [Segmento] = []
     var audio: [Traccia] = [], sottotitoli: [Traccia] = []
     var errore = ""
+    /// Copia adattata a uno schermo largo così; nil: il file com'è.
+    var largo: Int?
     var id: Cosa { cosa }
     var pct: Int { fase == .preparo ? Int(frazione * 100) : totale > 0 ? min(100, Int(byte * 100 / totale)) : 0 }
 }
@@ -113,24 +115,31 @@ enum RegoleScarichi {
     }
 
     // ------------------------------------------------------------ scaricare
-    /// nil se è partito, altrimenti perché no.
-    @discardableResult func scarica(_ pc: Pc, _ cosa: Cosa, _ titolo: String, _ sotto: String, _ poster: String?, automatico: Bool = false) async -> String? {
+    /// Il lato lungo dello schermo, in punti veri.
+    static var schermo: Int { Int(max(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height)) }
+    /// L'ultima scelta fatta: vale per la stagione intera e per gli episodi che si scaricano da soli.
+    @AppStorage("scarica_originale") var originale = false
+
+    /// nil se è partito, altrimenti perché no. [largo]: 0 il file com'è, nil come l'ultima volta.
+    @discardableResult func scarica(_ pc: Pc, _ cosa: Cosa, _ titolo: String, _ sotto: String, _ poster: String?, automatico: Bool = false, largo: Int? = nil) async -> String? {
         if let p = di(cosa) { if p.fase != .fallito { return nil } }
         if pieno { return tr("Hai raggiunto il limite di \(limiteGb) GB per i video.", "You reached the \(limiteGb) GB limit for videos.") }
-        guard let o = try? await pc.statoScarico(cosa) else { return tr("Il PC non risponde.", "The PC does not answer.") }
+        let voluto = largo ?? (originale ? 0 : Scarichi.schermo)
+        guard let o = try? await pc.statoScarico(cosa, largo: voluto) else { return tr("Il PC non risponde.", "The PC does not answer.") }
         if di(cosa).map({ $0.fase != .fallito }) == true { return nil }
-        let peso = Int64(o.num("byte"))
+        let adatto = o.ogg("adatto"), peso = Int64(adatto?.num("byte") ?? o.num("byte"))   // se adattarlo non conviene si prende com'è
         if libero < peso + Scarichi.riserva { return tr("Sul telefono non c'è abbastanza spazio.", "Not enough space on the phone.") }
         let vecchio = di(cosa)
         if vecchio != nil { togli(cosa) }
         rifiutati.remove(cosa)
         var s = Scaricato(cosa: cosa, titolo: titolo, sotto: sotto, poster: poster, file: Scarichi.nome(cosa))
+        s.largo = adatto == nil ? nil : voluto
         s.automatico = automatico; s.durata = o.num("durata"); s.totale = peso; s.segmenti = Video.segmenti(o)
         s.audio = o.ogg("tracce")?.lista("audio").map(Video.traccia) ?? []; s.sottotitoli = o.ogg("tracce")?.lista("sottotitoli").map(Video.traccia) ?? []
         s.posizione = vecchio?.posizione ?? 0; s.quando = vecchio?.quando ?? 0
         elenco.append(s); salva()
         if pc.biglietto.isEmpty { try? await pc.apri() }
-        guard let u = pc.scarico(cosa) else { togli(cosa); return tr("Il PC non risponde.", "The PC does not answer.") }
+        guard let u = pc.scarico(cosa, adatto: s.largo ?? 0) else { togli(cosa); return tr("Il PC non risponde.", "The PC does not answer.") }
         var r = URLRequest(url: u, timeoutInterval: 3600)
         r.allowsCellularAccess = !soloWifi; r.allowsExpensiveNetworkAccess = !soloWifi
         r.setValue("MyCinemaiOS/\(Pc.versione) (iPhone)", forHTTPHeaderField: "User-Agent")
@@ -168,7 +177,7 @@ enum RegoleScarichi {
             avvia(rete.downloadTask(withResumeData: d), s.file)
             return nil
         }
-        return await scarica(pc, s.cosa, s.titolo, s.sotto, s.poster, automatico: s.automatico)
+        return await scarica(pc, s.cosa, s.titolo, s.sotto, s.poster, automatico: s.automatico, largo: s.largo ?? 0)
     }
     private func ripresa(_ f: String) -> URL { cartella.appendingPathComponent(f + ".ripresa") }
 
@@ -177,7 +186,7 @@ enum RegoleScarichi {
         guard segue == nil else { return }
         segue = Task { [weak self] in
             while let s = self?.elenco.first(where: { $0.fase == .coda || $0.fase == .preparo }), !Task.isCancelled {
-                if let o = try? await pc.statoScarico(s.cosa) {
+                if let o = try? await pc.statoScarico(s.cosa, adatto: s.largo ?? 0) {
                     let fase = o.testo("stato"), q = o.num("frazione")
                     self?.cambia(s.file) { if $0.byte == 0, $0.fase == .coda || $0.fase == .preparo { $0.fase = fase == "preparo" ? .preparo : .coda; $0.frazione = q } }
                 }

@@ -215,6 +215,13 @@
     <string name="no_space">Not enough space on the phone.</string>
     <string name="offline_home">Meanwhile you can watch the downloaded videos.</string>
     <string name="notifications">Notifications</string>
+    <string name="size_fit">Fit for this phone</string>
+    <string name="size_max">Screen maximum</string>
+    <string name="size_original">Original</string>
+    <string name="about">about %1$s</string>
+    <string name="size_help">Fitted: same colours and same sharpness on this screen, in less space. The PC prepares it first, even while the app is closed. The choice also applies to seasons and to episodes that download by themselves.</string>
+    <string name="download_preparing">The PC prepares %1$s, then it downloads by itself.</string>
+    <string name="preparing">The PC is preparing it: %1$d%%</string>
     <string name="download_waits">%1$s downloads as soon as there is Wi-Fi.</string>
     <string name="sleep_awake">Are you awake?</string>
     <string name="sleep_asleep">Did you fall asleep?</string>

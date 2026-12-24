@@ -29,6 +29,8 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
     @Published var scopri: Scopri?
     @Published var guarda: DaGuardare?
     @Published var guardaSu: Cosa?
+    /// Adattato allo schermo o originale.
+    @Published var taglia: Taglia?
     @Published var lingua = Lingua.codice { didSet { Lingua.codice = lingua } }
     @Published private(set) var avviso: String?
     private(set) var annulla: (() -> Void)?
@@ -166,7 +168,22 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
     func scarica(_ cosa: Cosa, _ titolo: String, _ sotto: String, _ poster: String?) {
         guard let pc else { return }
         Task {
-            let no = await Scarichi.qui.scarica(pc, cosa, titolo, sotto, poster)
+            // Se il PC può farne una copia più leggera si sceglie vedendo quanto pesano.
+            guard let o = try? await pc.statoScarico(cosa, largo: Scarichi.schermo) else { return di(tr("Il PC non risponde.", "The PC does not answer.")) }
+            guard let a = o.ogg("adatto") else { return prendi(cosa, titolo, sotto, poster, 0) }
+            try? await Task.sleep(nanoseconds: 600_000_000)   // il foglio della serie si sta ancora chiudendo
+            taglia = Taglia(cosa: cosa, titolo: titolo, sotto: sotto, poster: poster, adatta: Int64(a.num("byte")), originale: Int64(o.num("byte")))
+        }
+    }
+    struct Taglia { let cosa: Cosa; let titolo, sotto: String; let poster: String?; let adatta, originale: Int64 }
+    func scegli(_ t: Taglia, originale: Bool) {
+        Scarichi.qui.originale = originale
+        prendi(t.cosa, t.titolo, t.sotto, t.poster, originale ? 0 : Scarichi.schermo)
+    }
+    private func prendi(_ cosa: Cosa, _ titolo: String, _ sotto: String, _ poster: String?, _ largo: Int) {
+        guard let pc else { return }
+        Task {
+            let no = await Scarichi.qui.scarica(pc, cosa, titolo, sotto, poster, largo: largo)
             di(no ?? tr("Lo preparo e lo scarico: ", "Preparing and downloading: ") + titolo + (sotto.isEmpty ? "" : " " + sotto))
         }
     }
@@ -226,6 +243,11 @@ struct Radice: View {
         .background(Colori.fondo.ignoresSafeArea()).foregroundColor(Colori.testo)
         .fullScreenCover(item: $stato.guarda) { g in if let pc = stato.pc { SchermoPlayer(pc: pc, primo: g).environmentObject(stato) } }
         .sheet(item: Binding(get: { stato.guardaSu.map(Scelta.init) }, set: { stato.guardaSu = $0?.id })) { s in GuardaSu(cosa: s.id).environmentObject(stato) }
+        .confirmationDialog(stato.taglia.map { [$0.titolo, $0.sotto].filter { !$0.isEmpty }.joined(separator: " ") } ?? "", isPresented: Binding(get: { stato.taglia != nil }, set: { if !$0 { stato.taglia = nil } }), titleVisibility: .visible, presenting: stato.taglia) { t in
+            Button(tr("Adatto a questo iPhone · circa ", "Fit for this iPhone · about ") + peso(t.adatta)) { stato.scegli(t, originale: false) }
+            Button(tr("Originale · ", "Original · ") + peso(t.originale)) { stato.scegli(t, originale: true) }
+        } message: { _ in Text(tr("Adattato: stessi colori e stessa nitidezza su questo schermo, ma occupa meno. Prima lo prepara il PC. La scelta vale anche per le stagioni e per gli episodi che si scaricano da soli.",
+                                  "Fitted: same colours and same sharpness on this screen, in less space. The PC prepares it first. The choice also applies to seasons and to episodes that download by themselves.")) }
         .overlay(alignment: .bottom) {
             if let a = stato.avviso {
                 HStack(spacing: 14) {

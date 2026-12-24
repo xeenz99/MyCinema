@@ -215,6 +215,13 @@
     <string name="no_space">Sul telefono non c’è abbastanza spazio.</string>
     <string name="offline_home">Intanto puoi guardare i video scaricati.</string>
     <string name="notifications">Notifiche</string>
+    <string name="size_fit">Adatto a questo telefono</string>
+    <string name="size_max">Massima dello schermo</string>
+    <string name="size_original">Originale</string>
+    <string name="about">circa %1$s</string>
+    <string name="size_help">Adattato: stessi colori e stessa nitidezza su questo schermo, ma occupa meno. Prima lo prepara il PC, anche mentre l’app è chiusa. La scelta vale anche per le stagioni e per gli episodi che si scaricano da soli.</string>
+    <string name="download_preparing">Il PC prepara %1$s, poi si scarica da solo.</string>
+    <string name="preparing">Il PC lo prepara: %1$d%%</string>
     <string name="download_waits">%1$s si scarica appena c’è il Wi-Fi.</string>
     <string name="sleep_awake">Sei sveglio?</string>
     <string name="sleep_asleep">Ti sei addormentato?</string>

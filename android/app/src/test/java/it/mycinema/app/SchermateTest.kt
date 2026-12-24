@@ -85,6 +85,14 @@ class SchermateTest {
         assertEquals(listOf(true), segnati)
     }
 
+    @Test fun taglia() {
+        val scelte = mutableListOf<Qualita>()
+        mostra { ScegliTaglia(SceltaTaglia(Cosa.Film("ilfaro"), "Il faro di mezzanotte", "", null, listOf(Taglia(Qualita.ADATTA, 2340, 5_100_000_000), Taglia(Qualita.MASSIMA, 3120, 8_800_000_000), Taglia(Qualita.ORIGINALE, 0, 38_000_000_000)))) { scelte += it.qualita } }
+        foto("5-taglia")
+        listOf("Adatto a questo telefono", "Massima dello schermo", "Originale").forEach { pagina.onNodeWithText(it, substring = true).performClick() }
+        assertEquals(Qualita.entries.toList(), scelte)
+    }
+
     @Test fun serie() {
         val segnati = mutableListOf<String>()
         mostra { SchermataSerie(leggiSerie(Esempi.di("serie")), { _, ep -> if (ep == 4) 1017 else 0 }, { it.visto }, gesti, Extra(cast), { e -> if (e.ep == 5) scaricato(Scaricato.Stato.PRONTO) else if (e.ep == 6) scaricato(Scaricato.Stato.IN_CORSO) else null }) { e, v -> segnati += e.map { it.ep }.toString() + v } }

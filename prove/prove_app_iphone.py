@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -63,7 +64,7 @@ class HevcIntatto(unittest.TestCase):
         def tempi(*pezzi):
             unito = os.path.join(dove, "u.mp4")
             with open(unito, "wb") as f:
-                f.write(lavoro.pezzo_mp4(None) + b"".join(lavoro.pezzo_mp4(n) for n in pezzi))
+                f.write(lavoro.pezzo_mp4(None) + b"".join(conversione.PezzoInArrivo.RIEMPITIVO[True] + lavoro.pezzo_mp4(n) for n in pezzi))
             r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "packet=pts_time:stream=codec_tag_string", "-of", "json", unito], capture_output=True, text=True, check=True)
             d = json.loads(r.stdout)
             self.assertEqual(d["streams"][0]["codec_tag_string"], "hvc1")
@@ -75,6 +76,42 @@ class HevcIntatto(unittest.TestCase):
         originale = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "packet=pts_time", "-of", "csv=p=0", lavoro.pezzo(n)], capture_output=True, text=True, check=True).stdout
         for a, b in zip(tempi(n), sorted(float(x.strip(",")) for x in originale.split()), strict=True):
             self.assertAlmostEqual(a, b, delta=.002)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+class PezzoLento(unittest.TestCase):
+    def test_riempitivi_che_non_cambiano_il_video(self):
+        """A piece that takes long: something valid arrives at once, and the piece is still the same video."""
+        dove = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, dove, True)
+        file = os.path.join(dove, "a.ts")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=24:d=2", "-c:v", "libx264", file], check=True)
+        def lento(n):
+            time.sleep(2.5)
+            return file
+        finto = type("L", (), {"mp4": False, "pezzo": staticmethod(lento)})()
+        p, inizio = conversione.PezzoInArrivo(finto, 0), time.monotonic()
+        primo = p.read(65536)
+        self.assertLess(time.monotonic() - inizio, 1.5)
+        self.assertEqual(len(primo), 188)
+        dati = primo
+        while x := p.read(65536):
+            dati += x
+        p.close()
+        with open(os.path.join(dove, "b.ts"), "wb") as f:
+            f.write(dati)
+        conta = [subprocess.run(["ffprobe", "-v", "error", "-count_packets", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", x], capture_output=True, text=True).stdout for x in (file, f.name)]
+        self.assertEqual(*conta)
+        testa = conversione.Conversione.TESTA_VTT
+        def testo(i, n):
+            time.sleep(1.5)
+            return testa + "00:01.000 --> 00:02.000\nciao\n"
+        t = conversione.PezzoInArrivo(type("L", (), {"mp4": False, "TESTA_VTT": testa, "testo_del_pezzo": staticmethod(testo)})(), 3, "2")
+        self.assertEqual("".join(iter(lambda: t.read(99).decode(), "")), testa + "NOTE\n\n00:01.000 --> 00:02.000\nciao\n")
+        def rotto(n):
+            raise conversione.ErroreConversione("x")
+        with self.assertLogs(level="WARNING"):
+            self.assertEqual(conversione.PezzoInArrivo(type("L", (), {"mp4": False, "pezzo": staticmethod(rotto)})(), 0).read(9), b"")
 
 
 class Progetto(unittest.TestCase):

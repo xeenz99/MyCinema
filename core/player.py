@@ -5,6 +5,7 @@ import logging
 import os
 import posixpath
 import re
+import subprocess
 import threading
 import time
 import urllib.error
@@ -648,6 +649,12 @@ class GestorePlayer:
         except (conversione.ErroreConversione, OSError) as exc:
             raise ErrorePlayer(str(exc), 503) from exc
         lavoro.partenza = max(0, sum(t <= posizione for t in lavoro.tagli[:-1]) - 1)
+        if lavoro.mp4:   # l'inizio comune serve subito, e il lettore non aspetta: nasce con il primo pezzo da guardare
+            try:
+                lavoro.pezzo_mp4(None)
+            except (conversione.ErroreConversione, OSError, subprocess.TimeoutExpired) as exc:
+                lavoro.chiudi()
+                raise ErrorePlayer(str(exc), 503) from exc
         sid, film = uuid.uuid4().hex, bool(corpo.get("film"))
         try:
             self._registra_sessione(sid, {
@@ -692,11 +699,17 @@ class GestorePlayer:
                     return testo("application/vnd.apple.mpegurl", lavoro.elenco(lambda n: altra(f"t{m[1]}-{n}")))
                 if int(m[2]) >= lavoro.pezzi:
                     raise ErrorePlayer()
+                if lavoro.impaziente:
+                    return {"status": 200, "headers": {"Content-Type": "text/vtt; charset=utf-8"}, "body": None, "response": conversione.PezzoInArrivo(lavoro, int(m[2]), m[1])}
                 return testo("text/vtt; charset=utf-8", lavoro.testo_del_pezzo(m[1], int(m[2])))
             if m and m[2] is None:
                 return testo("text/vtt; charset=utf-8", lavoro.sottotitoli(m[1]))
-            if lavoro.mp4 and (m := re.fullmatch(r"i|p(\d{1,6})", resource)):
-                return {"status": 200, "headers": {"Content-Type": "video/mp4"}, "body": lavoro.pezzo_mp4(int(m[1]) if m[1] else None), "response": None}
+            if lavoro.mp4 and resource == "i":
+                return {"status": 200, "headers": {"Content-Type": "video/mp4"}, "body": lavoro.pezzo_mp4(None), "response": None}
+            if lavoro.impaziente and (m := re.fullmatch(r"p(\d{1,6})", resource)):
+                if int(m[1]) >= lavoro.pezzi:
+                    raise ErrorePlayer()
+                return {"status": 200, "headers": {"Content-Type": "video/mp4" if lavoro.mp4 else conversione.TIPO}, "body": None, "response": conversione.PezzoInArrivo(lavoro, int(m[1]))}
             if m := re.fullmatch(r"p(\d{1,6})", resource):
                 pezzo = open(lavoro.pezzo(int(m[1])), "rb")
                 return {"status": 200, "headers": {"Content-Type": conversione.TIPO, "Content-Length": os.fstat(pezzo.fileno()).st_size}, "body": None, "response": pezzo}

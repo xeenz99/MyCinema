@@ -3,6 +3,7 @@
 Il film è diviso in pezzi di pochi secondi elencati subito tutti; FFmpeg li prepara da dove si guarda in avanti e, dopo un
 salto lontano, riparte da lì. Se il dispositivo legge il video si copia com'è (niente lavoro, qualità originale) e si
 tagliano i pezzi sui fotogrammi chiave, letti dall'indice del file; altrimenti si ricodifica con la scheda video o il processore."""
+import io
 import logging
 import math
 import os
@@ -367,8 +368,49 @@ def togli_avanzi(ore=6):
 LETTERE_AL_SECONDO = 15   # quanto si legge senza fatica
 
 
+class PezzoInArrivo:
+    """Un pezzo da leggere mentre FFmpeg lo prepara.
+
+    Il lettore dell'iPhone chiude tutto se per 4 secondi non arriva niente: finché il pezzo non c'è gli si mandano
+    riempitivi che il formato prevede e che ogni lettore salta (pacchetti nulli in MPEG-TS, scatole «free» in MP4)."""
+    RIEMPITIVO = {False: b"\x47\x1f\xff\x10" + b"\xff" * 184, True: b"\0\0\0\x08free"}
+
+    def __init__(self, lavoro, n, sottotitoli=None):
+        self.dati, self.errore = None, None
+        self.riempitivo = self.RIEMPITIVO[lavoro.mp4]
+        self.pronto = threading.Event()
+        # Un pezzo di sottotitoli comincia dalla sua intestazione, sempre uguale; poi, aspettando, note che nessuno mostra.
+        self.inizio = b"" if sottotitoli is None else (lavoro.TESTA_VTT).encode()
+
+        def prepara():
+            try:
+                if sottotitoli is not None:
+                    self.riempitivo = b"NOTE\n\n"
+                    self.dati = io.BytesIO(lavoro.testo_del_pezzo(sottotitoli, n)[len(self.inizio):].encode())
+                else:
+                    self.dati = io.BytesIO(lavoro.pezzo_mp4(n)) if lavoro.mp4 else open(lavoro.pezzo(n), "rb")
+            except (ErroreConversione, OSError, subprocess.TimeoutExpired) as exc:
+                self.errore = exc
+                logging.warning("conversione: pezzo %d non arrivato (%s)", n, exc)
+            self.pronto.set()
+        threading.Thread(target=prepara, daemon=True, name="pezzo-in-arrivo").start()
+
+    def read(self, quanto):
+        if self.inizio:
+            primo, self.inizio = self.inizio, b""
+            return primo
+        if not self.pronto.wait(1):
+            return self.riempitivo
+        return self.dati.read(quanto) if self.dati else b""
+
+    def close(self):
+        if self.pronto.is_set() and self.dati:
+            self.dati.close()
+
+
 class Conversione:
     """Un film aperto da un dispositivo."""
+    TESTA_VTT = f"WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:{int(SCARTO * 90000)},LOCAL:00:00:00.000\n\n"
 
     def __init__(self, percorso, info, dispositivo=None, audio=None, larghezza=None, taglio=None, incidi=None, voci=False):
         self.ffmpeg = controllo_file._strumento("ffmpeg")
@@ -409,6 +451,7 @@ class Conversione:
         self.tagli = tagli(self.durata, chiave)
         self.mp4 = bool(self.piano["mp4"] and self.piano["copia_video"])   # l'iPhone apre l'HEVC solo in pezzi MP4
         self.testa, self.partenza = None, 0
+        self.impaziente = bool((dispositivo or {}).get("apple"))
         togli_avanzi()
         self.cartella = tempfile.mkdtemp(prefix="mycinema-video-")
         # Ogni giro di FFmpeg scrive in una cartella sua: su Windows un pezzo vecchio può non cancellarsi subito (l'antivirus lo
@@ -598,7 +641,7 @@ class Conversione:
             return sum(float(x) * 60 ** i for i, x in enumerate(reversed(t.split(":"))))
         blocchi = self.sottotitoli(indice).split("\n\n")[1:] if not self.chiusa else []
         buoni = [b for b in blocchi if "-->" in b and secondi(b.split(" ")[0]) < a and secondi(b.split("--> ")[1].split()[0]) > da]
-        return f"WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:{int(SCARTO * 90000)},LOCAL:00:00:00.000\n\n" + "\n\n".join(buoni) + "\n"
+        return self.TESTA_VTT + "\n\n".join(buoni) + "\n"
 
     @staticmethod
     def _con_calma(battute):

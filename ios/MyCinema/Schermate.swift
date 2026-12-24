@@ -417,6 +417,7 @@ struct Impostazioni: View {
                 Text("App \(Pc.versione) · PC \(delPc?.opz("versione") ?? "—")").font(.footnote).foregroundColor(Colori.debole)
             }.listRowBackground(Colori.pannello)
             Section(tr("Fonti dei dati", "Data sources")) {
+                Image("Tmdb").accessibilityLabel("TMDB")
                 Text("This product uses the TMDB API but is not endorsed or certified by TMDB.").font(.footnote)
                 Text(tr("Trame, locandine e voti vengono da TMDB, che non approva né certifica questa app. Uscite ed episodi delle serie: TVmaze, licenza CC BY-SA.", "TMDB provides plots, posters and ratings. TV schedules and episodes: TVmaze, CC BY-SA license.")).font(.footnote).foregroundColor(Colori.debole)
             }.listRowBackground(Colori.pannello)

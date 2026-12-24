@@ -1,7 +1,7 @@
 # MyCinema sull'iPhone: installare e rinnovare
 L'app non è sull'App Store: la firmi tu con il tuo Apple ID, gratis. È una regola di Apple che una firma gratuita valga **7 giorni**: poi l'app non si apre più finché non la rinnovi. Il rinnovo può farlo da solo il PC. I programmi qui sotto non fanno parte di MyCinema: sono una scelta tua.
 
-**Servono:** MyCinema 1.8.0-beta.30 o più nuovo sul PC, iOS 16 o più nuovo, un cavo per la prima volta, il file `MyCinema-iPhone-….ipa`.
+**Servono:** MyCinema 1.8.0-beta.31 o più nuovo sul PC, iOS 16 o più nuovo, un cavo per la prima volta, il file `MyCinema-iPhone-….ipa`.
 
 ## Con Sideloadly (il più semplice)
 1. Sul PC installa iTunes dal sito di Apple e poi Sideloadly da **sideloadly.io**.

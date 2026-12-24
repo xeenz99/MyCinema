@@ -1,5 +1,13 @@
 # Registro delle modifiche
 
+## [1.8.0-beta.31](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.31)
+
+- Jellyfin tolto del tutto: chi lo usa ancora copi i suoi dati con la beta.30 prima di aggiornare.
+- Qualità secondo la rete su ogni dispositivo; scaricati adatti allo schermo del telefono.
+- Un minuto guardato senza rete arriva al PC; la Raccolta sposta i film anche mentre guardi.
+- Ricerca online sulla TV e tastiera che non blocca più; frecce in tutte le righe del PC.
+- Sottotitoli delle scene straniere fino al cambio di inquadratura; comandi nella schermata di blocco dell'iPhone. [Cosa provare](NOVITA.md).
+
 ## [1.8.0-beta.30](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.30)
 
 - App iPhone in versione di prova, da firmare con il proprio Apple ID.

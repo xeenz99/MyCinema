@@ -1,4 +1,59 @@
-# Novità della versione 1.8.0-beta.30
+# Novità della versione 1.8.0-beta.31
+
+**Prima di aggiornare:** se usi ancora MyCinema con Jellyfin, passa prima dalla beta.30 e lascia che copi visti, punti di ripresa e profili. Da questa versione la copia non c'è più.
+
+## Novità
+
+- **Jellyfin non serve più:** è stato tolto del tutto. MyCinema fa tutto da solo.
+- **Qualità secondo la rete:** se la rete è lenta il video scende di qualità da solo invece di fermarsi. Se la scegli a mano, vale la tua scelta.
+- **Scaricati adatti al telefono:** scegli fra «Adatto a questo telefono» e «Originale», con il peso di ognuno. Il PC lo prepara anche con l'app chiusa.
+- **TV, Cerca:** trova anche i titoli che non hai, e li aggiungi a «Da recuperare».
+- **«Da recuperare» dalle copertine:** un tasto sui film collegati che non hai.
+- **«Guarda su…»** apre su qualsiasi dispositivo, ognuno con la sua icona.
+- **Scene in lingua straniera:** i sottotitoli restano fino al cambio di inquadratura.
+- **Marvel:** nella riga dell'universo ci sono anche le serie legate ai film, al posto giusto.
+- **Calendario** su TV, Android e iPhone: uscite consigliate e copertine anche per gli episodi più vecchi.
+- **iPhone:** comandi nella schermata di blocco e nel Centro di Controllo, HDR vero sugli schermi che lo mostrano, Home che entra tutta nello schermo.
+- **Android:** −10, +10 e prossimo episodio nella notifica del player.
+- **PC:** un clic su una notifica di Windows apre la pagina giusta. Il riquadro «sta guardando» ha i comandi.
+- **Quarantena:** una cartella sola, che si svuota da sola dopo i giorni che scegli (7 se non cambi niente).
+- **Audio** sempre nella lingua del programma. Un'altra lingua vale solo per il video che stai guardando.
+
+## Correzioni
+
+- Anche un minuto guardato senza rete arriva al PC appena torna la connessione.
+- La Raccolta si accorge subito dei film finiti di scaricare e li sposta anche mentre guardi qualcosa.
+- TV: con la tastiera aperta in Cerca, «indietro» non la riapre più.
+- PC: tutte le righe di copertine hanno le frecce.
+- Un titolo già visto e lasciato a metà si può riprendere ovunque.
+- Un episodio finito risulta visto subito, anche chiudendo dal riquadro.
+- PC: niente più lampo della pagina quando torni sulla finestra.
+
+## COSA PROVARE
+
+1. **PC**: installa sopra e controlla che libreria, visti e «Continua a guardare» ci siano ancora.
+2. **PC**: scarica un film mentre guardi qualcosa. Deve arrivare in libreria da solo, senza scatti.
+3. **TV**: aggiorna l'app con lo zip di questa versione. In Cerca scrivi un titolo che non hai, poi torna indietro.
+4. **Telefono**: installa l'APK sopra quello di prima. Guarda un minuto di uno scaricato in modalità aereo, togli la modalità aereo e controlla il punto sul PC.
+5. **Telefono**: scarica un film «Adatto a questo telefono».
+6. **iPhone**: installa il file nuovo e prova i comandi nella schermata di blocco.
+
+## Problemi noti
+
+- L'app iPhone è ancora una versione di prova. Non può accendere il PC da lontano.
+- Sull'iPhone, nei video scaricati, i sottotitoli delle scene straniere non aspettano il cambio di inquadratura.
+- Fuori casa serve ancora Tailscale.
+- Nel player dell'app mancano "Allunga solo i bordi" e la nitidezza.
+- Sul telefono i sottotitoli dei Blu-ray si vedono solo quando il file viene letto direttamente.
+- Le sigle si trovano solo nelle stagioni con almeno due episodi. Con una libreria grande la prima ricerca dura ore, un po' alla volta.
+- Gli scaricamenti sul telefono partono solo se la rete ha anche Internet: è una regola di Android. Con il Wi-Fi di casa senza linea restano allo 0%.
+- Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
+- Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
+- Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
+- Torrent lenti durante lo streaming: causa non ancora trovata.
+- La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
+
+## Novità della versione 1.8.0-beta.30
 
 ## Novità
 

@@ -31,7 +31,7 @@ object Regole {
 
     /** Una riga che sparisce adesso, ma la scena che traduce è ancora quella: quanto manca al cambio di inquadratura (ms). */
     fun finoAlCambio(cartelli: List<Triple<Double, Double, Double>>, pos: Double): Long =
-        cartelli.firstOrNull { pos > it.first && kotlin.math.abs(pos - it.second) < 1 }?.let { ((it.third - pos) * 1000).toLong().coerceIn(0L, 7000L) } ?: 0L
+        cartelli.firstOrNull { pos > it.first && kotlin.math.abs(pos - it.second) < 1 }?.let { Math.round((it.third - pos) * 1000).coerceIn(0L, 7000L) } ?: 0L
 
     /** Sigla o riassunto in corso; nell'ultimo secondo non si offre più di saltare. */
     /** [ultimo]: niente da vedere dopo (un film, l'ultimo episodio), quindi si offre di saltare anche i titoli di coda. */

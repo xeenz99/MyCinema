@@ -987,6 +987,11 @@ function collegaFile(radice = document) {
   $$(".fila", radice).forEach((f) => {
     const s = $(".scorri", f);
     if (!s) return;
+    if (!$(".freccia", f)) {   // saghe, universi e altre righe scritte dalle pagine: con il mouse servono le stesse frecce
+      const nome = esc($("h2, h3", f)?.textContent || "");
+      s.insertAdjacentHTML("beforebegin", `<button type="button" class="freccia sx" aria-label="${tr("web.scorri_sinistra", "Scroll left in")} ${nome}">${ICONE.sx}</button>`);
+      s.insertAdjacentHTML("afterend", `<button type="button" class="freccia dx" aria-label="${tr("web.scorri_destra", "Scroll right in")} ${nome}">${ICONE.dx}</button>`);
+    }
     const sx = $(".freccia.sx", f), dx = $(".freccia.dx", f);
     s.tabIndex = 0;
     if (!s.hasAttribute("aria-label")) s.setAttribute("aria-label", tr("web.title_scroller", "Title carousel"));
@@ -1593,6 +1598,7 @@ async function paginaFilm(id, { silenziosa = false } = {}) {
     etichettaTipo.textContent = `${tr("web.film", "Film")}${f.visto ? " · " + tr("web.watched_lower", "watched") : ""}`;
   };
   const contaSaga = $(".conta-saga");
+  collegaFile();
   $$(".scorri [data-questo]").forEach((e) => { e.parentElement.scrollLeft = e.offsetLeft - e.parentElement.offsetLeft - 40; });   // un elenco lungo si apre su questo film
   const mostraVisto = (v) => {
     f.visto = v;

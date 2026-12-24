@@ -174,3 +174,7 @@ dt { color: var(--debole); }
 .uscita .quanti { display: block; margin: 8px 0 6px; font-size: 21px; font-weight: 700; }
 .uscita .avanzamento { position: static; display: block; width: 100%; }
 .uscita:focus .avanzamento { background: rgba(0, 0, 0, .2); }
+
+/* Ricerca: la libreria, poi ciò che si trova online. */
+.griglia.corta { padding-bottom: 24px; }
+#online .riga, #online .gruppo { margin-top: 28px; }

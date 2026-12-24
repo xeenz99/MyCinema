@@ -457,8 +457,36 @@ class App(Prova):
         self.menu("Search")
         self.premi("ok")
         self.attendi("document.querySelector('#testo')")
-        self.b.js("const c=document.querySelector('#testo');c.focus();c.value='iron';c.dispatchEvent(new Event('input',{bubbles:true}))")
-        self.attendi("document.querySelectorAll('.scheda').length===1", "one result")
+        # On the TV a field that can be written opens the keyboard whenever it gets the focus: closing it must not open it again (24 December).
+        scrive = "document.activeElement.id==='testo'&&!document.activeElement.readOnly"
+        self.attendi(scrive, "the keyboard opens on the search page")
+        self.b.js("document.dispatchEvent(new KeyboardEvent('keydown',{keyCode:65385,bubbles:true}))")
+        self.attendi("document.activeElement.id==='testo'&&document.activeElement.readOnly", "the keyboard of the TV closed: it stays closed")
+        self.premi("ok")
+        self.attendi(scrive, "OK opens it again")
+        self.premi("indietro")
+        self.attendi("document.activeElement.id==='testo'&&document.activeElement.readOnly", "back closes only the keyboard")
+        self.premi("indietro")
+        self.attendi("App.pila[0]==='home'&&document.querySelector('.riga')", "back again leaves the search")
+        self.menu("Search")
+        self.premi("ok")
+        self.attendi(scrive)
+        self.b.js("const c=document.querySelector('#testo');c.value='iron';c.dispatchEvent(new Event('input',{bubbles:true}))")
+        self.attendi("document.querySelectorAll('.griglia .scheda').length===1", "one result")
+        # Then what is online, like on the PC and the phones: people, series of movies, titles to add to the list.
+        self.b.js("""window.ESITO_={tmdb:true,persone:[{nome:'Ada Rossi',nella:[{titolo:'Iron Man 3',anno:'2013',link:'#/film/x'}]}],saghe:[{nome:'Iron',hai:1,parti:[{titolo:'Iron Man 3',anno:'2013',link:'#/film/x',tipo:'film'},{titolo:'Iron Uno',anno:'2008',tipo:'film',trama:'Un inizio.',voce:{tipo:'film',nome:'Iron Uno'}}]}],titoli:[{titolo:'Iron Due',anno:'2010',tipo:'film',voto:7,trama:'Un seguito.',voce:{tipo:'film',nome:'Iron Due'}}]};
+          window.MANDATI_=[];window.PAGINA_=Pc.pagina;window.CHIEDI_=Pc.chiedi;Pc.pagina=function(n){return n==='cerca'?Promise.resolve(ESITO_):PAGINA_.apply(Pc,arguments)};
+          Pc.chiedi=function(p,c){if(p==='/api/fai'){MANDATI_.push(c.azione+':'+c.voci[0].nome);return Promise.resolve({ok:true})}return CHIEDI_.apply(Pc,arguments)};Schermate.trovati=null;Schermate.cercaOnline()""")
+        self.attendi("document.querySelectorAll('#online .scheda').length===4", "online results")
+        self.foto("12-ricerca-online")
+        for atteso in ("lista_aggiungi:Iron Due", "lista_togli:Iron Due"):
+            self.b.js("Fuoco.metti([...document.querySelectorAll('#online .scheda.online')].pop())")
+            self.premi("ok")
+            self.attendi("document.querySelector('.finestra .pieno')", "what the title is about")
+            self.premi("ok")
+            self.attendi(f"MANDATI_[MANDATI_.length-1]==={atteso!r}", atteso)
+            self.attendi("!document.querySelector('.finestra')")
+        self.b.js("Pc.pagina=PAGINA_;Pc.chiedi=CHIEDI_;Fuoco.metti(document.querySelector('#testo'))")
         self.premi("giu")
         self.verifica("Iron Man 3" in self.fuoco(), "down from the text reaches the result")
         self.foto("12-ricerca")

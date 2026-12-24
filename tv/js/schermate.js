@@ -23,6 +23,9 @@ const schedaCollegata = (p, mio) => {
   const nota = p.questo ? tr("questo") : p.prossimo ? tr("prossimo_breve") : p.visto ? tr("visto") : p.hai ? "" : tr("manca");
   return `<button class="f scheda ${mio || p.questo || p.visto ? "" : "assente"}" ${mio && !p.questo ? `data-vai="${esc(rotta(mio))}"` : 'data-niente=""'} aria-label="${esc(p.titolo)}">${img(p.poster, "locandina", p.titolo)}${nota ? `<em class="${p.visto && !p.questo ? "visto" : "nota-film"}">${nota}</em>` : ""}<span class="t">${esc(p.titolo)}</span><span class="s">${esc(p.anno)}${p.tipo === "serie" ? " · " + tr("serie") : ""}</span></button>`;
 };
+/** Un titolo trovato online: se ce l'hai si apre, altrimenti OK mostra di che parla e lo mette in «Da recuperare». */
+const schedaOnline = (t) => t.link ? `<button class="f scheda" data-vai="${esc(t.link.replace(/^#\//, ""))}" aria-label="${esc(t.titolo)}">${img(t.poster, "locandina", t.titolo)}<em class="visto">${tr(t.visto ? "visto" : "ce_lhai")}</em><span class="t">${esc(t.titolo)}</span><span class="s">${esc(t.anno)}</span></button>`
+  : `<button class="f scheda online" data-online="${esc(JSON.stringify({ voce: t.voce, si: !t.in_lista, trama: t.trama, anno: t.anno, voto: t.voto }))}" aria-label="${esc(t.titolo + " · " + tr(t.in_lista ? "in_lista" : "manca"))}">${img(t.poster, "locandina", t.titolo)}${t.in_lista || t.visto ? `<em class="${t.in_lista ? "nota-film" : "visto"}">${t.in_lista ? "✓ " + tr("in_lista") : tr("visto")}</em>` : ""}<span class="t">${esc(t.titolo)}</span><span class="s">${esc([t.anno, tr(t.tipo === "film" ? "film" : t.tipo === "anime" ? "anime" : "serie")].filter(Boolean).join(" · "))}</span></button>`;
 const riga = (nome, voci) => voci.length ? `<section class="riga" data-riga><h2>${esc(nome)}</h2><div class="scorri">${voci.join("")}</div></section>` : "";
 const dati = (t, durata) => `<p class="dati">${[t.voto ? "★ " + Number(t.voto).toFixed(1) : "", t.anno, durata ? tr("minuti", durata) : "", (t.generi || []).slice(0, 3).join(" · ")].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join("")}</p>`;
 const online = (t) => !t.online && !String(t.id).startsWith("online-");
@@ -44,7 +47,27 @@ const Schermate = {
   async cerca(testo) {
     const h = await App.libreria(), pulito = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), parole = pulito(testo || "").split(/\s+/).filter(Boolean);
     const voci = parole.length ? h.serie.concat(h.anime, h.film).filter((t) => parole.every((p) => pulito(t.titolo).includes(p))).slice(0, 60) : [];
-    return { html: `<h1 class="titolo">${tr("cerca")}</h1><input class="f campo" id="testo" type="text" autocomplete="off" placeholder="${tr("cerca_dentro")}" value="${esc(testo || "")}">` + (voci.length ? `<div class="griglia">${voci.map(scheda).join("")}</div>` : parole.length ? `<p class="vuoto">${tr("nessuno")}</p>` : ""), fuoco: "#testo" };
+    return { html: `<h1 class="titolo">${tr("cerca")}</h1><input class="f campo" id="testo" type="text" autocomplete="off" placeholder="${tr("cerca_dentro")}" value="${esc(testo || "")}">` + (voci.length ? `<h2 class="gruppo">${tr("in_libreria")}</h2><div class="griglia corta">${voci.map(scheda).join("")}</div>` : "")
+      + (parole.length ? `<div id="online">${this.trovati && this.trovati.testo === String(testo).trim() ? this.trovati.html : `<p class="vuoto">${tr("cerco_online")}</p>`}</div>` : ""), fuoco: "#testo" };
+  },
+  /** Come sul PC e sui telefoni: attori e registi, saghe e titoli che non hai. Arriva dopo i risultati della libreria. */
+  async cercaOnline() {
+    const c = $("#testo"), testo = c ? c.value.trim() : "";
+    if (!$("#online") || this.trovati && this.trovati.testo === testo) return;
+    let d, html;
+    try { d = testo.length < 2 ? {} : await Pc.pagina("cerca", "&q=" + encodeURIComponent(testo)); } catch (e) { d = { errore: "rete" }; }
+    const box = $("#online");
+    if (!box || !$("#testo") || $("#testo").value.trim() !== testo) return;   // intanto è stato scritto altro
+    if (d.tmdb === false) html = `<p class="vuoto">${tr("serve_tmdb")}</p>`;
+    else {
+      html = (d.persone || []).filter((p) => p.nella.length).map((p) => riga(tr("con", p.nome), p.nella.map(schedaOnline))).join("") + (d.saghe || []).map((s) => riga(s.nome + " · " + tr("ne_hai", s.hai + "/" + s.parti.length), s.parti.map(schedaOnline))).join("")
+        + ((d.titoli || []).length ? `<h2 class="gruppo">${tr("online")}</h2><div class="griglia">${d.titoli.map(schedaOnline).join("")}</div>` : "");
+      if (!html) html = d.errore ? `<p class="vuoto">${tr("online_no")}</p>` : $(".griglia") ? "" : `<p class="vuoto">${tr("nessuno")}</p>`;
+      if (!d.errore) this.trovati = { testo, html };
+    }
+    const dentro = box.contains(document.activeElement) || box.contains(Fuoco.attivo());
+    box.innerHTML = html;
+    if (dentro) Fuoco.primo("#testo");
   },
   /** Gli episodi per giorno: quelli in arrivo, oppure quelli già usciti che sul PC non ci sono. */
   async calendario(parametro) {

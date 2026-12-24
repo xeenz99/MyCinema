@@ -15,7 +15,7 @@ Findings of the owner come before new features. Security, authentication, data i
 - Calendar in every app: posters for older missing episodes, recommended releases by day. **Done on the branch.**
 - iPhone: pages no longer wider than the screen. **Done on the branch.** Other corrections from the beta.30 check.
 - **Complete removal of Jellyfin**: code, pages, setup, texts. **Done on the branch**; who still uses it copies history and resume points with beta.30 before updating.
-- **Forced subtitles that follow the shot (owner request, 24 Dec; beta.31, owner decision):** keep a foreign scene subtitle until the shot changes (scene detection only around each cue, once per movie, at most about 5 s); reading the sign itself is out of scope.
+- **Done on the branch.** **Forced subtitles that follow the shot (owner request, 24 Dec; beta.31, owner decision):** keep a foreign scene subtitle until the shot changes (scene detection only around each cue, once per movie, at most about 5 s); reading the sign itself is out of scope.
 - **Quality adapted to the network** on every device; a choice made by hand wins. **Done on the branch**: starts with the original unless a measure of the last 30 minutes says the network cannot take it; when playback stops because of the network it goes on lighter from the same point.
 - **Downloads made to fit the phone** (HEVC 10 bit, HDR kept, size told in advance) on Android and iPhone. **Done on the branch.**
 - Collection: a finished download is moved at once, also while someone watches. **Done on the branch.**
@@ -23,7 +23,8 @@ Findings of the owner come before new features. Security, authentication, data i
 - Quarantine: one folder per library instead of one next to every video, «Empty all» (owner request, 24 Dec). **Done on the branch.** It always empties itself after 1, 3, 7, 14 or 30 days (7 unless chosen), with the days left beside each video.
 - Owner findings of 24 Dec, **done on the branch**: audio always starts in the language of the app (a manual choice lasts for that video), series tied to the movies in the Marvel row and the others in a row of their own, one-line «Up next» label, no redraw when coming back to a movie page, bell and settings swapped, commands inside the card «playing on another device» (pause, bar, episode before and after).
 - Click on a Windows notification opens its page. **Done on the branch**; to check on the owner PC.
-- Resource measurement: CPU, RAM, disk and network, idle and in use.
+- Resource measurement: CPU, RAM and disk, idle and in use (`prove/misura_consumi.py`, also in the runs, with limits). **Done on the branch.**
+- TV search like the other platforms (library, then people, series of movies and titles online, to add to the list); arrows on every row of the PC pages; screens checked on small, normal, large and folding phones. **Done on the branch.**
 
 ## Audit after beta.31 (owner, 24 Dec)
 Reliability, correctness, security, performance, interface on every device, unused code and tests. Every defect gets a test that fails before the correction. Findings are listed here with their priority.

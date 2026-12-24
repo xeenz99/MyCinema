@@ -8,6 +8,8 @@ const Fuoco = {
   tutti() { return Array.from((this.ambito || document).querySelectorAll(".f")).filter((e) => this.visibile(e)); },
   metti(e) {
     if (!e) return false;
+    // La TV apre la sua tastiera appena un campo scrivibile riceve il fuoco: passarci sopra non deve aprirla, ci pensa OK.
+    if (e.tagName === "INPUT") e.readOnly = true;
     e.focus({ preventScroll: true });
     const menu = e.closest("#menu");
     if (menu) menu.style.setProperty("--qui", e.offsetTop + "px");   // l'evidenziazione scorre da una voce all'altra

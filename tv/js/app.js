@@ -39,6 +39,7 @@ const App = {
     if (!stessa) { Fuoco.scorri(null); el.classList.remove("entra"); void el.offsetWidth; el.classList.add("entra"); }
     if (!Player.aperto && !$(".finestra")) { const torna = prima && this.trova(prima); if (torna) Fuoco.metti(torna); else if (!(a && a.closest("#menu") && a.isConnected && stessa)) Fuoco.primo(r.fuoco); }
     if (r.fra) this.fra = setTimeout(() => this.disegna(true), r.fra);
+    if ($("#online")) Schermate.cercaOnline();
   },
   menu(attivo) {
     const voci = [["home", "home"], ["cerca", "cerca"], ["serie", "elenco/serie"], ["anime", "elenco/anime"], ["film", "elenco/film"], ["calendario", "calendario/arrivo"], ["impostazioni", "impostazioni"]], el = $("#menu");
@@ -52,7 +53,7 @@ const App = {
   async premi(e) {
     const d = e.dataset;
     if (e.closest("#player")) return Player.premi(d.p);
-    if (d.menu) { this.pila = [d.menu]; return this.disegna(); }
+    if (d.menu) { this.pila = [d.menu]; await this.disegna(); if (d.menu === "cerca" && this.pila[0] === "cerca" && $("#testo")) scrivi($("#testo")); return undefined; }
     if (d.vai) return this.vai(d.vai);
     if (d.guarda) return Player.apri(JSON.parse(d.guarda), d.nome, d.da === undefined ? {} : { da: Number(d.da) });
     if (d.stagione !== undefined) { this.pila[this.pila.length - 1] = this.pila[this.pila.length - 1].split("#")[0].split("|")[0] + "|" + d.stagione; return this.disegna(true); }
@@ -62,6 +63,7 @@ const App = {
       return this.riletti();
     }
     if (d.lista) return this.lista(JSON.parse(d.lista));
+    if (d.online) return this.titoloOnline(e);
     if (d.imposta) {
       try { await Pc.chiedi("/api/fai", { azione: "imposta", chiave: d.imposta, valore: d.valore === "true" }); } catch (x) { this.avviso(tr("non_salvato")); }
       return this.disegna(true);
@@ -76,6 +78,25 @@ const App = {
   async lista(x) {
     try { const r = await Pc.chiedi("/api/fai", { azione: x.si ? "lista_aggiungi" : "lista_togli", voci: [x.voce] }); this.avviso(tr(!r.ok ? "non_salvato" : x.si ? "messo_in_lista" : "tolto_da_lista", x.voce.nome)); } catch (e) { this.avviso(tr("non_salvato")); }
     return this.disegna(true);
+  },
+  titoloOnline(e) {
+    const x = this.online = Object.assign(JSON.parse(e.dataset.online), { scheda: e });
+    this.finestra(`<h2>${esc(x.voce.nome)}</h2><p class="nota">${esc([x.anno, x.voto ? "★ " + Number(x.voto).toFixed(1) : "", tr("manca")].filter(Boolean).join(" · "))}</p>${x.trama ? `<p class="trama">${esc(x.trama)}</p>` : ""}<div class="azioni" data-riga>${pulsante(tr(x.si ? "metti_lista" : "togli_lista"), 'data-fatto="cambiaOnline"', "pieno")}${pulsante(tr("chiudi"), 'data-fatto="via"')}</div>`);
+  },
+  async cambiaOnline() {
+    const x = this.online, s = x.scheda;
+    this.via();
+    let fatto = false;
+    try { fatto = (await Pc.chiedi("/api/fai", { azione: x.si ? "lista_aggiungi" : "lista_togli", voci: [x.voce] })).ok; } catch (e) { /* lo dice l'avviso */ }
+    this.avviso(tr(!fatto ? "non_salvato" : x.si ? "messo_in_lista" : "tolto_da_lista", x.voce.nome));
+    if (!fatto) return;
+    // La pagina resta dov'è: cambia solo il segno su questa locandina.
+    s.dataset.online = JSON.stringify({ voce: x.voce, si: !x.si, trama: x.trama, anno: x.anno, voto: x.voto });
+    const segno = $("em", s);
+    if (segno) segno.remove();
+    if (x.si) $(".locandina", s).insertAdjacentHTML("afterend", `<em class="nota-film">✓ ${tr("in_lista")}</em>`);
+    s.setAttribute("aria-label", x.voce.nome + " · " + tr(x.si ? "in_lista" : "manca"));
+    Schermate.trovati = null;
   },
   finestra(html) { const f = document.createElement("div"); f.className = "finestra"; f.innerHTML = `<div>${html}</div>`; this.ritorno = Fuoco.attivo(); document.body.appendChild(f); Fuoco.ambito = f; Fuoco.primo(); },
   via() { const f = $(".finestra"); if (!f) return false; f.remove(); Fuoco.ambito = null; Fuoco.metti(this.ritorno) || Fuoco.primo(); return true; },
@@ -169,9 +190,12 @@ document.addEventListener("keydown", (ev) => {
   ripetizioni = ev.repeat ? ripetizioni + 1 : 0;
   Fuoco.rapido = ev.repeat;
   // La tastiera della TV: OK e «Fine» confermano, «Annulla» la chiude soltanto.
-  if (campo && (ev.keyCode === 65376 || ev.keyCode === 65385)) { a.blur(); a.focus(); if (ev.keyCode === 65376) invia(a); return; }
-  if (!nome || (campo && (nome === "sinistra" || nome === "destra") && a.value)) return;
-  if (campo && ev.keyCode === 13) { invia(a); return; }
+  if (campo && (ev.keyCode === 65376 || ev.keyCode === 65385)) { smetti(a); if (ev.keyCode === 65376) invia(a); return; }
+  const scrive = campo && !a.readOnly;
+  if (!nome || (scrive && (nome === "sinistra" || nome === "destra") && a.value)) return;
+  if (campo && ev.keyCode === 13) { if (scrive) { smetti(a); invia(a); } else scrivi(a); return; }
+  if (scrive && nome === "indietro") { ev.preventDefault(); smetti(a); return; }   // il primo «indietro» chiude la tastiera, il secondo la pagina
+  if (scrive) smetti(a);
   ev.preventDefault();
   if (Player.aperto && Player.tasto(nome, ripetizioni)) return;
   if (nome === "ok") {   // i comandi del player sono appena stati ridisegnati
@@ -191,9 +215,13 @@ document.addEventListener("keydown", (ev) => {
   }
   if (["su", "giu", "sinistra", "destra"].includes(nome)) Fuoco.sposta(nome);
 });
+/** Apre la tastiera della TV: solo un campo scrivibile che riceve il fuoco adesso la fa comparire. */
+function scrivi(campo) { campo.blur(); campo.readOnly = false; campo.focus({ preventScroll: true }); }
+/** La chiude e lascia il riquadro sul campo, senza riaprirla. */
+function smetti(campo) { campo.blur(); Fuoco.metti(campo); }
 function invia(campo) { if (campo.id === "testo") { App.pila[App.pila.length - 1] = "cerca/" + campo.value.replace(/#/g, " "); App.disegna(true); } else App.conIndirizzo(); }
-document.addEventListener("input", (ev) => { if (ev.target.id === "testo") { clearTimeout(App.fraCerca); App.fraCerca = setTimeout(async () => { const c = $("#testo"); if (!c) return; const r = await Schermate.cerca(c.value).catch(() => null), x = document.createElement("div"); if (!r || !$("#testo")) return; x.innerHTML = r.html; App.pila[App.pila.length - 1] = "cerca/" + c.value.replace(/#/g, " "); while (c.nextSibling) c.nextSibling.remove(); Array.from(x.children).slice(2).forEach((e) => $("#foglio").appendChild(e)); }, 400); } });
-document.addEventListener("click", (ev) => { const e = ev.target.closest(".f"); if (e && e.tagName !== "INPUT") App.premi(e); });   // il telecomando Samsung può anche puntare
+document.addEventListener("input", (ev) => { if (ev.target.id === "testo") { clearTimeout(App.fraCerca); App.fraCerca = setTimeout(async () => { const c = $("#testo"); if (!c) return; const r = await Schermate.cerca(c.value).catch(() => null), x = document.createElement("div"); if (!r || !$("#testo")) return; x.innerHTML = r.html; App.pila[App.pila.length - 1] = "cerca/" + c.value.replace(/#/g, " "); while (c.nextSibling) c.nextSibling.remove(); Array.from(x.children).slice(2).forEach((e) => $("#foglio").appendChild(e)); App.fraCerca = setTimeout(() => Schermate.cercaOnline(), 500); }, 400); } });
+document.addEventListener("click", (ev) => { const e = ev.target.closest(".f"); if (e && e.tagName === "INPUT") { if (e.readOnly) scrivi(e); } else if (e) App.premi(e); });   // il telecomando Samsung può anche puntare
 // App messa da parte (tasto Home della TV): il video si ferma e il punto è già salvo.
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { Ascolto.saluta(); if (Player.aperto) { Player.salva(false); Player.av("suspend"); } } else if (Player.aperto) { Player.av("restore"); Player.inPausa = false; Player.mostra(); Ascolto.avvia(); } else if (Pc.sessione && App.pila[0] !== "collega") App.riletti();

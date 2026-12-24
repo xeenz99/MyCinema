@@ -684,11 +684,11 @@ function disegnaUscite(d, ex, silenziosa) {
       ${calendario}${extra.length ? `<div class="leggenda-cal"><span class="g-mia"></span>${tr("page.my_series", "Your shows")} <b class="g-legenda-tag">${tr("page.for_you", "For you")}</b>${tr("menu.consigliati", "Recommended")} <b class="g-legenda-tag">${tr("page.popular", "Popular")}</b>${tr("page.other_series", "Other shows")} <b class="g-legenda-tag">${tr("page.al_cinema", "In cinemas")}</b>${tr("menu.film", "Movies")}</div>` : ""}</section>
     ${extra.length ? `<section class="riquadro"><div class="r-testa"><h3>${tr("page.discover_upcoming", "Discover upcoming titles")}</h3>${etic(tr("page.you_dont_have_them", "You don’t have these"), "")}</div>
       <p class="spiega" style="margin:4px 0 14px">${tr("page.upcoming_explanation", "Shows coming soon (recommended first based on what you watch) and movies arriving in cinemas.")}</p>
-      <div class="scorri">${extra.map((x, i) => `<div class="card card-online">
+      <div class="fila fila-dentro"><div class="scorri">${extra.map((x, i) => `<div class="card card-online">
         <a href="${esc(x.link)}" class="card-link"><div class="imm">${immagine(x.poster, x.titolo)}<span class="badge ${x.motivo === "Consigliata per te" ? "nuovo" : ""}">${esc(x.motivo)}</span>${x.voto ? `<span class="voto-angolo">★ ${esc(x.voto)}</span>` : ""}</div>
         <div class="titolo">${esc(x.titolo)}</div></a>
         <div class="sotto">${esc(new Date(x.iso + "T12:00").toLocaleDateString(document.documentElement.lang === "en" ? "en-US" : "it-IT", { day: "numeric", month: "short" }))} · ${esc(x.tipo === "film" ? tr("page.al_cinema", "In cinemas") : (x.nuova ? (x.st === 1 ? tr("page.new_series", "New show") : `${tr("page.new_season", "New season")} ${x.st}`) : codice(x)))}</div>
-        ${x.in_lista ? `<span class="badge visto">${tr("page.in_lista", "In list")}</span>` : `<button type="button" class="b b-vetro b-piccolo" data-extra-lista="${i}">${IC.piu}${tr("page.to_catch_up", "To catch up")}</button>`}</div>`).join("")}</div></section>` : ""}
+        ${x.in_lista ? `<span class="badge visto">${tr("page.in_lista", "In list")}</span>` : `<button type="button" class="b b-vetro b-piccolo" data-extra-lista="${i}">${IC.piu}${tr("page.to_catch_up", "To catch up")}</button>`}</div>`).join("")}</div></div></section>` : ""}
     ${d.recenti.length ? `<section class="riquadro"><div class="r-testa"><h3>${tr("page.released_missing", "Released but not in your library")}</h3>${etic(tr("page.last_30_days", "last 30 days"), "bad")}
         <div class="azioni">${d.recenti.some((x) => !x.in_lista) ? bp(IC.piu + tr("page.add_all_to_catchup", "Add all to To Catch Up"), 'id="b-rec-tutti"', "piccolo") : ""}</div></div>
         <div class="usciti">${usciti}</div></section>`
@@ -1862,6 +1862,7 @@ P.titolo = (rif) => apri(async () => {
     ${saga}
     <div id="cast"></div>
   </div>`;
+  collegaFile();
   aggiornaSfondoScheda();
   const b = $("#b-titolo-lista");
   if (b) {

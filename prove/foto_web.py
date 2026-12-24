@@ -690,12 +690,17 @@ def verifica_impostazioni_dom():
             tasto.click(); await attendi(()=>tasto.getAttribute('aria-pressed')==='true' && !tasto.disabled); const nome=tasto.getAttribute('aria-label');
             tasto.click(); await attendi(()=>tasto.getAttribute('aria-pressed')==='false');
             esito.lista=$$('.tondo-lista').length===1 && mandati.join()==='lista_aggiungi:D,lista_togli:D' && location.hash===dove && nome.endsWith(': D') && t.right<=im.right && t.bottom<=im.bottom && t.top>im.top+im.height/2;
+            // A row longer than the window can be moved with the mouse too.
+            const fila=carte[0].closest('.fila'), sc=$('.scorri',fila), dx=$('.freccia.dx',fila), sx=$('.freccia.sx',fila);
+            sc.scrollTo({left:0,behavior:'instant'}); sc.style.maxWidth='300px'; sc.dispatchEvent(new Event('scroll')); await attendi(()=>dx && !dx.disabled && sx.disabled);
+            dx.click(); await attendi(()=>sc.scrollLeft>50 && !sx.disabled); sx.click(); await attendi(()=>sc.scrollLeft<=2);
+            esito.frecce=sc.scrollLeft<=2; sc.style.maxWidth='';
             const c=$('#campana').getBoundingClientRect(), g=$('#vai-impostazioni').getBoundingClientRect();
             esito.ordine=!g.width || c.right<=g.left+1;
             return esito;
           } catch(e) { return {errore:String(e),esito}; } finally { occhio.disconnect(); api=apiPrima; location.hash='#/impostazioni/backup'; await attendi(()=>$('#b-bk-ora')); }
         })()""".replace("FILM", fid))
-        assert len(ritorno_film or {}) == 7 and all(ritorno_film.values()), ritorno_film
+        assert len(ritorno_film or {}) == 8 and all(ritorno_film.values()), ritorno_film
         # 24.07: online results by type, each list button bound to its own title; 24.13: genre filter across navigation.
         ricerca = cdp_eval(ws, 206, """(async () => {
           const attendi=async (f,nome)=>{ for(let i=0;i<160;i++){ const v=f(); if(v) return v; await new Promise(ok=>setTimeout(ok,50)); } throw new Error("attesa scaduta: "+nome); };

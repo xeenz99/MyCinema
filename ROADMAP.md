@@ -29,6 +29,32 @@ Findings of the owner come before new features. Security, authentication, data i
 ## Audit after beta.31 (owner, 24 Dec)
 Reliability, correctness, security, performance, interface on every device, unused code and tests. Every defect gets a test that fails before the correction. Findings are listed here with their priority.
 
+Done 24 Dec, search only: nothing corrected yet. 1104 tests pass, every address refuses requests without PIN, no reachable injection found, and with 8,000 episodes and 1,000 films the pages answer within 0.15 s ("Spazio e pulizia" about 1 s). "Reproduced" = seen happening here; "read" = found in the code only.
+
+**High**
+1. PC, resume points (reproduced): when the file is locked for a moment (antivirus, backup), it is taken for empty and the next save wipes every resume point. Same weakness in the watch history, which sets the file aside. Use the retry and copy of `core/registri.py`.
+
+**Medium**
+2. TV (reproduced): an episode ended with "next only if I choose", next cancelled or a playback error keeps telling the PC "watching" every 10 s: the PC never sleeps and the TV screen saver stays off.
+3. PC, films with the same title and another year (reproduced): the second looks already watched and cannot be marked; the error also stops the other marks sent together. The manual cleanup list can propose the unwatched one (the automatic cleanup checks the year).
+4. Phones (read): the PIN session ends after 30 days even with daily use, and background notifications go silent.
+5. iPhone (read): downloads queued while the PC restarts are refused, because the ticket changes at every start, and do not restart by themselves.
+6. Phones (read): an automatic "keep ready" episode that failed is never tried again.
+
+**Low**
+7. iPhone: HEVC whose stream copy fails midway does not fall back to conversion (the MP4 tag is kept; FFmpeg refusal reproduced). Fitted copies needing more than one hour expire (read).
+8. Android (read): after one playback error every following episode is converted, and the lighter quality stays, until the player closes.
+9. Android and iPhone (read): a failed "add to the list" stays shown as added. At the end of an episode with next cancelled the TV closes, Android stays on the last frame.
+10. TV and iPhone (read): the screen stays on while paused. TV: one bad answer stops the orders from other devices until restart.
+11. PC (read): a failed black-bar detection is remembered until restart; a prepared copy can be removed while a second phone downloads it; after the last special the next proposed is S1E1; a film leaves the list when a same-title film of another year arrives; PIN errors are only in Italian; wrong data types answer 500 instead of 400 (reproduced).
+12. Unused code: seven functions and one action without callers.
+
+**Tests:** the ones removed with Jellyfin left no hole in watched marks (94% of lines run), history (96%) and resume points (93%). Weak: collection and organising (74%), PC pages (59%), Tailscale and diagnostics (0%).
+
+**Before removing Tailscale:** connection timeouts and a global limit on PIN attempts, needed on the internet, not at home.
+
+**From the owner's check of beta.31:** TV icon not filling its frame (check the installed version first); vertical dark lines in the gradients next to the TV menu.
+
 ## Beta.32
 - **Away from home without Tailscale (owner request, 23 Dec; beta.32, owner decision 24 Dec 18:02):** MyCinema handles the remote connection itself. First check the owner line (public IPv4, IPv6 or carrier NAT). Idea to assess: pairing at home exchanges keys, then a direct encrypted connection (IPv6 or a router port), with a pinned certificate and only paired devices accepted; behind carrier NAT a relay is needed, which costs. The PC would be reachable from the internet: threat model and tests before any release. Tailscale stays until the replacement is proven. Owner line: Iliad fibre, public IPv4 shared by port range (MAP-E), full address on request, IPv6; to verify on the line.
 - **Queue of movies (owner idea, 24 Dec; beta.32, owner decision):** made on the PC from the library, add, remove and reorder, watched on the chosen device.

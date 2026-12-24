@@ -33,6 +33,7 @@ import SwiftUI
     private var annullato = false
     private var iniziato = false
     private var convertito = false
+    private var senzaHdr = false
     private var saltate: Set<Double> = []
     private var orologioPlayer: Any?
     private var giro: Task<Void, Never>?
@@ -86,7 +87,7 @@ import SwiftUI
                     locale = false
                     if pc.biglietto.isEmpty { try await pc.apri() }
                     let largo = Int(max(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height))
-                    v = try await pc.video(c, posizione: da, audio: traccia, converti: convertito || traccia != nil, larghezza: largo, lingua: ricordata("audio") ?? Lingua.codice)
+                    v = try await pc.video(c, posizione: da, audio: traccia, converti: convertito || traccia != nil, larghezza: largo, hdr: AVPlayer.eligibleForHDRPlayback && !senzaHdr, lingua: ricordata("audio") ?? Lingua.codice)
                     if Task.isCancelled { try? await pc.chiudi(v.sessione, da ?? 0, 1); return }
                     guard let x = pc.media(v.flusso) else { throw Guasto.risposta("flusso") }
                     u = x
@@ -112,6 +113,8 @@ import SwiftUI
         if i.status == .failed {
             // Il file com'è non si apre: una volta sola lo si fa preparare dal PC.
             if !convertito, !locale, video?.sessione.isEmpty == true { convertito = true; return apri(pos, nil) }
+            // L'HDR passa com'è agli schermi che lo mostrano; se qui non si apre, il PC lo prepara con i colori normali.
+            if !senzaHdr, !locale, AVPlayer.eligibleForHDRPlayback { senzaHdr = true; return apri(pos, audio) }
             errore = tr("Questo video non parte.", "This video does not start.")
         }
     }
@@ -193,7 +196,7 @@ import SwiftUI
         if !annota { iniziato = false }
         lasciaSessione(fino: fino)
         iniziato = false; domanda = nil; dorme = nil; chiesto = false
-        nome = n; cosa = c; annullato = false; saltate = []; convertito = false; pos = 0; audio = nil; tentativi = 0; fermoDa = 0
+        nome = n; cosa = c; annullato = false; saltate = []; convertito = false; senzaHdr = false; pos = 0; audio = nil; tentativi = 0; fermoDa = 0
         apri(da, nil)
     }
     @objc nonisolated private func finito(_ n: Notification) {

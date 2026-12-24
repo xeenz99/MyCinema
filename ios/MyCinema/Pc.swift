@@ -140,8 +140,8 @@ final class Pc {
     func statoScarico(_ cosa: Cosa) async throws -> J { try await chiedi("/api/scarica_stato", cosa.domanda, attesa: 60) }
     var gettone: String? { sessione.leggi(origine) }
 
-    func video(_ cosa: Cosa, posizione: Double?, audio: Int?, converti: Bool, larghezza: Int, lingua: String? = nil) async throws -> Video {
-        var q = cosa.domanda + [URLQueryItem(name: "dispositivo", value: Regole.dispositivo), URLQueryItem(name: "larghezza", value: "\(larghezza)")]
+    func video(_ cosa: Cosa, posizione: Double?, audio: Int?, converti: Bool, larghezza: Int, hdr: Bool = false, lingua: String? = nil) async throws -> Video {
+        var q = cosa.domanda + [URLQueryItem(name: "dispositivo", value: Regole.dispositivo + (hdr ? ",hdr" : "")), URLQueryItem(name: "larghezza", value: "\(larghezza)")]
         if let p = posizione { q.append(URLQueryItem(name: "posizione", value: String(format: "%.1f", p))) }
         if let a = audio { q.append(URLQueryItem(name: "audio", value: "\(a)")) }
         if converti { q.append(URLQueryItem(name: "converti", value: "1")) }

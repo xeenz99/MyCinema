@@ -265,4 +265,5 @@
     <string name="delete_notification">Cancella «%1$s»</string>
     <string name="skip_credits">Salta titoli di coda</string>
     <string name="pip_answer">Tocca il riquadro e scegli:</string>
+    <string name="pip_awake">Tocca il riquadro e premi</string>
 </resources>

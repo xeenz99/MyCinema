@@ -502,7 +502,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
                 }
                 poniDomanda(Domanda(getString(if (o.optString("tipo") == "pausa") R.string.sleep_asleep else R.string.sleep_awake),
                     when (o.optString("tipo")) { "film" -> getString(R.string.sleep_movie, o.optInt("quarto")); "chiedi" -> getString(R.string.sleep_ask); else -> getString(R.string.sleep_paused) },
-                    getString(if (chiedi) R.string.sleep_yes else if (sveglio != null) R.string.sleep_stay else R.string.sleep_continue), rispondi, torna?.first, torna?.second ?: {}))
+                    getString(if (chiedi) R.string.sleep_yes else if (sveglio != null) R.string.sleep_stay else R.string.sleep_continue), rispondi, torna?.first, torna?.second ?: {}, inCorso = chiedi))
             }
         }
     }

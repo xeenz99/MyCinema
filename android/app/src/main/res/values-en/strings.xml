@@ -265,4 +265,5 @@
     <string name="delete_notification">Delete “%1$s”</string>
     <string name="skip_credits">Skip credits</string>
     <string name="pip_answer">Tap the window and choose:</string>
+    <string name="pip_awake">Tap the window and press</string>
 </resources>

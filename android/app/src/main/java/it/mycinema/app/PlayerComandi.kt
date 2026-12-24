@@ -70,11 +70,19 @@ import androidx.compose.ui.unit.sp
 enum class Pannello { TRACCE, OPZIONI }
 
 /** «Sei sveglio?»: una risposta che continua e, se si è rimasti indietro, una che torna al punto giusto. */
-class Domanda(val titolo: String, val testo: String, val si: String, val fai: () -> Unit, val no: String? = null, val torna: () -> Unit = {})
+class Domanda(val titolo: String, val testo: String, val si: String, val fai: () -> Unit, val no: String? = null, val torna: () -> Unit = {}, /** Il video sta andando: la domanda non deve coprirlo. */ val inCorso: Boolean = false)
 
 /** Nel riquadro si legge solo una frase grande: si risponde toccandolo, con i pulsanti che mostra Android. */
 @Composable
-fun DomandaRiquadro(d: Domanda) = Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .82f)).padding(8.dp), Arrangement.spacedBy(5.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+fun DomandaRiquadro(d: Domanda) = if (d.inCorso) Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
+    Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = .8f)).padding(horizontal = 8.dp, vertical = 5.dp), Arrangement.spacedBy(1.dp), Alignment.CenterHorizontally) {
+        Text(d.titolo, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.pip_awake), color = Color.White, fontSize = 12.sp, maxLines = 1)
+            Icon(painterResource(R.drawable.ic_spunta), null, Modifier.size(15.dp), tint = Colori.accento)
+        }
+    }
+} else Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .82f)).padding(8.dp), Arrangement.spacedBy(5.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
     Text(d.titolo, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2)
     Text(stringResource(R.string.pip_answer), color = Colori.tenue, fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center)
     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {

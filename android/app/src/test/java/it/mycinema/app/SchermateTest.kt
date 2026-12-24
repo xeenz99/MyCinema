@@ -280,6 +280,13 @@ class ComandiPlayerTest {
         for (x in listOf("Ti sei addormentato?", "Tocca il riquadro e scegli:", "Continua da qui", "Torna a S01E04 · 12:12")) pagina.onNodeWithText(x).assertIsDisplayed()
     }
 
+    @Test fun seiSveglioNelRiquadro() {
+        pagina.setContent { Tema { Box(Modifier.size(230.dp, 130.dp).background(androidx.compose.ui.graphics.Color(0xFF24506A))) { DomandaRiquadro(Domanda("Sei sveglio?", "", "Sì, sto guardando", {}, inCorso = true)) } } }
+        foto("21-riquadro-sveglio")
+        assertTrue(pagina.onNodeWithText("Sei sveglio?").fetchSemanticsNode().boundsInRoot.top > pagina.onRoot().fetchSemanticsNode().boundsInRoot.height * .5f)
+        pagina.onNodeWithText("Tocca il riquadro e premi").assertIsDisplayed()
+    }
+
     @Test fun senzaForoNienteScelta() {
         mostra(stato.copy(pannello = Pannello.OPZIONI))
         assertEquals(0, pagina.onAllNodesWithText("Lascia fuori la fotocamera").fetchSemanticsNodes().size)

@@ -3272,7 +3272,9 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const t = e.touches[0], r = root.getBoundingClientRect();
     // i bordi in alto e in basso sono dei gesti di sistema (tendina, barra di navigazione)
     if (t.clientY < r.top + 36 || t.clientY > r.bottom - 36) return;
-    const sinistra = t.clientX < r.left + r.width / 2;
+    // Only the outer quarters: in the middle a swipe does nothing, so an accidental touch changes nothing.
+    const dove = (t.clientX - r.left) / r.width, sinistra = dove < .25;
+    if (!sinistra && dove <= .75) return;
     gesto = { x: t.clientX, y: t.clientY, altezza: r.height, tipo: sinistra ? "luce" : "volume", attivo: false,
               inizio: sinistra ? luminosita : (ANDROID ? Number(android("volumeAttuale")) || 0 : video.volume) };
   }, { passive: true });

@@ -78,6 +78,9 @@ fun coperta(formato: Int, aspetto: Float, larghezza: Int, altezza: Int, foro: Bo
     return (x == 0 || x > lato) && (y == 0 || y > sopra)
 }
 
+/** Luminosità sul quarto sinistro (true), volume sul quarto destro (false): in mezzo strisciare non fa niente. */
+fun latoGesto(x: Float, larghezza: Int): Boolean? = when { x < larghezza * .25f -> true; x > larghezza * .75f -> false; else -> null }
+
 data class Scelta(val nome: String, val attiva: Boolean, val premi: () -> Unit)
 
 /** Tutto ciò che si vede sopra il video. */
@@ -114,7 +117,7 @@ fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
             var attivo = false
             detectVerticalDragGestures(
                 // I bordi restano ai gesti di sistema.
-                onDragStart = { p -> sinistra = p.x < size.width / 2; attivo = !attuale.bloccato && attuale.pannello == null && p.y > size.height * .1f && p.y < size.height * .92f },
+                onDragStart = { p -> val lato = latoGesto(p.x, size.width); sinistra = lato == true; attivo = lato != null && !attuale.bloccato && attuale.pannello == null && p.y > size.height * .1f && p.y < size.height * .92f },
                 onDragEnd = { g.fineRegola() }, onDragCancel = { g.fineRegola() },
             ) { cambio, dy -> if (attivo) { cambio.consume(); g.regola(sinistra, -dy / size.height) } }
         })

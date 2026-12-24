@@ -252,6 +252,8 @@ class ComandiPlayerTest {
         assertEquals(false, coperta(0, 16 / 9f, 1080, 2340, Bordi(alto = 100)))
     }
 
+    @Test fun gestiSoloAiLati() = assertEquals(listOf(true, true, null, null, null, false, false), listOf(10f, 240f, 260f, 500f, 740f, 760f, 990f).map { latoGesto(it, 1000) })
+
     @Test fun senzaForoNienteScelta() {
         mostra(stato.copy(pannello = Pannello.OPZIONI))
         assertEquals(0, pagina.onAllNodesWithText("Lascia fuori la fotocamera").fetchSemanticsNodes().size)

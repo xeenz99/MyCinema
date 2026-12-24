@@ -12,7 +12,7 @@ Separate roadmaps: [tests](ROADMAP-PROVE.md), [security and personal data S1–S
 | After it, number to confirm | Multiprofile: P1.04–06, device part of P1.07; inactive profiles, account identity, isolated sessions, simultaneous use, revocation, separate backup/restore | Planned |
 | After it, number to confirm | General stabilization: remaining 1.8.0 risks, performance, accessibility, security, updates | Planned |
 | 1.8.0 stable | Independent review, trial period, full gates, legal review, explicit owner approval | Planned |
-| After stable | Linux, then macOS and native iPhone/iPad feasibility; version is an owner decision | Idea |
+| After stable | Linux, then macOS feasibility; version is an owner decision | Idea |
 
 Physical findings come before new features. Security, authentication, package integrity, data isolation, history, credentials and backup take priority in every lot. No merge, tag or release without the owner.
 
@@ -59,7 +59,7 @@ Moved out of beta.27 when the owner closed it. One at a time, Android first.
 - **Away from home without Tailscale (owner request, 23 Dec; beta.31, owner decision 24 Dec):** MyCinema handles the remote connection itself. First check the owner line (public IPv4, IPv6 or carrier NAT). Idea to assess: pairing at home exchanges keys, then a direct encrypted connection (IPv6 or a router port), with a pinned certificate and only paired devices accepted; behind carrier NAT a relay is needed, which costs. The PC would be reachable from the internet: threat model and tests before any release. Tailscale stays until the replacement is proven. Owner line: Iliad fibre, public IPv4 shared by port range (MAP-E), full address on request, IPv6; to verify on the line.
 - **Forced subtitles that follow the shot (owner request, 24 Dec; beta.31, owner decision):** keep a foreign scene subtitle until the shot changes (scene detection only around each cue, once per movie, at most about 5 s); reading the sign itself is out of scope.
 - **Fast SSD folder for heavy movies (owner idea, 24 Dec; parked, no beta: reconsider only if measurements show the disk is the slow part):** the owner adds a small SSD folder with a space limit; MyCinema keeps there a copy of the heaviest movies about to be watched, the original stays in the library, copies no longer needed are removed. To confirm: copy (proposed) or move.
-- **iPhone (owner request, 23 Dec; after Android and TV):** separate native app, IPA built on GitHub macOS runners. A free Apple ID signature lasts 7 days, the paid program (99 USD a year) one year: owner decision when it starts. The system player does not open MKV, so remuxing or conversion on the PC stays necessary. Until then the web app on the Home screen is the iPhone version.
+- **iPhone (owner request, 23 Dec; beta.31, owner decision 24 Dec, free signature with automatic renewal):** separate native app, IPA built on GitHub macOS runners. A free Apple ID signature lasts 7 days, the paid program (99 USD a year) one year: owner decision when it starts. The system player does not open MKV, so remuxing or conversion on the PC stays necessary. Until then the web app on the Home screen is the iPhone version.
 
 ## Physical checks still open
 - **PC:** player picture formats, sharpness, audio names, colours of The Incredible Hulk after the opening; backup while watching; "mark as watched" with undo; quarantine restore; phone copy ("Sincronizza ora"); start with Windows; window snapped to half screen; detached picture-in-picture (P2.09); disk measurement during playback.

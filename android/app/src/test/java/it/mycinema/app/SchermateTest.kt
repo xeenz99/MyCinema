@@ -224,10 +224,11 @@ class SchermateTest {
             GestiImpostazioni(avvisi = { fatti += "avvisi $it" }, soloWifi = { fatti += "wifi $it" }, pc = { k, v -> fatti += "$k $v" }, sveglia = {})) }
         foto("13-impostazioni")
         pagina.onNodeWithText("Scarica solo con il Wi-Fi").performClick()
-        pagina.onNodeWithText("Episodi appena usciti in Da recuperare").performClick()
-        pagina.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Solo se lo scelgo"))
-        pagina.onNodeWithText("Solo se lo scelgo").performClick()
-        assertEquals(listOf("wifi false", "recupera_nuovi false", "prossimo_dopo 0"), fatti)
+        for (n in listOf("Solo se lo scelgo", "Sottotitoli delle scene in lingua straniera", "Episodi appena usciti in Da recuperare")) {
+            pagina.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(n))
+            pagina.onNodeWithText(n).performClick()
+        }
+        assertEquals(listOf("wifi false", "prossimo_dopo 0", "sottotitoli_forzati false", "recupera_nuovi false"), fatti)
     }
 }
 

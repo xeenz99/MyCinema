@@ -3936,6 +3936,24 @@ function sistemaStato() {
   stato.classList.remove("stretto");
   if (stato.scrollWidth > stato.clientWidth + 1) stato.classList.add("stretto");
 }
+/* Quello che si sta guardando su un altro dispositivo: un riquadro in basso a destra, solo finché dura. Chiuso, torna col titolo dopo. */
+let VISIONI_CHIUSE = [];
+function mostraVisione(voci) {
+  const chiave = (v) => v.dove + "|" + v.titolo;
+  VISIONI_CHIUSE = VISIONI_CHIUSE.filter((k) => voci.some((v) => chiave(v) === k));
+  const html = voci.filter((v) => v.sessione !== "mc:" + Ascolto.id() && !VISIONI_CHIUSE.includes(chiave(v))).map((v) => {
+    const dentro = `<b>${esc(v.titolo)}</b><small>${esc([v.dove, v.pausa ? tr("visione.paused", "Paused") : "", v.mancano ? tr("visione.left", "{n} min left").replace("{n}", v.mancano) : ""].filter(Boolean).join(" · "))}</small>`;
+    return `<div class="visione ${v.pausa ? "ferma" : ""}"><span class="punto"></span>${v.vai ? `<a href="${esc(v.vai)}">${dentro}</a>` : `<span>${dentro}</span>`}<button type="button" data-chiudi-visione="${esc(chiave(v))}" aria-label="${esc(tr("visione.hide", "Hide {title}").replace("{title}", v.titolo))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>${v.pct ? `<i style="width:${Math.min(100, Number(v.pct) || 0)}%"></i>` : ""}</div>`;
+  }).join("");
+  const el = $("#visione");
+  el.setAttribute("aria-label", tr("web.watching", "Watching"));
+  if (el.dataset.html === html) return;
+  const fuoco = el.contains(document.activeElement) ? document.activeElement.tagName : "";
+  el.dataset.html = html;
+  el.innerHTML = html;
+  $$("[data-chiudi-visione]", el).forEach((b) => b.onclick = () => { VISIONI_CHIUSE.push(b.dataset.chiudiVisione); mostraVisione(voci); });
+  if (fuoco) $(fuoco.toLowerCase(), el)?.focus({ preventScroll: true });   // ogni minuto cambia: chi è lì col tasto Tab ci resta
+}
 async function aggiornaStato() {
   if (richiestaStato) return;
   richiestaStato = true;
@@ -3943,7 +3961,7 @@ async function aggiornaStato() {
     const s = await api("/api/stato");
     await sincronizzaLingua(s.lingua);
     const parti = [];
-    for (const v of s.visione || []) parti.push(`<span class="pillola live"><span class="punto"></span>${esc(v.titolo)} · ${esc(v.dove)}</span>`);
+    mostraVisione(s.visione || []);
     if (s.caricamento) parti.push(`<span class="pillola"><span class="rotella" style="width:14px;height:14px;margin:0;border-width:2px"></span>${tr("web.updating_library", "Updating library")}</span>`);
     const jellyfin = `${tr("web.jellyfin", "Jellyfin")} ${s.jellyfin ? tr("web.jellyfin_on", "online") : tr("web.jellyfin_off", "offline")}`;
     if (!s.senza_jellyfin) parti.push(`<span class="pillola pillola-jellyfin ${s.jellyfin ? "ok" : ""}" title="${esc(jellyfin)}"><span class="punto"></span><span class="pillola-testo">${jellyfin}</span></span>`);
@@ -4295,6 +4313,8 @@ function menuTelefono() {
   if (!barra || $("#barra-altro")) return;
   $$("#barra .voci a[data-pagina]").forEach((a) => { if (VOCI_PRINCIPALI.has(a.dataset.pagina)) a.classList.add("voce-principale"); });
   $('#barra a[data-pagina="uscite"]')?.classList.add("voce-pc");
+  // Con la finestra larga c'è posto anche per queste: da lì in su spariscono da «Altro».
+  for (const k of ["da_recuperare", "consigliati"]) $(`#barra a[data-pagina="${k}"]`)?.classList.add("voce-larga");
   const altro = document.createElement("button");
   altro.type = "button";
   altro.id = "barra-altro";
@@ -4311,14 +4331,16 @@ function menuTelefono() {
   });
   if (corrente.voci.length) gruppi.push(corrente);
   const imp = $(".basso a[data-pagina]", barra);
-  if (imp) gruppi.push({ titolo: "", voci: [imp] });
+  if (imp) gruppi.push({ titolo: "", voci: [imp], classe: "gruppo-impostazioni" });
+  $("#vai-impostazioni")?.remove();   // al cambio di lingua si rifà
+  if (imp && $("#campana")) $("#campana").insertAdjacentHTML("beforebegin", `<a id="vai-impostazioni" href="${esc(imp.getAttribute("href"))}" title="${esc(imp.title)}" aria-label="${esc(imp.title)}">${$("svg", imp).outerHTML}</a>`);
   const voceIndirizzo = ANDROID ? '<button type="button" class="foglio-voce" data-cambia-indirizzo><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>' + tr("menu.indirizzo_pc", "Indirizzo del PC") + '</span></button>' : "";
   const foglio = document.createElement("div");
   foglio.id = "foglio-altro";
   foglio.hidden = true;
   foglio.innerHTML = '<div class="foglio-velo" data-chiudi-foglio></div><div class="foglio-corpo" role="dialog" aria-modal="true" aria-label="' + tr("menu.altre_pagine", "Altre pagine") + '"><div class="foglio-maniglia" aria-hidden="true"></div>' +
-    gruppi.map((g) => (g.titolo ? `<div class="foglio-titolo">${esc(g.titolo)}</div>` : '<div class="foglio-titolo foglio-vuoto"></div>') +
-      '<div class="foglio-griglia">' + g.voci.map((a) => `<a href="${esc(a.getAttribute("href"))}" data-pagina-foglio="${esc(a.dataset.pagina)}">${a.querySelector("svg").outerHTML}<span>${esc(a.title || a.textContent.trim())}</span></a>`).join("") + "</div>").join("") +
+    gruppi.map((g) => Object.assign(g, { classe: g.classe || (g.voci.every((a) => a.matches(".voce-pc, .voce-larga")) ? "gruppo-largo" : "") })).map((g) => (g.titolo ? `<div class="foglio-titolo ${g.classe}">${esc(g.titolo)}</div>` : `<div class="foglio-titolo foglio-vuoto ${g.classe}"></div>`) +
+      `<div class="foglio-griglia ${g.classe}">` + g.voci.map((a) => `<a href="${esc(a.getAttribute("href"))}" data-pagina-foglio="${esc(a.dataset.pagina)}">${a.querySelector("svg").outerHTML}<span>${esc(a.title || a.textContent.trim())}</span></a>`).join("") + "</div>").join("") +
     (voceIndirizzo ? '<div class="foglio-griglia" style="margin-top:8px">' + voceIndirizzo + "</div>" : "") + "</div>";
   document.body.appendChild(foglio);
   const bIndirizzo = $("[data-cambia-indirizzo]", foglio);
@@ -4385,7 +4407,9 @@ function segnaAltro() {
   const altro = $("#barra-altro");
   if (!altro) return;
   const attiva = $("#barra a[data-pagina].attiva");
-  const fuori = !!attiva && !VOCI_PRINCIPALI.has(attiva.dataset.pagina) && !(attiva.dataset.pagina === "uscite" && menuInAlto());
+  const impostazioni = attiva?.dataset.pagina === "impostazioni", ingranaggio = $("#vai-impostazioni");
+  const fuori = !!attiva && !attiva.getClientRects().length && !(impostazioni && ingranaggio?.getClientRects().length);
+  if (ingranaggio) { ingranaggio.classList.toggle("attiva", impostazioni); impostazioni ? ingranaggio.setAttribute("aria-current", "page") : ingranaggio.removeAttribute("aria-current"); }
   altro.classList.toggle("attiva", fuori);
   $$("#foglio-altro a[data-pagina-foglio]").forEach((a) => a.classList.toggle("attiva", !!attiva && a.dataset.paginaFoglio === attiva.dataset.pagina));
 }

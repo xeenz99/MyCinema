@@ -92,8 +92,6 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 }
 .pillola .punto { width: 8px; height: 8px; border-radius: 50%; background: var(--debole); }
 .pillola.ok .punto { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
-.pillola.live { color: var(--testo); }
-.pillola.live .punto { background: var(--accento-2); box-shadow: 0 0 12px var(--accento-2); animation: pulsa 1.6s infinite; }
 @keyframes pulsa { 50% { opacity: .35; } }
 
 /* ---------------------------------------------------------------- contenuto */
@@ -2208,7 +2206,7 @@ html, body { touch-action: pan-x pan-y; }
   #barra .logo { padding: 0; min-height: 0; gap: 10px; flex: none; }
   #barra .logo .testo { font-size: 21px; }
   #barra .voci { flex: 0 0 auto; flex-direction: row; align-items: center; gap: 4px; height: 100%; overflow: visible; }
-  #barra .voci > a:not(.voce-principale, .voce-pc), #barra .separatore, #barra .basso { display: none; }
+  #barra .voci > a:not(.voce-principale, .voce-pc, .voce-larga), #barra .voci > a.voce-larga, #barra .separatore, #barra .basso { display: none; }
   #barra .voci > a, #barra .voci #barra-altro {
     position: relative; display: inline-flex; align-items: center; gap: 9px; height: 100%; min-height: 0; min-width: 44px; padding: 0 13px; border: 0; border-radius: 0;
     background: none; color: var(--tenue); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; justify-content: center; }
@@ -2228,8 +2226,6 @@ html, body { touch-action: pan-x pan-y; }
   .stato.stretto .pillola-jellyfin { width: 34px; padding: 0; justify-content: center; }
   .stato { margin-left: 0; flex: 0 1 auto; min-width: 0; overflow: hidden; }
   .stato .pillola { flex: none; white-space: nowrap; }
-  .stato .pillola.live { display: block; flex: 0 1 auto; min-width: 60px; max-width: 240px; line-height: 32px; overflow: hidden; text-overflow: ellipsis; }
-  .stato .pillola.live .punto { display: inline-block; margin-right: 8px; vertical-align: middle; }
   body.cornice #testata { padding-right: 160px; }
   .hero { margin-top: 82px; }
 
@@ -2248,8 +2244,12 @@ html, body { touch-action: pan-x pan-y; }
   .foglio-griglia a.attiva svg { color: var(--accento); }
   .foglio-griglia svg { width: 21px; height: 21px; }
 }
+@media (min-width: 1780px) {
+  #barra .voci > a.voce-larga { display: inline-flex; }
+  .foglio-corpo .gruppo-largo { display: none; }
+}
 /* Meno spazio: prima spariscono le icone, poi i nomi (resta l'etichetta per tastiera e lettori di schermo). */
-@media (min-width: 1101px) and (max-width: 1380px) {
+@media (min-width: 1101px) and (max-width: 1480px) {
   #barra .voci > a svg, #barra-altro svg { display: none; }
 }
 @media (min-width: 641px) and (max-width: 1100px) {
@@ -2259,7 +2259,7 @@ html, body { touch-action: pan-x pan-y; }
   #barra .voci > a span, #barra-altro span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   #testata { left: calc(var(--fine-menu, 360px) + 10px); padding-right: 14px; gap: 10px; }
 }
-@media (min-width: 641px) and (max-width: 1200px) { .cerca-veloce { min-width: 100px; } }
+@media (min-width: 641px) and (max-width: 1200px) { .cerca-veloce { min-width: 100px; } #barra .voci > a, #barra .voci #barra-altro { padding: 0 8px; } }
 @media (min-width: 641px) and (max-width: 860px) { .stato { display: none; } }
 @media (min-width: 641px) and (max-width: 760px) { #barra .logo { display: none; } }
 
@@ -2268,6 +2268,30 @@ html, body { touch-action: pan-x pan-y; }
 #campana:hover, #campana[aria-expanded="true"] { background: rgba(255, 255, 255, .1); }
 #campana[aria-expanded="true"] .ico-p { fill: currentColor; fill-opacity: .26; }
 #campana svg { width: 24px; height: 24px; }
+#vai-impostazioni { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--testo); }
+#vai-impostazioni:hover { background: rgba(255, 255, 255, .1); }
+#vai-impostazioni.attiva { background: rgba(255, 122, 61, .16); color: var(--accento); }
+#vai-impostazioni svg { width: 24px; height: 24px; }
+@media (max-width: 760px) { #vai-impostazioni { display: none; } }
+@media (min-width: 761px) { .foglio-corpo .gruppo-impostazioni { display: none; } }
+/* in visione su un altro dispositivo */
+#visione { position: fixed; z-index: 28; right: 28px; bottom: 24px; display: flex; flex-direction: column; gap: 10px; width: min(330px, calc(100vw - 20px)); pointer-events: none; }
+.visione { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 6px 12px 16px; border-radius: 14px; overflow: hidden; pointer-events: auto;
+  background: rgba(21, 21, 29, .96); border: 1px solid rgba(255, 255, 255, .15); box-shadow: 0 14px 40px rgba(0, 0, 0, .5); }
+.visione .punto { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accento-2); box-shadow: 0 0 12px var(--accento-2); animation: pulsa 1.6s infinite; }
+.visione.ferma .punto { background: var(--debole); box-shadow: none; animation: none; }
+.visione > a, .visione > span:not(.punto) { flex: 1; min-width: 0; color: var(--testo); }
+.visione b, .visione small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visione b { font-size: 14.5px; }
+.visione a:hover b { text-decoration: underline; }
+.visione small { margin-top: 2px; font-size: 13px; color: var(--tenue); }
+.visione button { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--tenue); cursor: pointer; }
+.visione button:hover { background: rgba(255, 255, 255, .1); color: var(--testo); }
+.visione button svg { width: 17px; height: 17px; }
+.visione > i { position: absolute; left: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, var(--accento), var(--accento-2)); }
+body:has(#visione > *) #avvisi { bottom: 104px; }
+@media (max-width: 640px) { #visione { display: none; } body:has(#visione > *) #avvisi { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } }
+@media (prefers-reduced-motion: reduce) { .visione .punto { animation: none; } }
 #campana-nuove { position: absolute; top: 3px; right: 1px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: #c2410c; border: 2px solid var(--fondo); color: #fff; font-size: 12px; font-weight: 800; line-height: 15px; text-align: center; }
 #campana-nuove[hidden] { display: none; }
 #pannello-notifiche { position: fixed; z-index: 890; top: 72px; right: 28px; width: min(400px, calc(100vw - 24px)); max-height: min(620px, calc(100vh - 96px)); display: flex; flex-direction: column; border-radius: 18px;

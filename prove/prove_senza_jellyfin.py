@@ -109,6 +109,15 @@ class Dispositivi(Base):
         self.apri(video={"film": "a", "serie": "b", "st": 1, "ep": 1})
         self.assertIsNone(dispositivi.elenco()[0]["video"])
 
+    def test_riquadro_in_visione(self):
+        from core.ui_web import _in_breve
+        self.apri("tv-12345", {"film": "a/b 1", "pos": 1800, "durata": 7200, "pausa": True})
+        d = dispositivi.elenco()[0]
+        r = _in_breve({"titolo": "A", "nome": "TV", "sessione": "mc:tv-12345", "video": d["video"]})
+        self.assertEqual(r, {"titolo": "A", "dove": "TV", "sessione": "mc:tv-12345", "pausa": True, "mancano": 90, "pct": 25, "vai": "#/film/a%2Fb%201"})
+        self.assertEqual(_in_breve({"titolo": "A", "nome": "TV"}), {"titolo": "A", "dove": "TV", "sessione": "", "pausa": False, "mancano": 0, "pct": 0, "vai": ""})
+        self.assertEqual(_in_breve({"titolo": "A", "nome": "TV", "video": {"serie": "s1", "st": 1, "ep": 2}})["vai"], "#/serie/s1")
+
     def test_sposta(self):
         self.apri("tv-12345", {"film": "f1", "pos": 500, "durata": 9000, "pausa": True})
         self.apri("tel-1234")

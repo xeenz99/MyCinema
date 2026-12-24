@@ -998,7 +998,7 @@ window.addEventListener("load", async () => { try {
         self.assertEqual(interno.count('<script src="/app.js"></script>'), 1)
         interno = interno.replace('<script src="/pagine.js"></script>', "").replace('<script src="/app.js"></script>', "<script>" + """
 const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.querySelectorAll(s)];
-const tr = (k,f) => f, esc = x => String(x), ANDROID = null;
+const tr = (k,f) => f, esc = x => String(x), ANDROID = null, Ascolto = { id: () => "questo" };
 """ + codice + """
 window.addEventListener("load", async () => {
   const errori = [], pc = innerWidth > 640;
@@ -1013,17 +1013,17 @@ window.addEventListener("load", async () => {
   };
   try {
     if (pc) { document.body.classList.add("cornice"); $("#comandi-finestra").hidden = false; }
-    $("#stato").innerHTML = '<button class="pillola agg">Aggiorna alla 1.8.0-beta.25</button><span class="pillola live"><span class="punto"></span>Una serie dal titolo davvero molto lungo S01E01 · Samsung TV del salotto</span><span class="pillola"><span class="punto"></span>Jellyfin spento</span>';
+    $("#stato").innerHTML = '<button class="pillola agg">Aggiorna alla 1.8.0-beta.25</button><span class="pillola"><span class="punto"></span>Jellyfin spento</span>';
     $("#campana-nuove").hidden = false; $("#campana-nuove").textContent = "9+";
     menuTelefono();
     $('#barra a[data-pagina="uscite"]').classList.add("attiva");
     segnaAltro();
     await attesa();
-    const attese = ["home","serie","anime","film"].concat(pc ? ["uscite"] : []);
+    const attese = ["home","serie","anime","film"].concat(pc ? ["uscite"] : [], innerWidth >= 1780 ? ["da_recuperare", "consigliati"] : []);
     const visibili = $$("#barra .voci a[data-pagina]").filter(x => x.getClientRects().length).map(x => x.dataset.pagina);
     if (visibili.slice().sort().join() !== attese.slice().sort().join()) errori.push("voci: " + visibili);
     const altro = $("#barra-altro");
-    const zone = attese.map(k => vede($(`#barra a[data-pagina="${k}"]`), k)).concat([vede(altro, "altro"), vede($(".cerca-veloce"), "ricerca"), vede($("#campana"), "campana")]);
+    const zone = attese.map(k => vede($(`#barra a[data-pagina="${k}"]`), k)).concat([vede(altro, "altro"), vede($(".cerca-veloce"), "ricerca"), vede($("#campana"), "campana")], innerWidth > 760 ? [vede($("#vai-impostazioni"), "impostazioni")] : []);
     if (pc) for (const id of ["cf-riduci","cf-ingrandisci","cf-chiudi"]) zone.push(vede($("#" + id), id));
     zone.forEach((r, i) => zone.slice(i + 1).forEach(q => {
       if (r && q && r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1) errori.push("sovrapposti " + i);
@@ -1042,7 +1042,7 @@ window.addEventListener("load", async () => {
     await attesa();
     const pannello = $$("#foglio-altro a").filter(x => x.getClientRects().length).map(x => x.dataset.paginaFoglio);
     const tutte = $$("#barra a[data-pagina]").map(x => x.dataset.pagina);
-    if ([...new Set(attese.concat(pannello))].length !== new Set(tutte).size || !pannello.includes("impostazioni")) errori.push("pagine irraggiungibili: " + pannello);
+    if ([...new Set(attese.concat(pannello, innerWidth > 760 ? ["impostazioni"] : []))].length !== new Set(tutte).size || pannello.includes("impostazioni") === innerWidth > 760) errori.push("pagine irraggiungibili: " + pannello);
     if (pc) {
       const r = $(".foglio-corpo").getBoundingClientRect();
       if (r.left < 0 || r.right > innerWidth || r.top < 60 || r.bottom > innerHeight) errori.push("pannello fuori vista");
@@ -1063,11 +1063,23 @@ window.addEventListener("load", async () => {
       const campana = $("#campana").getBoundingClientRect();
       if (pillola.right > campana.left + 1) errori.push("Jellyfin sotto la campanella");
     }
+    // What is playing elsewhere: a small card only while it lasts; hidden by hand it comes back with the next title.
+    const film = { titolo: "Un film dal titolo davvero molto lungo che non ci sta", dove: "Samsung TV", sessione: "mc:tv", vai: "#/film/x", pct: 40, mancano: 70 };
+    const carte = () => $$("#visione .visione").filter(x => x.getClientRects().length).length, quante = innerWidth > 640 ? 1 : 0;
+    mostraVisione([film, { titolo: "Mio", dove: "PC", sessione: "mc:questo" }]);
+    if (carte() !== quante) errori.push("riquadro di quello in visione: " + carte());
+    if (quante) {
+      vede($("#visione a"), "in visione"); vede($("#visione button"), "nascondi");
+      $("#visione button").click(); if (carte()) errori.push("nascosto ma ancora lì");
+      mostraVisione([film]); if (carte()) errori.push("tornato da solo");
+      mostraVisione([{ ...film, titolo: "Un altro" }]); if (carte() !== 1) errori.push("non torna col titolo dopo");
+    }
+    mostraVisione([]); if ($("#visione").innerHTML) errori.push("resta a visione finita");
   } catch (e) { errori.push(String(e)); }
   parent.postMessage({larghezza: innerWidth, errori}, "*");
 });
 </script>""")
-        larghezze = [1920, 1440, 1424, 1400, 1381, 1300, 1200, 1101, 1000, 861, 860, 641, 640, 390]
+        larghezze = [1920, 1780, 1779, 1481, 1480, 1440, 1424, 1400, 1381, 1300, 1200, 1101, 1000, 861, 860, 761, 760, 641, 640, 390]
         pagina = ('<!doctype html><meta charset="utf-8"><pre id="esito">NON ESEGUITO</pre><script>const esiti={};'
                   'addEventListener("message",e=>{esiti[e.data.larghezza]=e.data.errori;'
                   'document.querySelector("#esito").textContent="ESITO"+JSON.stringify(esiti)+"FINE";});</script>'

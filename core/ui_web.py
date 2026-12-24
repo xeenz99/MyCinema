@@ -31,6 +31,16 @@ def cartella_web():
 
 
 # --------------------------------------------------------------------------- dati per la pagina
+def _in_breve(x):
+    """Una visione in corso per il riquadro del PC: titolo, dove, quanto manca e la sua scheda."""
+    v = x.get("video") or {}
+    durata, pos = v.get("durata") or 0, v.get("pos") or 0
+    ident = v.get("film") or v.get("serie")
+    return {"titolo": x["titolo"], "dove": x["nome"], "sessione": x.get("sessione") or "", "pausa": bool(v.get("pausa")),
+            "mancano": max(1, round((durata - pos) / 60)) if durata > pos > 0 else 0, "pct": round(100 * pos / durata) if durata else 0,
+            "vai": f"#/{'film' if v.get('film') else 'serie'}/{urllib.parse.quote(str(ident), safe='')}" if ident else ""}
+
+
 def _img(url):
     return f"/img?u={urllib.parse.quote(url, safe='')}" if url else None
 
@@ -1178,7 +1188,7 @@ class Dati:
             return {"aggiornamento": (agg.agg_info or {}).get("versione") if agg else None,
                     "senza_jellyfin": bool(impostazioni.carica().get("senza_jellyfin")),
                     "jellyfin": jf and bool(streaming.token_disponibile()),
-                    "visione": [{"titolo": x["titolo"], "dove": x["nome"]} for x in in_corso],
+                    "visione": [_in_breve(x) for x in in_corso],
                     "caricamento": bool(a.in_corso)}
         from core import notifiche_recenti
         try:
@@ -2204,7 +2214,7 @@ class Server:
     def in_visione(self):
         """Che cosa si guarda adesso e dove, nella forma di streaming.in_riproduzione."""
         from core import dispositivi, streaming
-        fuori = [{"sessione": "mc:" + d["id"], "nome": d["nome"], "titolo": self.titolo_video(d["video"]), "item": "", "posizione": int(d["video"]["pos"] * 1e7)}
+        fuori = [{"sessione": "mc:" + d["id"], "nome": d["nome"], "titolo": self.titolo_video(d["video"]), "item": "", "posizione": int(d["video"]["pos"] * 1e7), "video": d["video"]}
                  for d in dispositivi.elenco() if d["video"]]
         if streaming.token_disponibile():
             fuori += streaming.in_riproduzione()

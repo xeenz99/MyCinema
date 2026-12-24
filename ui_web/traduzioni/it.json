@@ -1433,5 +1433,8 @@
   "settings.buffer_desc": "Automatico guarda quanto pesa il film, com'è la rete e se ha già scattato: i film pesanti partono con più scorta, gli altri subito.",
   "settings.buffer_auto": "Automatico",
   "settings.buffer_normal": "Normale",
-  "settings.buffer_large": "Sempre grande"
+  "settings.buffer_large": "Sempre grande",
+  "visione.paused": "In pausa",
+  "visione.left": "mancano {n} min",
+  "visione.hide": "Nascondi {title}"
 }

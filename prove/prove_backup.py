@@ -157,7 +157,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             orologio = iter([0, 0] + [10_000] * 50)   # dopo il primo controllo la scadenza è passata
             with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
                  mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                  mock.patch.object(backup.time, "monotonic", side_effect=lambda: next(orologio)):
                 with self.assertRaises(TimeoutError):
                     backup.fai(log=lambda *_: None, scadenza=60)
@@ -283,8 +282,7 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
                     f.write("{}" + " " * 200_000)
             passi = []
             with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
-                 mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None):
+                 mock.patch.object(backup, "destinazione", return_value=destinazione):
                 backup.fai(log=lambda *_: None, avanzamento=lambda f, t: passi.append((f, t)))
             frazioni = [f for f, _ in passi]
             self.assertEqual(frazioni[0], 0.0)
@@ -294,7 +292,7 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
 
     def _backup_automatico_simulato(self):
         # Execute the real production method without importing the GUI or
-        # performing startup migrations or contacting Jellyfin.
+        # performing startup migrations.
         import ast
         import logging
         import threading
@@ -335,7 +333,7 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             self.assertEqual(len(workers), 2)
             workers.pop(0)()
             fai.assert_called_once()
-            self.assertEqual(proprietari, ["Backup di MyCinema e Jellyfin"])
+            self.assertEqual(proprietari, ["Backup di MyCinema"])
             self.assertEqual([c.args[2] for c in programma.call_args_list],
                              [20 * 60 * 1000, 3 * 3600 * 1000])
             self.assertEqual(coordinatore.occupato(app), "")
@@ -364,8 +362,8 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
 
     def test_backup_non_gira_in_modalita_sfondo(self):
         from core import attivita
-        self.assertFalse("Backup di MyCinema e Jellyfin".startswith(attivita.IN_SFONDO))
-        self.assertTrue("Backup di MyCinema e Jellyfin".startswith(attivita.PESANTI))
+        self.assertFalse("Backup di MyCinema".startswith(attivita.IN_SFONDO))
+        self.assertTrue("Backup di MyCinema".startswith(attivita.PESANTI))
 
     def test_backup_incompleto_viene_interrotto_e_non_pubblicato(self):
         with tempfile.TemporaryDirectory() as base:
@@ -377,7 +375,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
 
             with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
                  mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                  mock.patch.object(backup.shutil, "copy2", side_effect=OSError("scrittura negata")), \
                  mock.patch.object(backup.impostazioni, "imposta") as salva_impostazione:
                 with self.assertRaisesRegex(RuntimeError, "Backup interrotto"):
@@ -406,7 +403,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             with contextlib.ExitStack() as stack:
                 stack.enter_context(mock.patch.object(backup.android, "cartella_dati", return_value=sorgente))
                 stack.enter_context(mock.patch.object(backup, "destinazione", return_value=destinazione))
-                stack.enter_context(mock.patch.object(backup, "cartella_jellyfin", return_value=None))
                 stack.enter_context(mock.patch.object(backup.shutil, "copy2", side_effect=copia_selettiva))
                 salva = stack.enter_context(mock.patch.object(backup.impostazioni, "imposta"))
                 with self.assertRaises(backup.BackupParzialeError):
@@ -438,7 +434,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
 
             with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
                  mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                  mock.patch.object(backup.impostazioni, "imposta"):
                 backup.fai(log=lambda *_: None)
 
@@ -460,7 +455,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
                 f.write("{}")
             with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
                  mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                  mock.patch.object(backup.impostazioni, "imposta") as salva:
                 cartella = backup.fai(log=lambda *_: None)
             self.assertTrue(os.path.isdir(cartella))
@@ -481,7 +475,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
 
             with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
                  mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                  mock.patch.object(backup.os, "replace", side_effect=OSError("pubblicazione negata")), \
                  mock.patch.object(backup.impostazioni, "imposta"):
                 with self.assertRaisesRegex(OSError, "pubblicazione negata"):
@@ -499,7 +492,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
 
             with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
                  mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                  mock.patch.object(backup.impostazioni, "imposta"):
                 cartella = backup.fai(log=lambda *_: None)
 
@@ -526,7 +518,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
                 return risultato
             with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
                  mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                  mock.patch.object(backup.shutil, "copy2", side_effect=copia_e_interrompi), \
                  mock.patch.object(backup.impostazioni, "imposta") as salva_impostazione:
                 with self.assertRaises(InterruptedError):
@@ -602,14 +593,14 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             self.assertEqual(info["backup_pre_beta"], backup_beta)
             self.assertTrue(os.path.isfile(comando[0]))
 
-    def test_verifica_sqlite_backup_controlla_anche_i_database_jellyfin(self):
+    def test_verifica_sqlite_backup_controlla_ogni_database(self):
         with tempfile.TemporaryDirectory() as base:
-            valido = os.path.join(base, "jellyfin.db")
+            valido = os.path.join(base, "archivio.db")
             with contextlib.closing(__import__("sqlite3").connect(valido)) as conn:
                 conn.execute("CREATE TABLE prova (id INTEGER PRIMARY KEY)")
                 conn.commit()
             backup._verifica_sqlite_backup(base)
-            corrotto = os.path.join(base, "jellyfin-corrotto.db")
+            corrotto = os.path.join(base, "archivio-corrotto.db")
             with open(corrotto, "wb") as f:
                 f.write(b"non e un database SQLite")
             with self.assertRaises(Exception):
@@ -640,7 +631,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
 
             with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
                  mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                  mock.patch.object(backup, "_valida_volume_backup_beta"), \
                  mock.patch.object(backup.impostazioni, "imposta"):
                 cartella = backup.fai_pre_beta("1.7.8", "1.8.0-beta.1", log=lambda *_: None)
@@ -666,7 +656,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
                 os.makedirs(os.path.join(destinazione, str(n), "MyCinema"))
             with (mock.patch.object(backup.android, "cartella_dati", return_value=sorgente),
                   mock.patch.object(backup, "destinazione", return_value=destinazione),
-                  mock.patch.object(backup, "cartella_jellyfin", return_value=None),
                   mock.patch.object(backup, "_valida_volume_backup_beta") as verifica,
                   mock.patch.object(backup.impostazioni, "imposta") as imposta):
                 cartella = backup.fai_pre_beta("1.8.0-beta.11", "1.8.0-beta.12",
@@ -689,7 +678,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
 
             with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
                  mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                  mock.patch.object(backup, "_valida_volume_backup_beta"), \
                  mock.patch.object(backup.impostazioni, "imposta"):
                 with self.assertRaisesRegex(RuntimeError, "JSON non verificabile"):
@@ -706,7 +694,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
                 f.write('{"tema":"Scuro"}')
             with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
                  mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                  mock.patch.object(backup, "_valida_volume_backup_beta"), \
                  mock.patch.object(backup.impostazioni, "imposta"):
                 cartella = backup.fai_pre_beta("1.7.8", "1.8.0-beta.1", log=lambda *_: None)
@@ -716,7 +703,7 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             self.assertGreaterEqual(manifest["file_verificati"], 2)
             self.assertEqual(backup._verifica_hash_backup(cartella, manifest["file"]), manifest["byte_verificati"])
 
-    def test_backup_e_ripristino_del_registro_tmdb_con_progressi_pendenti(self):
+    def test_backup_e_ripristino_del_registro_tmdb(self):
         from core import archivio_db, identificazioni
 
         with tempfile.TemporaryDirectory() as base:
@@ -724,11 +711,8 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             attiva, copie = radice / "dati", radice / "backup"
             attiva.mkdir()
             origine, nuovo = str(radice / "origine.mkv"), str(radice / "destinazione.mkv")
-            progresso = {"server": "server-finto", "utente": "utente-finto", "prima": "id-test",
-                         "destinazione": nuovo, "dati": {"PlaybackPositionTicks": 135000000, "Played": False}}
             with (mock.patch.object(backup.android, "cartella_dati", return_value=str(attiva)),
                   mock.patch.object(backup, "destinazione", return_value=str(copie)),
-                  mock.patch.object(backup, "cartella_jellyfin", return_value=None),
                   mock.patch.object(backup, "_valida_volume_backup_beta") as dischi,
                   mock.patch.object(backup.impostazioni, "imposta") as imposta):
                 try:
@@ -736,7 +720,7 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
                     identificazioni.ricorda_gruppi_serie(
                         {"15": {"principale": "Serie A", "nomi": ["Serie A", "Alias A"]}}, {})
                     identificazioni.prepara_spostamento(
-                        "serie", {"nome": "Serie A"}, [origine], [nuovo], [progresso], [[0, 0, 0, 0]])
+                        "serie", {"nome": "Serie A"}, [origine], [nuovo], [[0, 0, 0, 0]])
                     identificazioni.termina_spostamento(conserva=True)
                     cartella = Path(backup.fai_pre_beta("1.8.0-beta.14", "1.8.0-beta.15",
                                                         log=lambda *_: None, per_pubblicazione=True))
@@ -746,14 +730,12 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
                     dischi.assert_called_once_with(str(copie), str(attiva))
                     imposta.assert_not_called()
 
-                    identificazioni.progresso_ripristinato(progresso)
                     identificazioni.salva("serie", "Serie A", 16)
                     self.assertTrue(backup.ripristina_mycinema(cartella.name))
                     self.assertEqual(identificazioni.leggi("serie", "Serie A")["id"], 15)
                     self.assertEqual(identificazioni.indice_gruppi_serie()["Alias A"]["principale"], "Serie A")
                     self.assertEqual(identificazioni.storico_percorso(nuovo, "serie"), "Serie A")
-                    self.assertEqual(identificazioni.progressi_da_ripristinare(), [progresso])
-                    self.assertIn(identificazioni.percorso_canonico(nuovo), identificazioni.percorsi_protetti())
+                    self.assertEqual(identificazioni.percorsi_protetti(), set())
                 finally:
                     archivio_db.chiudi()
 
@@ -766,7 +748,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
                 f.write('{"tema":"Scuro"}')
             with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
                  mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                  mock.patch.object(backup, "_valida_volume_backup_beta"), \
                  mock.patch.object(backup.impostazioni, "imposta"):
                 cartella = backup.fai_pre_beta("1.7.8", "1.8.0-beta.1", log=lambda *_: None)
@@ -788,7 +769,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             spazio = type("Spazio", (), {"total": 1000, "used": 900, "free": 100})()
             with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
                  mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                  mock.patch.object(backup, "_valida_volume_backup_beta"), \
                  mock.patch.object(backup.shutil, "disk_usage", return_value=spazio), \
                  mock.patch.object(backup, "_copia_cartella") as copia:
@@ -805,7 +785,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             (src / "stato.json").write_text("{}", encoding="utf-8")
             with mock.patch.object(backup.android, "cartella_dati", return_value=str(src)), \
                  mock.patch.object(backup, "destinazione", return_value=str(dst)), \
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                  mock.patch.object(backup, "_valida_volume_backup_beta"):
                 precedente = backup.fai_pre_beta("1.7.8", "1.8.0-beta.1", log=lambda *_: None)
                 prima = {str(p.relative_to(dst)): p.read_bytes()
@@ -1020,7 +999,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
                 try:
                     with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
                          mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                         mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                          mock.patch.object(backup, "_copia_db", side_effect=copia_con_attesa_breve), \
                          mock.patch.object(backup.impostazioni, "imposta"):
                         cartella = backup.fai(log=lambda *_: None)
@@ -1052,7 +1030,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
                 try:
                     with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
                          mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                         mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                          mock.patch.object(backup, "_copia_db", side_effect=copia_con_attesa_breve), \
                          mock.patch.object(backup.impostazioni, "imposta"):
                         with self.assertRaisesRegex(backup.BackupParzialeError, "dati.db"):
@@ -1091,7 +1068,6 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
                 f.write("{}")
             with mock.patch.object(backup.android, "cartella_dati", return_value=sorgente), \
                  mock.patch.object(backup, "destinazione", return_value=destinazione), \
-                 mock.patch.object(backup, "cartella_jellyfin", return_value=None), \
                  mock.patch.object(backup.impostazioni, "imposta"):
                 with self.assertLogs(level="INFO") as registri:
                     cart = backup.fai(log=lambda *_: None)
@@ -1176,10 +1152,10 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             os.makedirs(sorgente)
             os.makedirs(dati)
             with open(os.path.join(cart, "profili.json"), "w", encoding="utf-8") as f:
-                json.dump({"profili": [{"id": "secondario", "jellyfin_id": None}]}, f)
+                json.dump({"profili": [{"id": "secondario"}]}, f)
             with open(os.path.join(sorgente, "stato.json"), "w", encoding="utf-8") as f:
                 f.write("{}")
-            registro = {"profili": [{"id": "secondario", "jellyfin_id": None}]}
+            registro = {"profili": [{"id": "secondario"}]}
             def copia(_src, dst):
                 os.makedirs(dst, exist_ok=True)
                 with open(os.path.join(dst, "stato.json"), "w", encoding="utf-8") as f:
@@ -1210,10 +1186,10 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             os.makedirs(sorgente)
             os.makedirs(dati)
             with open(os.path.join(cart, "profili.json"), "w", encoding="utf-8") as f:
-                json.dump({"profili": [{"id": "secondario", "jellyfin_id": None}]}, f)
+                json.dump({"profili": [{"id": "secondario"}]}, f)
             with open(os.path.join(sorgente, "stato.json"), "w", encoding="utf-8") as f:
                 f.write("{}")
-            registro = {"profili": [{"id": "secondario", "jellyfin_id": None}]}
+            registro = {"profili": [{"id": "secondario"}]}
             def copia(_src, dst):
                 os.makedirs(dst, exist_ok=True)
                 with open(os.path.join(dst, "stato.json"), "w", encoding="utf-8") as f:

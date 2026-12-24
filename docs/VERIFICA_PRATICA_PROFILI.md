@@ -1,5 +1,7 @@
 # Verifica pratica dei profili su Windows
 
+> Scritto quando i profili avevano un account Jellyfin. Dalla beta 31 un profilo è solo un nome in MyCinema: le parti su account, token e credenziali non valgono più.
+
 Stato: procedura preparata; non ancora eseguita sull'installazione dell'utente.
 Obiettivo: verificare login, cambio profilo, migrazione protetta e ripristino selettivo senza mettere a rischio i dati del profilo principale.
 

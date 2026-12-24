@@ -17,7 +17,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from core import (archivio, archivio_db, catalogo, da_vedere, identificazioni, impostazioni, media, pulizia_visti,  # noqa: E402
-                  qualita, raccolta, rollback, streaming, tmdb, visti)
+                  pc, qualita, raccolta, rollback, tmdb, visti)
 from core.ui_web import Dati  # noqa: E402
 from core.ui_web_pagine import Pagine  # noqa: E402
 from prove.difetti_noti import DIFETTI, difetto_noto  # noqa: E402
@@ -130,7 +130,7 @@ class ProveLibreriaReale(Base):
     def test_generi_gia_noti_compaiono_nell_elenco(self):
         percorso = str(self.radice / "Avengers - Age of Ultron (2015).mkv")
         a = SimpleNamespace(analisi=[], film=[("Avengers Age of Ultron", 2015, percorso)], in_corso=False,
-                            attivita=None, completa=True)
+                            completa=True)
         dati = Dati(SimpleNamespace(archivio_media=a))
         dati._archivio_quando = float("inf")
         info = {percorso: {"id": 99861, "titolo": "Avengers: Age of Ultron"}}   # library scan without genres
@@ -226,14 +226,16 @@ class ProveLibreriaReale(Base):
     def test_episodio_a_meta_vale_in_visione(self):
         serie = {"nome": "Mr. Robot", "trovata": True, "locale": {1: {1: "x.mkv"}}, "stagioni": {}, "mancanti": 0,
                  "info": {"nome": "Mr. Robot"}}
-        a = SimpleNamespace(analisi=[serie], film=[], in_corso=False, attivita={"continua": [
+        a = SimpleNamespace(analisi=[serie], film=[], in_corso=False)
+        note = {"continua": [
             {"tipo": "episodio", "serie": "Mr. Robot", "stagione": 1, "episodio": 1, "percentuale": 23,
-             "posizione_s": 900}]})
+             "posizione_s": 900}], "finiti": []}
+        self.enterContext(patch("core.riprese.attivita", side_effect=lambda: note))
         app = SimpleNamespace(archivio_media=a)
         dati = Dati(app)
         self.assertEqual((dati._serie_breve(serie)["in_riproduzione"], Pagine(app, dati)._serie_mini(serie)["visione"]),
                          (True, "in_visione"))
-        a.attivita = {"continua": []}
+        note = {"continua": [], "finiti": []}
         self.assertEqual((dati._serie_breve(serie)["in_riproduzione"], Pagine(app, dati)._serie_mini(serie)["visione"]),
                          (False, "non_iniziata"))
 
@@ -257,7 +259,7 @@ class ProveComportamentiCheckup(Base):
                 (False, False, "Overlay", 0x08000000, monitor), (False, False, "WorkerW", 0, monitor),
                 (False, False, "Chrome_WidgetWin_1", 0, (0, 0, 1920, 1032))):
             with self.subTest(classe=classe, stile=stile, mia=mia):
-                self.assertIs(streaming._finestra_di_gioco(mia, classe, stile, finestra, monitor), atteso)
+                self.assertIs(pc._finestra_di_gioco(mia, classe, stile, finestra, monitor), atteso)
 
     def test_avviso_gia_visti_aspetta_e_sparisce_con_annulla(self):
         voce = {"percorso": "a.mkv", "sicuro": True}

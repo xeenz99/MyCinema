@@ -11,7 +11,7 @@ import time
 
 from core import impostazioni, percorsi_profili, registri
 
-TICK = 10_000_000   # tick Jellyfin per secondo
+TICK = 10_000_000   # tick per secondo
 ATTESA = 75         # secondi per rispondere a «Sei sveglio?» prima della pausa
 
 
@@ -44,16 +44,12 @@ def togli_segnalibro(quando):
 PREFISSO = "mc:"      # gli item delle app MyCinema: dopo c'è il titolo, scritto come lo chiedono loro
 
 
-def nostro(seg):
-    return str(seg.get("item") or "").startswith(PREFISSO)
-
-
 def titolo_di(item):
     return json.loads(item[len(PREFISSO):])
 
 
 def sessioni_nostre(elenco, voce):
-    """I dispositivi con MyCinema nella forma delle sessioni di Jellyfin; voce(video) dà l'identità del titolo o None."""
+    """I dispositivi con MyCinema come li legge il guardiano; voce(video) dà l'identità del titolo o None."""
     from core import dispositivi
     fuori = []
     for d in elenco:
@@ -85,7 +81,7 @@ def e_notte(imp, adesso):
 
 
 class Guardiano:
-    """Va chiamato ogni minuto con le sessioni di Jellyfin (GET /Sessions)."""
+    """Va chiamato ogni minuto con sessioni_nostre(...)."""
 
     def __init__(self):
         self.stato = {}   # sessione -> {...}

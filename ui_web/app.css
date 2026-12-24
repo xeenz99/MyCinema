@@ -207,6 +207,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .card .badge {
   position: absolute; top: 10px; left: 10px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800;
   letter-spacing: .04em; text-transform: uppercase; background: rgba(0, 0, 0, .65); backdrop-filter: blur(8px);
+  max-width: calc(100% - 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .badge.nuovo { background: linear-gradient(135deg, var(--accento), var(--accento-2)); }
 .badge.visto { background: rgba(67, 210, 154, .9); color: #06231a; }
@@ -1654,9 +1655,6 @@ a.mini-poster { display: block; flex-shrink: 0; }
 }
 
 
-/* Stato del tema Jellyfin */
-.tema-jellyfin-errore { color: var(--attenzione) !important; margin-top: 2px !important; }
-
 /* Carosello della Home: col dito si scorre in orizzontale (la pagina continua a scorrere in verticale);
    sul PC due frecce ai lati, visibili passando col mouse. */
 .hero { touch-action: pan-y; }
@@ -2232,9 +2230,6 @@ html, body { touch-action: pan-x pan-y; }
   #testata.scura { background: none; }
   .cerca-veloce { flex: 0 1000 300px; width: auto; min-width: 160px; margin-left: auto; height: 42px; overflow: hidden; }
   .cerca-veloce input { min-width: 0; width: 100%; text-overflow: ellipsis; }
-  /* Con poco spazio si stringe prima la ricerca, poi Jellyfin mostra solo il pallino (sistemaStato), mai un testo tagliato. */
-  .stato.stretto .pillola-testo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .stato.stretto .pillola-jellyfin { width: 34px; padding: 0; justify-content: center; }
   .stato { margin-left: 0; flex: 0 1 auto; min-width: 0; overflow: hidden; }
   .stato .pillola { flex: none; white-space: nowrap; }
   body.cornice #testata { padding-right: 160px; }

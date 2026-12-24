@@ -26,7 +26,7 @@ Kotlin, Jetpack Compose, Media3 (ExoPlayer, MediaSession, downloads). Same packa
 | A4 | Downloads and offline use, next episodes ready | Works without the PC |
 | A5 | Settings and remaining pages, removal of the web screens | Fully native |
 
-Stay on the PC only: library folders, Collection moves, cleanup, backup restore, Jellyfin setup, updates of the PC program.
+Stay on the PC only: library folders, Collection moves, cleanup, backup restore, updates of the PC program.
 
 ## Risks to check on the real phone
 DTS and Dolby Vision support, HDR colours, 4K bitrate over Wi-Fi and away from home, battery, updating over the installed APK. CI builds the APK and can test logic; the picture needs the phone.
@@ -34,7 +34,7 @@ DTS and Dolby Vision support, HDR colours, 4K bitrate over Wi-Fi and away from h
 ## How it works now
 - `AppActivity` holds every page (navigation keys such as `film/<id>`, `serie/<id>`, `titolo/film-<tmdb>`, `calendario`), `PlayerActivity` the video. Only `AppActivity` can be opened by other apps.
 - `Pc.kt` is the only place that talks to the PC; the PIN session is kept by the app (`SessioneApp`, taken over once from the old WebView), sent to the chosen address only and redirects are refused.
-- Video: the phone declares its decoders to `/api/riproduci`; original file from `/api/scarica` when possible, otherwise conversion by Jellyfin. After a decoding error it asks once for a conversion.
+- Video: the phone declares its decoders to `/api/riproduci`; original file from `/api/scarica` when possible, otherwise conversion by MyCinema. After a decoding error it asks once for a conversion.
 - `Scarichi.kt`: system DownloadManager, private folder, resumable. "Next episodes ready" removes only what it downloaded by itself and only after the PC knows it was watched.
 - Downloads are chosen on the phone (beta.30; the PC no longer copies videos by itself). For a series the sheet asks: this episode, the next ones, a season. `Cavo.kt`: with the option on (PC Settings › Phone) and USB debugging allowed, the PC opens `adb reverse` 47673 → 47672 and downloads go through the cable; an HMAC handshake proves both ends before any request. Without cable they continue on Wi-Fi.
 - Player panels: «Audio and subtitles» (labelled button, always lists both and says when there is only one language or no subtitles) and the gear (picture, camera cutout, speed, orientation, auto skip). Subtitle files next to the video (`core/esterni.py`) are sideloaded, not yet in offline downloads.

@@ -88,7 +88,6 @@ def _libreria_demo(app):
     impostazioni.imposta("cartella_media", d)
     visti.segna("Breaking Bad", 1, 1, True)
     arc = archivio(app)
-    arc._leggi_jellyfin = lambda: 0
     app.after(0, arc.carica)
     fine = time.monotonic() + 120
     while time.monotonic() < fine and (arc.in_corso or not arc.analisi):

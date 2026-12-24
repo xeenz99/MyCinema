@@ -1,6 +1,6 @@
-"""Sigla, riassunto e titoli di coda trovati da MyCinema, senza plugin di Jellyfin.
+"""Sigla, riassunto e titoli di coda trovati da MyCinema.
 
-Tre fonti, dalla più sicura: i capitoli scritti nel file, quelli già trovati da Jellyfin (copiati una volta sola) e il confronto
+Tre fonti, dalla più sicura: i capitoli scritti nel file, quelli copiati da Jellyfin fino alla beta 30 e il confronto
 dell'audio: in una stagione la sigla è lo stesso suono in punti vicini di episodi diversi. FFmpeg calcola un'impronta
 dell'audio (Chromaprint), qui si cerca il tratto uguale più lungo.
 Un film non ha altri episodi con cui confrontarlo: i suoi titoli di coda si riconoscono dalle immagini, scritte su fondo nero."""

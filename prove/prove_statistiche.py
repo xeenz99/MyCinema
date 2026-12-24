@@ -11,32 +11,6 @@ from core import statistiche
 
 
 class ProveStatistiche(unittest.TestCase):
-    def test_playback_reporting_isola_i_due_account(self):
-        import sqlite3
-        from contextlib import closing
-        from unittest.mock import patch
-        from core import streaming
-        uid = "a" * 32
-        altro = "b" * 32
-        with closing(sqlite3.connect(":memory:")) as db:
-            db.execute("CREATE TABLE PlaybackActivity (UserId, DateCreated, ItemName, ItemType, DeviceName, PlaybackMethod, PlayDuration)")
-            db.executemany("INSERT INTO PlaybackActivity VALUES (?, datetime('now'), ?, 'Episode', ?, 'DirectPlay', ?)",
-                           [(uid, "episodio A", "PC", 120), (altro, "episodio B", "TV", 900)])
-            def richiesta(metodo, percorso, corpo, **kwargs):
-                self.assertEqual(kwargs["server"], "http://127.0.0.1:9")
-                self.assertEqual(metodo, "POST")
-                return {"results": db.execute(corpo["CustomQueryString"]).fetchall()}
-            with patch.object(streaming, "INDIRIZZO", "http://127.0.0.1:9"), \
-                    patch.object(streaming, "token_attivo", return_value="prova"), \
-                    patch.object(streaming, "_id_utente", return_value=uid), \
-                    patch.object(streaming.profili, "contesto_attivo", return_value=("A", 1)), \
-                    patch.object(streaming, "_richiesta", side_effect=richiesta) as invii:
-                risultato = streaming.statistiche_riproduzione()
-                self.assertEqual(invii.call_count, 5)
-            self.assertEqual(risultato["secondi_totali"], 120)
-            self.assertEqual(risultato["dispositivi"], [("PC", 2)])
-            self.assertEqual(risultato["cronologia"][0][1], "episodio A")
-            self.assertEqual(len(risultato["cronologia"]), 1)
 
     def test_statistiche_web_scartano_cache_del_profilo_precedente(self):
         from types import SimpleNamespace

@@ -20,8 +20,8 @@ const rotta = (t) => t.tipo === "film" ? "film/" + t.id : "serie/" + t.id;
 const scheda = (t) => `<button class="f scheda" data-vai="${esc(rotta(t))}" aria-label="${esc(t.titolo)}">${img(t.poster, "locandina", t.titolo)}${t.visto || (t.totale && t.visti >= t.totale) ? `<em class="visto">${tr("visto")}</em>` : ""}${t.totale && t.visti && t.visti < t.totale ? barra(100 * t.visti / t.totale) : ""}<span class="t">${esc(t.titolo)}</span><span class="s">${esc(t.anno || "")}</span></button>`;
 /** Un film di un universo (Marvel, DC…): sul PC si apre, se manca si vede soltanto. */
 const schedaCollegata = (p, mio) => {
-  const nota = p.questo ? tr("questo") : p.prossimo ? tr("prossimo_vedere") : p.visto ? tr("visto") : p.hai ? "" : tr("manca");
-  return `<button class="f scheda ${mio || p.questo || p.visto ? "" : "assente"}" ${mio && !p.questo ? `data-vai="${esc(rotta(mio))}"` : 'data-niente=""'} aria-label="${esc(p.titolo)}">${img(p.poster, "locandina", p.titolo)}${nota ? `<em class="${p.visto && !p.questo ? "visto" : "nota-film"}">${nota}</em>` : ""}<span class="t">${esc(p.titolo)}</span><span class="s">${esc(p.anno)}</span></button>`;
+  const nota = p.questo ? tr("questo") : p.prossimo ? tr("prossimo_breve") : p.visto ? tr("visto") : p.hai ? "" : tr("manca");
+  return `<button class="f scheda ${mio || p.questo || p.visto ? "" : "assente"}" ${mio && !p.questo ? `data-vai="${esc(rotta(mio))}"` : 'data-niente=""'} aria-label="${esc(p.titolo)}">${img(p.poster, "locandina", p.titolo)}${nota ? `<em class="${p.visto && !p.questo ? "visto" : "nota-film"}">${nota}</em>` : ""}<span class="t">${esc(p.titolo)}</span><span class="s">${esc(p.anno)}${p.tipo === "serie" ? " · " + tr("serie") : ""}</span></button>`;
 };
 const riga = (nome, voci) => voci.length ? `<section class="riga" data-riga><h2>${esc(nome)}</h2><div class="scorri">${voci.join("")}</div></section>` : "";
 const dati = (t, durata) => `<p class="dati">${[t.voto ? "★ " + Number(t.voto).toFixed(1) : "", t.anno, durata ? tr("minuti", durata) : "", (t.generi || []).slice(0, 3).join(" · ")].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join("")}</p>`;
@@ -75,8 +75,9 @@ const Schermate = {
     const saga = f.saga ? f.saga.parti.filter((p) => p.hai && !p.questo).map((p) => h.film.find((x) => x.titolo === p.titolo && String(x.anno) === String(p.anno))).filter(Boolean) : [];
     // Marvel, DC…: tutti in ordine di uscita, anche quelli che mancano; si parte da questo.
     const c2 = f.collegati ? f.collegati.parti : [], qui = c2.findIndex((p) => p.questo);
-    const collegati = c2.slice(Math.max(0, qui - 1)).map((p) => schedaCollegata(p, h.film.find((x) => x.id === p.film)));
-    return { html: testa(f, f.durata, `${pulsante(segno("play") + (punto ? tr("riprendi", orologio(punto)) : tr("guarda")), `data-guarda='${c}' data-nome="${nome}"`, "pieno")}${punto ? pulsante(tr("da_capo"), `data-guarda='${c}' data-nome="${nome}" data-da="0"`) : ""}${pulsante(tr(f.visto ? "segna_non_visto" : "segna_visto"), `data-visto='${esc(JSON.stringify({ film: id, visto: !f.visto }))}'`)}`) + (f.saga ? riga(f.saga.nome, saga.map(scheda)) : "") + (collegati.length ? riga(f.collegati.nome, collegati) : ""), fuoco: ".pieno" };
+    const carta = (p) => schedaCollegata(p, p.serie ? { tipo: "serie", id: p.serie } : h.film.find((x) => x.id === p.film));
+    const collegati = c2.slice(Math.max(0, qui - 1)).map(carta);
+    return { html: testa(f, f.durata, `${pulsante(segno("play") + (punto ? tr("riprendi", orologio(punto)) : tr("guarda")), `data-guarda='${c}' data-nome="${nome}"`, "pieno")}${punto ? pulsante(tr("da_capo"), `data-guarda='${c}' data-nome="${nome}" data-da="0"`) : ""}${pulsante(tr(f.visto ? "segna_non_visto" : "segna_visto"), `data-visto='${esc(JSON.stringify({ film: id, visto: !f.visto }))}'`)}`) + (f.saga ? riga(f.saga.nome, saga.map(scheda)) : "") + (collegati.length ? riga(f.collegati.nome, collegati) : "") + (f.altre ? riga(f.altre.nome, f.altre.parti.map(carta)) : ""), fuoco: ".pieno" };
   },
   async serie(parametro) {
     const [id, scelta] = parametro.split("|");

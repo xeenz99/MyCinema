@@ -22,11 +22,11 @@ def prova_riservatezza(cartella):
             "https://utente:%s@esempio.invalid/", "mc=%s", "PIN = %s",
             "{'AccessToken': '%s'}", '{"password": "con spazi %s"}',
         ):
-            logger.warning("Jellyfin " + campo, "SENTINELLA")
+            logger.warning("connection " + campo, "SENTINELLA")
         try:
             raise ValueError("errore remoto: access_token=" + "SENTINELLA")
         except ValueError:
-            logger.exception("Connessione Jellyfin fallita")
+            logger.exception("Connessione server fallita")
         logger.info("SQLite pronto in 25 ms")
     finally:
         logger.removeHandler(handler)
@@ -36,7 +36,7 @@ def prova_riservatezza(cartella):
     testo = "\n".join(p.read_text(encoding="utf-8") for p in registri)
     assert "SENTINELLA" not in testo
     assert "SQLite pronto in 25 ms" in testo and "ValueError: errore remoto" in testo
-    assert "Jellyfin" in diagnostica.errori_recenti(percorso)[0]["suggerimento"]
+    assert "rete" in diagnostica.errori_recenti(percorso)[0]["suggerimento"]
     print("OK dati riservati oscurati anche nelle eccezioni e nelle copie ruotate")
 
 
@@ -65,7 +65,7 @@ def prova_limite_byte(cartella):
 def prova_lettura_danneggiata(cartella):
     percorso = Path(cartella) / "danneggiato.log"
     percorso.write_text(
-        "2026-12-14 09:30:00,000 ERROR Jellyfin\n"
+        "2026-12-14 09:30:00,000 ERROR server\n"
         "2026-99-14 09:31:00,000 WARNING malformed\n"
         "2026-12-14 09:32:00,000 WARNING SQLite password=SENTINELLA\n",
         encoding="utf-8")
@@ -140,15 +140,15 @@ def main(cartella):
     # Il riepilogo mostra messaggi comprensibili, ma non il testo grezzo del registro.
     percorso = os.path.join(cartella, "errori.log")
     with open(percorso, "w", encoding="utf-8") as f:
-        f.write("2026-12-14 09:30:00,000 ERROR connessione Jellyfin non riuscita\n")
+        f.write("2026-12-14 09:30:00,000 ERROR connection server non riuscita\n")
         f.write("2026-12-14 09:31:00,000 WARNING errore SQLite database locked\n")
         f.write("2026-12-14 09:32:00,000 INFO avvio completato\n")
     eventi = diagnostica.errori_recenti(percorso, limite=5)
     assert len(eventi) == 2, eventi
     assert eventi[0]["livello"] == "WARNING" and "archivio" in eventi[0]["descrizione"].lower()
     assert "spazio libero" in eventi[0]["suggerimento"]
-    assert eventi[1]["livello"] == "ERROR" and "Jellyfin" in eventi[1]["suggerimento"]
-    assert all("connessione Jellyfin non riuscita" not in str(x) for x in eventi)
+    assert eventi[1]["livello"] == "ERROR" and "rete" in eventi[1]["suggerimento"]
+    assert all("connection server non riuscita" not in str(x) for x in eventi)
     assert diagnostica.errori_recenti(percorso, limite=0) == []
     print("OK storico errori: data, spiegazione e suggerimento senza testo grezzo")
 

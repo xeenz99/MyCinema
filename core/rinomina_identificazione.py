@@ -147,13 +147,13 @@ def ripristina(cartella):
         return True
 
 
-def applica(cartella, tipo, locale, spostamenti, progresso):
+def applica(cartella, tipo, locale, spostamenti):
     radice = Path(os.path.abspath(cartella))
     if not radice.is_dir():
         raise ValueError("Libreria non accessibile")
     sorgenti, destinazioni = map(list, zip(*spostamenti))
     impronte = [_impronta(Path(p)) for p in sorgenti]
-    identificazioni.prepara_spostamento(tipo, locale, sorgenti, destinazioni, progresso, impronte)
+    identificazioni.prepara_spostamento(tipo, locale, sorgenti, destinazioni, impronte)
     try:
         for da, a in spostamenti:
             _sposta(_dentro(radice, Path(da)), _dentro(radice, Path(a)))

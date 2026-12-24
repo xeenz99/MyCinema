@@ -143,8 +143,7 @@ function correggiIdentificazione(tipo, id) {
     HOME_T = 0;
     const corrente = rotta();
     if (corrente.pagina === tipo && corrente.arg === id) await vai({ ridisegna: true });
-    avviso(r.progressi_in_attesa ? tr("identificazione.progressi_in_attesa", "Progressi in attesa di Jellyfin")
-      : tr("identificazione.salvata", "Identificazione aggiornata"));
+    avviso(tr("identificazione.salvata", "Identificazione aggiornata"));
   }
 
   async function mostraAnteprima(voce) {
@@ -291,12 +290,11 @@ document.addEventListener("click", (ev) => {
 });
 
 // ================================================================== lavori in sottofondo
-let timerLavori = null, visti = {}, aggiornaArrivoRaccolta = null;
+let timerLavori = null, visti = {};
 async function seguiLavori() {
   clearTimeout(timerLavori);
   let r;
   try { r = await pagina("lavori"); } catch (e) { timerLavori = setTimeout(seguiLavori, 4000); return; }
-  if (aggiornaArrivoRaccolta) aggiornaArrivoRaccolta(r.jellyfin_arrivo);
   const box = $("#lavori");
   const attivi = r.lavori.filter((l) => l.attivo);
   // aggiorno i riquadri che ci sono già (niente lampeggi), aggiungo i nuovi, tolgo quelli finiti da un po'
@@ -375,7 +373,7 @@ async function spostaSu(sessione, titolo) {
   const altri = v ? v.altri : [];
   apriModale(tr("page.sposta_su", "Move to…"), `<p class="nota">${tr("page.sposta_stesso_punto", "{title}: playback resumes from the same position.").replace("{title}", esc(titolo))}</p>` + (altri.length ? altri.map((d) => `
     <button type="button" class="dispositivo" data-a="${esc(d.sessione)}"><span class="ic">${ICONE.tv}</span><span><b>${esc(d.nome)}</b></span></button>`).join("")
-    : `<div class="vuoto" style="padding:20px 0">${tr("page.open_jellyfin_device", "Open MyCinema on the other device (TV or phone) and try again.")}</div>`));
+    : `<div class="vuoto" style="padding:20px 0">${tr("page.open_app_device", "Open MyCinema on the other device (TV or phone) and try again.")}</div>`));
   $$("#modale-corpo [data-a]").forEach((b) => b.onclick = async () => {
     chiudiModale();
     const r = await fai("sposta", { da: sessione, a: b.dataset.a });
@@ -417,11 +415,11 @@ function finestraPulizia(p) {
 }
 
 // Solo sul PC: una voce alla volta, con l'identità mostrata rimandata tale e quale al programma.
-// Per MyCinema visti, per Jellyfin no: decide chi guarda, e la risposta vale anche alla prossima lettura.
+// Titoli con uno storico contraddittorio (vengono dalle versioni che leggevano anche un altro programma): decide chi guarda.
 function finestraConflitto(v) {
-  apriModale(tr("settings.history_review", "History review"), `<p class="nota">${esc(tr("settings.history_review_list", "MyCinema has these as watched, Jellyfin does not."))}</p>
+  apriModale(tr("settings.history_review", "History review"), `<p class="nota">${esc(tr("settings.history_review_list", "It is not certain that these were watched."))}</p>
     <ul class="elenco-conflitto">${v.voci.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
-    <div class="piede">${bp(esc(tr("settings.history_review_jellyfin", "I haven't watched them")), 'data-conflitto="jellyfin"')}${bp(esc(tr("settings.history_review_keep", "I have watched them")), 'data-conflitto="storico"', "primario")}</div>`, true);
+    <div class="piede">${bp(esc(tr("settings.history_review_unwatched", "I haven't watched them")), 'data-conflitto="da_vedere"')}${bp(esc(tr("settings.history_review_keep", "I have watched them")), 'data-conflitto="storico"', "primario")}</div>`, true);
   const bottoni = $$("[data-conflitto]");
   bottoni.forEach((b) => b.onclick = async () => {
     bottoni.forEach((x) => { x.disabled = true; });
@@ -434,10 +432,20 @@ function finestraConflitto(v) {
 async function finestraQuarantena() {
   const r = await fai("quarantena_elenco");
   if (!r.ok) return;
+  const buone = r.voci.filter((v) => v.verificata);
   const righe = r.voci.map((v, i) => `<div class="opzione" style="cursor:default;align-items:center;flex-wrap:wrap"><span class="testo-op" style="overflow-wrap:anywhere">${esc(v.verificata ? v.origine : v.cartella)}<small>${v.verificata ? esc(v.peso) : esc(tr("settings.quarantine_unverified", "Item cannot be verified: no operation allowed"))}</small></span>
     ${v.verificata ? bp(esc(tr("settings.quarantine_restore", "Restore")), `data-quarantena="ripristina" data-i="${i}"`, "piccolo") + bp(esc(tr("settings.quarantine_delete", "Delete permanently")), `data-quarantena="elimina" data-i="${i}"`, "piccolo") : ""}</div>`).join("");
   apriModale(tr("settings.quarantine_manage", "Manage quarantine"), `<p class="nota">${esc(tr("settings.quarantine_total", "Verified space used: {size}").replace("{size}", r.totale))}</p>
+    ${buone.length > 1 ? `<div class="azioni" style="margin:0 0 10px">${bp(esc(tr("settings.quarantine_empty_all", "Empty all ({size})").replace("{size}", r.totale)), 'id="b-quarantena-tutto"')}</div>` : ""}
     <div id="quarantena-voci">${righe || `<div class="vuoto" style="padding:20px 0">${esc(tr("settings.quarantine_empty", "Quarantine is empty."))}</div>`}</div>`, true);
+  if ($("#b-quarantena-tutto")) $("#b-quarantena-tutto").onclick = async () => {
+    const domanda = tr("settings.quarantine_empty_confirm", "Permanently delete all {count} videos in quarantine ({size})? They cannot be recovered.").replace("{count}", buone.length).replace("{size}", r.totale);
+    if (await conferma(domanda, tr("settings.quarantine_delete", "Delete permanently"))) {
+      const esito = await fai("quarantena_svuota", { conferma: true, voci: buone.map(({ cartella, origine, identita }) => ({ cartella, origine, identita })) });
+      if (esito.ok) avviso(tr("settings.quarantine_deleted", "Space freed: {size}").replace("{size}", esito.liberati) + (esito.rimasti ? " · " + tr("settings.quarantine_left", "{count} not deleted: in use or changed").replace("{count}", esito.rimasti) : ""));
+    }
+    await finestraQuarantena();
+  };
   $$("#quarantena-voci [data-quarantena]").forEach((b) => b.onclick = async () => {
     const v = r.voci[+b.dataset.i], elimina = b.dataset.quarantena === "elimina";
     const domanda = elimina ? tr("settings.quarantine_delete_confirm", "Permanently delete {file}? It cannot be recovered.") : tr("settings.quarantine_restore_confirm", "Restore {file}?");
@@ -884,9 +892,9 @@ P.statistiche = () => apri(async () => {
   const disco = d.disco ? `<section class="riquadro"><div class="r-testa"><h3>${tr("stats.library_disk", "Library disk")}</h3><span class="etic">${esc(d.disco.libero)} ${tr("stats.free_of", "free of")} ${esc(d.disco.totale)}</span></div>
       <div class="barra-av ${d.disco.usato > .9 ? "bad" : d.disco.usato > .8 ? "warn" : "ok"}" style="height:14px;margin-top:14px"><i style="width:${Math.round(d.disco.usato * 100)}%"></i></div></section>` : "";
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("stats.title", "Statistics"), tr("stats.description", "How much you watch and how much space your library uses."), az, tr("menu.strumenti", "Tools"))}
-    <div class="kpi-fila">${d.jellyfin ? kpi(d.ore, d.totale_esatto ? tr("stats.hours_total", "total hours watched") : tr("stats.estimate", "overall estimate")) : kpi("—", tr("stats.requires_jellyfin", "hours watched"), true)}
+    <div class="kpi-fila">${kpi(d.ore, tr("stats.hours_total", "total hours watched"))}
       ${kpi(d.episodi_visti, tr("stats.episodes_watched", "episodes watched"))}${kpi(d.film_visti, tr("stats.movies_watched", "movies watched"))}</div>
-    ${d.periodi_disponibili ? `<section class="riquadro"><div class="r-testa"><h3>${tr("stats.attivita", "Your viewing activity")}</h3>${etic(tr("stats.real_jellyfin", "real viewing time"), "ok")}</div>
+    ${d.periodi_disponibili ? `<section class="riquadro"><div class="r-testa"><h3>${tr("stats.attivita", "Your viewing activity")}</h3>${etic(tr("stats.real_time", "real viewing time"), "ok")}</div>
       <div class="kpi-fila" style="margin-top:14px">${kpi(d.ore_oggi, tr("stats.today", "today"))}${kpi(d.ore_7, tr("stats.last_7", "last 7 days"))}${kpi(d.ore_30, tr("stats.last_30", "last 30 days"))}</div>
       <div class="colonne" style="margin-top:12px">
         <div><b>${tr("stats.compare_7", "7-day comparison")}</b><div class="nota">${tr("stats.previous_period", "Previous period: {value}").replace("{value}", esc(d.ore_7_precedenti))}</div></div>
@@ -942,8 +950,7 @@ P.raccolta = () => apri(async () => {
     ...(TELEFONO ? [] : [["copie", tr("raccolta.tab_copies"), d.doppioni ? d.doppioni.length : 0]])];
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("raccolta.title", "Collection"), tr("raccolta.description", "Downloads are added to your library automatically, already organised."), `<div class="azioni" style="align-items:center;gap:18px">${az}</div>`, tr("menu.strumenti", "Tools"))}
     <div class="schede" role="group" aria-label="${tr("raccolta.tabs")}">${schede.map(([id, nome, conto]) => `<button type="button" data-racc-scheda="${id}">${nome}${conto ? ` <span class="etic warn">${conto}</span>` : ""}</button>`).join("")}</div>
-    <div data-racc="arrivi"><div id="jellyfin-arrivo-live"></div>
-    ${d.dubbi.length ? "" : `<p class="raccolta-ok">${TICK}${tr("raccolta.nothing_pending")}</p>`}<section class="riquadro" id="acquisizioni-pendenti" ${d.dubbi.length ? "" : "hidden"}><div class="r-testa"><h3>${tr("raccolta.pending_acquisitions", "Acquisizioni pendenti")}</h3>${etic(String(d.dubbi.length), "warn")}</div>
+    <div data-racc="arrivi">${d.dubbi.length ? "" : `<p class="raccolta-ok">${TICK}${tr("raccolta.nothing_pending")}</p>`}<section class="riquadro" id="acquisizioni-pendenti" ${d.dubbi.length ? "" : "hidden"}><div class="r-testa"><h3>${tr("raccolta.pending_acquisitions", "Acquisizioni pendenti")}</h3>${etic(String(d.dubbi.length), "warn")}</div>
       <p class="spiega">${tr("raccolta.review_desc", "I’m not sure about these, so I won’t move them until you decide. With phone notifications enabled, you can reply there too (“Accept” or “Leave”).")}</p>
       ${d.da_ricontrollare ? `<p class="spiega" role="status" id="da-ricontrollare">${tr("raccolta.recheck_pending", "These notes come from the last check: they will be checked again shortly, as soon as the current transfer ends.")}</p>` : ""}
       <div class="righe">${gruppiPendenti(d.dubbi).map((g) => g.voci.length < 3 ? g.voci.map(rigaPendente).join("") : `<div class="riga gruppo-pendente" style="align-items:flex-start">
@@ -997,30 +1004,14 @@ P.raccolta = () => apri(async () => {
     altri.onclick = () => { nascosti().slice(0, 10).forEach((x) => { x.hidden = false; ARRIVI_VISTI++; }); conta(); };
     conta();
   }
-  const arrival = $("#jellyfin-arrivo-live");
-  let previousArrival = "";
-  const renderArrival = (v) => {
-    const next = JSON.stringify(v || null);
-    if (next === previousArrival) return;
-    previousArrival = next;
-    arrival.innerHTML = v?.state ? `<section class="riquadro"><div class="r-testa"><h3>${tr("raccolta.jellyfin_progress", "Jellyfin verification")}</h3>${etic(String(v.count), "dim")}</div><p class="spiega" role="status">${esc(tr("raccolta.jellyfin_" + v.state, "Verification status unavailable"))}</p></section>` : "";
-  };
-  renderArrival(d.jellyfin_arrivo);
-  aggiornaArrivoRaccolta = (v) => {
-    if (!ancoraQui("raccolta") || $("#jellyfin-arrivo-live") !== arrival) {
-      aggiornaArrivoRaccolta = null;
-      return;
-    }
-    renderArrival(v);
-  };
   $("#b-racc").onclick = () => fai("raccogli").then(() => P.raccolta());
   $("#b-dest").onclick = async () => {
     const r = await fai("raccolta_destinazione");
     if (!r.ok) { if (r.errore) avviso(r.errore, "errore"); return; }
     avviso(tr("raccolta.destination_changed", "Destination changed"));
-    if (r.chiede_libreria && await conferma(tr("raccolta.use_library_confirm", "Should the library (MyCinema and Jellyfin) also use this folder? Old folders remain visible in Jellyfin, but MyCinema will read only the new one."), tr("raccolta.use_library_yes", "Yes, use it for the library"))) {
+    if (r.chiede_libreria && await conferma(tr("raccolta.use_library_confirm", "Should the library also use this folder? MyCinema will read only the new one."), tr("raccolta.use_library_yes", "Yes, use it for the library"))) {
       const x = await fai("raccolta_libreria_segue");
-      if (x.ok) { HOME = null; avviso(x.avviso || tr("raccolta.library_updated", "Library updated"), x.avviso ? "errore" : undefined); } else if (x.errore) avviso(x.errore, "errore");
+      if (x.ok) { HOME = null; avviso(tr("raccolta.library_updated", "Library updated")); } else if (x.errore) avviso(x.errore, "errore");
     }
     P.raccolta();
   };
@@ -1078,7 +1069,7 @@ P.controllo = () => apri(async () => {
   if (!d.cartella) return paginaSenzaCartella(tr("files.title", "File check"));
   const az = `${bp(tr("files.subtitle_account", "Subtitle account…"), 'id="b-acc"', "fantasma")}${bp(tr("files.sync_subtitles", "Sync subtitles"), 'id="b-sinc"')}${bp(IC.scudo + tr("files.scan_library", "Scan library"), 'id="b-contr"', "primario")}`;
   let corpo;
-  if (!d.disponibile) corpo = `<div class="vuoto"><h2>${tr("files.need_jellyfin_title", "Jellyfin is required to read file tracks")}</h2>${tr("files.need_jellyfin_body", "Install it from TV & Streaming: it includes the tools (ffprobe/ffmpeg) used for the check.")}</div>`;
+  if (!d.disponibile) corpo = `<div class="vuoto"><h2>${tr("files.need_ffmpeg_title", "The tools that read the file tracks are missing")}</h2>${tr("files.need_ffmpeg_body", "They come with MyCinema (ffprobe and ffmpeg): install it again.")}</div>`;
   else if (!d.risultati && !d.gruppi) corpo = `<div class="vuoto"><h2>${tr("files.scan_prompt_title", "Select “Scan library”")}</h2>${tr("files.scan_prompt_body", "I’ll read the audio, video and subtitle tracks of every file. The first scan takes a few minutes; afterwards, only new files are checked.")}</div>`;
   else {
     corpo = `<div class="kpi-fila"><div class="kpi"><b>${d.totale}</b><span>${tr("files.checked", "files checked")}</span></div><div class="kpi"><b>${d.perfetti}</b><span>${tr("files.perfect", "perfect")}</span></div>
@@ -1142,7 +1133,7 @@ function esitoBackup(d) {
     + (d.backup_errore && d.backup_esito !== "riuscito" ? `<br><span class="mono" style="font-size:12px">${esc(d.backup_errore)}</span>` : "");
 }
 // «Raccolta: …», «Raccolta: …» -> un solo riquadro «Raccolta» con le sue voci (nell'ordine in cui arrivano)
-const ICONE_SEZIONE = { Raccolta: IC.cartella, Telefono: IC.sinc, Jellyfin: IC.live, Backup: IC.copia };
+const ICONE_SEZIONE = { Raccolta: IC.cartella, Telefono: IC.sinc, Backup: IC.copia };
 function gruppiAttese(attese) {
   const gruppi = new Map();
   for (const t of attese || []) {
@@ -1187,22 +1178,17 @@ P.attivita = () => apri(async () => {
 // ================================================================== TV e streaming
 let SCHEDA_ST = null;
 const IC_PASSO = {
-  riposo: IC.luna, autonomia: IC.live, sigla: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 7 7-7 7M13 5l7 7-7 7"/></svg>',
-  saghe: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/></svg>',
-  extra: IC.piu, leggero: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
+  autonomia: IC.live,
 };
 function passo(p) {
   const num = p.colore === "ok" && p.compatto ? TICK : (IC_PASSO[p.n] || esc(String(p.n)));
   const puls = (p.pulsanti || []).map((b) => bp(esc(b.testo), `data-st-azione='${esc(JSON.stringify(b))}'`, b.primario ? "primario" : "")).join("");
-  const opz = (p.opzioni || []).map((o) => o.tipo === "si_no" ? interr(o.chiave, o.valore, o.testo)
-    : `<div class="opzione" style="align-items:center"><span class="testo-op">${esc(o.testo)}</span>${o.personalizzabile ? sceltaMinuti(o) : segmenti(o.chiave, o.valori, o.valore)}</div>`).join("");
   return `<section class="riquadro ${p.compatto ? "compatto" : ""}"><div class="passo">
     <span class="num ${p.colore}">${num}</span>
     <div class="p-titolo"><b>${esc(p.titolo)}</b>${etic(p.stato, p.colore)}</div>
     <div class="p-azioni">${p.compatto ? bp(tr("streaming.details", "Details"), "data-apri-passo", "fantasma piccolo") : puls}</div>
     <div class="p-testo">${esc(p.testo)}</div>
     ${p.compatto && puls ? `<div class="p-azioni sotto">${puls}</div>` : ""}
-    ${opz ? `<div class="opzioni-passo">${opz}</div>` : ""}
   </div></section>`;
 }
 P.streaming = () => apri(async () => {
@@ -1217,7 +1203,7 @@ P.streaming = () => apri(async () => {
       ${d.problema ? bp(tr("streaming.fix_in_setup", "Fix in Setup"), `data-vai-scheda="${d.problema}"`, "primario piccolo") : ""}</div>` : `<div class="riepilogo" aria-hidden="true" style="visibility:hidden"><span class="etic">&nbsp;</span></div>`;   // stesso spazio: le schede non si spostano sotto il dito
   let corpo;
   if (SCHEDA_ST === "Ora") corpo = `<div id="st-ora">${attendi(tr("streaming.loading_now", "Checking what is playing…"))}</div>`;
-  else if (!d.pronta) corpo = attendi(tr("streaming.checking_system", "Checking PC, Jellyfin and network adapter…"));
+  else if (!d.pronta) corpo = attendi(tr("streaming.checking_system", "Checking PC and network adapter…"));
   else corpo = (SCHEDA_ST === "Fuori casa" ? `<p class="spiega" style="color:var(--tenue);margin:0 0 16px;max-width:820px">${tr("streaming.away_description", "Watch your movies from your phone even away from home, as if you were on your home Wi-Fi. Tailscale is free: no router ports to open, and only your devices can connect.")}</p>` : "")
     + d.schede[SCHEDA_ST].map(passo).join("");
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("streaming.title", "TV & Streaming"), tr("streaming.description", "Your library on the TV and away from home."), az, tr("menu.guarda", "Watch"))}
@@ -1231,14 +1217,7 @@ P.streaming = () => apri(async () => {
   else if (!d.pronta) { clearTimeout(window.timerPagina); window.timerPagina = setTimeout(P.streaming, 2500); }
 });
 async function azioneStreaming(b) {
-  if (b.azione === "apri_url") return apriUrl(b.url);
-  if (b.azione === "copia") {
-    try { await navigator.clipboard.writeText(b.valore); avviso(tr("streaming.address_copied", "Address copied")); } catch (e) { await chiedi(tr("streaming.away.copy_address", "Copy address"), tr("streaming.select_and_copy", "Select it and copy it:"), [{ testo: tr("streaming.diag.specific_address", "Address"), valore: b.valore }], tr("server.done", "Done")); }
-    return;
-  }
-  if (b.azione === "precisione") return finestraPrecisione();
-  if (b.azione === "senza_jellyfin" && !(await conferma(tr(b.senza_copia ? "senza.conferma_senza_copia" : "senza.conferma", "Switch to MyCinema without Jellyfin?"), tr("senza.titolo", "MyCinema without Jellyfin")))) return;
-  const r = await fai(b.azione, b.senza_copia ? { senza_copia: true } : {});
+  const r = await fai(b.azione);
   if (r.ok && !r.lavoro) setTimeout(P.streaming, 400);
 }
 async function oraStreaming() {
@@ -1263,30 +1242,27 @@ async function oraStreaming() {
       (aSpazio.file_grandi.length ? `<h4 style="margin-top:14px">${tr("streaming.largest_files", "Largest files")}</h4><div class="righe">` +
         aSpazio.file_grandi.map(x => `<div class="riga"><div class="corpo"><div class="t">${esc(x.nome)}</div><div class="s">${esc(x.percorso)}</div></div><div class="fine">${gb(x.byte)}</div></div>`).join("") + '</div>' : '')) :
       `<p class="spiega" style="margin-top:12px">${tr("streaming.space_scan_prompt", "Run a scan to see how much space your library uses, which folders are largest and the biggest files. The scan does not change your content.")}</p>`}</section>`;
-  const pannelloDiagnostica = o.diagnosi && !o.senza_jellyfin ? `<section class="riquadro"><div class="r-testa"><h3>${tr("streaming.server_diagnostics", "Server diagnostics")}</h3><span class="etic info">${tr("streaming.status_check", "Status check")}</span></div><div class="righe" style="margin-top:10px">` +
-    o.diagnosi.map((d) => `<div class="riga"><span class="ic-riga">${d.ok ? IC.live : IC.ferma}</span><div class="corpo"><div class="t">${esc(d.nome)} · ${esc(d.stato)}</div><div class="s">${esc(d.dettaglio)}</div></div></div>`).join("") + '</div></section>' : "";
   const n = o.rete || {};
   const pannelloRete = `<section class="riquadro"><div class="r-testa"><h3>${tr("streaming.network_devices", "Network and devices")}</h3>` +
     etic(n.profilo || tr("streaming.not_detected", "Not detected"), n.profilo === "Privata" ? "ok" : "warn") + '</div>' +
     `<div class="kpi-fila" style="margin-top:12px">${kpi(esc(n.ip || "—"), tr("streaming.local_ip", "Local IP"))}${kpi(String(n.conteggio || 0), tr("streaming.connected_devices", "Connected devices"))}</div>
     <p class="spiega" style="margin-top:10px">${tr("streaming.adapter", "Adapter")}: ${esc(n.scheda || tr("streaming.not_detected", "Not detected"))}${n.velocita ? " · " + esc(n.velocita) : ""}
-    <br>${tr("streaming.active_sessions_note", "Only the devices with the app open are shown; no network scan is performed.")}${n.ip && n.ip !== "Non rilevato" && !o.senza_jellyfin ? `<br>${tr("streaming.try_tv", "Try from your TV or another device on the same network: open")} http://${esc(n.ip)}:8096. ${tr("streaming.jellyfin_connection_works", "If the Jellyfin page opens, the network connection works.")}` : ''}
+    <br>${tr("streaming.active_sessions_note", "Only the devices with the app open are shown; no network scan is performed.")}
     </p></section>`;
   const pannelloErrori = `<section class="riquadro"><div class="r-testa"><h3>${tr("streaming.error_history", "Error history")}</h3>` +
     etic((o.errori || []).length ? tr("streaming.recent_errors", "{count} recent").replace("{count}", o.errori.length) : tr("streaming.no_errors", "No errors"), (o.errori || []).length ? "warn" : "ok") + '</div>' +
     ((o.errori || []).length ? `<div class="righe" style="margin-top:10px">` + o.errori.map((e) => `<div class="riga"><span class="ic-riga">${IC.ferma}</span><div class="corpo"><div class="t">${esc(e.descrizione)} · ${esc(e.livello)}</div><div class="s">${esc(e.quando)}<br>${esc(e.suggerimento)}</div></div></div>`).join("") + '</div>'
       : `<p class="spiega" style="margin-top:10px">${tr("streaming.no_recent_logs", "No recent warnings or errors in the logs.")}</p>`) + '</section>';
-  const html = pannelloRisorse + pannelloSpazio + pannelloDiagnostica + pannelloRete + pannelloErrori + (!o.jellyfin ? `<div class="vuoto"><h2>${tr("streaming.jellyfin_unresponsive", "Jellyfin is not responding")}</h2>${tr("streaming.check_setup", "Check the Setup tab.")}</div>`
-    : `<section class="riquadro"><div class="r-testa"><h3>${tr("streaming.now_playing", "Now playing")}</h3>${o.visione.length ? etic(tr("streaming.playing_count", "{count} now").replace("{count}", o.visione.length), "bad") : ""}</div>
+  const html = pannelloRisorse + pannelloSpazio + pannelloRete + pannelloErrori + `<section class="riquadro"><div class="r-testa"><h3>${tr("streaming.now_playing", "Now playing")}</h3>${o.visione.length ? etic(tr("streaming.playing_count", "{count} now").replace("{count}", o.visione.length), "bad") : ""}</div>
         <div class="righe" style="margin-top:12px">${o.visione.length ? o.visione.map((x) => `<div class="riga"><span class="ic-riga" style="background:rgba(255,77,109,.16);color:var(--accento-2)">${IC.live}</span>
           <div class="corpo"><div class="t">${esc(x.titolo)}</div><div class="s">${tr("streaming.on_device", "on")} ${esc(x.dove)} · ${tr("streaming.at_minute", "at minute")} ${x.minuto}</div></div>
           <div class="fine">${x.altri.map((d) => bp(tr("streaming.move_to", "Move to") + " " + esc(d.nome), `data-sposta-da="${esc(x.sessione)}" data-sposta-a="${esc(d.sessione)}"`, "piccolo")).join("")}</div></div>`).join("")
           : `<div class="mini-vuoto">${tr("streaming.nobody_watching", "Nobody is watching anything right now.")}</div>`}</div></section>
-      <section class="riquadro"><h3>${tr("streaming.connected_jellyfin_devices", "Connected devices")}</h3>
+      <section class="riquadro"><h3>${tr("streaming.connected_apps", "Connected devices")}</h3>
         <div class="righe" style="margin-top:12px">${o.dispositivi.length ? o.dispositivi.map((d) => `<div class="riga"><span class="ic-riga">${/tv|tizen|samsung|webos/i.test(d.nome + d.app) ? ICONE.tv : (/iphone|android|mobile|swiftfin|findroid/i.test(d.nome + d.app) ? ICONE.tel : ICONE.pc)}</span>
           <div class="corpo"><div class="t">${esc(d.nome)}</div><div class="s">${esc(d.app)}${d.guarda ? " · " + tr("streaming.watching", "watching") : ""}</div></div></div>`).join("")
           : `<div class="mini-vuoto">${tr("streaming.no_active_devices", "No device has the app open (TV, phone or browser).")}</div>`}</div>
-        <p class="spiega" style="margin-top:14px">${tr("streaming.start_on_device", "To start a film or episode on a device, select “Watch on…” from its card.")}</p></section>`);
+        <p class="spiega" style="margin-top:14px">${tr("streaming.start_on_device", "To start a film or episode on a device, select “Watch on…” from its card.")}</p></section>`;
   if (el.innerHTML !== html) {
     el.innerHTML = html;
     $$("[data-sposta-da]", el).forEach((b) => b.onclick = () => fai("sposta", { da: b.dataset.spostaDa, a: b.dataset.spostaA }).then((r) => { if (r.ok) avviso(tr("streaming.moved", "Moved")); }));
@@ -1297,26 +1273,6 @@ async function oraStreaming() {
   }
   clearTimeout(window.timerPagina);
   window.timerPagina = setTimeout(oraStreaming, 10000);
-}
-async function finestraPrecisione() {
-  apriModale(tr("streaming.precision_title", "Skip intro and next episode"), `<p class="nota">${tr("streaming.precision_description", "For each season: how many episodes Jellyfin knows the intro and credits positions for. Seasons with missing data are listed first.")}</p>
-    <div id="prec-corpo">${attendi(tr("streaming.reading_episodes", "Reading episodes…"))}</div>
-    <div class="piede">${bp(tr("streaming.fix_bad_intros", "Fix incorrectly detected intros"), 'id="prec-corr"')}${bp(tr("streaming.analyse_missing_episodes", "Analyse missing episodes now"), 'id="prec-anal"', "primario")}</div>`, true);
-  $("#prec-anal").onclick = () => fai("analizza_sigle");
-  $("#prec-corr").onclick = () => fai("correggi_sigle");
-  await fai("precisione");
-  const giro = async () => {
-    if ($("#modale").hidden) return;
-    const p = await pagina("precisione");
-    const el = $("#prec-corpo");
-    if (!el) return;
-    if (p.in_corso || !p.risultato) { el.innerHTML = attendi(p.testo || tr("streaming.reading_episodes", "Reading episodes…")); setTimeout(giro, 1200); return; }
-    const col = (n, t) => n === t ? "ok" : (n ? "warn" : "bad");
-    el.innerHTML = `<p class="nota" style="color:var(--testo)">${esc(p.risultato.testo)}</p><div class="righe">${p.risultato.righe.map((r) => `<div class="riga">
-      <div class="corpo"><div class="t">${esc(r.serie)} · ${tr("streaming.season", "season")} ${r.stagione}</div></div>
-      <div class="fine">${etic(tr("streaming.intros", "intros") + " " + r.sigla + "/" + r.episodi, col(r.sigla, r.episodi))}${etic(tr("streaming.credits", "credits") + " " + r.coda + "/" + r.episodi, col(r.coda, r.episodi))}</div></div>`).join("")}</div>`;
-  };
-  giro();
 }
 // «Cinema in tasca» non c'è più: chi aveva salvato il collegamento arriva alle impostazioni del telefono.
 P.telefono = () => { location.replace("#/impostazioni/telefono"); };
@@ -1409,16 +1365,8 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     + interr("sfondo", d.sfondo, tr("settings.sfondo","Chiudendo la finestra resta in sottofondo"), tr("settings.sfondo_desc","La X nasconde la finestra invece di chiudere il programma. Per uscire: tasto destro sull'icona › Esci.")));
   const consigli = sez(tr("menu.consigliati", "Recommendations"), interr("consigli_altro", d.consigli_altro, tr("settings.other_recs", "Popular and top rated titles too"), tr("settings.other_recs_desc")));
   const nuovi = sez(tr("settings.episodi_nuovi","Episodi nuovi"), interr("recupera_nuovi", d.recupera_nuovi, tr("settings.recupera_nuovi","Metti in «Da recuperare» gli episodi appena usciti"), tr("settings.recupera_desc","Solo per le serie che stai seguendo (ne hai visto almeno un episodio). Quando arrivano nella libreria spariscono da soli dalla lista.")));
-  const jellyfinTema = d.jellyfin_tema ? sez(tr("settings.jellyfin_tv","Jellyfin sulla TV"),
-    interr("tema_jellyfin", !!(d.jellyfin_tema && d.jellyfin_tema.attivo), tr("settings.jellyfin_tema","Aspetto MyCinema su Jellyfin"),
-      tr("settings.jellyfin_tema_desc","Vale per l'app Jellyfin sulla TV, sul telefono e nel browser. Riapri l'app sulla TV per vederlo."),
-      "data-tema-jellyfin")
-    + selettore(tr("settings.trame_tv", "Shorter episode plots"), tr("settings.trame_tv_desc", ""), "trame_tv", String(d.trame_tv || 0),
-      [["0", tr("settings.trame_tv_off", "Leave as they are")], ...[200, 300, 400].map((n) => [String(n), tr("settings.trame_tv_max", "Up to {count} characters").replace("{count}", n)])])
-    + (d.jellyfin_tema && d.jellyfin_tema.errore ? `<p class="spiega tema-jellyfin-errore">${esc(d.jellyfin_tema.errore)}</p>` : "")) : "";
   const visione = sez(tr("settings.durante_visione","Durante la visione"),
-    (d.senza_jellyfin ? "" : interr("jellyfin_guardiano", d.jellyfin_guardiano, tr("settings.riavvia_jellyfin","Riavvia Jellyfin se si blocca"), tr("settings.riavvia_jellyfin_desc","Se non risponde da qualche minuto lo faccio ripartire (al massimo 3 volte all'ora) e ti avviso sul telefono.")))
-    + (TELEFONO ? "" : selettore(tr("settings.buffer"), tr("settings.buffer_desc"), "scorta", d.scorta, [["auto", tr("settings.buffer_auto")], ["normale", tr("settings.buffer_normal")], ["grande", tr("settings.buffer_large")]]))
+    (TELEFONO ? "" : selettore(tr("settings.buffer"), tr("settings.buffer_desc"), "scorta", d.scorta, [["auto", tr("settings.buffer_auto")], ["normale", tr("settings.buffer_normal")], ["grande", tr("settings.buffer_large")]]))
     + selettore(tr("settings.mentre_guardi","Mentre guardi qualcosa"), tr("settings.mentre_guardi_desc","A basso regime Raccolta, backup, anteprime e scansione continuano con la priorità più bassa e la copia sul telefono va piano (3 MB/s): la riproduzione ha sempre la precedenza. Se noti scatti, scegli la pausa."), "mentre_guardi", d.mentre_guardi === "pausa" ? "pausa" : "basso", [["basso",tr("settings.lavori_basso","Lavori a basso regime")],["pausa",tr("settings.lavori_pausa","Lavori in pausa")]]));
   const audioTv = sez(tr("settings.sound", "Sound"), selettore(tr("settings.sound_tv", "What you hear the TV with"), tr("settings.sound_tv_desc"), "impianto", d.impianto || "", scelteImpianto()));
   const sottotitoli = sez(tr("player.subtitles", "Sottotitoli"), interr("sottotitoli_forzati", d.sottotitoli_forzati, tr("settings.forced_subs"), tr("settings.forced_subs_desc"))
@@ -1433,7 +1381,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     + selettore(tr("settings.film_finiti","Film finiti e finale di una serie"), tr("settings.film_finiti_desc","Quando li cancello dopo che li hai finiti."), "cancella_finiti", d.cancella_finiti === "subito" ? "subito" : "giorno", [["subito",tr("settings.subito","Subito")],["giorno",tr("settings.giorno_dopo","Il giorno dopo")]])
     + `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${tr("settings.gia_visti","Già visti ancora sul disco")}</b><small id="pul-info">${tr("settings.controllo","Controllo…")}</small></span>${bp(IC.scopa + tr("settings.scegli_cancellare","Scegli cosa cancellare…"), 'id="b-pulizia" disabled', "piccolo")}</div>`
     + interr("pulizia_cestino", d.pulizia_cestino, tr("settings.cestino","Quarantena recuperabile"), tr("settings.cestino_desc","Acceso: i video rimossi automaticamente restano recuperabili. Lo spazio si libera solo eliminandoli dalla quarantena. Spento: eliminazione definitiva."))
-    + (TELEFONO ? "" : voce(tr("settings.quarantine_manage","Gestisci quarantena"), tr("settings.quarantine_manage_desc","Ripristina o elimina definitivamente un video alla volta."), bp(tr("settings.quarantine_manage","Gestisci quarantena"), 'id="b-quarantena"', "piccolo"))));
+    + (TELEFONO ? "" : voce(tr("settings.quarantine_manage","Gestisci quarantena"), tr("settings.quarantine_manage_desc","Restore or permanently delete the videos set aside, one at a time or all together."), bp(tr("settings.quarantine_manage","Gestisci quarantena"), 'id="b-quarantena"', "piccolo"))));
   const notificheWindows = sez(tr("settings.notifiche_windows","Notifiche di Windows"),
     interr("notifiche", d.notifiche, tr("settings.notifiche_windows","Notifiche di Windows"), tr("settings.notifiche_windows_desc","Nuovi episodi usciti, arrivi dalla raccolta, cose già viste da cancellare, fine della copia sul telefono.")
       + (d.icona ? "" : ` <span style="color:var(--attenzione)">${tr("settings.icona_non_disponibile","L&#39;icona vicino all&#39;orologio non è disponibile in questa installazione.")}</span>`)));
@@ -1448,7 +1396,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const telefono = `<section class="riquadro" id="sez-telefono-web"><h3>${tr("settings.telefono","MyCinema sul telefono")}</h3><div id="tw-corpo" style="margin-top:8px">${attendi("…")}</div></section>`;
   const profili = sezProfili(d.profili, sez);
   const backup = sez(tr("settings.backup","Backup"),
-    interr("backup_auto", d.backup_auto, tr("settings.backup_auto","Backup automatico ogni giorno"), `${tr("settings.backup_desc","Impostazioni, visti, coda e dati di MyCinema, più configurazione, utenti e visti di Jellyfin. Pochi MB, tiene gli ultimi 7.")}<br>${tr("settings.folder", "Folder")}: <span class="mono">${esc(d.backup_cartella)}</span><br><span id="bk-esito">${testoEsitoBackup(d)}</span>${TELEFONO ? "" : `<br><span id="bk-disco">${tr("settings.backup_disk_checking", "Checking the backup disk…")}</span>`}`)
+    interr("backup_auto", d.backup_auto, tr("settings.backup_auto","Backup automatico ogni giorno"), `${tr("settings.backup_desc","Impostazioni, visti, coda e dati di MyCinema. Pochi MB, tiene gli ultimi 7.")}<br>${tr("settings.folder", "Folder")}: <span class="mono">${esc(d.backup_cartella)}</span><br><span id="bk-esito">${testoEsitoBackup(d)}</span>${TELEFONO ? "" : `<br><span id="bk-disco">${tr("settings.backup_disk_checking", "Checking the backup disk…")}</span>`}`)
     + `<div class="azioni" style="gap:8px;margin-top:8px">${bp(tr("settings.fai_ora","Fai ora"), 'id="b-bk-ora"', "primario piccolo")}${bp(IC.cartella + tr("settings.scegli_cartella","Scegli cartella…"), 'id="b-bk-cart"', "piccolo")}${bp(tr("settings.apri","Apri"), `data-apri-cartella="${esc(d.backup_cartella)}"`, "piccolo")}${bp(IC.annulla + tr("settings.ripristina","Ripristina…"), 'id="b-bk-ripr"', "piccolo")}</div>`);
   const testoDisco = (x) => x === true ? tr("settings.backup_disk_distinct", "Separate disk detected") : x === false ? tr("settings.backup_disk_same", "Same disk: not independent") : tr("settings.backup_disk_unknown", "Disk independence not verified");
   const verificaStorico = !TELEFONO && d.verifica_storico ? sez(tr("settings.history_review","Verifica storico"), voce(tr("settings.history_review","Verifica storico"), tr(d.verifica_storico.errore ? "settings.history_review_error" : d.verifica_storico.conflitto ? "settings.history_review_conflict" : "settings.history_review_clear"), d.verifica_storico.conflitto ? bp(tr("settings.history_review","Verifica storico"), 'id="b-verifica-storico"', "piccolo") : "")) : "";
@@ -1471,7 +1419,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     sezione("telefono", `<h2 class="impostazioni-titolo">${tr("impostazioni.telefono","Telefono")}</h2>${telefono}`),
     sezione("profili", `<h2 class="impostazioni-titolo">${tr("impostazioni.profili","Profili")}</h2>${profili}`),
     sezione("backup", `<h2 class="impostazioni-titolo">${tr("impostazioni.backup","Backup e versioni")}</h2>${aggiornamenti}${backup}${verificaStorico}`),
-    sezione("avanzate", `<h2 class="impostazioni-titolo">${tr("impostazioni.avanzate","Avanzate")}</h2>${jellyfinTema}${dati}${fonti}`)
+    sezione("avanzate", `<h2 class="impostazioni-titolo">${tr("impostazioni.avanzate","Avanzate")}</h2>${dati}${fonti}`)
   ].join("");
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("impostazioni.titolo","Impostazioni"), `MyCinema ${esc(d.versione)}`, "", tr("settings.sistema","Sistema"))}
     <div class="impostazioni-strumenti">
@@ -1577,13 +1525,6 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
       : tr("settings.cleanup_recent", "{count} files ({size}) recently opened in the PC player: you may have finished watching them.").replace("{count}", p.n).replace("{size}", p.peso);
     b.disabled=false; b.onclick=()=>finestraPulizia(p);
   });
-  // tema MyCinema su Jellyfin (fai() mostra già esito o errore)
-  $$("[data-tema-jellyfin]").forEach((el) => el.addEventListener("change", async () => {
-    el.disabled = true;
-    const r = await fai("tema_jellyfin", { valore: el.checked });
-    el.disabled = false;
-    if (!r.ok) el.checked = !el.checked;
-  }));
   $("[data-avvio]").addEventListener("change", e => fai("avvio",{valore:e.target.checked}).then(r=>{if(r.ok)avviso(e.target.checked?tr("settings.start_with_windows", "MyCinema will start with Windows"):tr("settings.no_start_windows", "MyCinema will no longer start with Windows"));}));
   if ($("#b-ntfy-copia")) $("#b-ntfy-copia").onclick = async () => { try { await navigator.clipboard.writeText(d.ntfy_nome); avviso(tr("settings.ntfy_copiato","Nome copiato: incollalo nell'app ntfy")); } catch (e) { avviso(d.ntfy_nome); } };
   if ($("#b-ntfy-prova")) $("#b-ntfy-prova").onclick = () => fai("prova_ntfy");
@@ -1629,7 +1570,7 @@ function sezProfili(p, sez) {
   if (!p || !p.elenco) return "";
   if (p.errore) return sez(tr("web.profiles_title", "Profiles"), `<p class="spiega">${esc(p.errore)}</p>`);
   const righe = p.elenco.map((v) => `<div class="riga"><span class="ic-riga">${IC.persona}</span>
-    <div class="corpo"><div class="t">${esc(v.nome)}${v.attivo ? ' <span class="etic ok">' + tr("web.profile_in_use", "in use") + '</span>' : ""}</div><div class="s">${v.account ? tr("web.jellyfin_account", "Jellyfin: {account}").replace("{account}", esc(v.account)) : tr("web.profile_pc_account", "MyCinema profile")}</div></div>
+    <div class="corpo"><div class="t">${esc(v.nome)}${v.attivo ? ' <span class="etic ok">' + tr("web.profile_in_use", "in use") + '</span>' : ""}</div></div>
     <div class="fine">${v.attivo ? "" : bp(tr("web.use_this", "Use this"), `data-prof-attiva="${esc(v.id)}" data-prof-nome="${esc(v.nome)}"`, "piccolo")}</div></div>`).join("");
   return sez(tr("web.profiles_title", "Profiles"), `<p class="spiega" style="margin:0 0 10px">${tr("web.profiles_description", "Each profile has its own watched items, list and phone notifications. Folders and PC settings are shared.")}</p>
     <div class="righe">${righe}</div>
@@ -1678,7 +1619,7 @@ function finestraRitorno(r) {
 
 function ripristina(elenco, profili) {
   if (!elenco.length) return avviso(tr("backup.none_found", "No backups found in the selected folder"), "errore");
-  apriModale(tr("backup.restore_title", "Restore from backup"), `<p class="nota">${tr("backup.restore_description", "Restores MyCinema settings, watched status and data as they were on the selected date. MyCinema then closes; reopen it. Each backup contains a README for Jellyfin.")}</p>
+  apriModale(tr("backup.restore_title", "Restore from backup"), `<p class="nota">${tr("backup.restore_description", "Restores MyCinema settings, watched status and data as they were on the selected date. MyCinema then closes; reopen it.")}</p>
     <div class="righe">${elenco.map((n) => `<button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-bk="${esc(n)}"><span class="ic-riga">${IC.orologio}</span><span class="corpo"><span class="t">${esc(n)}</span></span></button>`).join("")}</div>`, true);
   $$("[data-bk]").forEach((b) => b.onclick = async () => {
     const n = b.dataset.bk;
@@ -2062,8 +2003,8 @@ P.inizio = () => apri(async () => {
     { id: "tmdb", fatto: d.tmdb, titolo: tr("start.tmdb", "Artwork, plots and recommendations"),
       testo: tr("start.tmdb_desc", "Needs a free TMDB key. Without it, shows still work with the basic data."),
       azione: d.tmdb ? "" : bp(IC.chiave + tr("settings.attiva", "Turn on…"), 'data-passo="tmdb"', "piccolo") },
-    { id: "jellyfin", fatto: d.jellyfin || d.senza_jellyfin || d.telefono, titolo: tr("start.jellyfin", "Watch on the TV and other devices"),
-      testo: tr("start.jellyfin_desc", "The MyCinema apps for the TV and the phone connect directly to this PC."),
+    { id: "dispositivi", fatto: d.telefono, titolo: tr("start.devices", "Watch on the TV and other devices"),
+      testo: tr("start.devices_desc", "The MyCinema apps for the TV and the phone connect directly to this PC."),
       azione: `<a class="bp piccolo" href="#/streaming">${tr("start.open", "Open")}</a>` },
     { id: "impianto", fatto: Boolean(d.impianto), titolo: tr("settings.sound_tv", "What you hear the TV with"), testo: tr("settings.sound_tv_desc"),
       azione: `<select class="campo" data-sel-inizio="impianto" aria-label="${esc(tr("settings.sound_tv", "What you hear the TV with"))}">${scelteImpianto().map(([v, t]) => `<option value="${v}"${v === d.impianto ? " selected" : ""}>${t}</option>`).join("")}</select>` },

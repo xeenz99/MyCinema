@@ -752,18 +752,6 @@ def prova_coordinatore_attivita_lunga():
         attivita.finisci(i)
 
 
-def prova_progressi_jellyfin():
-    from core import streaming
-    progressi = []
-    episodi = [{"Id": "1", "SeriesId": "s"}, {"Id": "2", "SeriesId": "s"}]
-    with patch.object(streaming, "_token", return_value="test"), \
-            patch.object(streaming, "plugin_installati", return_value={streaming.NOME_PLUGIN_SIGLA: {}}), \
-            patch.object(streaming, "_id_utente", return_value="test"), \
-            patch.object(streaming, "_richiesta", side_effect=[{"Items": episodi}, [], OSError("test")]):
-        assert streaming.correggi_sigle(avanzamento=progressi.append) == 0
-    assert progressi == ["Controllati 1/2 episodi", "Controllati 2/2 episodi"]
-
-
 def prova_progressi_telefono_coordinatore():
     from core import attivita, coordinatore
     with patch.object(time, "monotonic", return_value=100):
@@ -797,7 +785,7 @@ def prova_ammissione_atomica():
             errori.append(exc)
 
     threads = [threading.Thread(target=worker, args=(t,), daemon=True)
-               for t in ("Backup: simulated", "Jellyfin: controllo simulated")]
+               for t in ("Backup: simulated", "Cerco sigle: simulated")]
     for t in threads:
         t.start()
     for t in threads:
@@ -860,7 +848,7 @@ def prova_ammissione_priorita_streaming():
     from core import coordinatore
     app = SimpleNamespace(guardando=True, gioco=False)
     with patch.object(coordinatore, "basso_regime", return_value=True):
-        for testo in ("Backup", "Jellyfin: controllo", "Aggiornamento", "Raccolta: annullamento"):
+        for testo in ("Backup", "Aggiornamento", "Raccolta: annullamento"):
             try:
                 with coordinatore.lavoro(testo, app):
                     raise AssertionError("Operation admitted during playback: " + testo)
@@ -883,7 +871,7 @@ def prova_ammissione_priorita_gioco():
     from types import SimpleNamespace
     from core import coordinatore
     app = SimpleNamespace(guardando=False, gioco=True)
-    for testo in ("Backup", "Jellyfin: controllo", "Aggiornamento"):
+    for testo in ("Backup", "Cerco sigle", "Aggiornamento"):
         try:
             with coordinatore.lavoro(testo, app):
                 raise AssertionError("Operation admitted during fullscreen game: " + testo)
@@ -1630,7 +1618,6 @@ if __name__ == "__main__":
     prova_annulla_identita_storica()
     prova_trasferimento_identita_attesa()
     prova_coordinatore_attivita_lunga()
-    prova_progressi_jellyfin()
     prova_progressi_telefono_coordinatore()
     prova_ammissione_atomica()
     prova_prenotazione_stop_errore_e_stallo()

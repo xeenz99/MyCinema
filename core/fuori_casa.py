@@ -1,6 +1,6 @@
 """Guardare fuori casa con Tailscale (gratuito): il telefono raggiunge il PC come se fosse nel Wi-Fi di casa,
 senza aprire porte del router. Sul PC e sul telefono si installa Tailscale e si entra con lo stesso account;
-nell'app Jellyfin del telefono si aggiunge il server con l'indirizzo Tailscale del PC.
+l'app MyCinema trova il PC anche al suo indirizzo Tailscale.
 """
 import json
 import os

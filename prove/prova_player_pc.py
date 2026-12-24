@@ -1,4 +1,4 @@
-"""The PC player on the engine of MyCinema, Jellyfin absent: real server, real files, a real browser with H.264.
+"""The PC player on the engine of MyCinema: real server, real files, a real browser with H.264.
 
 Usage: python prove/prova_player_pc.py [folder of the screenshots]"""
 import base64
@@ -40,26 +40,13 @@ class Pc(Prova):
         self.attendi("(()=>{const v=document.querySelector('.player-video');return v&&v.readyState>=3&&!v.paused&&v.currentTime>0})()", "the video plays", 40)
 
     def da_solo(self):
-        """The page that leaves Jellyfin, the history filled while watching, and an order from another device."""
+        """The check of the videos, the history filled while watching, and an order from another device."""
         self.b.js("SCHEDA_ST='Comodità';location.hash='#/streaming'")
-        self.attendi("document.querySelector('[data-st-azione*=prova_motore]')", "the card to leave Jellyfin", 60)
+        self.attendi("document.querySelector('[data-st-azione*=prova_motore]')", "the card that tries the videos", 60)
         self.b.js("document.querySelector('[data-st-azione*=prova_motore]').click()")
         self.attendi("/times faster|volte più veloce/.test(document.querySelector('#contenuto').innerText)||(clearTimeout(window.T_),window.T_=setTimeout(P.streaming,500),false)", "the videos are tried", 60)
         self.foto("prova-motore")
-        self.b.js("document.querySelector('[data-st-azione*=senza_jellyfin]').click()")
-        self.attendi("document.querySelector('#modale .primario')&&!document.querySelector('#modale').hidden", "asks first")
-        self.b.js("document.querySelector('#modale .primario').click()")
-        fine = time.monotonic() + 20
-        while not self.chiedi("/api/stato").get("senza_jellyfin"):
-            if time.monotonic() > fine:
-                raise Fallita("still with Jellyfin")
-            time.sleep(.5)
-        self.b.js("location.hash='#/home'")
-        time.sleep(1)
-        self.b.js("location.hash='#/streaming'")
-        self.attendi("document.querySelector('[data-st-azione*=torna_jellyfin]')", "the way back is offered", 60)
-        self.foto("senza-jellyfin")
-        print("OK  MyCinema on its own, and back when wanted")
+        print("OK  the videos are tried")
         # Two minutes on the TV, told as the TV does.
         self.b.js("""const i=Date.now()/1000,film=(await api('/api/home')).film.find(x=>x.titolo==='Iron Man 3').id;for(const [t,p] of [[120,20],[60,80],[0,140]])await api('/api/posizioni',{adesso:i,dispositivo:'TV di prova',voci:[{film,pos:p,durata:240,quando:i-t}]})""")
         self.b.js("location.hash='#/statistiche'")
@@ -91,7 +78,7 @@ class Pc(Prova):
             self.attendi("/\\d\\d:\\d\\d/.test(document.querySelector('.player-titolo').dataset.fine||'')", "end time under the title")
             self.b.js("PLAYER.root.classList.remove('comandi-nascosti')")
             self.foto("finisce-alle")
-            print("OK  a movie without Jellyfin", info["audio"])
+            print("OK  a movie", info["audio"])
             self.b.js("document.querySelector('.player-video').currentTime=150")
             self.attendi("document.querySelector('.player-video').currentTime>151&&document.querySelector('.player-video').readyState>=3", "a far jump goes on")
             print("OK  a far jump")

@@ -1,4 +1,4 @@
-"""Statistiche: quanto guardi (da Jellyfin), cosa guardi di più, quanto spazio occupa la libreria."""
+"""Statistiche: quanto guardi, cosa guardi di più, quanto spazio occupa la libreria."""
 
 import collections
 import datetime as dt
@@ -99,29 +99,15 @@ def normalizza_cronologia(voci):
     return out
 
 
-def calcola(cartella, attivita=None, oggi=None, riproduzione=None):
+def calcola(cartella, oggi=None, riproduzione=None):
     oggi = oggi or dt.date.today()
     d = visti.carica()
     st = {"episodi_visti": sum(len(v.get("episodi", {})) for v in d["serie"].values()),
           "film_visti": len(d["film"]), "minuti": 0, "minuti_30": None, "per_serie": [], "per_mese": [],
           "periodi_disponibili": False, "totale_esatto": False, "minuti_oggi": None, "minuti_7": None,
           "minuti_7_precedenti": None, "minuti_30_precedenti": None, "per_giorno": [],
-          "spazio": [], "spazio_tot": 0, "disco": None, "jellyfin": attivita is not None}
-    minuti_serie = collections.Counter()
-    mesi = collections.Counter()
-    for v in (attivita or {}).get("visti", []):
-        m = (v.get("durata_min") or 0) * max(v.get("volte") or 1, 1)
-        st["minuti"] += m
-        nome = visti.nome_serie(v) if v["tipo"] == "episodio" else "Film"
-        minuti_serie[nome] += m
-        try:
-            giorno = dt.date.fromisoformat(v.get("data") or "")
-        except ValueError:
-            giorno = None
-        if giorno:
-            mesi[giorno.strftime("%Y-%m")] += m
-    st["per_serie"] = minuti_serie.most_common(10)
-    # Le sessioni Playback Reporting sono durate effettive; non stimiamo la visione
+          "spazio": [], "spazio_tot": 0, "disco": None}
+    # Le visioni registrate sono durate effettive; non stimiamo la visione
     # moltiplicando la durata completa del contenuto per il contatore di riproduzione.
     if riproduzione is not None and riproduzione.get("giorni") is not None:
         periodi = riepilogo_riproduzione(riproduzione.get("giorni"), oggi)
@@ -134,7 +120,7 @@ def calcola(cartella, attivita=None, oggi=None, riproduzione=None):
     anno, mese = oggi.year, oggi.month
     for _ in range(6):
         chiave = f"{anno:04d}-{mese:02d}"
-        st["per_mese"].insert(0, (chiave, mesi.get(chiave, 0)))
+        st["per_mese"].insert(0, (chiave, 0))
         mese -= 1
         if mese == 0:
             anno, mese = anno - 1, 12

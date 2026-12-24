@@ -275,7 +275,7 @@ class ProveRipristino(unittest.TestCase):
         from core import profili
         backup_profilo = os.path.join(self.cart_backup, "profili", "secondario")
         self.scrivi(backup_profilo, "stato.json", '{"stato":"nuovo"}')
-        registro = {"profili": [{"id": "secondario", "jellyfin_id": None}]}
+        registro = {"profili": [{"id": "secondario"}]}
         self.scrivi(self.cart_backup, "profili.json", json.dumps(registro))
         file_attivo = self.scrivi(os.path.join(self.attiva, "profili", "secondario"),
                                    "stato.json", '{"stato":"precedente"}')

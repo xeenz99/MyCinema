@@ -81,7 +81,7 @@ PARTI_SCHERMATE = {
 }
 # Checks outside the page inventory: a lost one must stop the merge.
 CONTROLLI_PARTI = {
-    "impostazioni": ("tema_jellyfin_impostazioni", "impostazioni_chiavi_nel_blocco", "impostazioni_dom"),
+    "impostazioni": ("impostazioni_chiavi_nel_blocco", "impostazioni_dom"),
     "pagine-player": ("prova_js_generi", "schede_desktop", "player_screenshot"),
     "strumenti-tv-finestra": ("finestra_vera",),
 }
@@ -187,7 +187,7 @@ def unisci(cartella, completa):
     # "schermate" remains the opt-in single run; CI uses the parallel parts.
     foto = leggi("schermate") if (cartella / "risposte-schermate.json").is_file() else componi_schermate(leggi)
     verifica_schermate_js(foto)
-    for chiave in ("prova_js_generi", "tema_jellyfin_impostazioni", "impostazioni_chiavi_nel_blocco"):
+    for chiave in ("prova_js_generi", "impostazioni_chiavi_nel_blocco"):
         if chiave not in foto:
             raise ValueError(f"Controllo mancante: {chiave}")
     if not all(foto["finestra_vera"].get(k) for k in

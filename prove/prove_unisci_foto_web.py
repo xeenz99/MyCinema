@@ -73,7 +73,6 @@ class ProveUnioneFotoWeb(unittest.TestCase):
                 for nome in ("player_390", "player_desktop")
             },
             "prova_js_generi": True,
-            "tema_jellyfin_impostazioni": True,
             "impostazioni_chiavi_nel_blocco": True,
             "finestra_vera": dict.fromkeys(
                 ("aperta", "barra_integrata", "si_trascina", "si_ingrandisce", "si_chiude"), True),

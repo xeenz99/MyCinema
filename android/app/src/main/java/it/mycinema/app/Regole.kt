@@ -71,8 +71,7 @@ object Regole {
     /** Messaggi del PC che hanno un testo chiaro nelle due lingue; gli altri sono tecnici. */
     fun errore(messaggio: String): Int = when {
         "contemporanee" in messaggio -> R.string.err_limit
-        "raggiungibile" in messaggio || "configurato" in messaggio -> R.string.err_jellyfin
-        "non è ancora su Jellyfin" in messaggio -> R.string.err_not_ready
+        "FFmpeg" in messaggio || "in tempo" in messaggio -> R.string.err_pc
         else -> R.string.err_video
     }
 

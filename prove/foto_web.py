@@ -123,11 +123,14 @@ class ArchivioFinto:
 
     def __init__(self):
         self.analisi, self.film = media.analizza_libreria(cart)
-        self.attivita = {"visti": [], "prossimi": [], "continua": [
-            {"tipo": "episodio", "serie": "Breaking Bad", "stagione": 1, "episodio": 5, "titolo": "Gray Matter",
-             "percentuale": 40, "minuti_restanti": 28},
-            {"tipo": "episodio", "serie": "Stranger Things", "stagione": 1, "episodio": 1, "titolo": "",
-             "percentuale": 12, "minuti_restanti": 40}]}
+        from core import riprese
+        ora = time.time()   # two episodes left half way
+        riprese.registra([dict(self._episodio(s, 1, n), posizione_s=p, durata_s=2820, quando=ora - d) for s, n, p, d in
+                          (("Breaking Bad", 5, 1140, 60), ("Stranger Things", 1, 420, 120))], "TV")
+
+    def _episodio(self, nome, st, ep):
+        s = next(x for x in self.analisi if x["nome"] == nome)
+        return {"tipo": "episodio", "serie": nome, "stagione": st, "episodio": ep, "titolo": "", "percorso": s["locale"].get(st, {}).get(ep, "")}
 
     def carica(self, forza=False):
         pass
@@ -628,7 +631,7 @@ def verifica_impostazioni_dom():
             identita:['3','9223372036854775809','7','1766422800123456789','1766422800123456791']};
           try {
             fai=async (azione,dati={})=>{
-              if(azione==='quarantena_elenco') return {ok:true,totale:'7 MB',voci:[voce,{cartella:'D:/m/.mycinema-quarantena-b',verificata:false,identita:[]}]};
+              if(azione==='quarantena_elenco') return {ok:true,totale:'7 MB',voci:[voce,{...voce,cartella:'D:/m/.mycinema-quarantena-c'},{cartella:'D:/m/.mycinema-quarantena-b',verificata:false,identita:[]}]};
               chiamate.push([azione,dati]); return {ok:false};
             };
             conferma=async ()=>accetta;
@@ -638,14 +641,16 @@ def verifica_impostazioni_dom():
             const etichetta=document.querySelector('[data-imposta="pulizia_cestino"]').closest('label').innerText || document.querySelector('[data-imposta="pulizia_cestino"]').closest('label').textContent;
             await b.onclick();
             const bottoni=()=>[...document.querySelectorAll('#quarantena-voci [data-quarantena]')];
-            const visibili=bottoni().length===2 && bottoni().every(x=>x.getClientRects().length>0);
+            const visibili=bottoni().length===4 && bottoni().every(x=>x.getClientRects().length>0);
             const sicuro=!document.querySelector('#quarantena-voci b');
             await bottoni()[1].onclick();
             const annullato=chiamate.length===0;
             accetta=true;
             await bottoni()[1].onclick();
             await bottoni()[0].onclick();
-            return {visibili,sicuro,annullato,chiamate,identita:voce.identita,
+            await document.querySelector('#b-quarantena-tutto').onclick();
+            const tutto=chiamate.pop();
+            return {tutto:tutto[0]==='quarantena_svuota' && tutto[1].conferma===true && tutto[1].voci.length===2 && tutto[1].voci.every(v=>v.origine===voce.origine && !('peso' in v)),visibili,sicuro,annullato,chiamate,identita:voce.identita,
               semantica:etichetta.includes(tr('settings.cestino')) && !/Cestino|Recycle/.test(etichetta)};
           } finally {
             fai=faiPrima; conferma=confermaPrima; chiudiModale();
@@ -653,10 +658,37 @@ def verifica_impostazioni_dom():
           }
         })()""")
         assert quarantena and quarantena.get("visibili") and quarantena.get("sicuro"), quarantena
-        assert quarantena.get("annullato") and quarantena.get("semantica"), quarantena
+        assert quarantena.get("annullato") and quarantena.get("semantica") and quarantena.get("tutto"), quarantena
         assert [(a, d["operazione"], d["conferma"], d["identita"]) for a, d in quarantena["chiamate"]] == [
             ("quarantena_voce", "elimina", True, quarantena["identita"]),
             ("quarantena_voce", "ripristina", True, quarantena["identita"])], quarantena
+        # Coming back to the window: a movie page is redrawn only if something changed, never through the spinner (it flashed).
+        ritorno_film = cdp_eval(ws, 221, """(async () => {
+          const apiPrima=api, esito={}, attendi=async (f)=>{ for(let i=0;i<160 && !f();i++) await new Promise(ok=>setTimeout(ok,50)); };
+          let cambia=false, rotella=false;
+          const collegati={nome:'Marvel Cinematic Universe',parti:[{tipo:'film',titolo:'A',anno:'2014',questo:true,hai:true,voce:{tmdb_id:1}},
+            {tipo:'serie',titolo:'B',anno:'2015',serie:'dark',hai:true,prossimo:true},{tipo:'serie',titolo:'C',anno:'2016',tmdb:9,hai:false},{tipo:'film',titolo:'D',anno:'2017',hai:false,voce:{tmdb_id:5}}]};
+          const occhio=new MutationObserver(()=>{ if($('.rotella',contenuto)) rotella=true; });
+          try {
+            api=async (p,...a)=>{ const d=await apiPrima(p,...a); return p.startsWith('/api/film?') ? {...d,collegati,visto:cambia} : d; };
+            location.hash='#/film/FILM'; await attendi(()=>$('.scheda-poster') && $('.card[data-questo]'));
+            const prima=$('.scheda-poster');
+            contenuto.scrollTop=300; const y=contenuto.scrollTop;
+            occhio.observe(contenuto,{childList:true,subtree:true});
+            await homeAggiornataAlRitorno(true); esito.ferma=$('.scheda-poster')===prima && contenuto.scrollTop===y;
+            cambia=true; await homeAggiornataAlRitorno(true); await new Promise(ok=>setTimeout(ok,120));
+            esito.aggiornata=$('.scheda-poster')!==prima && $('#b-visto-film').getAttribute('aria-pressed')==='true' && contenuto.scrollTop===y;
+            esito.senzaRotella=!rotella;
+            const carte=$$('.card').filter(x=>x.parentElement.querySelector('[data-questo]'));
+            esito.link=carte.slice(1).map(x=>x.getAttribute('href')).join()==='#/serie/dark,#/titolo/serie-9,#/titolo/film-5';
+            const b=$('.badge.nuovo',carte[1]).getBoundingClientRect(), q=$('.badge.nuovo',carte[0]).getBoundingClientRect();
+            esito.unaRiga=Math.abs(b.height-q.height)<1 && b.right<=carte[1].getBoundingClientRect().right-8;
+            const c=$('#campana').getBoundingClientRect(), g=$('#vai-impostazioni').getBoundingClientRect();
+            esito.ordine=!g.width || c.right<=g.left+1;
+            return esito;
+          } catch(e) { return {errore:String(e),esito}; } finally { occhio.disconnect(); api=apiPrima; location.hash='#/impostazioni/backup'; await attendi(()=>$('#b-bk-ora')); }
+        })()""".replace("FILM", fid))
+        assert len(ritorno_film or {}) == 6 and all(ritorno_film.values()), ritorno_film
         # 24.07: online results by type, each list button bound to its own title; 24.13: genre filter across navigation.
         ricerca = cdp_eval(ws, 206, """(async () => {
           const attendi=async (f,nome)=>{ for(let i=0;i<160;i++){ const v=f(); if(v) return v; await new Promise(ok=>setTimeout(ok,50)); } throw new Error("attesa scaduta: "+nome); };
@@ -879,7 +911,7 @@ def verifica_impostazioni_dom():
             fai=async (...a)=>{ chiamate.push(a); return {ok:true}; };
             location.hash='#/impostazioni/backup';
             for(let i=0;i<120 && !(location.hash==='#/impostazioni/backup' && $('#b-bk-ora'));i++) await new Promise(ok=>setTimeout(ok,50));
-            for(const scelta of ['storico','jellyfin']){
+            for(const scelta of ['storico','da_vedere']){
               await P.impostazioni('backup');
               await $('#b-verifica-storico').onclick();
               const righe=$$('.elenco-conflitto li');
@@ -890,9 +922,9 @@ def verifica_impostazioni_dom():
             return {...esito,chiamate};
           } catch(e) { return {errore:String(e),esito}; } finally { pagina=paginaPrima; fai=faiPrima; await P.impostazioni('backup'); }
         })()""")
-        assert conflitto.get("storico") and conflitto.get("jellyfin"), conflitto
+        assert conflitto.get("storico") and conflitto.get("da_vedere"), conflitto
         assert conflitto["chiamate"] == [["verifica_storico", {"conferma": True, "revisione": 5, "contesto": ["f", 1], "scelta": x}]
-                                         for x in ("storico", "jellyfin")], conflitto
+                                         for x in ("storico", "da_vedere")], conflitto
         # 24.06 and bell: the running application, real routes, links and history.
         ritorno = cdp_eval(ws, 203, """(async () => {
           const esito={}, pausa=ms=>new Promise(ok=>setTimeout(ok,ms));
@@ -1659,7 +1691,7 @@ def verifica_chiavi_impostazioni_nel_blocco():
     inizio = sorgente.index("P.impostazioni =")
     fine = sorgente.index("// ================================================================== profili", inizio)
     blocco = sorgente[inizio:fine]
-    chiavi = ("recupera_nuovi", "avvio", "sfondo", "jellyfin_guardiano", "mentre_guardi",
+    chiavi = ("recupera_nuovi", "avvio", "sfondo", "mentre_guardi",
               "notifiche", "ntfy_attivo", "riepilogo_settimana", "auto_cancella",
               "cancella_finiti", "pulizia_cestino", "backup_auto", "aggiorna_da_solo")
     mancanti = [k for k in chiavi if k not in blocco]
@@ -1783,13 +1815,6 @@ if FOTO or GRUPPI:
 
 
     if FOTO or "impostazioni" in ATTIVI or PARTE == "tv":   # once per run, not in every part
-        # Il riquadro Jellyfin sulla TV deve comparire nella sezione Visione.
-        with urllib.request.urlopen(f"http://127.0.0.1:{srv.porta}/api/pagina?nome=impostazioni&t={srv.chiave}", timeout=30) as r:
-            impostazioni_tema = json.loads(r.read())
-        if "jellyfin_tema" not in impostazioni_tema:
-            raise SystemExit("Stato tema Jellyfin assente dalle Impostazioni")
-        esiti["tema_jellyfin_impostazioni"] = {"stato": impostazioni_tema["jellyfin_tema"]}
-
         # Verifiche strutturali del Blocco 18: falliscono se la pagina reale non usa il nuovo layout.
         esiti["impostazioni_chiavi_nel_blocco"] = verifica_chiavi_impostazioni_nel_blocco()
         verifica_impostazioni_dom()

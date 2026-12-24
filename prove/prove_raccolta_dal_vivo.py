@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core import catalogo, ciclo_vita, compiti, coordinatore, impostazioni, media, notifiche_tel, osserva, raccolta, streaming, visti_telefono  # noqa: E402
+from core import catalogo, ciclo_vita, compiti, coordinatore, impostazioni, media, notifiche_tel, osserva, raccolta, visti_telefono  # noqa: E402
 from prove.prove_azioni_pagine import Azioni  # noqa: E402
 
 
@@ -20,8 +20,6 @@ class Dal(Azioni):
         self.arrivi = self.radice / "arrivi"
         self.arrivi.mkdir()
         self.applica(patch.object(compiti, "cartella_media", return_value=str(self.lib)))
-        self.applica(patch.object(streaming, "aggiorna_librerie"))
-        self.applica(patch.object(streaming, "id_elemento", return_value=None))
         self.applica(patch.object(coordinatore, "occupato", return_value=False))
         self.applica(patch.object(ciclo_vita, "avvia_thread", side_effect=lambda a, s, f, args=(), kwargs=None, nome=None: f(*args, **(kwargs or {})) or True))
         self.app._chiusura = threading.Event()
@@ -183,9 +181,7 @@ class ProveLibreria(Dal):
         self.a = compiti.Archivio(self.app)
         self.avvisate = []
         self.a.ascoltatori.append(lambda: self.avvisate.append(1))
-        self.applica(patch.object(self.a, "_leggi_jellyfin", return_value=0))
         self.applica(patch.object(compiti, "controlla_pulizia"))
-        self.applica(patch.object(streaming, "sincronizza_profili_non_attivi"))
 
     def test_legge_avvisa_e_dice_perche_non_ci_riesce(self):
         self.file("Serie TV/Dark/Stagione 01/Dark - S01E01.mkv"), self.file("Film/Dune (2021).mkv")
@@ -219,13 +215,11 @@ class ProveLibreria(Dal):
         self.assertEqual(da_vedere.elenco(), [])
 
     def test_solo_i_visti(self):
-        self.assertIsNone(self.a.aggiorna_visti())   # nothing read yet
+        self.assertFalse(self.a.aggiorna_visti())   # nothing read yet
         self.a.carica()
         self.avvisate.clear()
-        self.assertTrue(self.a.aggiorna_visti())
-        self.assertEqual(self.avvisate, [])   # nothing changed: the pages are left alone
-        with patch.object(self.a, "_leggi_jellyfin", return_value=2), patch.object(compiti, "cancella_in_automatico") as pulisci:
-            self.a.aggiorna_visti()
+        with patch.object(compiti, "cancella_in_automatico") as pulisci:
+            self.assertTrue(self.a.aggiorna_visti())
             pulisci.assert_called_once()
         self.assertEqual(len(self.avvisate), 1)
 
@@ -233,7 +227,6 @@ class ProveLibreria(Dal):
 class ProveRisposteDalTelefono(Dal):
     def test_visto_dal_telefono(self):
         from core import visti
-        self.applica(patch.object(visti, "rifletti"))
         visti_telefono._salva_attesa({"ab12": {"tipo": "episodio", "serie": "Dark", "stagione": 1, "episodio": 1, "percorso": "x"}})
         risposta = "visto:ab12"
         with patch.object(notifiche_tel, "risposte", return_value=[risposta, "visto:falso", "spam"]):

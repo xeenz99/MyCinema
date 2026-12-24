@@ -20,7 +20,7 @@ Questa guida spiega come controllare un backup, ripristinare i dati di MyCinema,
    - **interrotto**: il tentativo è stato fermato o ha superato la scadenza.
 4. Se è indicato un errore, leggilo e risolvilo prima di affidarti a quel backup.
 5. Premi **Apri** nella sezione Backup. La cartella scelta deve contenere una cartella datata con almeno la sottocartella **MyCinema** e il file **LEGGIMI.txt**.
-6. Apri il file **LEGGIMI.txt** per vedere cosa contiene il backup e le istruzioni relative a Jellyfin.
+6. Apri il file **LEGGIMI.txt** per vedere cosa contiene il backup.
 
 La presenza di una cartella non dimostra da sola che il backup sia valido: considera soprattutto l'esito mostrato da MyCinema. Per i backup pre-beta viene eseguita anche una verifica dei file e degli hash SHA-256.
 
@@ -50,7 +50,7 @@ Questa operazione riporta impostazioni, cronologia e dati di MyCinema allo stato
 
 Se il ripristino non riesce, MyCinema tenta di rimettere i dati che erano presenti prima dell'operazione. Se il programma segnala che il recupero sarà ritentato all'avvio, non eliminare le cartelle di sicurezza o di staging: riapri MyCinema e, se compare ancora un errore, conserva il messaggio e chiedi assistenza.
 
-**Attenzione a Jellyfin:** il pulsante **Ripristina…** ripristina i dati di MyCinema, non applica automaticamente la copia di Jellyfin. Il backup può contenere anche configurazione, utenti, cronologia e database di Jellyfin. Per il ripristino manuale di Jellyfin segui esclusivamente le istruzioni nel file **LEGGIMI.txt** presente dentro quel backup; Jellyfin deve essere chiuso prima di sostituire i suoi file. Se non sei sicuro di quali cartelle sostituire, non procedere manualmente.
+I backup fatti fino alla beta 30 possono contenere anche una copia dei dati di Jellyfin: MyCinema non la usa più e la lascia dov'è.
 
 ## 4. Ripristinare un solo profilo
 

@@ -1,4 +1,4 @@
-"""Mentre guardi: lavori a basso regime (o in pausa), Jellyfin rallentato e rimesso, copia sul telefono piano."""
+"""Mentre guardi: lavori a basso regime (o in pausa), copia sul telefono piano."""
 import os
 import sys
 import tempfile
@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from core import coordinatore, impostazioni, streaming  # noqa: E402
+from core import coordinatore, impostazioni  # noqa: E402
 
 
 class Base(unittest.TestCase):
@@ -80,66 +80,6 @@ class ProveCoordinatore(Base):
         self.assertIsNone(coordinatore.limite_telefono(SimpleNamespace(guardando=False)))
 
 
-class ProveJellyfin(Base):
-    def setUp(self):
-        super().setUp()
-        self.conf = {"LibraryScanFanoutConcurrency": 0, "LibraryMetadataRefreshConcurrency": 0,
-                     "ParallelImageEncodingLimit": 0, "Altro": "x",
-                     "TrickplayOptions": {"ProcessPriority": "BelowNormal", "ProcessThreads": 2, "Interval": 10000}}
-        self.inviate = []
-
-        def richiesta(metodo, percorso, corpo=None, token=None, timeout=None):
-            if metodo == "GET" and percorso == "/System/Configuration":
-                import copy
-                return copy.deepcopy(self.conf)
-            if metodo == "POST" and percorso == "/System/Configuration":
-                self.inviate.append(corpo)
-                self.conf = corpo
-            return None
-        self.p = [patch.object(streaming, "_richiesta", side_effect=richiesta),
-                  patch.object(streaming, "_token", return_value="t")]
-        for x in self.p:
-            x.start()
-
-    def tearDown(self):
-        for x in self.p:
-            x.stop()
-        super().tearDown()
-
-    def test_rallenta_e_rimette_com_era(self):
-        self.assertTrue(streaming.rallenta_jellyfin())
-        self.assertEqual(self.conf["TrickplayOptions"]["ProcessPriority"], "Idle")
-        self.assertEqual((self.conf["LibraryScanFanoutConcurrency"], self.conf["TrickplayOptions"]["ProcessThreads"]), (1, 1))
-        self.assertFalse(streaming.rallenta_jellyfin())          # già rallentato: non salva valori sbagliati
-        self.assertTrue(streaming.ripristina_jellyfin())
-        self.assertEqual(self.conf["TrickplayOptions"], {"ProcessPriority": "BelowNormal", "ProcessThreads": 2, "Interval": 10000})
-        self.assertEqual(self.conf["LibraryScanFanoutConcurrency"], 0)
-        self.assertEqual(self.conf["Altro"], "x")
-        self.assertFalse(streaming.ripristina_jellyfin())         # niente da rimettere
-        self.assertIsNone(impostazioni.carica().get("jellyfin_regime"))
-
-    def test_priorita_numerica(self):
-        self.conf["TrickplayOptions"]["ProcessPriority"] = 16384
-        streaming.rallenta_jellyfin()
-        self.assertEqual(self.conf["TrickplayOptions"]["ProcessPriority"], 64)
-        streaming.ripristina_jellyfin()
-        self.assertEqual(self.conf["TrickplayOptions"]["ProcessPriority"], 16384)
-
-    def test_a_basso_regime_ferma_solo_le_sigle(self):
-        compiti = [{"Id": "1", "Key": "RefreshTrickplayImages", "Name": "Anteprime", "State": "Running"},
-                   {"Id": "2", "Key": "RefreshLibrary", "Name": "Scansione", "State": "Running"},
-                   {"Id": "3", "Key": "IntroSkipperDetect", "Name": "Rileva intro", "State": "Running"}]
-        cancellati = []
-
-        def richiesta(metodo, percorso, corpo=None, token=None, timeout=None):
-            if metodo == "GET":
-                return compiti
-            cancellati.append(percorso)
-        with patch.object(streaming, "_richiesta", side_effect=richiesta):
-            self.assertEqual(streaming.ferma_lavori_pesanti(solo_non_rallentabili=True), ["3"])
-            self.assertEqual(sorted(streaming.ferma_lavori_pesanti()), ["1", "2", "3"])
-
-
 class ProveGioco(unittest.TestCase):
     def test_gioco_a_schermo_intero(self):
         from types import SimpleNamespace
@@ -147,25 +87,17 @@ class ProveGioco(unittest.TestCase):
         app = SimpleNamespace(guardando=False, gioco=True, pagine={})
         with patch.object(coordinatore, "lavori_pesanti", return_value=[]):
             self.assertEqual(coordinatore.occupato(app, ignora="Backup"), "c'è un gioco a schermo intero")
-            self.assertEqual(coordinatore.occupato(app, ignora="Jellyfin: controllo"), "c'è un gioco a schermo intero")
             with patch("core.raccolta.in_corso", return_value=False):
                 self.assertEqual(coordinatore.occupato(app, ignora="Raccolta"), "")   # continua piano
             app.gioco = False
             self.assertEqual(coordinatore.occupato(app, ignora="Backup"), "")
-
-    def test_guardiano_ferma_le_anteprime_mentre_giochi(self):
-        from pathlib import Path
-        sorgente = (Path(__file__).resolve().parent.parent / "core" / "compiti.py").read_text(encoding="utf-8")
-        self.assertIn('modo = "gioco" if app.gioco else ("guarda" if app.guardando else None)', sorgente)
-        # mentre giochi niente «basso regime»: le anteprime (scheda video) si fermano del tutto
-        self.assertIn('basso = coordinatore.basso_regime() and modo == "guarda"', sorgente)
 
 
 class ProveLavoroBloccato(unittest.TestCase):
     def test_lavoro_fermo_da_ore_non_blocca_gli_altri(self):
         from core import attivita, coordinatore
         adesso = time.time()
-        voci = [{"testo": "Backup di MyCinema e Jellyfin", "inizio": adesso - 3 * 3600},
+        voci = [{"testo": "Backup di MyCinema", "inizio": adesso - 3 * 3600},
                 {"testo": "Telefono: copio", "inizio": adesso - 60}]
         with patch.object(attivita, "adesso", return_value=(voci, [])):
             self.assertEqual(coordinatore.lavori_pesanti(), ["Telefono: copio"])

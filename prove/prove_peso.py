@@ -148,7 +148,7 @@ class QuandoLavora(Base):
     def test_il_pc_puo_andare_a_dormire(self):
         """Late at night it finishes the current file and lets the PC switch off."""
         impostazioni.imposta("notte", "Spegni")
-        with patch.object(compiti.time, "localtime", return_value=SimpleNamespace(tm_hour=2, tm_min=0)), patch("core.streaming.secondi_inattivo") as fermo:
+        with patch.object(compiti.time, "localtime", return_value=SimpleNamespace(tm_hour=2, tm_min=0)), patch("core.pc.secondi_inattivo") as fermo:
             fermo.return_value = 21 * 60
             self.assertTrue(compiti.sta_per_riposare())
             fermo.return_value = 60

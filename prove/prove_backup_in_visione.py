@@ -1,4 +1,4 @@
-"""«Backup ora» mentre guardi: parte, va piano, non blocca Jellyfin e la copia resta coerente."""
+"""«Backup ora» mentre guardi: parte, va piano, non blocca chi scrive e la copia resta coerente."""
 import os
 import sqlite3
 import sys
@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from core import attivita, backup, coordinatore, impostazioni  # noqa: E402
 from core.ui_web_pagine import Pagine  # noqa: E402
 
-BACKUP = "Backup di MyCinema e Jellyfin"
+BACKUP = "Backup di MyCinema"
 
 
 class Base(unittest.TestCase):
@@ -116,10 +116,10 @@ class ProveRitmo(Base):
         self.assertLess(time.monotonic() - inizio, 5)
 
     def test_database_in_uso_copiato_piano_senza_bloccare_chi_scrive(self):
-        percorso, copia = self._db("jellyfin.db"), str(self.radice / "copia.db")
+        percorso, copia = self._db("archivio.db"), str(self.radice / "copia.db")
         fermo, attese, errori = threading.Event(), [], []
 
-        def jellyfin():
+        def chi_scrive():
             try:
                 with closing(sqlite3.connect(percorso, timeout=0.5)) as db:
                     n = 0
@@ -133,7 +133,7 @@ class ProveRitmo(Base):
                         time.sleep(0.005)
             except Exception as exc:
                 errori.append(exc)
-        filo = threading.Thread(target=jellyfin)
+        filo = threading.Thread(target=chi_scrive)
         filo.start()
         pause = []
         ritmo = backup._Ritmo(lambda: 1)
@@ -166,21 +166,16 @@ class ProveRitmo(Base):
         dati = Path(android.cartella_dati())
         dati.mkdir(parents=True, exist_ok=True)
         (dati / "visti.json").write_text('{"film": {}}', encoding="utf-8")
-        jelly = self.radice / "jelly"
-        (jelly / "data").mkdir(parents=True)
-        (jelly / "config").mkdir()
-        (jelly / "config" / "system.xml").write_text("<x/>", encoding="utf-8")
-        os.replace(self._db("j.db", righe=50), jelly / "data" / "jellyfin.db")
+        os.replace(self._db("j.db", righe=50), dati / "archivio.db")
         impostazioni.imposta("backup_cartella", str(self.radice / "bk"))
         contenuti = []
-        with patch.object(backup, "cartella_jellyfin", return_value=str(jelly)):
-            for limite in (None, lambda: 50 * 1024 * 1024):
-                cart = Path(backup.fai(lambda *_: None, limite=limite))
-                contenuti.append(sorted(str(p.relative_to(cart)) for p in cart.rglob("*") if p.is_file()))
-                self.assertEqual((cart / "MyCinema" / "visti.json").read_text(encoding="utf-8"), '{"film": {}}')
-                time.sleep(1.1)
+        for limite in (None, lambda: 50 * 1024 * 1024):
+            cart = Path(backup.fai(lambda *_: None, limite=limite))
+            contenuti.append(sorted(str(p.relative_to(cart)) for p in cart.rglob("*") if p.is_file()))
+            self.assertEqual((cart / "MyCinema" / "visti.json").read_text(encoding="utf-8"), '{"film": {}}')
+            time.sleep(1.1)
         self.assertEqual(contenuti[0], contenuti[1])
-        self.assertIn(os.path.join("Jellyfin", "data", "jellyfin.db"), contenuti[1])
+        self.assertIn(os.path.join("MyCinema", "archivio.db"), contenuti[1])
 
 
 if __name__ == "__main__":

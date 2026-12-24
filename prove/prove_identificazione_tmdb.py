@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from core import archivio, catalogo, identificazioni, media, rinomina_identificazione as nomi, streaming, tmdb, visti
+from core import archivio, catalogo, identificazioni, media, rinomina_identificazione as nomi, riprese, tmdb, visti
 from core.ui_web import Dati
 from core.ui_web_pagine import Pagine
 
@@ -469,9 +469,7 @@ class ProveIdentificazione(unittest.TestCase):
         vecchia = {"nome": "Attack on Titan", "locale": locale,
                    "info": {"id": 71, "fonte": "tmdb", "nome": "Junior High"},
                    "stagioni": {}, "mancanti": 0}
-        a = SimpleNamespace(analisi=[vecchia], film=[], in_corso=False, attivita={"continua": [
-            {"tipo": "episodio", "serie": "Attack on Titan", "stagione": 1, "episodio": 1,
-             "percentuale": 42, "posizione_s": 720}]})
+        a = SimpleNamespace(analisi=[vecchia], film=[], in_corso=False)
         app = SimpleNamespace(archivio_media=a)
         dati = Dati(app)
         pag = Pagine(app, dati)
@@ -492,7 +490,6 @@ class ProveIdentificazione(unittest.TestCase):
         self.assertIs(nuova["locale"], locale)
         self.assertEqual(nuova["info"]["trama"], "Trama corretta")
         self.assertEqual(nuova["info"]["immagine"], "https://example.test/giusta.jpg")
-        self.assertEqual(a.attivita["continua"][0]["posizione_s"], 720)
         self.assertEqual(storia.read_bytes(), b'{"campione":"da conservare"}')
         self.assertEqual(identificazioni.leggi("serie", "Attack on Titan")["id"], 72)
 
@@ -520,109 +517,6 @@ class ProveIdentificazione(unittest.TestCase):
                          (sid, "Titolo corretto", "1998", 5))
         self.assertEqual(visto.call_args.args[1], film[0])
 
-
-    def test_hulk_post_collection_approval_and_jellyfin_history(self):
-        self._hulk_dopo_approvazione()
-
-    def test_hulk_post_collection_approval_single_card_with_history(self):
-        ex, breve = self._hulk_dopo_approvazione()
-        self.assertEqual((ex, breve["visto"], bool(breve["poster"])), ([], True, True))
-
-    def _hulk_dopo_approvazione(self):
-        # Post-approval snapshot: Collection approval alone is not a TMDB ID.
-        # Keep a real synthetic file, but never access the owner's library.
-        import copy
-        titolo = "L'incredibile Hulk - The Incredible Hulk"
-        canonico = "L'incredibile Hulk"
-        percorso = self.radice / (titolo + " (2008).mkv")
-        percorso.write_bytes(b"synthetic film bytes")
-        locale = (titolo, 2008, str(percorso))
-        a = SimpleNamespace(analisi=[], film=[locale], in_corso=False)
-        dati = Dati(SimpleNamespace(archivio_media=a))
-        dati._archivio_quando = float("inf")  # no background network lookup
-        storia = {"serie": {}, "film": {}, "tolti": {}}
-        cache = {"serie": {}, "film": {}, "non_trovati": []}
-        poster = "https://example.test/fixture-hulk.jpg"
-        item = {"Id": "fixture-jellyfin", "Type": "Movie", "Name": canonico,
-                "ProductionYear": 2008, "Path": str(percorso),
-                "UserData": {"Played": True, "LastPlayedDate": "2026-12-22T01:00:00Z"}}
-
-        def salva_cache(d):
-            cache.clear()
-            cache.update(copy.deepcopy(d))
-
-        with (patch.object(visti, "carica", return_value=storia),
-              patch.object(visti, "salva"),
-              patch.object(archivio, "carica", side_effect=lambda: copy.deepcopy(cache)),
-              patch.object(archivio, "salva", side_effect=salva_cache)):
-            prima = dati._film_breve(*locale, {}, storia)
-            self.assertFalse(prima["visto"])
-            self.assertIsNone(prima["poster"])
-            self.assertEqual(dati._non_piu_sul_pc(a, [], {}, storia)["film"], [])
-
-            # Jellyfin reports the canonical name for the very same local path.
-            voce = streaming._voce(item)
-            self.assertEqual(voce["percorso"], str(percorso))
-            self.assertEqual(visti.unisci_jellyfin({"visti": [voce]}), 1)
-            cache["film"][catalogo.chiave(canonico)] = archivio.scheda_film(
-                canonico, 2008, {"id": 1001, "immagine": poster})
-            breve = dati._film_breve(*locale, {}, storia)
-            ex = dati._non_piu_sul_pc(a, [], {}, storia)["film"]
-            self.assertEqual(dati._trova_film(prima["id"]), locale)
-            self.assertTrue(visti.film_visto(storia, canonico))
-            self.assertEqual(percorso.read_bytes(), b"synthetic film bytes")
-        return ex, breve
-
-    def test_hulk_verified_path_keeps_poster_history_and_distinct_film(self):
-        import copy
-        titolo = "L'incredibile Hulk - The Incredible Hulk"
-        canonico = "L'incredibile Hulk"
-        percorso = self.radice / (titolo + " (2008).mkv")
-        percorso.write_bytes(b"synthetic original")
-        locale = (titolo, 2008, str(percorso))
-        a = SimpleNamespace(analisi=[], film=[locale], in_corso=False)
-        dati = Dati(SimpleNamespace(archivio_media=a))
-        dati._archivio_quando = float("inf")
-        # A verified path association is distinct from approval of a filename.
-        identificazioni.salva("film", str(percorso), 1001, titolo, 2008)
-        metadati = {"id": 1001, "titolo": canonico, "anno": "2008",
-                    "immagine": "https://example.test/fixture-hulk.jpg",
-                    "identificazione_manuale": True}
-        info = {str(percorso): metadati}
-        storia = {"serie": {}, "film": {}, "tolti": {}}
-        cache = {"serie": {}, "film": {}, "non_trovati": []}
-
-        def salva_cache(d):
-            cache.clear()
-            cache.update(copy.deepcopy(d))
-
-        def jellyfin(nome, anno, path, item_id):
-            return streaming._voce({"Id": item_id, "Type": "Movie", "Name": nome,
-                                   "ProductionYear": anno, "Path": str(path),
-                                   "UserData": {"Played": True, "LastPlayedDate": "2026-12-22T01:00:00Z"}})
-
-        with (patch.object(visti, "carica", return_value=storia),
-              patch.object(visti, "salva"),
-              patch.object(archivio, "carica", side_effect=lambda: copy.deepcopy(cache)),
-              patch.object(archivio, "salva", side_effect=salva_cache)):
-            altro = jellyfin("Hulk", 2003, self.radice / "other.mkv", "other")
-            self.assertEqual(visti.unisci_jellyfin({"visti": [altro]}), 1)
-            self.assertFalse(dati._film_breve(*locale, info, storia)["visto"])
-            vista = jellyfin(canonico, 2008, percorso, "fixture")
-            self.assertEqual(vista["titolo"], titolo)
-            self.assertEqual(vista["percorso"], str(percorso))
-            self.assertEqual(visti.unisci_jellyfin({"visti": [vista]}), 1)
-            self.assertEqual(visti.unisci_jellyfin({"visti": [vista]}), 0)
-            breve = dati._film_breve(*locale, info, storia)
-            self.assertEqual(breve["titolo"], canonico)
-            self.assertEqual(breve["tmdb"], 1001)
-            self.assertTrue(breve["poster"])
-            self.assertTrue(breve["visto"])
-            self.assertEqual(dati._trova_film(breve["id"]), locale)
-            ex = dati._non_piu_sul_pc(a, [], info, storia)["film"]
-            self.assertEqual([x["titolo"] for x in ex], ["Hulk"])
-            self.assertEqual(percorso.read_bytes(), b"synthetic original")
-            self.assertEqual(len(storia["film"]), 2)
 
     def test_metadati_archivio_non_riusano_locandina_e_totale_di_altra_serie(self):
         precedente = {"serie": {"titolo": {"tmdb": 1, "totale": 70, "immagine": "vecchia"}}, "film": {}}
@@ -730,15 +624,6 @@ class ProveIdentificazione(unittest.TestCase):
             visti.segna_film(film[0][0], False, 2008)
             self.assertFalse(visti.film_visto(storia, film[0][0]))
 
-    def test_rinomina_con_jellyfin_spento_o_assente(self):
-        with patch.object(streaming, "token_disponibile", return_value=False), \
-                patch.object(streaming, "in_esecuzione", return_value=None):
-            with patch.object(streaming, "percorso_jellyfin", return_value=None):
-                self.assertEqual(streaming.salva_progressi_rinomina([]), [])   # senza Jellyfin non c'è niente da salvare
-            with patch.object(streaming, "percorso_jellyfin", return_value="jellyfin.exe"), \
-                    self.assertRaisesRegex(RuntimeError, "progressi"):
-                streaming.salva_progressi_rinomina([])
-
     def test_ricerca_manuale_per_id_e_anno_mostra_stagioni(self):
         film = ("Titolo", 2013, str(self.radice / "Titolo (2013).mp4"))
         app = SimpleNamespace(archivio_media=SimpleNamespace(analisi=[], film=[film]))
@@ -775,7 +660,7 @@ class ProveIdentificazione(unittest.TestCase):
         self.assertTrue(video.is_file())
         self.assertEqual(len(firma), 64)
         identificazioni.salva("serie", locale["nome"], 11)
-        nomi.applica(self.radice, "serie", locale, piano, [])
+        nomi.applica(self.radice, "serie", locale, piano)
         nuovo = Path(piano[0][1])
         self.assertFalse(video.exists())
         self.assertFalse(video.parent.exists())
@@ -825,8 +710,7 @@ class ProveIdentificazione(unittest.TestCase):
     def test_anteprima_obbligatoria_e_metadati_correggibili_durante_la_visione(self):
         video, locale, scheda = self._anime_errato()
         scheda.update(id=11, stato_it="Conclusa")
-        archivio_media = SimpleNamespace(analisi=[locale], film=[], in_corso=False, attivita={"continua": [
-            {"percorso": str(video), "tipo": "episodio", "stagione": 1, "episodio": 1, "posizione_s": 720}]})
+        archivio_media = SimpleNamespace(analisi=[locale], film=[], in_corso=False)
         app = SimpleNamespace(archivio_media=archivio_media, guardando=True)
         dati = Dati(app)
         pag = Pagine(app, dati)
@@ -835,7 +719,7 @@ class ProveIdentificazione(unittest.TestCase):
         with (patch.object(tmdb, "attivo", return_value=True),
               patch.object(tmdb, "scheda_serie", return_value=scheda), patch.object(tmdb, "salva_cache"),
               patch.object(media, "applica_visti"), patch("core.ui_web_pagine.cartella_media", return_value=str(self.radice)),
-              patch.object(streaming, "salva_progressi_rinomina") as progresso):
+              patch.object(riprese, "sposta") as progresso):
             self.assertFalse(pag.fai(dict(azione, firma=firma))["ok"])
             self.assertFalse(pag.fai(dict(azione, firma=firma, conferma_rinomina=True))["ok"])
             self.assertTrue(pag.fai(azione)["ok"])
@@ -843,7 +727,6 @@ class ProveIdentificazione(unittest.TestCase):
             self.assertFalse(pag.fai(dict(azione, firma="anteprima superata", conferma_rinomina=True))["ok"])
             progresso.assert_not_called()
         self.assertEqual(video.read_bytes(), b"video")
-        self.assertEqual(archivio_media.attivita["continua"][0]["posizione_s"], 720)
         self.assertEqual(dati._id_serie(archivio_media.analisi[0]), azione["id"])
 
     def test_riconoscimento_incerto_escluso_dalla_rinomina_automatica(self):
@@ -869,7 +752,7 @@ class ProveIdentificazione(unittest.TestCase):
             originale(da, a)
         identificazioni.salva("serie", locale["nome"], 11)
         with patch.object(nomi, "_sposta", side_effect=interrotto), self.assertRaises(KeyboardInterrupt):
-            nomi.applica(self.radice, "serie", locale, piano, [])
+            nomi.applica(self.radice, "serie", locale, piano)
         self.assertFalse(video.exists())
         self.assertTrue(identificazioni.spostamento_in_corso())
         self.assertTrue(nomi.ripristina(self.radice))
@@ -877,42 +760,6 @@ class ProveIdentificazione(unittest.TestCase):
         self.assertFalse(Path(piano[0][1]).exists())
         self.assertFalse(identificazioni.spostamento_in_corso())
         self.assertEqual(identificazioni.leggi("serie", locale["nome"])["id"], 11)
-
-    def test_progresso_jellyfin_trasferito_al_nuovo_id_solo_dopo_indicizzazione(self):
-        video, locale, scheda = self._anime_errato()
-        piano, _, _ = nomi.anteprima(self.radice, "serie", locale, scheda)
-        stato = {"PlaybackPositionTicks": 7200000000, "Played": False, "PlayCount": 1,
-                 "LastPlayedDate": "2026-12-17T12:00:00Z"}
-        vecchio = {"Id": "prima", "Path": str(video), "UserData": stato}
-        utente = {"Id": "u1", "Policy": {"IsAdministrator": True}}
-        with (patch.object(streaming, "token_disponibile", return_value=True),
-              patch.object(streaming, "token_attivo", return_value="simulato"),
-              patch.object(streaming, "_richiesta", side_effect=[utente, {"Id": "server"}, [utente], []]),
-              patch.object(streaming, "_elementi", return_value=[vecchio])):
-            salvati = streaming.salva_progressi_rinomina(piano)
-        identificazioni.salva("serie", locale["nome"], 11)
-        nomi.applica(self.radice, "serie", locale, piano, salvati)
-        destinazione = salvati[0]["destinazione"]
-        nuovo = {"Id": "dopo", "Path": destinazione, "UserData": {}}
-        with (patch.object(streaming, "_server_rinomina", return_value="server"),
-              patch.object(streaming, "_elementi", side_effect=[[], [nuovo], [dict(nuovo, UserData=stato)]]),
-              patch.object(streaming, "_dati_utente") as scrivi):
-            self.assertTrue(streaming._ripristina_progressi_rinomina("u1", "simulato"))
-            scrivi.assert_not_called()
-            self.assertTrue(identificazioni.percorsi_protetti())
-            self.assertTrue(streaming._ripristina_progressi_rinomina("u1", "simulato"))
-            scrivi.assert_called_once_with("dopo", stato, "simulato", "u1")
-            self.assertFalse(streaming._ripristina_progressi_rinomina("u1", "simulato"))
-            self.assertFalse(identificazioni.percorsi_protetti())
-
-    def test_jellyfin_letto_anche_quando_mancano_i_numeri_dell_episodio(self):
-        item = {"Id": "episodio", "Type": "Episode",
-                "Path": r"C:\Libreria\Serie TV\Prova Visti\Stagione 01\Prova Visti - S01E01.mp4",
-                "UserData": {"Played": True, "PlaybackPositionTicks": 7200000000}}
-        voce = streaming._voce(item)
-        self.assertEqual((voce["stagione"], voce["episodio"], voce["posizione_s"], voce["visto"]), (1, 1, 720, True))
-        self.assertEqual(visti.nome_serie(voce), "Prova Visti")
-        self.assertEqual(streaming._numeri_episodio(dict(item, IndexNumber=6)), (None, 6))
 
     def test_pulizia_automatica_rispetta_preferenza_e_non_opera_durante_ripristino(self):
         from core import compiti

@@ -2,7 +2,7 @@
 
 Serve un account gratuito (opensubtitles.com) e una «chiave API» personale (dal profilo: API consumers › New).
 Cerca prima con l'impronta del file (lo stesso identico video, sottotitoli già sincronizzati), poi per serie,
-stagione ed episodio (o per film). Salva «Episodio.it.srt» accanto al video: Jellyfin e i lettori lo trovano da soli.
+stagione ed episodio (o per film). Salva «Episodio.it.srt» accanto al video: tutti i lettori lo trovano da soli.
 """
 
 import json

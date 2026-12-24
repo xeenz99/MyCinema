@@ -1,4 +1,4 @@
-"""Video preparati da MyCinema con FFmpeg, senza Jellyfin.
+"""Video preparati da MyCinema con FFmpeg.
 
 Il film è diviso in pezzi di pochi secondi elencati subito tutti; FFmpeg li prepara da dove si guarda in avanti e, dopo un
 salto lontano, riparte da lì. Se il dispositivo legge il video si copia com'è (niente lavoro, qualità originale) e si

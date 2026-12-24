@@ -25,12 +25,12 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         self.assert_gruppi(piano, GRUPPI)
 
     def test_storico_mirato_conserva_dati(self):
-        for file in ("core/visti.py", "prove/prove_storico_jellyfin.py",
+        for file in ("core/visti.py", "prove/prove_storico.py",
                      "prove/prove_reset_visti.py", "prove/prove_riconciliazione_serie.py"):
             with self.subTest(file=file):
                 p = seleziona([file])
                 self.assertFalse(p["full"])
-                self.assert_gruppi(p, ("sync", "lifecycle", "cleanup", "backup",
+                self.assert_gruppi(p, ("lifecycle", "cleanup", "backup",
                                        "restore", "settings", "sqlite"),
                                    ("screen", "web", "giro", "adb"))
 
@@ -40,17 +40,17 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             with self.subTest(file=file):
                 p = seleziona([file])
                 self.assertFalse(p["full"])
-                self.assert_gruppi(p, ("web_security", "sync", "lifecycle", "cleanup",
+                self.assert_gruppi(p, ("web_security", "lifecycle", "cleanup",
                                        "backup", "restore", "sqlite"), GRAFICA)
 
     def test_player_applicativo_conserva_integrazione_pertinente(self):
-        for file in ("core/player.py", "core/streaming.py"):
+        for file in ("core/player.py",):
             p = seleziona([file])
             self.assertFalse(p["full"])
-            self.assert_gruppi(p, ("web_security", "sync", "lifecycle", "cleanup", "sqlite"), GRAFICA)
+            self.assert_gruppi(p, ("web_security", "lifecycle", "cleanup", "sqlite"), GRAFICA)
 
     def test_accessi_e_profili_conservano_sicurezza_senza_grafica(self):
-        for file in ("core/credenziali.py", "core/profili.py", "core/percorsi_profili.py"):
+        for file in ("core/profili.py", "core/percorsi_profili.py"):
             with self.subTest(file=file):
                 p = seleziona([file])
                 self.assertFalse(p["full"])
@@ -71,7 +71,7 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         for file in ("core/archivio.py", "core/tmdb.py", "core/media.py", "core/identificazioni.py", "core/catalogo.py"):
             p = seleziona([file])
             self.assertFalse(p["full"])
-            self.assert_gruppi(p, ("backup", "restore", "sqlite", "sync", "cleanup", "web_generi"), GRAFICA)
+            self.assert_gruppi(p, ("backup", "restore", "sqlite", "cleanup", "web_generi"), GRAFICA)
 
     def test_modifica_sola_prova_backup_mirata(self):
         for file in ("prove/prove_backup.py", "prove/prove_ripristino.py",
@@ -99,7 +99,7 @@ class ProveSelettoreSviluppo(unittest.TestCase):
     def test_misto_unisce_gruppi(self):
         p = seleziona(["core/visti.py", "prove/prove_raccolta.py"])
         self.assertFalse(p["full"])
-        self.assert_gruppi(p, ("sync", "lifecycle", "cleanup", "collection", "sqlite"),
+        self.assert_gruppi(p, ("lifecycle", "cleanup", "collection", "sqlite"),
                            ("screen", "web", "giro"))
         self.assertEqual(p, seleziona(["prove/prove_raccolta.py", "core/visti.py"]))
 
@@ -122,11 +122,11 @@ class ProveSelettoreSviluppo(unittest.TestCase):
     def test_gruppi_manuali_solo_aggiuntivi(self):
         iniziale = seleziona(["core/visti.py"])
         p = aggiungi_gruppi(iniziale, "web_security,web_security")
-        self.assert_gruppi(p, ("web_security", "sync", "restore"), GRAFICA)
+        self.assert_gruppi(p, ("web_security", "restore"), GRAFICA)
         self.assertEqual(p, aggiungi_gruppi(p, ""))
         self.assert_gruppi(aggiungi_gruppi(p, "web"), ("web", "screen", "web_security"))
         with self.assertRaises(ValueError):
-            aggiungi_gruppi(p, "-sync")
+            aggiungi_gruppi(p, "-cleanup")
         self.assert_full(aggiungi_gruppi(seleziona([], manuale=True), "web_security"), completa=True)
 
     def test_motivi_selezione_non_modificano_piano(self):
@@ -137,7 +137,7 @@ class ProveSelettoreSviluppo(unittest.TestCase):
         motivi = motivi_selezione(percorsi, piano)
         self.assertEqual(piano, prima)
         self.assertEqual(set(motivi), {g for g in GRUPPI if piano[g]})
-        self.assertEqual(motivi["sync"], ["core/visti.py"])
+        self.assertEqual(motivi["cleanup"], ["core/visti.py"])
         completo = motivi_selezione(["unknown.py"], seleziona(["unknown.py"]))
         self.assertEqual(set(completo), GRUPPI)
         self.assertTrue(all("full-plan" in cause for cause in completo.values()))
@@ -946,20 +946,20 @@ class ProveSelettoreSviluppo(unittest.TestCase):
                 return git("rev-parse", "HEAD")
 
             git("init", "-q")
-            scrivi("prove/prove_storico_jellyfin.py", "base")
+            scrivi("prove/prove_storico.py", "base")
             scrivi("prove/prove_raccolta.py", "base")
             base = commit()
-            scrivi("prove/prove_storico_jellyfin.py", "modifica")
+            scrivi("prove/prove_storico.py", "modifica")
             singolo = commit()
             p, file = piano_git(base, singolo, cwd=root)
-            self.assertEqual(file, ["prove/prove_storico_jellyfin.py"])
+            self.assertEqual(file, ["prove/prove_storico.py"])
             self.assertEqual(p, seleziona(file))
             self.assertFalse(p["full"])
             scrivi("prove/prove_raccolta.py", "modifica")
             misto = commit()
             p, file = piano_git(base, misto, cwd=root)
             self.assertFalse(p["full"])
-            self.assert_gruppi(p, ("sync", "collection", "cleanup"))
+            self.assert_gruppi(p, ("collection", "cleanup"))
             self.assert_full(piano_git(misto, base, cwd=root)[0], completa=True)
             scrivi("prove/prove_nuovo.py", "ignoto")
             ignoto = commit()
@@ -1020,13 +1020,13 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             unitario = '\nimport unittest\nclass Test(unittest.TestCase): pass\nif __name__ == "__main__": pass\n'
             script = '\nif __name__ == "__main__": pass\n'
             file = {
-                "core/streaming.py": "from core import player\n",
-                "core/player.py": "from . import streaming\n",
+                "core/diretto.py": "from core import player\n",
+                "core/player.py": "from . import diretto\n",
                 "prove/prove_player.py": "from core.player import gestore" + unitario,
                 "prove/prove_ripresa_episodio.py": "def leggi():\n    from core import player" + unitario,
-                "prove/prove_backup.py": "from core import streaming" + unitario,
-                "prove/prove_sincronia.py": "from core import player" + script,
-                "prove/prove_centro_controllo.py": "from core import streaming" + script,
+                "prove/prove_backup.py": "from core import diretto" + unitario,
+                "prove/prove_ripristino.py": "from core import player" + script,
+                "prove/prove_centro_controllo.py": "from core import diretto" + script,
                 "prove/prove_diagnostica.py": script,
                 "prove/prove_player_sessione_web.py": unitario,
                 "prove/prove_sintassi.py": unitario,
@@ -1038,7 +1038,7 @@ class ProveSelettoreSviluppo(unittest.TestCase):
                 percorso.parent.mkdir(parents=True, exist_ok=True)
                 percorso.write_text(testo, encoding="utf-8")
 
-            percorsi = ["core/streaming.py"]
+            percorsi = ["core/player.py"]
             piano = seleziona(percorsi)
             unitari, script_extra = prove_selezionate(percorsi, piano, radice)
             self.assertCountEqual(unitari, (
@@ -1046,7 +1046,7 @@ class ProveSelettoreSviluppo(unittest.TestCase):
                 "prove.prove_player_sessione_web", "prove.prove_sintassi",
             ))
             self.assertCountEqual(script_extra, ("prove.prove_centro_controllo", "prove.prove_diagnostica"))
-            self.assert_gruppi(piano, ("backup", "sync"), GRAFICA)
+            self.assert_gruppi(piano, ("backup",), GRAFICA)
 
             grafica = ["ui_web/app.css"]
             piano = seleziona(grafica)
@@ -1062,13 +1062,13 @@ class ProveSelettoreSviluppo(unittest.TestCase):
 
     def test_piano_reale_lotto2_senza_grafica_e_con_prove_dati(self):
         radice = Path(__file__).resolve().parents[1]
-        percorsi = ["core/archivio.py", "core/tmdb.py", "core/ui_web_pagine.py", "core/streaming.py", "core/player.py"]
+        percorsi = ["core/archivio.py", "core/tmdb.py", "core/ui_web_pagine.py", "core/player.py"]
         piano = seleziona(percorsi)
         unitari, script = prove_selezionate(percorsi, piano, radice)
         self.assertFalse(piano["full"])
-        self.assert_gruppi(piano, ("sync", "backup", "restore", "sqlite", "web_security", "web_generi"), GRAFICA)
+        self.assert_gruppi(piano, ("backup", "restore", "sqlite", "web_security", "web_generi"), GRAFICA)
         self.assertTrue({"prove.prove_archivio", "prove.prove_identificazione_tmdb", "prove.prove_ripresa_episodio",
-                         "prove.prove_storico_jellyfin", "prove.prove_player_sessione_web"} <= set(unitari))
+                         "prove.prove_storico", "prove.prove_player_sessione_web"} <= set(unitari))
         self.assertIn("prove.prove_catalogo", script)
         self.assertNotIn("prove.prove_sicurezza_ui_web", script)  # eseguita dallo step web_security
         self.assertNotIn("prove.prove_backup", unitari)  # eseguita dallo step backup

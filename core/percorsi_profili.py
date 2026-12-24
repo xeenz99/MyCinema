@@ -1,4 +1,4 @@
-"""Percorsi dei dati personali separati per profilo Jellyfin.
+"""Percorsi dei dati personali separati per profilo.
 
 Il profilo principale mantiene la compatibilità con i file legacy finché la
 migrazione verificata non crea la copia nella propria cartella. I file personali

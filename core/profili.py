@@ -1,4 +1,4 @@
-"""Registro dei profili Jellyfin locali, senza credenziali in chiaro."""
+"""Registro dei profili locali, senza credenziali in chiaro."""
 import copy
 from contextlib import contextmanager
 import json
@@ -23,8 +23,7 @@ def _percorso():
 
 def _predefinito():
     return {"versione": _VERSIONE, "attivo": "principale",
-            "profili": [{"id": "principale", "nome": "Profilo principale",
-                         "jellyfin_id": None, "jellyfin_utente": None, "creato": None, "dati_migrati": False}]}
+            "profili": [{"id": "principale", "nome": "Profilo principale", "creato": None, "dati_migrati": False}]}
 
 
 def _valida(dati):
@@ -33,7 +32,7 @@ def _valida(dati):
     voci = dati.get("profili")
     if not isinstance(voci, list) or not voci:
         raise ValueError("Il registro deve contenere almeno un profilo.")
-    ids, utenti = set(), set()
+    ids = set()
     for voce in voci:
         if not isinstance(voce, dict):
             raise ValueError("Voce profilo non valida.")
@@ -48,13 +47,6 @@ def _valida(dati):
         ids.add(pid)
         if "dati_migrati" in voce and not isinstance(voce["dati_migrati"], bool):
             raise ValueError("Stato di migrazione profilo non valido.")
-        uid = voce.get("jellyfin_id")
-        if uid:
-            if not isinstance(uid, str) or len(uid) > 128:
-                raise ValueError("Identità Jellyfin non valida.")
-            if uid in utenti:
-                raise ValueError("Lo stesso account Jellyfin è già associato a un profilo.")
-            utenti.add(uid)
         for chiave in ("password", "token", "segreto", "credenziali"):
             if chiave in voce:
                 raise ValueError("Il registro profili non può contenere credenziali.")
@@ -160,49 +152,15 @@ def imposta_attivo(profilo_id):
         return attivo()
 
 
-def crea(nome, jellyfin_id, jellyfin_utente):
-    """Registra un account Jellyfin già autenticato e verificato dal chiamante."""
-    if not isinstance(jellyfin_id, str) or not jellyfin_id.strip():
-        raise ValueError("Serve un ID Jellyfin verificato.")
-    if not isinstance(jellyfin_utente, str) or not jellyfin_utente.strip():
-        raise ValueError("Serve il nome utente Jellyfin.")
-    dati = carica()
-    if any(v.get("jellyfin_id") == jellyfin_id for v in dati["profili"]):
-        raise ValueError("Questo account Jellyfin è già presente.")
-    voce = {"id": uuid.uuid4().hex, "nome": str(nome).strip()[:80],
-            "jellyfin_id": jellyfin_id, "jellyfin_utente": jellyfin_utente.strip(),
-            "creato": datetime.now().astimezone().isoformat(timespec="seconds")}
-    _valida({"versione": _VERSIONE, "attivo": voce["id"], "profili": [voce]})
-    dati["profili"].append(voce)
-    salva(dati)
-    return copy.deepcopy(voce)
-
-
-def crea_locale(nome):
-    """Un profilo di MyCinema, senza account Jellyfin."""
+def crea(nome):
+    """Un profilo di MyCinema: basta il nome."""
     nome = str(nome or "").strip()[:80]
     if not nome:
         raise ValueError("Inserisci un nome per il profilo.")
     dati = carica()
     if any(v["nome"].casefold() == nome.casefold() for v in dati["profili"]):
         raise ValueError("C'è già un profilo con questo nome.")
-    voce = {"id": uuid.uuid4().hex, "nome": nome, "jellyfin_id": None, "jellyfin_utente": None,
-            "creato": datetime.now().astimezone().isoformat(timespec="seconds")}
+    voce = {"id": uuid.uuid4().hex, "nome": nome, "creato": datetime.now().astimezone().isoformat(timespec="seconds")}
     dati["profili"].append(voce)
-    salva(dati)
-    return copy.deepcopy(voce)
-
-
-def aggiorna_identita(profilo_id, jellyfin_id, jellyfin_utente):
-    dati = carica()
-    voce = next((v for v in dati["profili"] if v["id"] == profilo_id), None)
-    if voce is None:
-        raise KeyError("Profilo non trovato.")
-    if not isinstance(jellyfin_id, str) or not jellyfin_id.strip():
-        raise ValueError("Serve un ID Jellyfin verificato.")
-    if any(v["id"] != profilo_id and v.get("jellyfin_id") == jellyfin_id for v in dati["profili"]):
-        raise ValueError("Questo account Jellyfin è già associato a un altro profilo.")
-    voce["jellyfin_id"] = jellyfin_id
-    voce["jellyfin_utente"] = str(jellyfin_utente or "").strip()
     salva(dati)
     return copy.deepcopy(voce)

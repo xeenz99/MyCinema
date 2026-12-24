@@ -105,6 +105,10 @@ struct ParteSaga: Identifiable {
     let tmdb: Int?
     let poster: String?
     let hai, visto, questo: Bool
+    var prossimo = false
+    /// Una serie tra i film collegati: [id] se è in libreria.
+    var serie = false, idSerie: String?
+    var pagina: Pagina? { idSerie.map(Pagina.serie) ?? tmdb.map { .online((serie ? "serie-" : "film-") + String($0)) } }
 }
 
 struct SchedaFilm {
@@ -114,9 +118,12 @@ struct SchedaFilm {
     init(_ o: J) throws {
         if let e = o.opz("errore") { throw Guasto.risposta(e) }
         base = Titolo(o); durata = o.intero("durata")
-        gruppi = ["saga", "collegati"].compactMap { k -> (nome: String, parti: [ParteSaga])? in
+        gruppi = ["saga", "collegati", "altre"].compactMap { k -> (nome: String, parti: [ParteSaga])? in
             guard let g = o.ogg(k) else { return nil }
-            let p = g.lista("parti").map { ParteSaga(titolo: $0.testo("titolo"), anno: $0.testo("anno"), tmdb: $0.ogg("voce")?.intero("tmdb_id"), poster: $0.opz("poster"), hai: $0.si("hai"), visto: $0.si("visto"), questo: $0.si("questo")) }
+            let p = g.lista("parti").map { x -> ParteSaga in
+                let serie = x.testo("tipo") == "serie"
+                return ParteSaga(titolo: x.testo("titolo"), anno: x.testo("anno"), tmdb: serie ? x.intero("tmdb") : x.ogg("voce")?.intero("tmdb_id"), poster: x.opz("poster"), hai: x.si("hai"), visto: x.si("visto"), questo: x.si("questo"), prossimo: x.si("prossimo"), serie: serie, idSerie: x.opz("serie"))
+            }
             return p.isEmpty ? nil : (g.testo("nome"), p)
         }
     }

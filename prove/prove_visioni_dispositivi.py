@@ -1,4 +1,4 @@
-"""What MyCinema now does by itself: viewing history, devices with MyCinema open, profiles, copy from Jellyfin and the switch."""
+"""Viewing history, devices with MyCinema open, profiles."""
 import shutil
 import sys
 import tempfile
@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core import android, autonomia, dispositivi, impostazioni, profili, riprese, segmenti, sonno, streaming, visioni  # noqa: E402
+from core import android, dispositivi, impostazioni, profili, riprese, segmenti, sonno, visioni  # noqa: E402
 
 FILM = {"tipo": "film", "titolo": "Dune", "anno": 2021, "percorso": ""}
 EP = {"tipo": "episodio", "serie": "Dark", "stagione": 1, "episodio": 2, "titolo": "", "percorso": ""}
@@ -57,16 +57,6 @@ class Storico(Base):
         riprese.registra([])
         r = visioni.riproduzione()
         self.assertEqual((r["secondi_totali"], [c[1] for c in r["cronologia"]]), (5000, ["Dune"]))
-
-    def test_importa_senza_doppioni(self):
-        self.guarda(FILM, [(0, 10), (100, 110)], "MyCinema", time.time() - 200)
-        adesso = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - 190))
-        righe = [("2025-03-01 21:00:00.1234567", "Dark - s01e01 - Segreti", "Episode", "TV salotto", 3000, "Jellyfin Tizen"),
-                 (adesso, "Dune", "Movie", "PC", 100, "MyCinema"), ("rotta", "X", "Movie", "", 10, ""), ("2025-03-02 21:00:00", "Y", "Movie", "", None, "")]
-        self.assertEqual((visioni.importa(righe), visioni.importa(righe)), (1, 0))
-        r = visioni.riproduzione()
-        self.assertEqual(dict(r["serie"])["Dark"], 50)
-        self.assertEqual(r["giorni"][0][0], "2025-03-01")
 
     def test_registro_rovinato(self):
         Path(visioni._file()).parent.mkdir(parents=True, exist_ok=True)
@@ -153,48 +143,21 @@ class Dispositivi(Base):
         giro(2, 2380, 3405)
         self.assertEqual(giro(3, 5, 3430)[0][0], "chiedi")
         tipo, sid, seg = giro(3, 85, 3510)[0]
-        self.assertEqual((tipo, sid, sonno.nostro(seg), sonno.titolo_di(seg["item"])["ep"]), ("pausa", "mc:tv-12345", True, 2))
+        self.assertEqual((tipo, sid, sonno.titolo_di(seg["item"])["ep"]), ("pausa", "mc:tv-12345", 2))
         self.apri(app="MyCinema web")
         self.assertEqual(sonno.sessioni_nostre(dispositivi.elenco(), lambda v: EP), [])
 
 
 class Passaggio(Base):
-    def test_interruttore(self):
-        with patch.object(streaming.credenziali, "carica", lambda _: {"token": "t"}):
-            self.assertTrue(streaming.token_disponibile())
-            self.imp["senza_jellyfin"] = True
-            with patch.object(streaming.urllib.request, "urlopen", side_effect=AssertionError("Jellyfin called")):
-                self.assertFalse(streaming.token_disponibile())
-                self.assertIsNone(streaming.token_attivo())
-                self.assertIsNone(streaming.in_esecuzione())
-                self.assertIsNone(streaming.attivita_jellyfin())
-            self.assertEqual(streaming.credenziali.carica("x"), {"token": "t"})   # going back stays possible
 
     def test_profilo_locale(self):
-        voce = profili.crea_locale("  Sara ")
-        self.assertEqual((voce["nome"], voce["jellyfin_id"]), ("Sara", None))
+        voce = profili.crea("  Sara ")
+        self.assertEqual(voce["nome"], "Sara")
         for nome in ("sara", "", "   "):
             with self.assertRaises(ValueError):
-                profili.crea_locale(nome)
+                profili.crea(nome)
         profili.imposta_attivo(voce["id"])
         self.assertIn(voce["id"], visioni._file())
-
-    def test_copia(self):
-        file = self.dir / "Dark" / "S01" / "e.mkv"
-        file.parent.mkdir(parents=True)
-        file.write_bytes(b"x")
-        attivita = {"visti": [{"tipo": "film"}], "continua": [dict(FILM, ultima_visione="2026-12-01T20:00:00Z", posizione_s=600, durata_s=9000), dict(EP, ultima_visione=None, posizione_s=90)]}
-        segni = [{"tipo": "sigla", "inizio": 5, "fine": 60}]
-        with patch.object(streaming, "token_disponibile", lambda: True), patch.object(streaming, "token_attivo", lambda: "t"), patch.object(streaming, "attivita_jellyfin", lambda **k: attivita), \
-                patch.object(streaming, "_id_di", lambda v: "id"), patch.object(autonomia, "righe_visioni", lambda: [("2025-03-01 21:00:00", "Dune", "Movie", "TV", 3000, "x")]), \
-                patch("core.visti.unisci_jellyfin"):
-            esiti = [autonomia.copia([{"nome": "Dark", "locale": {1: {1: str(file)}}}], [], lambda i, t: segni, lambda t: None) for _ in range(2)]
-            self.assertEqual(esiti, [{"visti": 1, "riprese": 1, "visioni": 1, "sigle": 1}, {"visti": 1, "riprese": 0, "visioni": 0, "sigle": 0}])
-            self.assertEqual(riprese.di(FILM)["posizione_s"], 600)
-            self.assertEqual(segmenti.noti(str(file)), segni)
-            with patch.object(streaming, "attivita_jellyfin", lambda **k: None), self.assertRaises(RuntimeError):
-                autonomia.copia([], [], None, lambda t: None)
-
 
 if __name__ == "__main__":
     unittest.main()

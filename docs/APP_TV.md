@@ -3,7 +3,7 @@ Status: complete for a first test version (23 Dec 2026), shipped with beta.29. T
 
 ## How it works
 - `tv/`: packaged Tizen web app, plain scripts, no framework. Screens: Home, search, Series, Anime, Film, title pages with episodes, settings, player. Remote control only: `js/fuoco.js` moves the focus.
-- The TV player (AVPlay) reads the original file from the PC. DTS and TrueHD are not declared, so those files go through the Jellyfin conversion. A file refused by the TV is asked once more, converted.
+- The TV player (AVPlay) reads the original file from the PC. DTS and TrueHD are not declared, so those files are converted by MyCinema. A file refused by the TV is asked once more, converted.
 - Resume points, watched marks, intro and credits are the ones of MyCinema, shared with PC and phone.
 
 ## Pairing and access

@@ -92,12 +92,13 @@ class ProveRiconciliazione(unittest.TestCase):
             return media.analizza_libreria(str(self.radice))[0]
 
     def _dati(self, serie, voci=()):
-        archivio_media = SimpleNamespace(analisi=serie, film=[], in_corso=False, attivita={"continua": list(voci)})
+        archivio_media = SimpleNamespace(analisi=serie, film=[], in_corso=False)
         dati = Dati(SimpleNamespace(archivio_media=archivio_media))
         dati._locandine_compattate = True
         self.enterContext(patch.object(archivio, "carica", return_value={"serie": {}, "film": {}}))
         self.enterContext(patch.object(archivio, "ricorda"))
         self.enterContext(patch("core.raccolta.stato", return_value={}))
+        self.enterContext(patch("core.riprese.attivita", return_value={"continua": list(voci), "finiti": []}))
         self.enterContext(patch.object(dati, "_indice_attori"))
         return dati
 
@@ -322,7 +323,7 @@ class ProveRiconciliazione(unittest.TestCase):
         pag = Pagine(dati.app, dati)
         with (patch.object(tmdb, "attivo", return_value=True),
               patch.object(tmdb, "scheda_serie", return_value=scheda()),
-              patch("core.streaming.salva_progressi_rinomina") as progressi):
+              patch("core.riprese.sposta") as progressi):
             self.assertTrue(pag.fai({"azione": "correggi_identificazione", "tipo": "serie",
                                      "id": dati._id_serie(vecchia), "tmdb": 11})["ok"])
             progressi.assert_not_called()

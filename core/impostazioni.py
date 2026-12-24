@@ -23,7 +23,6 @@ PREDEFINITE = {
     "raccolta_migliora": False,    # film: tieni da solo la copia nettamente migliore (l'altra va in quarantena)
     "avvisa_disco_pct": 10,        # avviso quando un disco ha meno del 10% libero
     "mentre_guardi": "basso",     # lavori pesanti mentre guardi: "basso" (a basso regime) o "pausa"
-    "trame_tv": 0,                 # trame degli episodi in Jellyfin: lunghezza massima, 0 = non toccarle
     "cancella_finiti": "giorno",
     "consigli_scartati": [],      # titoli segnati «Non mi interessa» nei Consigliati (per profilo)  # film finiti e finale di una serie: "subito" o "giorno" (dal giorno dopo)
     "auto_cancella_dopo": 1,      # episodi successivi già visti prima di eliminare il precedente

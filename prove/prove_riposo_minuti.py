@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from core import impostazioni, streaming, ui_web_pagine  # noqa: E402
+from core import impostazioni, pc, ui_web_pagine  # noqa: E402
 
 
 class ProveRiposoMinuti(unittest.TestCase):
@@ -18,7 +18,7 @@ class ProveRiposoMinuti(unittest.TestCase):
     def test_imposta(self):
         salvati, applicati = {}, []
         with patch.object(impostazioni, "imposta", side_effect=lambda k, v: salvati.update({k: v})), \
-             patch.object(streaming, "imposta_riposo", side_effect=applicati.append), \
+             patch.object(pc, "imposta_riposo", side_effect=applicati.append), \
              patch("threading.Thread", side_effect=lambda target, daemon: SimpleNamespace(start=target)):
             P = ui_web_pagine.Pagine
             self.assertTrue(P.a_imposta(None, {"chiave": "riposo_min", "valore": " 45 "})["ok"])

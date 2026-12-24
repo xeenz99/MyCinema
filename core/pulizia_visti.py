@@ -1,7 +1,7 @@
 """Dopo la visione: propone di cancellare episodi e film che hai già visto, per recuperare spazio.
 
 Da dove so che l'hai visto:
-- Jellyfin (TV, telefono, browser): quando un episodio è segnato «visto» (arrivato quasi alla fine);
+- le app MyCinema (TV, telefono, browser): quando un episodio è segnato «visto» (arrivato quasi alla fine);
 - i lettori del PC (VLC e MPC-HC): un file aperto di recente e non lasciato a metà. Qui non posso esserne
   sicuro, quindi te li mostro come «forse visti», senza spunta;
 - a mano dalla Libreria.
@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 import urllib.parse
 from contextlib import contextmanager
@@ -158,7 +159,7 @@ def candidati(cartella):
                 if norm in tieni or not os.path.exists(p):
                     continue
                 sicuro = (st, ep) in gia
-                if visti.in_corso_di_nuovo(d, nome, st, ep):
+                if visti.in_corso_di_nuovo(nome, st, ep):
                     continue   # lo stai riguardando
                 if f"{nome} S{st:02d}E{ep:02d}" in dormivi:
                     continue   # è andato avanti mentre dormivi: non è davvero visto
@@ -172,7 +173,7 @@ def candidati(cartella):
         norm = os.path.normcase(os.path.abspath(p))
         if norm in tieni or not os.path.exists(p):
             continue
-        if visti.in_corso_di_nuovo(d, titolo):
+        if visti.in_corso_di_nuovo(titolo):
             continue
         sicuro = catalogo.chiave(titolo) in film_visti
         if not sicuro and norm not in lettori:
@@ -376,54 +377,136 @@ def _antenati_bloccati_windows(cartella):
             chiudi()
 
 
-def _isola_windows(percorso, identita, *, ripristino=None):
-    """Isola o ripristina tenendo bloccati gli antenati di origine e destinazione."""
+# --------------------------------------------------------------------------- quarantena
+# Una sola cartella per libreria, con dentro una cartella per ogni video. Fino alla beta 30 ce n'era una accanto a ogni file.
+# Il nome comincia come quelle di prima: anche una versione vecchia continua a ignorarla.
+VOCE_VECCHIA = ".mycinema-quarantena-"
+CONTENITORE = ".mycinema-quarantena-video"
+SERVIZIO = {"manifesto.json", ".ignore"}
+_quarantena = threading.RLock()
+
+
+def _windows():
+    return os.name == "nt"
+
+
+def _base_quarantena(percorso):
+    """La cartella della libreria se il file è lì dentro e sullo stesso disco, altrimenti quella del file."""
+    from core.compiti import cartella_media
+    cartella = os.path.dirname(percorso)
+    try:
+        radice = cartella_media()
+        if radice and _dentro(cartella, radice) and os.stat(radice).st_dev == os.stat(cartella).st_dev:
+            return os.path.abspath(radice)
+    except (OSError, ValueError):
+        pass
+    return cartella
+
+
+def _dentro(percorso, radice):
+    radice = os.path.normcase(os.path.abspath(radice))
+    return os.path.commonpath([os.path.normcase(os.path.abspath(percorso)), radice]) == radice
+
+
+def _nel_contenitore(cartella):
+    return os.path.basename(os.path.dirname(cartella)).casefold() == CONTENITORE
+
+
+def _scrivi_sicuro(percorso, testo=""):
+    with open(percorso, "x", encoding="utf-8") as f:
+        f.write(testo)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def _crea_voce(base, origine, identita, **altro):
+    """Prepara la cartella di un video, con il manifesto già scritto: un'interruzione non lascia mai un video senza provenienza."""
+    contenitore = os.path.join(base, CONTENITORE)
+    os.makedirs(contenitore, exist_ok=True)
+    _senza_reparse_windows(contenitore)
+    # I programmi che leggono la libreria ignorano le directory contenenti .ignore.
+    if not os.path.exists(os.path.join(contenitore, ".ignore")):
+        _scrivi_sicuro(os.path.join(contenitore, ".ignore"))
+    nome = os.path.splitext(os.path.basename(origine))[0].rstrip(" .") or "video"
+    n = 1
+    while True:
+        cartella = os.path.join(contenitore, nome if n == 1 else f"{nome} ({n})")
+        try:
+            os.mkdir(cartella)
+            break
+        except FileExistsError:
+            n += 1
+    destinazione = os.path.join(cartella, os.path.basename(origine))
+    try:
+        _scrivi_sicuro(os.path.join(cartella, ".ignore"))
+        _scrivi_sicuro(os.path.join(cartella, "manifesto.json"),
+                       json.dumps(dict(altro, origine=origine, destinazione=destinazione, identita=list(identita)), ensure_ascii=False))
+    except BaseException:
+        _pulisci_voce(cartella)
+        raise
+    return cartella, destinazione
+
+
+def _pulisci_voce(cartella, origine=None):
+    """Toglie una voce senza più il video. Se contiene altro resta com'è. Con [origine] sistema anche la sua scheda .nfo."""
+    try:
+        if origine and not origine.casefold().endswith(".nfo"):
+            nome = os.path.splitext(os.path.basename(origine))[0] + ".nfo"
+            scheda, posto = os.path.join(cartella, nome), os.path.join(os.path.dirname(origine), nome)
+            if set(os.listdir(cartella)) <= SERVIZIO | {nome} and os.path.isfile(scheda):
+                if os.path.isfile(origine) and not os.path.lexists(posto):
+                    os.rename(scheda, posto)
+                else:
+                    os.remove(scheda)
+        nomi = os.listdir(cartella)
+        if not set(nomi) <= SERVIZIO:
+            return False
+        for n in nomi:
+            os.remove(os.path.join(cartella, n))
+        os.rmdir(cartella)
+        contenitore = os.path.dirname(cartella)
+        if _nel_contenitore(cartella) and os.listdir(contenitore) == [".ignore"]:
+            os.remove(os.path.join(contenitore, ".ignore"))
+            os.rmdir(contenitore)
+        return True
+    except OSError:
+        logging.warning("quarantena: una cartella vuota non è stata tolta")
+        return False
+
+
+def _isola_windows(percorso, identita):
+    """Sposta il file verificato in quarantena, con gli antenati bloccati. Ritorna dov'è adesso."""
     percorso = os.path.abspath(percorso)
-    with _antenati_bloccati_windows(os.path.dirname(percorso)):
-        if ripristino is None:
-            return _isola_windows_bloccato(percorso, identita)
-        with _antenati_bloccati_windows(os.path.dirname(os.path.abspath(ripristino))):
-            return _isola_windows_bloccato(percorso, identita, ripristino=ripristino)
+    with _quarantena, _antenati_bloccati_windows(os.path.dirname(percorso)):
+        _senza_reparse_windows(percorso)
+        if identita_file(percorso) != tuple(identita):
+            raise OSError("Identità handle diversa")
+        cartella, destinazione = _crea_voce(_base_quarantena(percorso), percorso, identita)
+        try:
+            with _antenati_bloccati_windows(cartella):
+                return _sposta_verificato_windows(percorso, identita, destinazione)
+        except BaseException:
+            _pulisci_voce(cartella)
+            raise
 
 
-def _isola_windows_bloccato(percorso, identita, *, ripristino=None):
-    """Rinomina il file verificato tramite handle, senza sovrascrivere destinazioni.
-    La quarantena conserva nome e directory originali nel manifesto.
-    Non invia ancora al Cestino: il recupero deve restare possibile.
-    """
-    import tempfile
+def _sposta_verificato_windows(percorso, identita, destinazione):
+    """Rinomina il file verificato tramite handle, senza sovrascrivere destinazioni."""
+    import stat
     from ctypes import wintypes
     k = ctypes.WinDLL("kernel32", use_last_error=True)
     modifica = k.SetFileInformationByHandle
     modifica.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
     modifica.restype = wintypes.BOOL
-    percorso = os.path.abspath(percorso)
     _senza_reparse_windows(percorso)
     fd, h = _apri_identita_windows(percorso, 0x10000 | 0x80)
-    libera_quarantena = None
     try:
         s = os.fstat(fd)
-        import stat
         if not stat.S_ISREG(s.st_mode) or (s.st_dev, s.st_ino, s.st_size,
-                s.st_mtime_ns, s.st_ctime_ns) != identita:
+                s.st_mtime_ns, s.st_ctime_ns) != tuple(identita):
             raise OSError("Identità handle diversa")
         if getattr(s, "st_file_attributes", 0) & 0x400:
             raise OSError("Reparse point non ammesso")
-        if ripristino is None:
-            cartella = tempfile.mkdtemp(prefix=".mycinema-quarantena-", dir=os.path.dirname(percorso))
-            libera_quarantena = _apri_directory_windows(cartella)
-            # Jellyfin ignora le directory contenenti .ignore.
-            with open(os.path.join(cartella, ".ignore"), "xb") as f:
-                f.flush()
-                os.fsync(f.fileno())
-            destinazione = os.path.join(cartella, os.path.basename(percorso))
-            with open(os.path.join(cartella, "manifesto.json"), "x", encoding="utf-8") as f:
-                json.dump({"origine": percorso, "destinazione": destinazione,
-                           "identita": list(identita)}, f, ensure_ascii=False)
-                f.flush()
-                os.fsync(f.fileno())
-        else:
-            destinazione = os.path.abspath(ripristino)
         _senza_reparse_windows(os.path.dirname(destinazione))
         if os.path.lexists(destinazione):
             raise FileExistsError(destinazione)
@@ -443,23 +526,51 @@ def _isola_windows_bloccato(percorso, identita, *, ripristino=None):
         return destinazione
     finally:
         os.close(fd)
-        if libera_quarantena:
-            libera_quarantena()
+
+
+def _manifesto(cartella):
+    with open(os.path.join(cartella, "manifesto.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _trova_voce(cartella):
+    """Chi ricordava la cartella di prima (Raccolta, annulla) ritrova la voce dopo che è stata raccolta con le altre."""
+    cartella = os.path.abspath(cartella)
+    if os.path.isdir(cartella):
+        return cartella
+    base = os.path.dirname(cartella)
+    while True:
+        for voce in _voci_del_contenitore(os.path.join(base, CONTENITORE)):
+            try:
+                if _norma(_manifesto(voce)["prima"]) == _norma(cartella):
+                    return voce
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+        if os.path.dirname(base) == base:
+            return cartella
+        base = os.path.dirname(base)
+
+
+def _voci_del_contenitore(contenitore):
+    try:
+        return [os.path.join(contenitore, n) for n in sorted(os.listdir(contenitore)) if os.path.isdir(os.path.join(contenitore, n))]
+    except OSError:
+        return []
 
 
 def _verifica_quarantena_windows(cartella):
-    """Ripristino esplicito, senza sovrascrivere un file apparso nel frattempo."""
-    if os.name != "nt":
+    """Controlla che la voce sia davvero nostra e che il video sia quello messo da parte."""
+    if not _windows():
         raise OSError("Recupero disponibile solo su Windows")
     cartella = os.path.abspath(cartella)
     _senza_reparse_windows(os.path.join(cartella, "manifesto.json"))
-    with open(os.path.join(cartella, "manifesto.json"), encoding="utf-8") as f:
-        m = json.load(f)
-    origine = m["origine"]
-    destinazione = m["destinazione"]
-    if (not os.path.basename(cartella).startswith(".mycinema-quarantena-")
-            or os.path.dirname(cartella) != os.path.dirname(origine)
-            or destinazione != os.path.join(cartella, os.path.basename(origine))):
+    m = _manifesto(cartella)
+    origine, destinazione = m["origine"], m["destinazione"]
+    if _nel_contenitore(cartella):
+        nostra = os.path.abspath(origine) == origine and _dentro(origine, os.path.dirname(os.path.dirname(cartella)))
+    else:
+        nostra = os.path.basename(cartella).startswith(VOCE_VECCHIA) and os.path.dirname(cartella) == os.path.dirname(origine)
+    if not nostra or destinazione != os.path.join(cartella, os.path.basename(origine)):
         raise OSError("Manifesto non coerente")
     _senza_reparse_windows(destinazione)
     attuale = identita_file(destinazione)
@@ -470,33 +581,81 @@ def _verifica_quarantena_windows(cartella):
 
 def inventario_quarantena_windows(libreria):
     """Elenca anche le voci non verificabili, senza modificare alcun file."""
-    if os.name != "nt":
+    if not _windows():
         return []
-    out = []
+    cartelle = []
     for radice, dirs, _ in os.walk(libreria, followlinks=False):
         for nome in list(dirs):
-            if not nome.casefold().startswith(".mycinema-quarantena-"):
-                continue
-            dirs.remove(nome)
-            cartella = os.path.join(radice, nome)
-            voce = {"cartella": cartella, "verificata": False}
+            if nome.casefold().startswith(VOCE_VECCHIA):
+                dirs.remove(nome)
+                cartella = os.path.join(radice, nome)
+                cartelle += _voci_del_contenitore(cartella) if nome.casefold() == CONTENITORE else [cartella]
+    out = []
+    for cartella in cartelle:
+        voce = {"cartella": cartella, "verificata": False}
+        try:
+            origine, _, attuale = _verifica_quarantena_windows(cartella)
+            voce.update(origine=origine, dimensione=attuale[2], identita=attuale, verificata=True)
+        except (OSError, ValueError, TypeError, KeyError):
+            pass
+        out.append(voce)
+    return sorted(out, key=lambda v: (v["verificata"], v.get("origine", v["cartella"]).casefold()))
+
+
+def raccogli_quarantena(libreria):
+    """Porta nella cartella unica le voci sparse delle versioni di prima e toglie quelle rimaste senza video. Ritorna quante ne ha spostate."""
+    spostate = 0
+    with _quarantena:
+        for voce in inventario_quarantena_windows(libreria):
+            cartella = voce["cartella"]
             try:
-                origine, destinazione, attuale = _verifica_quarantena_windows(cartella)
-                voce.update(origine=origine, dimensione=attuale[2], identita=attuale, verificata=True)
-            except (OSError, ValueError, TypeError, KeyError):
-                pass
-            out.append(voce)
-    return out
+                if not voce["verificata"]:
+                    try:
+                        origine = _manifesto(cartella)["origine"]
+                    except (OSError, ValueError, KeyError, TypeError):
+                        origine = None
+                    _pulisci_voce(cartella, origine)
+                elif not _nel_contenitore(cartella):
+                    _raccogli_voce(voce)
+                    spostate += 1
+            except (OSError, ValueError, KeyError, TypeError):
+                logging.exception("quarantena: una voce resta dov'era")
+    return spostate
+
+
+def _raccogli_voce(voce):
+    vecchia, origine = voce["cartella"], voce["origine"]
+    with _antenati_bloccati_windows(vecchia):
+        _, video, identita = _verifica_quarantena_windows(vecchia)
+        nuova, destinazione = _crea_voce(_base_quarantena(origine), origine, identita, prima=vecchia)
+        try:
+            with _antenati_bloccati_windows(nuova):
+                _sposta_verificato_windows(video, identita, destinazione)
+        except BaseException:
+            _pulisci_voce(nuova)
+            raise
+    for nome in os.listdir(vecchia):   # la scheda .nfo segue il suo film
+        if nome not in SERVIZIO:
+            os.rename(os.path.join(vecchia, nome), os.path.join(nuova, nome))
+    _pulisci_voce(vecchia)
 
 
 def recupera_quarantena_windows(cartella, *, attesa=None):
-    if os.name != "nt":
+    """Ripristino esplicito, senza sovrascrivere un file apparso nel frattempo."""
+    if not _windows():
         raise OSError("Recupero disponibile solo su Windows")
-    with _antenati_bloccati_windows(cartella):
-        origine, destinazione, attuale = _verifica_quarantena_windows(cartella)
-        if attesa is not None and attesa != (origine, attuale):
-            raise OSError("Voce cambiata dopo la conferma")
-        return _isola_windows(destinazione, attuale, ripristino=origine)
+    with _quarantena:
+        cartella = _trova_voce(cartella)
+        with _antenati_bloccati_windows(cartella):
+            origine, destinazione, attuale = _verifica_quarantena_windows(cartella)
+            if attesa is not None and attesa != (origine, attuale):
+                raise OSError("Voce cambiata dopo la conferma")
+            # La cartella della stagione può essere stata tolta perché vuota.
+            os.makedirs(os.path.dirname(origine), exist_ok=True)
+            with _antenati_bloccati_windows(os.path.dirname(origine)):
+                _sposta_verificato_windows(destinazione, attuale, origine)
+        _pulisci_voce(cartella, origine)
+    return origine
 
 
 def ripristina_e_tieni(voce):
@@ -518,14 +677,17 @@ def svuota_voce_quarantena_windows(cartella, *, conferma=False, attesa=None):
     """Elimina una sola voce verificata, esclusivamente su conferma esplicita."""
     if conferma is not True:
         raise ValueError("Conferma esplicita necessaria")
-    if os.name != "nt":
+    if not _windows():
         raise OSError("Eliminazione disponibile solo su Windows")
-    with _antenati_bloccati_windows(cartella):
-        origine, destinazione, attuale = _verifica_quarantena_windows(cartella)
-        if attesa is not None and attesa != (origine, attuale):
-            raise OSError("Voce cambiata dopo la conferma")
-        _elimina_windows_verificato(destinazione, attuale)
-        return attuale[2]
+    with _quarantena:
+        cartella = _trova_voce(cartella)
+        with _antenati_bloccati_windows(cartella):
+            origine, destinazione, attuale = _verifica_quarantena_windows(cartella)
+            if attesa is not None and attesa != (origine, attuale):
+                raise OSError("Voce cambiata dopo la conferma")
+            _elimina_windows_verificato(destinazione, attuale)
+        _pulisci_voce(cartella, origine)
+    return attuale[2]
 
 
 def _elimina_windows_verificato(percorso, identita):
@@ -776,7 +938,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
                 continue   # visto oggi: resta fino a domani, se vuoi rivederne un pezzo
             p = stagioni[st][ep]
             titolo = f"{nome} S{st:02d}E{ep:02d}"
-            if protetto(p) or titolo in dormivi or visti.in_corso_di_nuovo(d, nome, st, ep) or not os.path.exists(p):
+            if protetto(p) or titolo in dormivi or visti.in_corso_di_nuovo(nome, st, ep) or not os.path.exists(p):
                 continue
             out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": nome, "stagione": st,
                         "episodio": ep, "titolo": titolo, "sicuro": True, "fonte": "visto, e anche il successivo"})
@@ -788,7 +950,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
             for st, ep in sorted(locali - gia_in_lista):
                 p = stagioni[st][ep]
                 titolo = f"{nome} S{st:02d}E{ep:02d}"
-                if protetto(p) or titolo in dormivi or visti.in_corso_di_nuovo(d, nome, st, ep) or not os.path.exists(p):
+                if protetto(p) or titolo in dormivi or visti.in_corso_di_nuovo(nome, st, ep) or not os.path.exists(p):
                     continue
                 if (d.get("revisione_storico") and not _data_verificabile(date.get(f"{st}x{ep}"))) or (not subito and not _dal_giorno_dopo(date.get(f"{st}x{ep}"))):
                     continue
@@ -807,7 +969,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
     for titolo, anno, p in film:
         chiave = catalogo.chiave(titolo)
         v = d["film"].get(chiave)
-        if not v or protetto(p) or visti.in_corso_di_nuovo(d, titolo) or not os.path.exists(p):
+        if not v or protetto(p) or visti.in_corso_di_nuovo(titolo) or not os.path.exists(p):
             continue
         if d.get("revisione_storico") and not _data_verificabile(v.get("data")):
             continue

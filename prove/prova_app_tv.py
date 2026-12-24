@@ -347,6 +347,12 @@ class App(Prova):
           p.premi('avanti');p.premi('indietro');p.tempo(100);p.tempo(101);
           return JSON.stringify([fatto,Regole.passo(1,5),Regole.passo(5,5),Regole.passo(13,5)])"""))
         self.verifica(r == [[30, -30, 150], 5, 15, 30], f"choices respected: {r}")
+        r = json.loads(self.b.js("""const p=Object.create(Player),chiedi=Pc.chiedi,apri=Pc.apri,ambito=Fuoco.ambito,url=[],ep=(n)=>({serie:'s',st:1,ep:n});
+          Object.assign(p,{disegna(){},fallito(){},serveTaglio:async()=>'',aperto:true,cosa:ep(1),linguaAudio:'eng'});
+          Pc.apri=async()=>{};Pc.chiedi=async(u)=>{url.push(/lingua=(\\w+)/.exec(u)?.[1]||'');throw {tipo:'assente'}};
+          try{await p.apri(ep(1),'',{da:5});await p.apri(ep(2),'');p.linguaAudio='eng';p.aperto=false;await p.apri(ep(2),'')}finally{Pc.chiedi=chiedi;Pc.apri=apri;Fuoco.ambito=ambito;$('#player').hidden=true;document.body.classList.remove('in-video')}
+          return JSON.stringify(url)"""))
+        self.verifica(r == ["eng", "", ""], f"a language chosen by hand lasts for that video only: {r}")
 
     def titoli_del_film(self):
         """A film has no next episode: its credits can be skipped, up to a scene in the middle or to the end."""
@@ -359,7 +365,7 @@ class App(Prova):
         self.verifica(r == ["coda", 880, None, ["fine", 1000], None], f"credits of a film: {r}")
 
     def non_leggibile(self):
-        """The TV refuses the file it had declared: MyCinema prepares it, without Jellyfin; if that fails too, a clear message."""
+        """The TV refuses the file it had declared: MyCinema prepares it; if that fails too, a clear message."""
         self.b.js("SIM.rotto=1")
         self.premi("ok")
         self.attendi("SIM.stato==='PLAYING'&&SIM.url.includes('flusso.m3u8')", "prepared by MyCinema", 40)

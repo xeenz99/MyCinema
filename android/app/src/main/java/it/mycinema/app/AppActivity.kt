@@ -421,7 +421,7 @@ class AppActivity : ComponentActivity() {
                 ModalBottomSheet(onDismissRequest = { guardaSu = null }, containerColor = Colori.pannello) {
                     SceltaDispositivo(dispositivi) { d ->
                         guardaSu = null
-                        ambito.launch { avviso(try { p?.guardaSu(d.sessione, cosa) } catch (e: CancellationException) { throw e } catch (e: Exception) { getString(R.string.err_jellyfin) } ?: getString(R.string.sent_to, d.nome)) }
+                        ambito.launch { avviso(try { p?.guardaSu(d.sessione, cosa) } catch (e: CancellationException) { throw e } catch (e: Exception) { getString(R.string.err_pc) } ?: getString(R.string.sent_to, d.nome)) }
                     }
                 }
             }

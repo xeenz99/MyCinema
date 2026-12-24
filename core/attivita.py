@@ -98,12 +98,12 @@ def finisci(i, esito="ok", ripetuto=False):
 
 
 # lavori che pesano su disco e rete (stesso elenco di coordinatore.PESANTI)
-PESANTI = ("Raccolta", "Telefono", "Backup", "Jellyfin: controllo")
+PESANTI = ("Raccolta", "Telefono", "Backup")
 # Lavori che girano in «modalità sfondo» di Windows (CPU e disco a priorità minima). Il backup no: con il disco
-# a priorità «molto bassa» le scritture sul disco dei film, mentre Jellyfin lo legge per lo streaming, potevano
+# a priorità «molto bassa» le scritture sul disco dei film, mentre MyCinema lo legge per lo streaming, potevano
 # restare ferme per ore (backup «in corso da 2 h»). Il backup pesa pochi MB: quello automatico non parte mentre guardi, quello chiesto
 # da te limita la propria velocità (coordinatore.limite_backup).
-IN_SFONDO = ("Raccolta", "Telefono", "Jellyfin: controllo")
+IN_SFONDO = ("Raccolta", "Telefono")
 _SFONDO_INIZIO, _SFONDO_FINE = 0x00010000, 0x00020000   # THREAD_MODE_BACKGROUND_BEGIN / END
 
 

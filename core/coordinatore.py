@@ -72,7 +72,7 @@ def occupato(app=None, ignora=""):
 
 def _motivo(app, ignora, manuale=False):
     if not manuale and app is not None and getattr(app, "guardando", False) and (
-            ignora.startswith(("Backup", "Jellyfin: controllo", "Aggiornamento", "Raccolta: annullamento")) or not basso_regime()):
+            ignora.startswith(("Backup", "Aggiornamento", "Raccolta: annullamento")) or not basso_regime()):
         return "stai guardando qualcosa"
     # gioco a schermo intero: Raccolta e telefono continuano piano (modalità sfondo di Windows), il resto
     # (backup, sigle, aggiornamenti) aspetta che hai finito
@@ -142,8 +142,8 @@ def lavoro(testo, app=None, stop=None, manuale=False):
 def assente(minuti):
     """True se nessuno tocca mouse e tastiera di questo PC da almeno `minuti` minuti."""
     try:
-        from core import streaming
-        return streaming.secondi_inattivo() >= minuti * 60
+        from core import pc
+        return pc.secondi_inattivo() >= minuti * 60
     except Exception:
         return False
 

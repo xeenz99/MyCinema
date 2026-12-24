@@ -29,7 +29,6 @@ NATIVE_FLAGS = ("aperta", "barra_integrata", "webview_pronta",
                 "si_trascina", "si_ingrandisce", "si_chiude")
 EXTRA_CHECKS = {
     "prova_js_generi": ("home", "catalogo"),
-    "tema_jellyfin_impostazioni": ("impostazioni", "tv"),
     "impostazioni_chiavi_nel_blocco": ("impostazioni", "tv"),
     "impostazioni_dom": ("impostazioni", "tv"),
     "schede_desktop": ("schede",),

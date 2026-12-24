@@ -29,7 +29,7 @@ data class Visione(val chiave: String, val pos: Double, val durata: Double, val 
 
 /**
  * Quello che si guarda qui, finché MyCinema sul PC non lo sa. Il PC è il punto d'incontro di telefono, TV e computer:
- * tiene per ogni titolo la visione più recente e la rimanda a chi si collega. Jellyfin non c'entra.
+ * tiene per ogni titolo la visione più recente e la rimanda a chi si collega.
  */
 class Visioni private constructor(contesto: Context, private val scarichi: Scarichi) {
     private val registro = File(contesto.filesDir, "visioni.json")

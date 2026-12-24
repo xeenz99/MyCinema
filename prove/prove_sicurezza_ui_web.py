@@ -10,7 +10,6 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core.ui_web import Server
-from core.ui_web_pagine import riepilogo_credenziali_jellyfin
 
 
 class ServerFinto:
@@ -29,14 +28,6 @@ class ServerFinto:
 
     def server_close(self):
         self.chiuso = True
-
-
-def prova_riassunto_credenziali_non_espone_segreti():
-    testo = riepilogo_credenziali_jellyfin("profilo-test")
-    assert "profilo-test" in testo
-    assert "password configurata (non mostrata)" in testo
-    assert "token" not in testo.lower()
-    return "riepilogo account senza password o token"
 
 
 def prova_server_solo_locale_e_chiave():
@@ -509,8 +500,8 @@ def prova_tutte_le_pagine_remote_senza_dati_trappola():
 
 
 
-def prova_html_e_js_serviti_senza_segreti_jellyfin():
-    """Le risposte statiche HTML/JS non incorporano token, identificativi o indirizzi Jellyfin."""
+def prova_html_e_js_serviti_senza_segreti():
+    """Le risposte statiche HTML/JS non incorporano token, identificativi o percorsi."""
     from core.ui_web import cartella_web
     server = object.__new__(Server)
     server.app = server.dati = server.pagine = object()
@@ -535,12 +526,11 @@ def prova_html_e_js_serviti_senza_segreti_jellyfin():
             assert risposte and risposte[0][0] == 200, percorso
             corpo = risposte[0][1]
             testo = corpo.decode("utf-8") if isinstance(corpo, bytes) else str(corpo)
-            for segreto in ("TOKEN-JELLYFIN-TRAPPOLA", "ID-JELLYFIN-TRAPPOLA",
-                            "127.0.0.1:8096", "api_key=", "X-Emby-Token",
+            for segreto in ("api_key=",
                             "C:\\\\Users\\\\Privato", "/Videos/"):
                 assert segreto not in testo, (percorso, segreto)
     server.chiudi()
-    return "HTML e JS statici serviti senza token, ID, host o percorsi Jellyfin"
+    return "HTML e JS statici serviti senza token o percorsi"
 
 
 def prova_proxy_tailscale_fidato_solo_su_loopback_telefono():
@@ -626,12 +616,13 @@ def prova_quarantena_solo_dal_pc_e_voce_mostrata():
     verificata = {"cartella": "D:/media/.mycinema-quarantena-a", "origine": "D:/media/film.mkv",
                   "dimensione": 7, "identita": identita, "verificata": True}
     irrisolta = {"cartella": "D:/media/.mycinema-quarantena-b", "verificata": False}
-    assert not {"quarantena_elenco", "quarantena_voce"} & Pagine.DAL_TELEFONO
+    assert not {"quarantena_elenco", "quarantena_voce", "quarantena_svuota"} & Pagine.DAL_TELEFONO
     with patch("core.ui_web_pagine.cartella_media", return_value="D:/media"), \
          patch.object(pulizia_visti, "inventario_quarantena_windows", return_value=[verificata, irrisolta]) as inventario, \
+         patch.object(pulizia_visti, "raccogli_quarantena"), \
          patch.object(pulizia_visti, "recupera_quarantena_windows") as recupera, \
          patch.object(pulizia_visti, "svuota_voce_quarantena_windows", return_value=7) as svuota:
-        for azione in ("quarantena_elenco", "quarantena_voce"):
+        for azione in ("quarantena_elenco", "quarantena_voce", "quarantena_svuota"):
             assert not Pagine.fai(p, {"azione": azione, "_remoto": True})["ok"]
             assert not getattr(p, "a_" + azione)({"_remoto": True})["ok"]   # seconda barriera nel gestore
         inventario.assert_not_called()
@@ -679,13 +670,12 @@ def prova_scelta_manuale_non_cambia_pulizia_automatica():
 if __name__ == "__main__":
     print("OK", prova_quarantena_solo_dal_pc_e_voce_mostrata())
     print("OK", prova_scelta_manuale_non_cambia_pulizia_automatica())
-    print("OK", prova_html_e_js_serviti_senza_segreti_jellyfin())
+    print("OK", prova_html_e_js_serviti_senza_segreti())
     print("OK", prova_proxy_tailscale_fidato_solo_su_loopback_telefono())
     print("OK", prova_server_solo_locale_e_chiave())
     print("OK", prova_telefono_solo_con_sessione_del_pin())
     print("OK", prova_origine_e_scadenza_sessione())
     print("OK", prova_elenco_azioni_dal_telefono())
-    print("OK", prova_riassunto_credenziali_non_espone_segreti())
     print("OK", prova_pagine_remote_senza_segreti_ne_percorsi())
     print("OK", prova_accesso_ripulisce_sessioni_scadute())
     print("OK", prova_login_e_revoca_non_si_sovrascrivono())

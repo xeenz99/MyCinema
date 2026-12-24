@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from core import catalogo, controllo_file, identificazioni, impostazioni, media, pulizia_visti, qualita, raccolta, streaming, tmdb  # noqa: E402
+from core import catalogo, controllo_file, identificazioni, impostazioni, media, pulizia_visti, qualita, raccolta, tmdb  # noqa: E402
 from core.ui_web_pagine import Pagine  # noqa: E402
 
 FFMPEG, FFPROBE = shutil.which("ffmpeg"), shutil.which("ffprobe")
@@ -166,7 +166,6 @@ class ProveSostituzione(unittest.TestCase):
                   patch.object(identificazioni, "leggi", return_value=None),
                   patch.object(identificazioni, "percorsi_protetti", return_value=set()),
                   patch.object(identificazioni, "estendi_percorsi_da_tenere", side_effect=set),
-                  patch.object(streaming, "sta_guardando", return_value=False),
                   patch.object(controllo_file, "_strumento", side_effect=shutil.which)):
             self.pile.enter_context(p)
         if os.name != "nt":
@@ -235,9 +234,10 @@ class ProveSostituzione(unittest.TestCase):
         _, dubbi, _ = self.giro()
         self.assertIn("scelto di tenere", dubbi[0]["motivo"])
         pulizia_visti.non_tenere([a])
-        with patch.object(streaming, "sta_guardando", return_value=True):
-            _, dubbi, _ = self.giro()
-            self.assertIn("stai guardando", dubbi[0]["motivo"])
+        self.app.guardando = True
+        _, dubbi, _ = self.giro()
+        self.assertIn("stai guardando", dubbi[0]["motivo"])
+        self.app.guardando = False
         # comincia a guardare dopo la decisione: la copia attuale non si muove
         with patch.object(qualita, "vietato", side_effect=["", "stai guardando qualcosa: riprovo dopo"]):
             fatti, _, righe = self.giro()

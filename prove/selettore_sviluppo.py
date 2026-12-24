@@ -8,12 +8,12 @@ import time
 from pathlib import Path, PurePosixPath
 
 GRUPPI = frozenset({
-    "tecnico", "sync", "adb", "lifecycle", "backup", "restore",
+    "tecnico", "adb", "lifecycle", "backup", "restore",
     "settings", "cleanup", "collection", "sqlite", "screen", "web", "giro",
     "web_security", "web_tailscale", "web_generi",
 })
 DATI = frozenset({"backup", "restore", "settings", "sqlite"})
-STORICO = DATI | {"sync", "lifecycle", "cleanup"}
+STORICO = DATI | {"lifecycle", "cleanup"}
 SICUREZZA_WEB = frozenset({"web_security", "web_tailscale"})
 GRAFICA = frozenset({"screen", "web", "giro"})
 PLAYER = STORICO | SICUREZZA_WEB
@@ -33,17 +33,15 @@ def _registra(gruppi, *percorsi):
 
 
 _registra(STORICO,
-    "core/visti.py", "prove/prove_storico_jellyfin.py",
+    "core/visti.py", "prove/prove_storico.py",
     "prove/prove_reset_visti.py", "prove/prove_riconciliazione_serie.py")
 _registra(PLAYER,
     "prove/prove_player.py", "prove/prove_player_sessione_web.py",
-    "prove/prove_passaggio_episodio.py", "prove/prove_ripresa_episodio.py",
-    "prove/prove_titoli_coda.py")
-_registra(PLAYER, "core/player.py", "core/streaming.py")
+    "prove/prove_passaggio_episodio.py", "prove/prove_ripresa_episodio.py")
+_registra(PLAYER, "core/player.py")
 _registra(PROFILI,
-    "core/credenziali.py", "core/profili.py", "core/percorsi_profili.py",
-    "core/impostazioni.py", "prove/prove_autenticazione_profili.py",
-    "prove/prove_credenziali.py", "prove/prove_profili.py",
+    "core/profili.py", "core/percorsi_profili.py",
+    "core/impostazioni.py", "prove/prove_profili.py",
     "prove/prove_percorsi_profili.py", "prove/prove_profili_web.py",
     "prove/prove_impostazioni_profili.py",
     "prove/prove_sicurezza_telefono_link.py",
@@ -52,7 +50,7 @@ _registra(PROFILI,
 _registra(WEB_SERVER, "core/ui_web.py", "core/ui_web_pagine.py")
 _registra(WEB_CLIENT, "ui_web/app.js",
     "ui_web/pagine.js", "ui_web/index.html", "ui_web/accedi.html")
-_registra(GRAFICA | {"web_generi"}, "ui_web/app.css", "ui_web/tema_jellyfin.css",
+_registra(GRAFICA | {"web_generi"}, "ui_web/app.css",
     "prove/prove_accessibilita_web.py", "prove/foto_web.py",
     "prove/unisci_foto_web.py", "prove/prove_unisci_foto_web.py")
 _registra(GRAFICA, "prove/schermo.py", "core/giro_di_prova.py",
@@ -66,7 +64,7 @@ _registra(DATI | {"lifecycle"},
     "core/migrazione.py", "prove/prove_migrazione.py")
 _registra(LIBRERIA, "core/archivio.py", "core/catalogo.py", "core/media.py", "core/identificazioni.py",
     "core/rinomina_identificazione.py", "core/tmdb.py", "prove/prove_catalogo.py",
-    "prove/prove_identificazione_tmdb.py", "prove/prove_arrivo_jellyfin.py",
+    "prove/prove_identificazione_tmdb.py",
     "prove/prove_uscite_extra.py", "prove/prove_stati_locandine.py",
     "prove/prove_archivio.py", "prove/prove_cronologia_copertine.py",
     "prove/prove_persona.py", "prove/prove_consigli.py", "prove/prove_cerca_globale.py")
@@ -85,7 +83,6 @@ _registra({"tecnico"}, "prove/prove_rollback.py", "prove/prove_tecnico_beta3.py"
 _registra({"tecnico", "lifecycle"}, "core/segnale_launcher.py", "core/sfondo.py",
     "prove/prove_avvio_windows.py", "prove/prove_launcher.py", "prove/prove_aggiorna_ora.py",
     "prove/prove_istanza_unica.py")
-_registra({"sync"}, "prove/prove_sincronia.py")
 _registra(ANDROID,
     "core/android.py", "core/sincronizza.py", "prove/prove_android.py")
 _registra(ANDROID | GRAFICA, "prove/prove_app_android.py")
@@ -93,23 +90,22 @@ _registra(ANDROID, "prove/prove_app_iphone.py", "prove/prova_iphone.py", "core/s
 _registra(ANDROID | GRAFICA | SICUREZZA_WEB, "core/tv.py", "prove/prove_app_tv.py", "prove/prova_app_tv.py", "strumenti/pacchetto_tv.py")
 _registra(ANDROID, "prove/prove_cavo.py", "prove/prove_fonti.py", "prove/prove_esterni.py", "prove/prove_protezioni.py")
 _registra(LIBRERIA | GRAFICA, "prove/prove_sottotitoli_scaricati.py", "prove/prove_controllo_file.py", "prove/prove_notte_e_guardiano.py",
-    "prove/prove_jellyfin_simulato.py", "prove/prove_azioni_pagine.py", "prove/prove_raccolta_dal_vivo.py")
+    "prove/prove_azioni_pagine.py", "prove/prove_raccolta_dal_vivo.py")
 _registra(STORICO, "prove/prove_pulizia_regole.py")
 _registra(STORICO, "prove/prove_blocchi.py")
 _registra(STORICO, "core/conversione.py", "prove/prove_conversione.py", "prove/prova_player_pc.py", "strumenti/scarica_ffmpeg.py")
 _registra(STORICO | ANDROID | GRAFICA, "core/riprese.py", "core/diretto.py", "prove/prove_riprese.py")
 _registra(STORICO,
-    "prove/prove_pulizia_visti.py", "prove/prove_residui_serie.py",
+    "prove/prove_pulizia_visti.py", "prove/prove_quarantena.py", "prove/prove_residui_serie.py",
     "prove/prove_pulizia_rimandata.py", "core/pulizia_visti.py", "core/da_vedere.py",
     "core/visti_telefono.py", "prove/prove_visti_telefono.py", "core/statistiche.py",
     "prove/prove_statistiche.py", "prove/prove_riposo_minuti.py")
 _registra(STORICO | {"collection"}, "core/riepilogo.py", "core/notifiche_tel.py", "core/sonno.py",
     "core/notifiche_recenti.py", "prove/prove_notifiche_recenti.py",
-    "core/attivita.py", "core/osserva.py", "core/pc_leggero.py", "core/coordinatore.py",
+    "core/attivita.py", "core/osserva.py", "core/pc.py", "core/prova_motore.py", "core/coordinatore.py",
     "prove/prove_basso_regime.py", "prove/prove_backup_in_visione.py", "core/sincronia_sub.py", "core/sottotitoli.py",
     "prove/prove_sottotitoli.py")
-_registra(SICUREZZA_WEB, "prove/prove_nome_dispositivo.py", "prove/prove_amministratore.py",
-    "core/tema_jellyfin.py", "prove/prove_tema_jellyfin.py", "core/trame_tv.py", "prove/prove_trame_tv.py")
+_registra(SICUREZZA_WEB, "prove/prove_nome_dispositivo.py", "prove/prove_amministratore.py")
 _registra(DATI | {"collection", "lifecycle"},
     "prove/prove_raccolta.py", "core/raccolta.py", "core/qualita.py", "prove/prove_qualita.py",
     "core/analisi_video.py")
@@ -135,7 +131,7 @@ SCRIPT_GRUPPI = {
     "backup": {"prove_backup"}, "restore": {"prove_ripristino"},
     "settings": {"prove_impostazioni"}, "cleanup": {"prove_pulizia_visti"},
     "collection": {"prove_raccolta"}, "sqlite": {"prove_archivio_db"},
-    "sync": {"prove_sincronia"}, "web_security": {"prove_sicurezza_ui_web"},
+    "web_security": {"prove_sicurezza_ui_web"},
     "web_tailscale": {"prove_tailscale"}, "web_generi": {"prove_generi"},
 }
 
@@ -284,7 +280,7 @@ def prove_selezionate(percorsi, piano, radice):
     coinvolti = {_modulo(p) for p in cambiati if p.endswith(".py")}
     dipendenze = {m: _dipendenze_python(t, m) for m, t in testi.items()}
     # L'insieme cresce anche attraverso import indiretti: un test di Dati può
-    # dipendere dal player, dall'archivio o dalle credenziali senza importarli.
+    # dipendere dal player o dall'archivio senza importarli.
     while True:
         nuovi = {m for m, deps in dipendenze.items() if deps & coinvolti} - coinvolti
         if not nuovi:
@@ -298,7 +294,7 @@ def prove_selezionate(percorsi, piano, radice):
                         and any(a in testi[m] for a in asset))
     if any(p.startswith("ui_web/traduzioni/") for p in cambiati):
         selezionati.update({"prove.prove_cataloghi_it_en", "prove.prove_lingua_client_web"} & unitari)
-    if cambiati & {"core/player.py", "core/streaming.py", "core/ui_web.py"}:
+    if cambiati & {"core/player.py", "core/ui_web.py"}:
         selezionati.update({"prove.prove_player_sessione_web", "prove.prove_passaggio_episodio"} & unitari)
     if any(p.endswith(".py") for p in cambiati):
         selezionati.update({"prove.prove_sintassi"} & unitari)

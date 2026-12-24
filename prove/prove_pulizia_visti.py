@@ -430,7 +430,19 @@ def prova_svuotamento_quarantena_esplicito():
             assert q.read_bytes() == b"fixture"
         assert pulizia_visti.svuota_voce_quarantena_windows(str(q.parent), conferma=True) == 7
         assert not q.exists()
-        assert not pulizia_visti.inventario_quarantena_windows(cartella)[0]["verificata"]
+        assert not pulizia_visti.inventario_quarantena_windows(cartella) and os.listdir(cartella) == []
+        # A folder written until beta.30 joins the others, through the real system calls.
+        p.write_bytes(b"fixture")
+        vecchia = Path(cartella) / ".mycinema-quarantena-abcdefgh"
+        vecchia.mkdir()
+        import json
+        (vecchia / ".ignore").touch()
+        (vecchia / "manifesto.json").write_text(json.dumps({"origine": str(p), "destinazione": str(vecchia / p.name),
+                                                             "identita": list(pulizia_visti.identita_file(str(p)))}), encoding="utf-8")
+        os.rename(p, vecchia / p.name)
+        assert pulizia_visti.raccogli_quarantena(cartella) == 1 and not vecchia.exists()
+        assert pulizia_visti.recupera_quarantena_windows(str(vecchia)) == str(p) and p.read_bytes() == b"fixture"
+        assert os.listdir(cartella) == [p.name]
 
 
 def prova_ripristino_protegge_prima_e_annulla_se_fallisce():
@@ -573,7 +585,7 @@ def prova_junction_antenata_rifiutata_windows():
             for operazione in (pulizia_visti.recupera_quarantena_windows,
                                lambda c: pulizia_visti.svuota_voce_quarantena_windows(c, conferma=True)):
                 try:
-                    operazione(str(ponte / q.parent.name))
+                    operazione(str(ponte / q.parent.relative_to(reale)))
                 except OSError:
                     pass
                 else:

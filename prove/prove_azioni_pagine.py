@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core import (catalogo, controllo_file, impostazioni, media, raccolta, sincronia_sub, sottotitoli, streaming, ui_web_pagine)
+from core import (catalogo, controllo_file, impostazioni, media, raccolta, sincronia_sub, sottotitoli, ui_web_pagine)
 from prove.prove_difetti_beta27 import Base  # noqa: E402
 
 
@@ -34,7 +34,6 @@ class ProveControllo(Azioni):
         self.film = self.file("Film/Dune (2021).mkv")
         self.ep = self.file("Serie TV/Dark/Stagione 01/Dark - S01E01.mkv")
         self.applica(patch.object(controllo_file, "leggi", side_effect=lambda p: {"video": {}, "audio": [{"codec": "dts" if "Dune" in p else "aac", "lingua": "eng"}], "sottotitoli": []}))
-        self.applica(patch.object(streaming, "aggiorna_librerie"))
         self.applica(patch.object(media, "scheda_serie", return_value={"stato_it": "x", "id": 7}))
 
     def problemi(self):
@@ -71,7 +70,7 @@ class ProveControllo(Azioni):
 
     def test_riallinea_solo_dopo_conferma(self):
         with patch.object(controllo_file, "_strumento", return_value=None):
-            self.assertIn("Jellyfin", self.pagine.a_sincronizza_sub({})["errore"])
+            self.assertIn("ffmpeg", self.pagine.a_sincronizza_sub({})["errore"])
         with patch.object(controllo_file, "_strumento", return_value="ffmpeg"), patch.object(sincronia_sub, "sincronizza", side_effect=["spostato di +1 s", "già in sincrono", RuntimeError, "non sono sicuro"]) as s:
             self.assertIn("Non ci sono", self.pagine.a_sincronizza_sub({})["errore"])
             for n in range(1, 5):
@@ -107,12 +106,8 @@ class ProveCartelleRaccolta(Azioni):
         self.assertTrue(nuova.is_dir())
         self.assertEqual(self.pagine.a_raccolta_destinazione({"percorso": str(self.lib)}), {"ok": True, "chiede_libreria": False})
         self.pagine.a_raccolta_destinazione({"percorso": str(nuova)})
-        with patch.object(streaming, "token_attivo", return_value="T"), patch.object(streaming, "in_esecuzione", return_value={}):
-            self.assertTrue(self.pagine.a_raccolta_libreria_segue({})["ok"])
+        self.assertTrue(self.pagine.a_raccolta_libreria_segue({})["ok"])
         self.assertEqual(impostazioni.carica()["cartella_media"], str(nuova))
-        with patch.object(streaming, "token_attivo", return_value="T"), patch.object(streaming, "in_esecuzione", return_value={"x": 1}), \
-             patch.object(streaming, "aggiungi_percorso_librerie", side_effect=RuntimeError("negato")):
-            self.assertIn("Jellyfin no: negato", self.pagine.a_raccolta_libreria_segue({})["avviso"])
         self.assertTrue(self.pagine.a_raccolta_destinazione_predefinita({})["ok"])
         self.assertFalse(raccolta.destinazione_scelta())
         self.assertFalse(self.pagine.a_raccolta_libreria_segue({})["ok"])

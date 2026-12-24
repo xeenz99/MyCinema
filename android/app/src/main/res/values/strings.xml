@@ -104,8 +104,7 @@
     <string name="converted">Convertito dal PC</string>
     <string name="track">Traccia %1$d</string>
     <string name="err_limit">Ci sono già troppi video aperti. Chiudine uno e riprova.</string>
-    <string name="err_jellyfin">Il PC non risponde o non è riuscito a preparare il video.</string>
-    <string name="err_not_ready">Questo episodio non è ancora su Jellyfin: riprova tra poco.</string>
+    <string name="err_pc">Il PC non risponde o non è riuscito a preparare il video.</string>
     <string name="err_video">Il video si è interrotto. Riprova.</string>
     <string name="not_started">Da iniziare</string>
     <string name="in_progress">In visione</string>
@@ -232,6 +231,7 @@
     <string name="hold_episode">Tieni premuto un episodio per altre scelte.</string>
     <string name="sleep_back">Torna a %1$s</string>
     <string name="sleep_stay">Continua da qui</string>
+    <string name="up_next">Prossimo</string>
     <string name="next_to_watch">Il prossimo da vedere</string>
     <string name="set_controls">Player e consigli</string>
     <string name="set_jump">Tasti avanti e indietro</string>

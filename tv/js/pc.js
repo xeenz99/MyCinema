@@ -5,7 +5,7 @@ const Memoria = {
   leggi(k) { try { return localStorage.getItem("mycinema." + k) || ""; } catch (e) { return ""; } },
   scrivi(k, v) { try { v ? localStorage.setItem("mycinema." + k, v) : localStorage.removeItem("mycinema." + k); } catch (e) { /* si ricomincia al prossimo avvio */ } },
 };
-/** Le tracce scelte a mano, per film o serie: la prossima volta valgono loro. */
+/** I sottotitoli scelti a mano, per film o serie. L'audio riparte sempre nella lingua del programma. */
 const Scelte = {
   leggi(cosa) { try { return JSON.parse(Memoria.leggi("scelte") || "{}")[cosa.film || cosa.serie] || {}; } catch (e) { return {}; } },
   scrivi(cosa, parte) {

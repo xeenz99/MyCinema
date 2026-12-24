@@ -1,16 +1,14 @@
-name: Prove mirate ciclo di vita Jellyfin
+name: Prove mirate ciclo di vita
 on:
   workflow_dispatch:
   push:
     branches:
       - hardening/stabilita-1.7.x
     paths:
-      - "core/streaming.py"
+      - "core/pc.py"
       - "core/impostazioni.py"
-      - "prove/prove_autenticazione_profili.py"
       - "prove/prove_profili_web.py"
       - "core/statistiche.py"
-      - "core/credenziali.py"
       - "core/profili.py"
       - "core/percorsi_profili.py"
       - "core/pulizia_visti.py"
@@ -19,7 +17,6 @@ on:
       - "core/visti.py"
       - "core/da_vedere.py"
       - "prove/prove_profili.py"
-      - "prove/prove_credenziali.py"
       - "prove/prove_statistiche.py"
       - "core/sincronia_sub.py"
       - "core/sincronizza.py"
@@ -28,7 +25,6 @@ on:
       - "core/backup.py"
       - "prove/prove_backup.py"
       - "prove/prove_ripristino.py"
-      - "core/pc_leggero.py"
       - "core/compiti.py"
       - "core/media.py"
       - "core/ui_web_pagine.py"
@@ -70,21 +66,17 @@ jobs:
       - name: Installa dipendenze
         run: python -m pip install -r requisiti.txt
       - name: Compila i moduli interessati
-        run: python -m py_compile MyCinema.py core/streaming.py core/impostazioni.py core/credenziali.py core/profili.py core/percorsi_profili.py core/pulizia_visti.py core/sonno.py core/visti.py core/da_vedere.py core/statistiche.py core/osserva.py core/sfondo.py core/fuori_casa.py core/notifiche_tel.py core/visti_telefono.py core/raccolta.py core/attivita.py core/sincronia_sub.py core/pc_leggero.py core/backup.py core/sincronizza.py core/android.py core/media.py core/compiti.py prove/prove_ciclo_vita.py prove/prove_profili_web.py prove/prove_backup.py prove/prove_ripristino.py prove/prove_android.py core/archivio_db.py prove/prove_archivio_db.py core/catalogo.py prove/prove_catalogo.py core/diagnostica.py prove/prove_diagnostica.py core/monitor_risorse.py prove/prove_monitor_risorse.py core/analisi_spazio.py prove/prove_analisi_spazio.py prove/prove_sicurezza_ui_web.py prove/prove_centro_controllo.py prove/prove_accessibilita_web.py prove/prove_statistiche.py prove/prove_credenziali.py prove/prove_profili.py prove/prove_percorsi_profili.py prove/prove_autenticazione_profili.py
+        run: python -m py_compile MyCinema.py core/pc.py core/impostazioni.py core/profili.py core/percorsi_profili.py core/pulizia_visti.py core/sonno.py core/visti.py core/da_vedere.py core/statistiche.py core/osserva.py core/sfondo.py core/fuori_casa.py core/notifiche_tel.py core/visti_telefono.py core/raccolta.py core/attivita.py core/sincronia_sub.py core/backup.py core/sincronizza.py core/android.py core/media.py core/compiti.py prove/prove_ciclo_vita.py prove/prove_profili_web.py prove/prove_backup.py prove/prove_ripristino.py prove/prove_android.py core/archivio_db.py prove/prove_archivio_db.py core/catalogo.py prove/prove_catalogo.py core/diagnostica.py prove/prove_diagnostica.py core/monitor_risorse.py prove/prove_monitor_risorse.py core/analisi_spazio.py prove/prove_analisi_spazio.py prove/prove_sicurezza_ui_web.py prove/prove_centro_controllo.py prove/prove_accessibilita_web.py prove/prove_statistiche.py prove/prove_profili.py prove/prove_percorsi_profili.py
       - name: Verifica sintassi JavaScript nuova grafica
         run: |
           node --check ui_web/pagine.js
           node --check ui_web/app.js
       - name: Prove accessibilità e layout schede serie
         run: python prove/prove_accessibilita_web.py
-      - name: Prove archivio credenziali DPAPI
-        run: python prove/prove_credenziali.py
-      - name: Prove registro profili Jellyfin
+      - name: Prove registro profili
         run: python prove/prove_profili.py
       - name: Prove isolamento dati personali tra profili
         run: python prove/prove_percorsi_profili.py
-      - name: Prove autenticazione Jellyfin per profilo
-        run: python prove/prove_autenticazione_profili.py
       - name: Prove interfaccia cambio profilo
         run: python prove/prove_profili_web.py
       - name: Prove statistiche di visione e periodi
@@ -103,7 +95,7 @@ jobs:
         run: python prove/prove_archivio_db.py
       - name: Prove salvataggio sicuro correzioni nomi
         run: python prove/prove_catalogo.py
-      - name: Prove ciclo di vita e manutenzione Jellyfin
+      - name: Prove ciclo di vita e manutenzione
         run: python prove/prove_ciclo_vita.py
       - name: Prove di integrità e interruzione backup
         run: python prove/prove_backup.py

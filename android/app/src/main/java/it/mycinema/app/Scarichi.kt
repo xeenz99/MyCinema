@@ -43,7 +43,7 @@ enum class EliminaVisti { MAI, AUTOMATICI, TUTTI }
 
 /** Le regole degli scaricamenti, senza Android. */
 object RegoleScarichi {
-    /** Fino a qui un video si considera visto, come fa Jellyfin. */
+    /** Fino a qui un video si considera visto. */
     fun finito(posizione: Double, durata: Double) = durata > 0 && posizione >= durata * .9
 
     /** I video già visti da togliere dal telefono. Quelli scelti a mano aspettano mezza giornata: il finale si può voler rivedere. */

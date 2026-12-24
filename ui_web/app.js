@@ -77,7 +77,6 @@ async function homeAggiornataAlRitorno(forza = false) {
   if ($("#modale") && !$("#modale").hidden) return;   // non disturbare una finestra aperta
   const { pagina, arg } = rotta();
   const revisioneRotta = REVISIONE_ROTTA;
-  const y = contenuto.scrollTop;
   HOME_T = 0;
   if (pagina === "home") return aggiornaHomeSilenziosa();
   if (pagina === "serie") {
@@ -89,8 +88,8 @@ async function homeAggiornataAlRitorno(forza = false) {
       && REVISIONE_ROTTA === revisioneRotta && REVISIONE_VISTI === revisioneVisti
       && GENERAZIONE_PLAYER === generazione && !SALVATAGGI_VISTI });
   }
-  await vai();
-  if (REVISIONE_ROTTA === revisioneRotta && !PLAYER) contenuto.scrollTo({ top: y, behavior: "instant" });
+  PAGINA_T = Date.now();
+  return paginaFilm(arg, { silenziosa: true });
 }
 if (!contenitoreMisuraMobile()) {
   window.addEventListener("focus", homeAggiornataAlRitorno);
@@ -970,7 +969,7 @@ async function confermaVisto(chiave) {
     return;
   }
   HOME_T = 0;
-  // Jellyfin può restituire la vecchia ripresa ancora per qualche secondo.
+  // Il segno resta anche sulla pagina già disegnata finché non arriva quella nuova.
   setTimeout(() => { VISTI_IN_ATTESA.delete(chiave); ridisegnaAttese(); }, 60000);
   ridisegnaAttese();
   await aggiornaHomeSilenziosa();
@@ -1511,24 +1510,29 @@ async function mostraCast(tipo, id) {
 }
 
 // ------------------------------------------------------------------ scheda film
-let richiestaFilm = 0;
-async function paginaFilm(id) {
+let richiestaFilm = 0, FILM_MOSTRATO = "";
+/** Silenziosa: tornando alla finestra la scheda si ridisegna solo se è cambiato qualcosa, senza passare dalla rotella. */
+async function paginaFilm(id, { silenziosa = false } = {}) {
   const richiesta = ++richiestaFilm, hash = location.hash, revisione = REVISIONE_ROTTA;
-  const corrente = () => richiesta === richiestaFilm && location.hash === hash && revisione === REVISIONE_ROTTA;
-  contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${tr("web.opening_title", "Opening title…")}</div></div>`;
+  const corrente = () => richiesta === richiestaFilm && location.hash === hash && revisione === REVISIONE_ROTTA && !(silenziosa && (PLAYER || $("#modale:not([hidden])")));
+  if (!silenziosa) contenuto.innerHTML = `<div class="attesa"><div><div class="rotella"></div>${tr("web.opening_title", "Opening title…")}</div></div>`;
   let f;
-  try { f = await api("/api/film?id=" + encodeURIComponent(id)); } catch (e) { if (corrente()) errorePagina(e); return; }
+  try { f = await api("/api/film?id=" + encodeURIComponent(id)); } catch (e) { if (corrente() && !silenziosa) errorePagina(e); return; }
   if (!corrente()) return;
   if (f.errore) return errorePagina(new Error(f.errore));
+  const letto = JSON.stringify(f), y = contenuto.scrollTop;
+  if (silenziosa && letto === FILM_MOSTRATO && $(".scheda-poster")) return;
+  FILM_MOSTRATO = letto;
+  if (silenziosa) requestAnimationFrame(() => { if (corrente()) contenuto.scrollTo({ top: y, behavior: "instant" }); });
   sfondoApp(f.poster || f.sfondo);
   const filaFilm = (g, extra) => `<section class="fila" style="margin-top:28px">
       <div class="fila-testa"><h2>${esc(g.nome)}</h2><span class="conta ${extra ? "conta-saga" : ""}">${testoSaga(g)}</span>
         ${extra || ""}</div>
-      <div class="scorri">${g.parti.map((p) => `<${p.questo ? "div" : `a href="${linkTitolo("film", p.voce.tmdb_id)}"`} class="card" ${p.questo ? "data-questo" : ""} style="${p.hai || p.visto || p.questo ? "" : "opacity:.45"}">
-        <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? `<span class="badge nuovo">${tr("web.this_title", "This title")}</span>` : p.prossimo ? `<span class="badge nuovo">${tr("web.next_to_watch", "Next to watch")}</span>` : (p.visto ? `<span class="badge visto">${tr("web.visto", "Watched")}</span>` : (p.hai ? "" : `<span class="badge">${tr("web.non_sul_pc", "Not on your PC")}</span>`))}</div>
-        <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}</div></${p.questo ? "div" : "a"}>`).join("")}</div></section>`;
+      <div class="scorri">${g.parti.map((p) => `<${p.questo ? "div" : `a href="${p.serie ? "#/serie/" + encodeURIComponent(p.serie) : p.tipo === "serie" ? linkTitolo("tv", p.tmdb) : linkTitolo("film", p.voce.tmdb_id)}"`} class="card" ${p.questo ? "data-questo" : ""} style="${p.hai || p.visto || p.questo ? "" : "opacity:.45"}">
+        <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? `<span class="badge nuovo">${tr("web.this_title", "This title")}</span>` : p.prossimo ? `<span class="badge nuovo">${tr("web.up_next", "Up next")}</span>` : (p.visto ? `<span class="badge visto">${tr("web.visto", "Watched")}</span>` : (p.hai ? "" : `<span class="badge">${tr("web.non_sul_pc", "Not on your PC")}</span>`))}</div>
+        <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}${p.tipo === "serie" ? " · " + tr("home.series", "Series") : ""}</div></${p.questo ? "div" : "a"}>`).join("")}</div></section>`;
   const saga = (f.saga && f.saga.parti.length ? filaFilm(f.saga, f.saga.parti.some((p) => !p.hai && !p.visto && !p.questo) ? `<a href="#" id="b-saga-lista">+ ${tr("web.missing_in_list", "Missing in “To catch up”")}</a>` : " ") : "")
-    + (f.collegati ? filaFilm(f.collegati) : "");   // Marvel, DC…: in ordine di uscita
+    + [f.collegati, f.altre].map((g) => g ? filaFilm(g) : "").join("");   // Marvel, DC…: in ordine di uscita; poi le serie che raccontano altro
   contenuto.innerHTML = `<div class="pagina">
     <div class="scheda-sfondo">
       ${sfondoScheda(f)}
@@ -2245,7 +2249,7 @@ function collegaFormato(root, video) {
   if (window.ResizeObserver) new ResizeObserver(applica).observe(video);
   applica();
 }
-// «Italian - AAC - Stereo - Default» diventa «Italiano · AAC · Stereo»: Jellyfin scrive la lingua in inglese.
+// «Italian - AAC - Stereo - Default» diventa «Italiano · AAC · Stereo»: nei file la lingua è scritta in inglese.
 function nomeTraccia(t) {
   let lingua = "";
   try { lingua = t.lingua && t.lingua !== "und" ? new Intl.DisplayNames([LINGUA_WEB], { type: "language", fallback: "none" }).of(t.lingua) || "" : ""; } catch (e) { /* codice sconosciuto */ }
@@ -2290,7 +2294,7 @@ function messaggioPlayerErrore(testo) {
 }
 async function chiudiSessionePlayer(sid, beacon = false, pos = null, conferma = false, attendi = false, sequenza = null) {
   if (!sid) return;
-  // con la posizione Jellyfin aggiorna «Riprendi» (TV, telefono) e segna visto a fine episodio
+  // la posizione aggiorna «Riprendi» su TV e telefono e segna visto a fine episodio
   const conPos = Number.isFinite(pos) && pos >= 0 ? "&pos=" + pos.toFixed(1) : "";
   const url = conChiave("/api/video/chiudi?sid=" + encodeURIComponent(sid) + conPos
     + (conferma ? "&conferma=1" : attendi ? "&attendi=1" : "")
@@ -2319,7 +2323,7 @@ function posizioneFinalePlayer(stato) {
 function posizioneAvvioPlayer(posizione, info) {
   return Number.isFinite(posizione) && posizione >= 0 ? posizione : (Number(info.posizione_secondi) || 0);
 }
-// Lato lungo dello schermo in punti veri: oltre questa misura Jellyfin non deve convertire.
+// Lato lungo dello schermo in punti veri: oltre questa misura il PC non deve convertire.
 function larghezzaSchermo() {
   return Math.round(Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1)) || 0;
 }
@@ -2387,7 +2391,7 @@ function destinazioneSeekPlayer(stato, assoluto, verificaBuffer = false) {
   const relativo = posizione - offset;
   let riavvia = stato.info?.modalita === "conversione" && (relativo < 0 || (Number.isFinite(video.duration) && relativo > video.duration));
   if (!riavvia && verificaBuffer && stato.info?.modalita === "conversione" && relativo !== video.duration && video.buffered) {
-    // Fuori dai segmenti già caricati chiediamo un nuovo flusso a Jellyfin dal punto assoluto.
+    // Fuori dai segmenti già caricati chiediamo un nuovo flusso al PC dal punto assoluto.
     // Un vecchio URL HLS può non avere più disponibili i segmenti richiesti dal seek.
     const buffer = video.buffered;
     riavvia = true;
@@ -2657,7 +2661,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   video.draggable = false;
   root.addEventListener("dragstart", (e) => e.preventDefault());
 
-  // Audio e sottotitoli scelti si ricordano per ogni serie (per lingua e nome: gli indici cambiano da un episodio all'altro)
+  // I sottotitoli scelti si ricordano per ogni serie (per lingua e nome: gli indici cambiano da un episodio all'altro).
+  // L'audio no: ogni video riparte nella lingua del programma.
   const chiaveTracce = dati.serie ? "mycinema-tracce-" + dati.serie : null;
   const leggiTracce = () => { try { return chiaveTracce ? JSON.parse(localStorage.getItem(chiaveTracce) || "null") : null; } catch (e) { return null; } };
   const salvaTracce = (parte) => {
@@ -2729,15 +2734,6 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (info.disegnato !== undefined && info.disegnato !== null) {
       const disegnata = Array.from(sottotitoliSelect.options).find((o) => o.dataset.disegna && o.dataset.indice === String(info.disegnato));
       if (disegnata) disegnata.selected = true;
-    }
-    // audio ricordato diverso da quello proposto: si riparte con quello (una volta per episodio)
-    if (pref && pref.audio && !stato.tracceRicordate && !stato.audioEsplicito) {
-      const t = trovaTraccia(audio, pref.audio);
-      if (t && Number(t.indice) !== stato.audio) setTimeout(() => {
-        if (stato.chiuso) return;
-        audioSelect.value = String(t.indice);
-        audioSelect.dispatchEvent(new Event("change"));
-      }, 0);
     }
     stato.tracceRicordate = true;
     stato.tracceInfo = info;
@@ -2813,11 +2809,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       if (!risposta.ok) {
         const errore = info.errore || "";
         if (risposta.status === 503 && errore === "Limite di riproduzioni contemporanee raggiunto") throw new Error(tr("player.session_limit", "All playback slots are in use. Try again when one is free."));
-        if (risposta.status === 503 && /raggiungibile|configurato/i.test(errore)) throw new Error(tr("player.jellyfin_unreachable", "The PC could not prepare the video. Try again."));
-        if (/non è ancora su Jellyfin/i.test(errore)) throw new Error(tr("player.episode_unavailable", "This episode is not available on Jellyfin yet."));
-        // i messaggi tecnici del motore non dicono niente a chi guarda
-        if (/^(URL|Richiesta) Jellyfin/.test(errore)) throw new Error(tr("player.unexpected_response", "Jellyfin returned an unexpected response and the video did not start. Try again; if it happens again, report it."));
-        throw new Error(errore || tr("player.open_failed", "Could not open the video. Check Jellyfin and try again."));
+        throw new Error(errore || tr("player.open_failed", "Could not open the video. Try again."));
       }
       if (!corrente()) {
         await chiudiSessionePlayer(info.sessione);
@@ -2850,7 +2842,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
             maxBufferLength: 3600, maxMaxBufferLength: 3600,
             maxBufferSize: 600 * 1000 * 1000,
             backBufferLength: 90,
-            // Si chiede subito il punto di ripresa: partendo dall'inizio Jellyfin convertirebbe due volte.
+            // Si chiede subito il punto di ripresa: partendo dall'inizio il PC convertirebbe due volte.
             startPosition: stato.posizione > 0 ? stato.posizione : -1,
           });
           const hls = stato.hls, ripresa = stato.posizione;
@@ -2860,7 +2852,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
           stato.hls.loadSource(info.flusso);
           stato.hls.attachMedia(video);
           stato.hls.on(Hls.Events.ERROR, (_evento, datiErrore) => {
-            if (corrente() && datiErrore && datiErrore.fatal) messaggioPlayerErrore(tr("player.playback_error", "Playback error. Check your connection to Jellyfin and try again."));
+            if (corrente() && datiErrore && datiErrore.fatal) messaggioPlayerErrore(tr("player.playback_error", "Playback error. Check the connection to the PC and try again."));
           });
         }
       } else video.src = info.flusso;
@@ -2933,7 +2925,6 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     try {
       stato.audio = Number(audioSelect.value);
       stato.audioEsplicito = true;
-      salvaTracce({ audio: descrivi((stato.tracceInfo?.audio || []).find((t) => Number(t.indice) === stato.audio)) });
       await riavviaFlusso(da, riproduci);
     } finally { audioSelect.disabled = false; }
   });
@@ -3052,7 +3043,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     volume.value = String(video.volume);
     if (!ANDROID) try { localStorage.setItem("mycinema-volume", String(video.volume)); } catch (e) { /* niente */ }
   });
-  // ogni 15 s, in pausa, alla ripresa e dopo uno spostamento: la posizione va a Jellyfin (e tiene viva la sessione)
+  // ogni 15 s, in pausa, alla ripresa e dopo uno spostamento: la posizione va al PC (e tiene viva la sessione)
   function pingaPosizione(uscendo = false) {
     if (!stato.sid || stato.chiuso) return;
     const pos = stato.inSeek || video.seeking ? null : posizioneFinalePlayer(stato);
@@ -3123,7 +3114,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (root.classList.contains("in-errore") || !stato.prossimo || stato.prossimoAnnullato || contoProssimo || !video.currentSrc) return;
     const durata = Number(stato.info?.durata_secondi) || video.duration;
     const resto = durata - (stato.offset + video.currentTime);
-    // con i titoli di coda segnati da Jellyfin la carta compare lì; altrimenti negli ultimi 30 secondi
+    // con i titoli di coda conosciuti la carta compare lì; altrimenti negli ultimi 30 secondi
     const coda = (stato.info?.segmenti || []).find((x) => x.tipo === "coda");
     const pos = stato.offset + video.currentTime;
     const mostra = Number.isFinite(resto) && resto > 0 && (coda ? pos >= coda.inizio : resto <= 30);
@@ -3175,7 +3166,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     }
   }
   stato.aggiornaAzioniPip = () => aggiornaAzioniPip();
-  // Sigla, riassunto e titoli di coda (Intro Skipper su Jellyfin): «Salta sigla» / «Salta riassunto» mentre
+  // Sigla, riassunto e titoli di coda (core/segmenti.py): «Salta sigla» / «Salta riassunto» mentre
   // scorrono; all'inizio dei titoli di coda parte il conto del prossimo episodio.
   const pulsanteSalta = $("[data-salta]", root);
   const segmenti = (tipo) => (stato.info?.segmenti || []).filter((s) => !tipo || s.tipo === tipo);
@@ -3775,10 +3766,10 @@ function esciSchermoIntero() {
 async function filmDopo(id) {
   let p;
   try { p = await api("/api/film_dopo?id=" + encodeURIComponent(id)); } catch (e) { return; }
-  if (!p.film || PLAYER || !$("#modale").hidden) return;
+  if (!(p.film || p.serie) || PLAYER || !$("#modale").hidden) return;
   apriModale(tr("web.next_to_watch", "Next to watch"), `<div class="film-dopo">${immagine(p.poster, p.titolo)}<div><b>${esc(p.titolo)}</b><p>${esc(p.anno)} · ${esc(p.gruppo)}</p>
-    <button type="button" class="bp primario" id="b-film-dopo">${ICONE.play || ""}${tr("player.watch_now", "Watch now")}</button></div></div>`);
-  $("#b-film-dopo").onclick = () => { chiudiModale(); apriPlayer({ film: p.film }, p.titolo, null); };
+    <button type="button" class="bp primario" id="b-film-dopo">${ICONE.play || ""}${p.serie ? tr("start.open", "Open") : tr("player.watch_now", "Watch now")}</button></div></div>`);
+  $("#b-film-dopo").onclick = () => { chiudiModale(); if (p.serie) { location.hash = "#/serie/" + encodeURIComponent(p.serie); return; } apriPlayer({ film: p.film }, p.titolo, null); };
 }
 async function chiudiPlayer(aggiornaScheda = true) {
   // la Home si rilegge al prossimo passaggio (e subito, se è aperta) per aggiornare «Continua a guardare»
@@ -3847,7 +3838,7 @@ async function guardaSu(dati, nome) {
   $("#modale-corpo").innerHTML = `<p class="nota">${esc(nome)}</p>` + (disp.length ? disp.map((d, i) => `
       <button type="button" class="dispositivo" data-i="${i}"><span class="ic">${icona(d.nome + " " + (d.app || ""))}</span>
         <span><b>${esc(d.nome)}</b><small>${esc(d.app || "")}${d.sta_guardando ? " · " + tr("web.watching", "watching") : ""}</small></span></button>`).join("")
-    : `<div class="vuoto" style="padding:20px 0">${tr("web.no_jellyfin_app", "No other device is ready.")}<br><small>${tr("web.open_jellyfin_tv_phone", "Open MyCinema on your TV or phone and try again.")}</small></div>`);
+    : `<div class="vuoto" style="padding:20px 0">${tr("web.no_device_ready", "No other device is ready.")}<br><small>${tr("web.open_app_tv_phone", "Open MyCinema on your TV or phone and try again.")}</small></div>`);
   $$("#modale-corpo .dispositivo").forEach((b) => b.addEventListener("click", async () => {
     const d = disp[+b.dataset.i];
     chiudiModale();
@@ -3953,13 +3944,6 @@ async function sincronizzaLingua(codice) {
 
 // ------------------------------------------------------------------ stato in alto
 let richiestaStato = false;
-/* Se lo stato non ci sta intero, di Jellyfin resta il pallino colorato: il nome è nel suggerimento e per i lettori di schermo. */
-function sistemaStato() {
-  const stato = $("#stato");
-  if (!stato) return;
-  stato.classList.remove("stretto");
-  if (stato.scrollWidth > stato.clientWidth + 1) stato.classList.add("stretto");
-}
 /* Quello che si sta guardando su un altro dispositivo: un riquadro in basso a destra, solo finché dura. Chiuso, torna col titolo dopo. */
 let VISIONI_CHIUSE = [];
 function mostraVisione(voci) {
@@ -3989,8 +3973,6 @@ async function aggiornaStato() {
     if (s.comandi) COMANDI = s.comandi;
     if (s.barra) scegliBarra(s.barra);
     if (s.caricamento) parti.push(`<span class="pillola"><span class="rotella" style="width:14px;height:14px;margin:0;border-width:2px"></span>${tr("web.updating_library", "Updating library")}</span>`);
-    const jellyfin = `${tr("web.jellyfin", "Jellyfin")} ${s.jellyfin ? tr("web.jellyfin_on", "online") : tr("web.jellyfin_off", "offline")}`;
-    if (!s.senza_jellyfin) parti.push(`<span class="pillola pillola-jellyfin ${s.jellyfin ? "ok" : ""}" title="${esc(jellyfin)}"><span class="punto"></span><span class="pillola-testo">${jellyfin}</span></span>`);
     const html = parti.join("");
     if ($("#stato").dataset.html !== html) {   // ridisegno solo se cambia (niente lampeggi)
       $("#stato").dataset.html = html;
@@ -4000,7 +3982,6 @@ async function aggiornaStato() {
     Ascolto.avvia();
     window.segnaCampana?.(s.notifiche);
     if (window.controllaAvvisoAggiornamento) controllaAvvisoAggiornamento(s.aggiornamento);
-    sistemaStato();   // per ultimo: conta anche l'avviso di aggiornamento
   } catch (e) { /* il programma si sta chiudendo o non risponde */ }
   finally { richiestaStato = false; }
 }
@@ -4385,7 +4366,7 @@ function menuTelefono() {
   const imp = $(".basso a[data-pagina]", barra);
   if (imp) gruppi.push({ titolo: "", voci: [imp], classe: "gruppo-impostazioni" });
   $("#vai-impostazioni")?.remove();   // al cambio di lingua si rifà
-  if (imp && $("#campana")) $("#campana").insertAdjacentHTML("beforebegin", `<a id="vai-impostazioni" href="${esc(imp.getAttribute("href"))}" title="${esc(imp.title)}" aria-label="${esc(imp.title)}">${$("svg", imp).outerHTML}</a>`);
+  if (imp && $("#campana")) $("#campana").insertAdjacentHTML("afterend", `<a id="vai-impostazioni" href="${esc(imp.getAttribute("href"))}" title="${esc(imp.title)}" aria-label="${esc(imp.title)}">${$("svg", imp).outerHTML}</a>`);
   const voceIndirizzo = ANDROID ? '<button type="button" class="foglio-voce" data-cambia-indirizzo><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>' + tr("menu.indirizzo_pc", "Indirizzo del PC") + '</span></button>' : "";
   const foglio = document.createElement("div");
   foglio.id = "foglio-altro";
@@ -4466,7 +4447,6 @@ function segnaAltro() {
   $$("#foglio-altro a[data-pagina-foglio]").forEach((a) => a.classList.toggle("attiva", !!attiva && a.dataset.paginaFoglio === attiva.dataset.pagina));
 }
 if (!contenitoreMisuraMobile()) setInterval(aggiornaStato, 8000);
-if (window.ResizeObserver) new ResizeObserver(sistemaStato).observe($("#testata"));
 let ultimaRevisioneVisione = null, richiestaVisione = false;
 async function controllaVisione() {
   if (document.hidden || PLAYER || richiestaVisione || !["home", "serie"].includes(rotta().pagina)) return;

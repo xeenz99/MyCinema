@@ -35,7 +35,7 @@ class ProveImpostazioniProfili(unittest.TestCase):
                          ("mycinema-vecchio", True, False))
 
     def test_ogni_profilo_ha_le_sue_notifiche(self):
-        voce = profili.crea("Sara", "id-sara", "sara")
+        voce = profili.crea("Sara")
         profili.imposta_attivo(voce["id"])
         imp = impostazioni.carica()
         self.assertNotIn("ntfy_argomento", imp)

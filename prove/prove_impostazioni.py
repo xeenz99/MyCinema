@@ -114,7 +114,7 @@ def prova_chiavi_e_pannelli_dentro_pagina_impostazioni():
     fine = sorgente.index("// ================================================================== profili", inizio)
     blocco = sorgente[inizio:fine]
     chiavi = (
-        "recupera_nuovi", "avvio", "sfondo", "jellyfin_guardiano",
+        "recupera_nuovi", "avvio", "sfondo",
         "mentre_guardi", "notifiche", "ntfy_attivo", "riepilogo_settimana",
         "auto_cancella", "cancella_finiti", "pulizia_cestino",
         "backup_auto", "aggiorna_da_solo",

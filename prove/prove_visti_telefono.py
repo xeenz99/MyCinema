@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from core import impostazioni, notifiche_tel, streaming, visti, visti_telefono  # noqa: E402
+from core import impostazioni, notifiche_tel, visti, visti_telefono  # noqa: E402
 
 
 class ProveVistiTelefono(unittest.TestCase):
@@ -25,8 +25,7 @@ class ProveVistiTelefono(unittest.TestCase):
         # A notification sent by an earlier version, answered now.
         visti_telefono._salva_attesa({"ab12": {"tipo": "episodio", "serie": "Dark", "stagione": 1, "episodio": 3, "percorso": "x"}})
         risposta = "visto:ab12"
-        with patch.object(notifiche_tel, "risposte", return_value=[risposta]), \
-             patch.object(streaming, "id_elemento", return_value=None):
+        with patch.object(notifiche_tel, "risposte", return_value=[risposta]):
             self.assertEqual(visti_telefono.gestisci_risposte(), ["Dark S01E03"])
         self.assertIn((1, 3), visti.episodi_visti(visti.carica(), "Dark"))
         with patch.object(notifiche_tel, "risposte", return_value=[risposta]):

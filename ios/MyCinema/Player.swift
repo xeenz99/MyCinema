@@ -18,6 +18,8 @@ import SwiftUI
     @Published var velocita: Float = 1
     @Published var sottotitolo: Int?
     @Published var audio: Int?
+    /// Scelta a mano: vale finché guardi questo video. Il prossimo riparte sempre nella lingua dell'app.
+    private var linguaAudio: String?
     @Published var fine = false
     /// Una domanda a cui rispondere: «Sei sveglio?», oppure il film dopo.
     struct Domanda { let titolo, testo, si: String; let fai: () -> Void; var no: String?; var altro: () -> Void = {} }
@@ -87,15 +89,15 @@ import SwiftUI
                     locale = false
                     if pc.biglietto.isEmpty { try await pc.apri() }
                     let largo = Int(max(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height))
-                    v = try await pc.video(c, posizione: da, audio: traccia, converti: convertito || traccia != nil, larghezza: largo, hdr: AVPlayer.eligibleForHDRPlayback && !senzaHdr, lingua: ricordata("audio") ?? Lingua.codice)
+                    v = try await pc.video(c, posizione: da, audio: traccia, converti: convertito || traccia != nil, larghezza: largo, hdr: AVPlayer.eligibleForHDRPlayback && !senzaHdr, lingua: linguaAudio ?? Lingua.codice)
                     if Task.isCancelled { try? await pc.chiudi(v.sessione, da ?? 0, 1); return }
                     guard let x = pc.media(v.flusso) else { throw Guasto.risposta("flusso") }
                     u = x
                 }
                 let item = AVPlayerItem(asset: AVURLAsset(url: u))
                 osserva.append(item.observe(\.status) { [weak self] i, _ in Task { @MainActor in self?.stato(i) } })
-                audio = traccia ?? (locale ? ricordata("audio").flatMap { l in v.audio.first { $0.lingua == l }?.indice } : nil) ?? v.audioScelto ?? prima
-                // La scelta fatta vale per tutta la serie; senza una scelta, i soli dialoghi stranieri che indica il PC.
+                audio = traccia ?? (locale ? linguaAudio.flatMap { l in v.audio.first { $0.lingua == l }?.indice } : nil) ?? v.audioScelto ?? prima
+                // I sottotitoli scelti valgono per tutta la serie; senza una scelta, i soli dialoghi stranieri che indica il PC.
                 sottotitolo = ricordata("sottotitoli").map { l -> Int? in l.isEmpty ? nil : v.sottotitoli.first { $0.lingua == l && !$0.forzati }?.indice ?? v.sottotitoli.first { $0.lingua == l }?.indice } ?? v.sottotitoloScelto
                 pos = da ?? v.posizione
                 if v.segmenti.isEmpty, !locale { video = v; v.segmenti = (try? await pc.segmenti(c)) ?? [] ; if Task.isCancelled { return } }
@@ -196,7 +198,7 @@ import SwiftUI
         if !annota { iniziato = false }
         lasciaSessione(fino: fino)
         iniziato = false; domanda = nil; dorme = nil; chiesto = false
-        nome = n; cosa = c; annullato = false; saltate = []; convertito = false; senzaHdr = false; pos = 0; audio = nil; tentativi = 0; fermoDa = 0
+        nome = n; cosa = c; annullato = false; saltate = []; convertito = false; senzaHdr = false; pos = 0; audio = nil; linguaAudio = nil; tentativi = 0; fermoDa = 0
         apri(da, nil)
     }
     @objc nonisolated private func finito(_ n: Notification) {
@@ -263,7 +265,7 @@ import SwiftUI
     /// Nella copia sul telefono ci sono tutte, e si cambia al volo.
     func scegliAudio(_ t: Traccia) {
         guard t.indice != audio else { return }
-        audio = t.indice; ricorda("audio", t.lingua)
+        audio = t.indice; linguaAudio = t.lingua
         if locale { Task { await suona(t.indice) } } else { apri(pos, t.indice) }
     }
     private func suona(_ indice: Int?) async {

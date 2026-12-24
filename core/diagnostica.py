@@ -113,9 +113,9 @@ def errori_recenti(percorso=None, limite=8):
             continue
         data, livello, messaggio = m.groups()
         testo = messaggio.lower()
-        if any(x in testo for x in ("jellyfin", "streaming", "http", "urlopen", "connection", "timeout")):
+        if any(x in testo for x in ("http", "urlopen", "connection", "timeout")):
             descrizione = "Connessione a un servizio non riuscita."
-            suggerimento = "Controlla che Jellyfin sia avviato e che il PC sia connesso alla rete."
+            suggerimento = "Controlla che il PC sia connesso alla rete."
         elif any(x in testo for x in ("sqlite", "database", "integrity", "locked", "disk i/o")):
             descrizione = "Problema durante la lettura o il salvataggio dell'archivio."
             suggerimento = "Verifica lo spazio libero e l'integrità del backup; evita di chiudere MyCinema durante il salvataggio."

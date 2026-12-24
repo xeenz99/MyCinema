@@ -1,6 +1,6 @@
 """Prove automatiche su Windows (eseguite da GitHub Actions su un PC Windows vero).
 
-Controllano riconoscimento di serie e film, libreria, visti, raccolta, analisi video, Jellyfin e sottofondo.
+Controllano riconoscimento di serie e film, libreria, visti, raccolta, analisi video, backup e sottofondo.
 Uso: python prove/prove_windows.py cartella_risultati
 """
 
@@ -201,15 +201,10 @@ def _():
     v = analisi[0]["stagioni"][1]
     assert analisi[0]["mancanti"] == 1 and [m[0] for m in v["mancano"]] == [2], v
     assert v["visti"] == [1, 4] and analisi[0]["n_visti"] == 2, v
-    visti.segna("The Last of Us", 1, 4, False)   # tolto a mano: Jellyfin non lo rimette
-    n = visti.unisci_jellyfin({"visti": [{"tipo": "episodio", "serie": "TLOU", "stagione": 1, "episodio": 4,
-                                          "percorso": r"E:\FILM\Serie TV\The Last of Us\Stagione 01\x.mkv",
-                                          "data": "2026-12-12"},
-                                         {"tipo": "episodio", "serie": "TLOU", "stagione": 1, "episodio": 2,
-                                          "percorso": r"E:\FILM\Serie TV\The Last of Us\Stagione 01\y.mkv",
-                                          "data": "2026-12-12"}]})
+    visti.segna("The Last of Us", 1, 4, False)
+    visti.segna("The Last of Us", 1, 2, True)
     media.applica_visti(analisi)
-    assert n == 1 and analisi[0]["mancanti"] == 1 and v["visti"] == [1, 2], (n, v)
+    assert analisi[0]["mancanti"] == 1 and v["visti"] == [1, 2], v
     return v
 
 
@@ -289,62 +284,12 @@ def _():
     return r
 
 
-@prova("TV e streaming: installa e configura Jellyfin, librerie, scheda di rete")
-def _():
-    from core import impostazioni, streaming
-    os.environ.setdefault("LOCALAPPDATA", tempfile.mkdtemp())
-    installer = None if streaming.percorso_jellyfin() else streaming.scarica_installer(print)
-    cart = tempfile.mkdtemp()
-    esito = streaming.esegui_come_amministratore(streaming.script_preparazione(installer, None, cart))
-    assert streaming.percorso_jellyfin(), f"Jellyfin non installato: {esito}"
-    assert streaming.avvia_server(), "Jellyfin non parte"
-    cred = streaming.configura(cart, print)
-    nomi = [v["Name"] for v in streaming._richiesta("GET", "/Library/VirtualFolders", token=cred["token"])]
-    assert {"Serie TV", "Anime", "Film"} <= set(nomi), nomi
-    assert streaming.sta_guardando() is False
-    # visti: un piccolo video di prova, lo segno come visto su Jellyfin e MyCinema deve accorgersene
-    from core import visti
-    import cv2
-    import numpy as np
-    cartella_ep = os.path.join(cart, "Serie TV", "Prova Visti", "Stagione 01")
-    os.makedirs(cartella_ep, exist_ok=True)
-    video = os.path.join(cartella_ep, "Prova Visti - S01E01.mp4")
-    w = cv2.VideoWriter(video, cv2.VideoWriter_fourcc(*"mp4v"), 10, (320, 240))
-    for i in range(30):
-        w.write(np.full((240, 320, 3), i * 8, np.uint8))
-    w.release()
-    streaming.aggiorna_librerie()
-    uid = streaming._id_utente(cred["token"])
-    trovato = None
-    for _ in range(40):
-        time.sleep(3)
-        el = streaming._elementi([f"/Users/{uid}/Items?IncludeItemTypes=Episode&Recursive=true&Fields=Path",
-                                  f"/Items?userId={uid}&IncludeItemTypes=Episode&Recursive=true&Fields=Path"],
-                                 cred["token"])
-        trovato = next((e for e in el if "Prova Visti" in (e.get("Path") or "")), None)
-        if trovato:
-            break
-    assert trovato, "Jellyfin non ha trovato l'episodio di prova"
-    for p in (f"/Users/{uid}/PlayedItems/{trovato['Id']}", f"/UserPlayedItems/{trovato['Id']}?userId={uid}"):
-        try:
-            streaming._richiesta("POST", p, token=cred["token"])
-            break
-        except RuntimeError:
-            continue
-    att = streaming.attivita_jellyfin()
-    assert any(v["stagione"] == 1 and v["episodio"] == 1 and "Prova Visti" in v["percorso"] for v in att["visti"]), att
-    visti.unisci_jellyfin(att)
-    assert (1, 1) in visti.episodi_visti(visti.carica(), "Prova Visti"), visti.carica()
-    return {"esito": esito, "librerie": nomi, "attivita": att, "scheda": streaming.scheda_di_rete(), "riposo": streaming.stati_riposo(),
-            "versione": streaming.in_esecuzione().get("Version")}
-
-
-@prova("controllo file: audio DTS, lingua, sottotitoli e conversione dell'audio (ffmpeg di Jellyfin)")
+@prova("controllo file: audio DTS, lingua, sottotitoli e conversione dell'audio (ffmpeg)")
 def _():
     import subprocess
     from core import controllo_file
     ffmpeg = controllo_file._strumento("ffmpeg")
-    assert ffmpeg and controllo_file.disponibile(), "ffmpeg/ffprobe di Jellyfin non trovati"
+    assert ffmpeg and controllo_file.disponibile(), "ffmpeg/ffprobe non trovati"
     d = tempfile.mkdtemp()
     p = os.path.join(d, "Serie TV", "Prova", "Stagione 01", "Prova - S01E01.mkv")
     os.makedirs(os.path.dirname(p))
@@ -367,16 +312,13 @@ def _():
     return {"prima": sorted({x["tipo"] for x in ris[0]["problemi"]}), "dopo": sorted(tipi)}
 
 
-@prova("Jellyfin: scheda video NVIDIA nelle impostazioni di conversione")
+@prova("PC: rete, riposo, scheda video e motore dei video")
 def _():
-    from core import impostazioni, streaming
-    conf = streaming.attiva_nvidia()
-    assert streaming.accelerazione_attiva() == "nvenc", conf.get("HardwareAccelerationType")
-    # sul PC delle prove non c'è una NVIDIA: rimetto com'era
-    tok = streaming._token()   # il token ora è cifrato con Windows, non più nelle impostazioni
-    conf["HardwareAccelerationType"] = "none"
-    streaming._richiesta("POST", "/System/Configuration/encoding", conf, token=tok)
-    return {"nvidia": streaming.scheda_nvidia(), "codec": conf.get("HardwareDecodingCodecs")}
+    from core import conversione, controllo_file, pc
+    capacita = conversione.capacita(controllo_file._strumento("ffmpeg"))
+    assert capacita["codificatori"], "nessun codificatore video funziona"
+    assert pc.secondi_inattivo() >= 0
+    return {"capacita": {k: sorted(v) for k, v in capacita.items()}}
 
 
 @prova("statistiche: ore, serie più viste, spazio")
@@ -431,17 +373,6 @@ def _():
     assert esito.startswith("spostato") and abs(primo - atteso) < 0.4, (esito, primo, atteso)
     assert os.path.exists(srt + ".bak")
     return {"esito": esito, "errore_s": round(primo - atteso, 2)}
-
-
-@prova("Jellyfin: app da comandare, salta sigla, collezioni")
-def _():
-    from core import streaming
-    disp = streaming.dispositivi_jellyfin()
-    assert isinstance(disp, list) and isinstance(streaming.in_riproduzione(), list)
-    assert streaming.crea_collezioni({}) == 0
-    ok = streaming.installa_salta_sigla(print)
-    assert ok, "plugin Intro Skipper non installato"
-    return {"dispositivi": disp, "salta_sigla": ok, "plugin": sorted(streaming.plugin_installati())}
 
 
 @prova("notifiche sul telefono (ntfy)")
@@ -545,62 +476,7 @@ def _():
     try:
         return _cancellazione_automatica(pulizia_visti, visti)
     finally:
-        os.environ["LOCALAPPDATA"] = prima   # le prove dopo usano ancora Jellyfin configurato
-
-
-@prova("visto ai titoli di coda (con i segmenti del plugin)")
-def _():
-    from core import streaming
-    segnati = []
-    vecchi = streaming.inizio_titoli_coda, streaming.segna_visto
-    streaming.inizio_titoli_coda = lambda item: {"a": 2700.0, "b": 2700.0, "c": None}[item]
-    streaming.segna_visto = lambda item: segnati.append(item) or True
-    try:
-        att = {"continua": [{"id": "a", "posizione_s": 2705, "titolo": "arrivato ai titoli"},
-                            {"id": "b", "posizione_s": 1500, "titolo": "a metà"},
-                            {"id": "c", "posizione_s": 2950, "titolo": "titoli non riconosciuti"}]}
-        n = streaming.visti_ai_titoli_di_coda(att, print)
-    finally:
-        streaming.inizio_titoli_coda, streaming.segna_visto = vecchi
-    assert n == 1 and segnati == ["a"], segnati
-    return segnati
-
-
-@prova("Jellyfin: extra (Subtitle Extract, AniList, Playback Reporting) e anteprime")
-def _():
-    from core import streaming
-    esito = streaming.installa_plugin(list(streaming.PLUGIN_EXTRA), print)
-    assert all(esito.values()), esito
-    installati = streaming.plugin_installati()
-    assert all(n in installati for n in streaming.PLUGIN_EXTRA), sorted(installati)
-    streaming.anime_con_anilist(print)
-    assert streaming.titoli_di_coda_con_pulsante(print) == streaming.salta_sigla_attivo()
-    if streaming.salta_sigla_attivo():
-        assert streaming.migliora_precisione_sigle(print)
-        prec = streaming.precisione_sigle()
-        assert isinstance(prec, list), prec
-    assert streaming.attiva_anteprime(print) >= 2 and streaming.anteprime_attive()
-    t = streaming._attivita_anteprime(streaming._token())
-    assert t and streaming._a_intervalli(t), (t or {}).get("Triggers")
-    rip = streaming.statistiche_riproduzione()
-    assert rip is not None and "dispositivi" in rip, rip
-    return {"plugin": sorted(installati), "riproduzione": rip}
-
-
-
-@prova("PC leggero: scansione di Jellyfin ogni 6 ore, lavori pesanti fermati e ripresi")
-def _():
-    from core import pc_leggero
-    assert pc_leggero.sistema_jellyfin(print) and pc_leggero.jellyfin_leggero() is True
-    from core import streaming
-    tok = streaming._token()
-    t = streaming._attivita_anteprime(tok)
-    streaming._richiesta("POST", f"/ScheduledTasks/Running/{t['Id']}", token=tok)   # parte...
-    time.sleep(2)
-    fermati = streaming.ferma_lavori_pesanti()                                     # ...stai guardando: si ferma
-    ripartiti = streaming.riprendi_lavori_pesanti()                                # ...hai finito: riparte
-    assert set(ripartiti) == set(fermati), (fermati, ripartiti)
-    return pc_leggero.stato()
+        os.environ["LOCALAPPDATA"] = prima   # le prove dopo usano ancora quella di prima
 
 
 @prova("Efficienza: avvisi di Windows sulle cartelle, archivio SQLite, impostazioni in memoria, registro lavori")
@@ -649,22 +525,19 @@ def _():
 
 
 
-@prova("Backup di MyCinema e Jellyfin, ripristino; Fuori casa (Tailscale); film in pausa a ogni quarto")
+@prova("Backup di MyCinema, ripristino; Fuori casa (Tailscale); film in pausa a ogni quarto")
 def _():
     import tempfile
-    from core import backup, fuori_casa, impostazioni, sonno, streaming
+    from core import backup, fuori_casa, impostazioni, pc, sonno
     dest = tempfile.mkdtemp()
     impostazioni.imposta("backup_cartella", dest)
     cart = backup.fai(print)
     assert os.path.isfile(os.path.join(cart, "MyCinema", "impostazioni.json")), os.listdir(cart)
-    j = backup.cartella_jellyfin()
-    if j:
-        assert os.path.isdir(os.path.join(cart, "Jellyfin", "config")), os.listdir(os.path.join(cart, "Jellyfin"))
     assert backup.elenco() and not backup.da_fare()
     assert backup.ripristina_mycinema(backup.elenco()[0])
     fc = fuori_casa.stato()
     assert isinstance(fc, dict) and "installato" in fc
-    assert streaming.schermo_intero_attivo() in (True, False)
+    assert pc.schermo_intero_attivo() in (True, False)
     impostazioni.imposta("sonno_quando", "sempre")
     g = sonno.Guardiano()
 
@@ -675,7 +548,7 @@ def _():
     g.controlla(sess(1700), 1000)
     azioni = g.controlla(sess(1820), 1120)
     assert azioni and azioni[0][0] == "film" and azioni[0][2]["quarto"] == 1, azioni
-    return {"backup": os.listdir(cart), "jellyfin": j, "tailscale": fc}
+    return {"backup": os.listdir(cart), "tailscale": fc}
 
 
 @prova("Al telefono: notifica «✓ L'ho visto» e risposta tramite ntfy (vero, andata e ritorno)")

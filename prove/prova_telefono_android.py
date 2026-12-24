@@ -411,7 +411,7 @@ class Prova:
             adb("shell", "settings", "put", "system", "font_scale", "1.0")
 
     def non_leggibile(self):
-        """A file the phone cannot decode, Jellyfin absent: MyCinema prepares it and it plays."""
+        """A file the phone cannot decode: MyCinema prepares it and it plays."""
         t = self.t
         self.da_capo("movies", "Iron Man 3")
         t.tocca(TESTI["watch"], TESTI["resume_at"].split(" %")[0])

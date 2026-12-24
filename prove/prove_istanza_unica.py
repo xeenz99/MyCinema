@@ -146,7 +146,6 @@ class ProveBackupContemporanei(unittest.TestCase):
             (esistente / "MyCinema").mkdir(parents=True)
             with patch.object(backup, "destinazione", return_value=str(dest)), \
                  patch.object(backup.android, "cartella_dati", return_value=str(dati)), \
-                 patch.object(backup, "cartella_jellyfin", return_value=None), \
                  patch.object(backup.impostazioni, "imposta"), \
                  patch.object(backup.dt, "datetime") as orologio:
                 orologio.now.return_value.strftime.return_value = esistente.name

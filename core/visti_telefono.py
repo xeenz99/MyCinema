@@ -1,6 +1,6 @@
 """Visti quando guardi dal telefono con un lettore qualsiasi (VLC, Samsung…): MyCinema non può leggerlo da solo,
 quindi quando copia un episodio o un film sull'S24 manda una notifica ntfy con il pulsante «✓ L'ho visto».
-Toccandolo, MyCinema lo segna visto (anche in Jellyfin): così lo toglie dal telefono e copia il successivo.
+Toccandolo, MyCinema lo segna visto: così lo toglie dal telefono e copia il successivo.
 """
 import json
 import logging
@@ -89,12 +89,5 @@ def gestisci_risposte(dopo_raccolta=None, app=None, stop=None):
             import datetime as dt
             visti.segna_film(voce["titolo"], anno=voce.get("anno"), data=dt.date.today().isoformat())
             fatti.append(voce["titolo"])
-        try:   # anche in Jellyfin, così lo vedi visto sulla TV
-            from core import streaming
-            item = streaming.id_elemento(voce["percorso"])
-            if item:
-                streaming.segna_visto(item)
-        except Exception:
-            logging.exception("visto dal telefono in Jellyfin")
     _salva_attesa(attesa)
     return fatti

@@ -8,8 +8,8 @@ Navigation index, not a dependency contract. Verified file headers/imports on ha
 | Recent notifications (bell) | core/notifiche_recenti.py; MyCinema.py `notifica`; ui_web/app.js |
 | Other pages, settings, calendar | ui_web/pagine.js; core/ui_web_pagine.py; core/impostazioni.py |
 | Visual/responsive | ui_web/app.css, index.html, app.js, pagine.js; core/cornice_web.py (Win32 window frame) |
-| Playback, seek, HLS, sessions | core/player.py (GestorePlayer, Jellyfin proxy, session cleanup, worker-owned playback sleep inhibition, final-position callback); core/streaming.py; search player handlers in ui_web and core/ui_web.py |
-| Jellyfin/TV, watched/progress | core/streaming.py (Jellyfin API, WOL); core/player.py; core/ui_web.py; core/profili.py; ui/pagine_media.py (streaming guardian, guarded automatic suspend) |
+| Playback, seek, HLS, sessions | core/player.py (sessions of the own engine), core/conversione.py (FFmpeg), core/diretto.py (original files), core/prova_motore.py (video check); player handlers in ui_web and core/ui_web.py |
+| Watched, progress, sleep | core/visti.py, core/riprese.py (resume points), core/visioni.py (history); core/pc.py (network, wake, sleep, graphics card); core/sonno.py; core/compiti.py (guardian) |
 | Raccolta | core/raccolta.py (download detection, verified acquisition, manual review, bounded persistent grouped notifications and completion verification); core/catalogo.py (filename parsing); core/media.py, core/tmdb.py; core/coordinatore.py (heavy-work arbitration, adaptive Raccolta block pacing and Windows disk pressure estimates); core/ui_web_pagine.py, ui/pagine_media.py, ui_web/pagine.js |
 | Library, metadata, recommendations | core/media.py (read-only verified season projection), core/catalogo.py, core/tmdb.py (episodi_pubblicati_per_stagione, verified inventory episode groups), core/archivio_db.py (SQLite metadata cache), core/generi.py |
 | Activity/background load | core/attivita.py (work registry); core/coordinatore.py (atomic lavoro admission, advisory occupato, basso_regime, limite_telefono); MyCinema.py |
@@ -17,7 +17,7 @@ Navigation index, not a dependency contract. Verified file headers/imports on ha
 | Samsung TV app | tv/ (Tizen web app); core/tv.py (pairing, media ticket) and core/ui_web.py; docs/APP_TV.md; strumenti/pacchetto_tv.py; prove/prove_app_tv.py, prove/prova_app_tv.py |
 | Android APK / mobile web | android/app/src/main/AndroidManifest.xml (AppActivity, PlayerActivity); docs/APP_ANDROID.md; shared ui_web and HTTP backend; core/tailscale.py (private Serve, never Funnel); prove/verifica_apk.py and .github/workflows/pubblica-beta.yml (official APK signature/pin gate), apk.yml (real signed artifact regression) |
 | Phone downloads over the USB cable (optional) | core/cavo.py (adb reverse, handshake); core/ui_web.py (`/api/cavo`); android Cavo.kt, Scarichi.kt |
-| Profiles, credentials, data isolation | core/profili.py; core/credenziali.py (DPAPI, no plaintext fallback); core/percorsi_profili.py (percorso_personale); core/impostazioni.py (atomic JSON); core/ui_web.py (access boundary) |
+| Profiles, data isolation | core/profili.py; core/percorsi_profili.py (percorso_personale); core/impostazioni.py (atomic JSON); core/ui_web.py (access boundary) |
 | Backup/restore/migration | core/backup.py; core/archivio_db.py; core/migrazione.py; MyCinema.py (startup recovery before migration) |
 | Updates/rollback | core/aggiornamenti.py; core/recupero_aggiornamento.py; launcher.py; core/versione.py; installer/ (locate build files) |
 | Diagnostics | core/diagnostica.py (rotating/redacted logs); core/attivita.py |

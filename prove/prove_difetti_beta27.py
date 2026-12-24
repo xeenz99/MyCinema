@@ -34,7 +34,7 @@ class Base(unittest.TestCase):
         self.applica(patch.object(identificazioni, "_file", return_value=self.radice / "identita.json"))
         self.film_dir = self.radice / "libreria" / "Film"
         self.film_dir.mkdir(parents=True)
-        self.archivio = SimpleNamespace(analisi=[], film=[], attivita=None, errore="", in_corso=False, fase="", iniziata=0,
+        self.archivio = SimpleNamespace(analisi=[], film=[], errore="", in_corso=False, fase="", iniziata=0,
                                         carica=lambda **_: None)
         self.app = SimpleNamespace(_chiusura=None, after=lambda _ms, f, *a: f(*a))
         self.dati = Dati(self.app)
@@ -94,7 +94,7 @@ class ProveFilmInPiuFile(Base):
         lungo, corto = self.hulk(b"grande" * 90, b"piccolo")
         fid = self.dati._id_film("L'incredibile Hulk", 2008)
         self.assertEqual(self.dati.percorso({"film": fid}), lungo)
-        with patch.object(visti, "attivita_profilo", return_value={"continua": [{"tipo": "film", "percorso": corto}]}):
+        with patch("core.riprese.attivita", return_value={"continua": [{"tipo": "film", "percorso": corto}], "finiti": []}):
             self.assertEqual(self.dati.percorso({"film": fid}), corto)
         os.remove(lungo)
         self.assertEqual(self.dati.percorso({"film": fid}), corto)
@@ -107,14 +107,12 @@ class ProveFilmInPiuFile(Base):
         fid = self.dati._id_film("L'incredibile Hulk", 2008)
         visto = lambda: self.dati._film_breve(*self.dati.film_uniti()[0][:3], self.info, visti.carica(),   # noqa: E731
                                               copie=self.dati.film_uniti()[0][3])["visto"]
-        with patch.object(visti, "rifletti") as riflessi:
-            visti.segna_film("L'Incredibile Hulk - The Incredible Hulk", True, 2008)
-            self.assertTrue(visto())
-            server._azione("/api/visto", {"film": fid, "visto": False})
-            self.assertFalse(visto())
-            server._azione("/api/visto", {"film": fid, "visto": True})
-            self.assertTrue(visto())
-        self.assertEqual([len(c.args[0]) for c in riflessi.call_args_list], [2, 2], "Jellyfin must hear about both files")
+        visti.segna_film("L'Incredibile Hulk - The Incredible Hulk", True, 2008)
+        self.assertTrue(visto())
+        server._azione("/api/visto", {"film": fid, "visto": False})
+        self.assertFalse(visto())
+        server._azione("/api/visto", {"film": fid, "visto": True})
+        self.assertTrue(visto())
         self.assertEqual(len(visti.carica()["film"]), 1)
 
     def test_identici_solo_dopo_aver_confrontato_il_contenuto(self):

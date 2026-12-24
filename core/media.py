@@ -489,7 +489,7 @@ def analizza_libreria(cartella, avanzamento=None, forza=False):
 
 
 def applica_visti(analisi, d=None):
-    """Segna gli episodi visti (da Jellyfin o a mano). Un episodio visto che non hai più non conta come mancante."""
+    """Segna gli episodi visti. Un episodio visto che non hai più non conta come mancante."""
     from core import visti
     d = d or visti.carica()
     for s in analisi:

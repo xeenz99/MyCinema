@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from core import aggiornamenti, impostazioni, profili, streaming, ui_web_pagine  # noqa: E402
+from core import aggiornamenti, impostazioni, profili, ui_web_pagine  # noqa: E402
 
 P = ui_web_pagine.Pagine
 
@@ -19,7 +19,7 @@ class ProveProfiliWeb(unittest.TestCase):
         self._env = patch.dict(os.environ, {"LOCALAPPDATA": self.tmp.name})
         self._env.start()
         impostazioni._cache.update({"firma": None, "dati": None})
-        self.sara = profili.crea("Sara", "id-sara", "sara")
+        self.sara = profili.crea("Sara")
         profili.imposta_attivo("principale")
 
     def tearDown(self):
@@ -40,8 +40,7 @@ class ProveProfiliWeb(unittest.TestCase):
         pag.app = SimpleNamespace(guardando=True, ui=None, after=lambda ms, f: passi.append(f),
                                   prima_di_aggiornare=lambda: True, notifica=lambda *_: None)
         pag.lavori = ui_web_pagine.Lavori()
-        with patch.object(streaming, "sta_guardando", return_value=False), \
-                patch.object(aggiornamenti, "avvia_e_chiudi") as riapri:
+        with patch.object(aggiornamenti, "avvia_e_chiudi") as riapri:
             self.assertFalse(pag.a_riavvia_mycinema({})["ok"])
             self.assertEqual(passi, [])
             pag.app.guardando = False
@@ -59,7 +58,7 @@ class ProveProfiliWeb(unittest.TestCase):
 
     def test_cambio_profilo_dopo_aver_fermato_i_lavori(self):
         pag, passi = self.pagine()
-        with patch.object(streaming, "verifica_profilo"), patch.object(aggiornamenti, "avvia_e_chiudi") as riapri:
+        with patch.object(aggiornamenti, "avvia_e_chiudi") as riapri:
             self.assertTrue(P.a_profilo_attiva(pag, {"id": self.sara["id"]})["ok"])
             self.assertEqual(profili.id_attivo(), "principale")        # ancora niente
             passi[0]()
@@ -71,26 +70,21 @@ class ProveProfiliWeb(unittest.TestCase):
 
     def test_lavori_non_fermati_niente_cambio(self):
         pag, passi = self.pagine(ferma=False)
-        with patch.object(streaming, "verifica_profilo"), patch.object(aggiornamenti, "avvia_e_chiudi") as riapri:
+        with patch.object(aggiornamenti, "avvia_e_chiudi") as riapri:
             P.a_profilo_attiva(pag, {"id": self.sara["id"]})
             passi[0]()
         riapri.assert_not_called()
         self.assertEqual(profili.id_attivo(), "principale")
 
-    def test_credenziali_non_valide_rifiutate_subito(self):
-        pag, passi = self.pagine()
-        with patch.object(streaming, "verifica_profilo", side_effect=RuntimeError("password errata")):
-            r = P.a_profilo_attiva(pag, {"id": self.sara["id"]})
-        self.assertFalse(r["ok"])
-        self.assertEqual(passi, [])
-
     def test_profilo_sconosciuto(self):
         pag, _ = self.pagine()
         self.assertFalse(P.a_profilo_attiva(pag, {"id": "../x"})["ok"])
 
-    def test_crea_richiede_tutti_i_campi(self):
+    def test_crea_richiede_un_nome_nuovo(self):
         pag, _ = self.pagine()
-        self.assertFalse(P.a_profilo_crea(pag, {"nome": "A", "utente": "", "password": "x"})["ok"])
+        self.assertFalse(P.a_profilo_crea(pag, {"nome": "  "})["ok"])
+        self.assertTrue(P.a_profilo_crea(pag, {"nome": "Luca"})["ok"])
+        self.assertFalse(P.a_profilo_crea(pag, {"nome": "LUCA"})["ok"])
 
     def test_esito_al_riavvio_quando_qualcosa_fallisce(self):
         pag, passi = self.pagine()

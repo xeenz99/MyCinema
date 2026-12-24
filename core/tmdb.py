@@ -848,24 +848,52 @@ def saga(id_saga):
 _UNIVERSI = re.compile(r"\b(cinematic|extended|conjuring|dc|marvel) universe\b|\bmonsterverse\b|\bwizarding world\b|\((mcu|dceu|dcu)\)", re.I)
 
 
+_NON_STORIE = "99,10763,10764,10767"   # documentari, notiziari, reality e talk show
+
+
+def _uscite(tipo, pagine_massime=6, **filtri):
+    """Film o serie di /discover con una data di uscita: {(tipo, id): scheda}."""
+    data, breve = ("release_date", _film) if tipo == "movie" else ("first_air_date", _serie_breve)
+    out, pagina, pagine = {}, 1, 1
+    while pagina <= min(pagine, pagine_massime):
+        d = chiama("/discover/" + tipo, 7 * 86400, without_genres=_NON_STORIE, page=pagina, **filtri) or {}
+        out.update({(tipo, r["id"]): dict(breve(r), uscita=r[data]) for r in d.get("results") or [] if r.get(data)})
+        pagine, pagina = d.get("total_pages") or 1, pagina + 1
+    return out
+
+
+def _case_marvel():
+    """(Marvel Studios, tutte le altre case Marvel): i loro numeri su TMDB."""
+    trovate = (chiama("/search/company", 30 * 86400, query="Marvel") or {}).get("results") or []
+    studios = next((c["id"] for c in trovate if (c.get("name") or "").strip().lower() == "marvel studios"), None)
+    return studios, [c["id"] for c in trovate if re.match(r"marvel\b", c.get("name") or "", re.I)]
+
+
 def universo(id_film):
-    """I film collegati oltre la saga (Marvel, DC…): {nome, parti: [_film(...)] in ordine di uscita}, None se non ce ne sono."""
-    mese = 30 * 86400
-    parole = (chiama(f"/movie/{id_film}/keywords", mese) or {}).get("keywords") or []
+    """Film e serie collegati oltre la saga (Marvel, DC…): {nome, parti, altre} in ordine di uscita, None se non ce ne sono.
+
+    Una serie sta dove è uscita la prima volta. Per la Marvel, tra i film ci sono solo le serie della stessa storia,
+    cioè quelle dei Marvel Studios segnate come parte dell'universo; le altre serie Marvel sono in «altre»."""
+    parole = (chiama(f"/movie/{id_film}/keywords", 30 * 86400) or {}).get("keywords") or []
     trovate = [p for p in parole if _UNIVERSI.search(p.get("name") or "")]
     if not trovate:
         return None
     parola = max(trovate, key=lambda p: "cinematic" in p["name"].lower())
-    parti, pagina, pagine = {}, 1, 1
-    while pagina <= min(pagine, 6):
-        d = chiama("/discover/movie", 7 * 86400, with_keywords=parola["id"], sort_by="primary_release_date.asc", without_genres="99", page=pagina,
-                   **{"with_runtime.gte": 60}) or {}
-        parti.update({r["id"]: dict(_film(r), uscita=r["release_date"]) for r in d.get("results") or [] if r.get("release_date")})
-        pagine, pagina = d.get("total_pages") or 1, pagina + 1
+    parti, altre = _uscite("movie", with_keywords=parola["id"], sort_by="primary_release_date.asc", **{"with_runtime.gte": 60}), {}
+    serie = {"with_keywords": parola["id"], "sort_by": "first_air_date.asc"}
+    if "marvel" in parola["name"].lower():
+        studios, case = _case_marvel()
+        della_storia = _uscite("tv", with_companies=studios, **serie) if studios else {}
+        altre = _uscite("tv", **serie) | (_uscite("tv", 2, with_companies="|".join(map(str, case)), sort_by="popularity.desc") if case else {})
+        altre = {k: v for k, v in altre.items() if k not in della_storia}
+        parti.update(della_storia)
+    else:
+        parti.update(_uscite("tv", **serie))
     if len(parti) < 2:
         return None
     nome = re.sub(r"\s*\([^)]*\)", "", parola["name"]).strip()
-    return {"nome": " ".join(x.upper() if x.lower() == "dc" else x.capitalize() for x in nome.split()), "parti": sorted(parti.values(), key=lambda f: f["uscita"])}
+    return {"nome": " ".join(x.upper() if x.lower() == "dc" else x.capitalize() for x in nome.split()),
+            "parti": sorted(parti.values(), key=lambda f: f["uscita"]), "altre": sorted(altre.values(), key=lambda f: f["uscita"])}
 
 
 def dove_guardarlo(tipo, id_tmdb, paese="IT"):

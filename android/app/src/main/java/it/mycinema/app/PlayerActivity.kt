@@ -162,6 +162,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
 
     private fun apriDa(chiave: String?, titolo: String, posizione: Double?) {
         val c = Cosa.da(chiave) ?: return finish()
+        if (c != cosa) linguaAudio = null
         cosa = c
         nome = titolo
         riprovato = false
@@ -262,6 +263,8 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     /** Dopo un errore di decodifica si chiede al PC un video che ogni telefono legge. */
     private var soloConversione = false
     private var audioScelto: Int? = null
+    /** Scelta a mano: vale finché guardi questo video. Il prossimo riparte sempre nella lingua dell'app. */
+    private var linguaAudio: String? = null
 
     private fun apri(da: Double?, audio: Int?) {
         val c = cosa ?: return
@@ -288,7 +291,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         apertura = ambito.launch {
             try {
                 val dispositivo = if (soloConversione) "h264,aac" else dispositivo()
-                val v = p.video(c, dispositivo, lato(), da, audio, soloConversione, prefs.getString(chiaveTracce("audio"), null))
+                val v = p.video(c, dispositivo, lato(), da, audio, soloConversione, linguaAudio)
                 video = v
                 // Le scelte del PC valgono anche per i video scaricati. Le sigle: qui può essere stato deciso altro.
                 prefs.edit().putInt("pc_salto", v.salto).putInt("pc_prossimo_dopo", v.prossimoDopo).putBoolean("pc_salta_sigle", v.saltaSigle).apply()
@@ -527,10 +530,10 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
 
     // ------------------------------------------------------------ tracce
     private fun preferenzeTracce() = player.trackSelectionParameters.buildUpon().clearOverrides()
-        .setPreferredAudioLanguages(*(listOfNotNull(prefs.getString(chiaveTracce("audio"), null)) + resources.configuration.locales[0].language).distinct().toTypedArray())
+        .setPreferredAudioLanguages(*(listOfNotNull(linguaAudio) + resources.configuration.locales[0].language).distinct().toTypedArray())
         .setPreferredTextLanguage(prefs.getString(chiaveTracce("sottotitoli"), null)?.ifEmpty { null })
         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, prefs.getString(chiaveTracce("sottotitoli"), null).isNullOrEmpty()).build()
-    /** Per le serie la lingua scelta vale per tutti gli episodi. */
+    /** Per le serie i sottotitoli scelti valgono per tutti gli episodi. */
     private fun chiaveTracce(tipo: String) = "tracce_${tipo}_" + ((cosa as? Cosa.Episodio)?.serie ?: cosa?.chiave)
 
     /** Un sottotitolo resta a schermo un po' di più, finché non arriva quello dopo. */
@@ -573,9 +576,9 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         val v = video
         val audio = if (v != null && !v.diretto) v.audio.map { t ->   // convertito: la traccia la prepara il PC
             Scelta(Regole.nomeTraccia(t.nome, t.lingua, lingua, t.indice) { getString(R.string.track, it) }, t.indice == v.audioScelto) {
-                if (t.indice != v.audioScelto) { salvaTraccia("audio", t.lingua); val qui = posizione(); stato = stato.copy(pannello = null); lascia { apri(qui, t.indice) } }
+                if (t.indice != v.audioScelto) { linguaAudio = t.lingua; val qui = posizione(); stato = stato.copy(pannello = null); lascia { apri(qui, t.indice) } }
             }
-        } else nomi(C.TRACK_TYPE_AUDIO) { g, i -> salvaTraccia("audio", g.getTrackFormat(i).language); scegli(C.TRACK_TYPE_AUDIO, g, i) }
+        } else nomi(C.TRACK_TYPE_AUDIO) { g, i -> linguaAudio = g.getTrackFormat(i).language; scegli(C.TRACK_TYPE_AUDIO, g, i) }
         val testi = nomi(C.TRACK_TYPE_TEXT) { g, i -> salvaTraccia("sottotitoli", g.getTrackFormat(i).language); scegli(C.TRACK_TYPE_TEXT, g, i) }
         val spenti = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT) || testi.none { it.attiva }
         stato = stato.copy(audio = audio, sottotitoli = if (testi.isEmpty()) testi else listOf(Scelta(getString(R.string.off), spenti) {

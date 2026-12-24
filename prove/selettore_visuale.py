@@ -56,7 +56,7 @@ def piano_visuale_git(base, head):
 # Advisory targets only: existing functional matrix does not prove exclusivity.
 TARGETS = {
     "core/player.py": ("player", "home", "schede"),
-    "core/streaming.py": ("player", "home", "schede", "tv"),
+    "core/diretto.py": ("player", "home", "schede", "tv"),
     "core/generi.py": ("catalogo", "home", "calendario_ricerca"),
     "core/raccolta.py": ("strumenti", "home", "catalogo", "schede"),
 }

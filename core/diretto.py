@@ -1,4 +1,4 @@
-"""Video per le app native letti direttamente dal file, senza Jellyfin."""
+"""Video per le app native letti direttamente dal file."""
 import logging
 import os
 import re

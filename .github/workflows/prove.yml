@@ -46,7 +46,6 @@ jobs:
       unitari: ${{ steps.changes.outputs.unitari }}
       script: ${{ steps.changes.outputs.script }}
       tecnico: ${{ steps.changes.outputs.tecnico }}
-      sync: ${{ steps.changes.outputs.sync }}
       adb: ${{ steps.changes.outputs.adb }}
       lifecycle: ${{ steps.changes.outputs.lifecycle }}
       backup: ${{ steps.changes.outputs.backup }}
@@ -164,10 +163,6 @@ jobs:
           python prove/prove_rollback.py -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python prove/prove_tecnico_beta3.py -v
-      - name: Prove della sincronia con Jellyfin
-        id: sync
-        if: needs.piano.outputs.sync == 'true'
-        run: python prove/prove_sincronia.py
       - name: Prove timeout e interruzione ADB
         id: adb
         if: needs.piano.outputs.adb == 'true'
@@ -176,7 +171,7 @@ jobs:
         id: lifecycle
         if: needs.piano.outputs.lifecycle == 'true'
         run: |
-          python -m py_compile MyCinema.py core/ciclo_vita.py core/streaming.py core/compiti.py prove/prove_ciclo_vita.py prove/prove_profili_web.py
+          python -m py_compile MyCinema.py core/ciclo_vita.py core/pc.py core/compiti.py prove/prove_ciclo_vita.py prove/prove_profili_web.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python prove/prove_ciclo_vita.py -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -228,7 +223,7 @@ jobs:
           path: risultati
           overwrite: true
       - name: Esito
-        if: always() && (steps.tecnico.outcome == 'failure' || steps.sync.outcome == 'failure' || steps.adb.outcome == 'failure' || steps.lifecycle.outcome == 'failure' || steps.backup.outcome == 'failure' || steps.restore.outcome == 'failure' || steps.settings.outcome == 'failure' || steps.cleanup.outcome == 'failure' || steps.collection.outcome == 'failure' || steps.sqlite.outcome == 'failure')
+        if: always() && (steps.tecnico.outcome == 'failure' || steps.adb.outcome == 'failure' || steps.lifecycle.outcome == 'failure' || steps.backup.outcome == 'failure' || steps.restore.outcome == 'failure' || steps.settings.outcome == 'failure' || steps.cleanup.outcome == 'failure' || steps.collection.outcome == 'failure' || steps.sqlite.outcome == 'failure')
         run: exit 1
   funzioni:
     needs: piano

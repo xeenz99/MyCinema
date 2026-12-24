@@ -1,9 +1,9 @@
 """Controllo dei file della libreria: la TV li legge? c'è l'audio italiano? ci sono i sottotitoli italiani?
 
-Legge le tracce con ffprobe (installato con MyCinema; altrimenti quello di Jellyfin o del PC).
+Legge le tracce con ffprobe (installato con MyCinema; altrimenti quello del PC).
 Regole per le TV Samsung (Tizen): non leggono l'audio DTS (tutte le versioni) né il Dolby TrueHD; il Dolby Vision
 «puro» (profilo 5) va convertito; i sottotitoli grafici (PGS dei Blu-ray, VobSub dei DVD) e gli ASS, se li attivi,
-costringono Jellyfin a «stamparli» sul video. Il resto (H.264, HEVC anche 10 bit/HDR10, VP9, AV1, AAC, AC3, E-AC3,
+costringono MyCinema a «stamparli» sul video. Il resto (H.264, HEVC anche 10 bit/HDR10, VP9, AV1, AAC, AC3, E-AC3,
 MP3, FLAC) va diretto.
 """
 
@@ -24,27 +24,13 @@ LINGUA_ITA = {"ita", "it", "italian", "italiano"}
 
 
 # --------------------------------------------------------------------------- ffprobe / ffmpeg
-def proprio(nome):
-    """True se lo strumento non è quello dentro la cartella di Jellyfin, che sparisce disinstallandolo."""
-    from core import streaming
-    p, j = _strumento(nome), streaming.percorso_jellyfin()
-    return bool(p) and not (j and os.path.normcase(os.path.abspath(p)).startswith(os.path.normcase(os.path.dirname(os.path.abspath(j))) + os.sep))
-
-
 def _strumento(nome):
-    """Percorso di ffprobe/ffmpeg: quello installato con MyCinema, poi quello di Jellyfin, poi quello nel PATH."""
-    from core import streaming
+    """Percorso di ffprobe/ffmpeg: quello installato con MyCinema, poi quello nel PATH."""
     exe = nome + (".exe" if os.name == "nt" else "")
     if getattr(sys, "frozen", False):   # MyCinema\\versions\\<versione>\\MyCinema.exe → MyCinema\\ffmpeg
         p = os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "..", "..", "ffmpeg", exe)
         if os.path.isfile(p):
             return os.path.normpath(p)
-    j = streaming.percorso_jellyfin()
-    if j:
-        for cartella in (os.path.dirname(j), os.path.join(os.path.dirname(j), "ffmpeg")):
-            p = os.path.join(cartella, exe)
-            if os.path.exists(p):
-                return p
     return shutil.which(nome)
 
 
@@ -124,10 +110,10 @@ def valuta(info, esterni=()):
     if audio and all(a["codec"] in AUDIO_NO_TV for a in audio):
         nomi = ", ".join(sorted({a["codec"].upper() for a in audio}))
         problemi.append({"tipo": "tv_audio", "grave": True,
-                         "testo": f"audio {nomi}: la TV non lo legge, Jellyfin deve convertirlo ogni volta"})
+                         "testo": f"audio {nomi}: la TV non lo legge, MyCinema deve convertirlo ogni volta"})
     elif any(a["codec"] in AUDIO_NO_TV for a in audio):
         problemi.append({"tipo": "tv_audio", "grave": False,
-                         "testo": "una delle tracce audio è DTS/TrueHD: se scegli quella, Jellyfin la converte"})
+                         "testo": "una delle tracce audio è DTS/TrueHD: se scegli quella, MyCinema la converte"})
     if v.get("dolby_vision") and v.get("dv_profilo") == 5:
         problemi.append({"tipo": "tv_video", "grave": True,
                          "testo": "Dolby Vision profilo 5: la TV non lo legge, serve la conversione al volo"})
@@ -137,7 +123,7 @@ def valuta(info, esterni=()):
     grafici = [s for s in info.get("sottotitoli") or [] if s["codec"] in SUB_GRAFICI | SUB_PESANTI]
     if grafici:
         problemi.append({"tipo": "sub_grafici", "grave": False,
-                         "testo": "sottotitoli grafici/ASS: se li attivi Jellyfin deve stamparli sul video"})
+                         "testo": "sottotitoli grafici/ASS: se li attivi MyCinema deve disegnarli sul video"})
     lingue_audio = [a["lingua"] for a in audio]
     ha_ita_audio = any(x in LINGUA_ITA for x in lingue_audio)
     if audio and not ha_ita_audio:
@@ -278,7 +264,7 @@ def sistema_audio(percorso, log=print, avanzamento=None):
     if motivo:
         os.remove(tmp)
         raise RuntimeError(f"conversione scartata, l'originale resta com'era: {motivo}")
-    # l'originale nel Cestino, il nuovo al suo posto (stesso nome: Jellyfin, visti e registro non cambiano)
+    # l'originale nel Cestino, il nuovo al suo posto (stesso nome: visti e registro non cambiano)
     vecchio_tmp = percorso + ".originale"
     os.replace(percorso, vecchio_tmp)
     try:

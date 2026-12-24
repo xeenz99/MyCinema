@@ -100,7 +100,7 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
         chiedi("/api/video/ping?sid=$sessione&pos=${secondi(posizione)}&pausa=${if (pausa) 1 else 0}&seq=$sequenza", JSONObject()).optBoolean("ok")
     } catch (e: RispostaInattesa) { false }
 
-    /** Ritorna quando la posizione è arrivata a Jellyfin. */
+    /** Ritorna quando la posizione è arrivata al PC. */
     suspend fun chiudiVideo(sessione: String, posizione: Double?, sequenza: Long): Boolean =
         chiedi("/api/video/chiudi?sid=$sessione&attendi=1" + (posizione?.let { "&pos=${secondi(it)}&seq=$sequenza" } ?: ""), JSONObject()).optBoolean("terminata")
 

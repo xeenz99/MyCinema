@@ -302,11 +302,12 @@ struct ContenutoFilm: View {
                     Fila(nome: g.nome) {
                         ForEach(g.parti) { p in
                             let carta = VStack(alignment: .leading, spacing: 5) {
-                                Foto(percorso: p.poster, titolo: p.titolo).frame(width: 104, height: 156).clipShape(RoundedRectangle(cornerRadius: 12)).opacity(p.hai ? 1 : 0.45)
+                                Foto(percorso: p.poster, titolo: p.titolo).frame(width: 104, height: 156).clipShape(RoundedRectangle(cornerRadius: 12)).opacity(p.hai || p.visto || p.questo ? 1 : 0.45)
                                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.questo ? Colori.accento : .clear, lineWidth: 2))
-                                Text(p.anno + (p.visto ? " · ✓" : p.hai ? "" : tr(" · Non sul PC", " · Not on the PC"))).font(.caption).foregroundColor(Colori.debole)
-                            }.accessibilityElement(children: .ignore).accessibilityLabel(p.titolo + " " + p.anno)
-                            if let id = p.tmdb, !p.questo { NavigationLink(value: Pagina.online("film-\(id)")) { carta }.buttonStyle(.plain) } else { carta }
+                                Text(p.anno + (p.serie ? tr(" · Serie", " · Series") : "") + (p.visto ? " · ✓" : "")).font(.caption).foregroundColor(Colori.debole)
+                                Text(p.prossimo ? tr("Prossimo", "Up next") : p.hai || p.visto || p.questo ? " " : tr("Non sul PC", "Not on the PC")).font(.caption2.weight(.semibold)).foregroundColor(p.prossimo ? Colori.accento : Colori.debole).lineLimit(1)
+                            }.accessibilityElement(children: .ignore).accessibilityLabel(p.titolo + " " + p.anno + (p.prossimo ? " · " + tr("Prossimo", "Up next") : ""))
+                            if let dove = p.pagina, !p.questo { NavigationLink(value: dove) { carta }.buttonStyle(.plain) } else { carta }
                         }
                     }
                 }

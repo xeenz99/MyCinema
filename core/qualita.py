@@ -3,7 +3,6 @@
 Una copia è «migliore» solo se lo è in modo netto e non fa perdere niente (lingue, canali, sottotitoli, HDR).
 In ogni altro caso il verdetto è «dubbio» e si tengono tutte e due: decide la persona.
 La copia superata non si cancella: va nella quarantena, da cui si può ripristinare."""
-import json
 import logging
 import os
 import re
@@ -224,7 +223,7 @@ def automatica():
 
 def vietato(percorso, app=None):
     """Perché questo file non si può mettere da parte adesso ("" se si può). Nel dubbio, non si tocca."""
-    from core import identificazioni, pulizia_visti, streaming
+    from core import identificazioni, pulizia_visti
     try:
         tieni = identificazioni.estendi_percorsi_da_tenere(pulizia_visti.tenuti(rigorosa=True))
         pendenti = identificazioni.percorsi_protetti()
@@ -234,10 +233,10 @@ def vietato(percorso, app=None):
     if pulizia_visti._norma(percorso) in tieni:
         return "hai scelto di tenere la copia attuale"
     if identificazioni.percorso_canonico(percorso) in pendenti:
-        return "la copia attuale aspetta la conferma di Jellyfin dopo una rinomina"
+        return "la copia attuale aspetta la conferma dopo una rinomina"
     player = getattr(getattr(app, "ui", None), "_player", None)
     try:
-        if getattr(app, "guardando", False) or (player and player.in_uso()) or streaming.sta_guardando():
+        if getattr(app, "guardando", False) or (player and player.in_uso()):
             return "stai guardando qualcosa: riprovo dopo"
     except Exception:
         return "non so se stai guardando qualcosa: riprovo dopo"
@@ -256,15 +255,8 @@ def rimetti(cartella):
     """Riporta il file al suo posto e toglie la cartella di quarantena rimasta vuota."""
     from core import pulizia_visti
     pulizia_visti.recupera_quarantena_windows(cartella)
-    for nome in ("manifesto.json", ".ignore"):
-        try:
-            os.remove(os.path.join(cartella, nome))
-        except OSError:
-            pass
-    try:
-        os.rmdir(cartella)
-    except OSError:
-        pass
+    if os.path.isdir(cartella):
+        pulizia_visti._pulisci_voce(cartella)
 
 
 def cerca_quarantena(origine):
@@ -272,19 +264,21 @@ def cerca_quarantena(origine):
     from core import pulizia_visti
     base = os.path.dirname(origine)
     try:
-        nomi = os.listdir(base)
+        cartelle = [os.path.join(base, n) for n in os.listdir(base) if n.casefold().startswith(pulizia_visti.VOCE_VECCHIA)]
     except OSError:
         return None
-    for n in nomi:
-        if n.casefold().startswith(".mycinema-quarantena-"):
-            cartella = os.path.join(base, n)
-            try:
-                with open(os.path.join(cartella, "manifesto.json"), encoding="utf-8") as f:
-                    m = json.load(f)
-                if pulizia_visti._norma(m["origine"]) == pulizia_visti._norma(origine) and os.path.isfile(m["destinazione"]):
-                    return cartella
-            except (OSError, ValueError, KeyError, TypeError):
-                continue
+    while True:
+        cartelle += pulizia_visti._voci_del_contenitore(os.path.join(base, pulizia_visti.CONTENITORE))
+        if os.path.dirname(base) == base:
+            break
+        base = os.path.dirname(base)
+    for cartella in cartelle:
+        try:
+            m = pulizia_visti._manifesto(cartella)
+            if pulizia_visti._norma(m["origine"]) == pulizia_visti._norma(origine) and os.path.isfile(m["destinazione"]):
+                return cartella
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
     return None
 
 

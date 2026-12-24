@@ -8,6 +8,7 @@ const Player = {
     const giro = this.giro = (this.giro || 0) + 1;
     this.audioNumero = opzioni.audioNumero;
     if (chi(cosa) !== (this.bandeDi || {}).chiave) this.bandeDi = undefined;
+    if (!this.aperto || chi(cosa) !== chi(this.cosa)) this.linguaAudio = "";   // la lingua scelta a mano vale per questo video soltanto
     if (!this.aperto) this.ritorno = Fuoco.attivo();
     Object.assign(this, { aperto: true, cosa, nome, video: null, pronto: false, finito: false, errore: "", pos: 0, scarto: 0, inPausa: false, tracce: null, conto: 0, annullato: false, saltate: [], sub: -1, vtt: null, testoSub: "", pannello: false, chiede: null, dorme: false, offriProssimo: false, salta: null, cerca: null, sequenza: 0, puntoDetto: undefined, disegnato: "" });
     document.body.classList.add("in-video");
@@ -23,7 +24,7 @@ const Player = {
       this.taglio = taglio;
       const voci = opzioni.senzaVoci ? "0" : Memoria.leggi("voci") || "auto";   // auto: decide il PC, che sa con cosa si sente la TV
       this.voci = voci === "1";
-      const v = await Pc.chiedi("/api/riproduci?" + chi(cosa) + "&dispositivo=" + Regole.DISPOSITIVO + "&larghezza=3840" + da + (opzioni.audio === undefined ? "" : "&audio=" + opzioni.audio) + (opzioni.converti ? "&converti=1" : "") + (taglio ? "&taglio=" + taglio : "") + (disegna === null ? "" : "&sottotitolo=" + disegna) + "&voci=" + voci + (opzioni.audio === undefined && Scelte.leggi(cosa).audio ? "&lingua=" + Scelte.leggi(cosa).audio : ""), null, 45000);
+      const v = await Pc.chiedi("/api/riproduci?" + chi(cosa) + "&dispositivo=" + Regole.DISPOSITIVO + "&larghezza=3840" + da + (opzioni.audio === undefined ? "" : "&audio=" + opzioni.audio) + (opzioni.converti ? "&converti=1" : "") + (taglio ? "&taglio=" + taglio : "") + (disegna === null ? "" : "&sottotitolo=" + disegna) + "&voci=" + voci + (opzioni.audio === undefined && this.linguaAudio ? "&lingua=" + this.linguaAudio : ""), null, 45000);
       if (giro !== this.giro) { if (v.sessione) this.chiudiSessione(v, null); return; }
       this.video = v;
       this.voci = Boolean(v.voci) || voci === "1";
@@ -206,7 +207,7 @@ const Player = {
   /** Dopo un cambio di formato: la stessa traccia audio e gli stessi sottotitoli di prima. */
   ritrova() {
     const file = (this.video.tracce || {}).audio || [], scelte = Scelte.leggi(this.cosa);
-    // Il lettore della TV parte dalla prima traccia: quella giusta (la lingua del programma, o l'ultima scelta) la dice il PC.
+    // Il lettore della TV parte dalla prima traccia: quella giusta (la lingua del programma, o quella scelta adesso) la dice il PC.
     if (this.audioVoluto === undefined && file.length === this.tracce.audio.length) { const n = file.findIndex((x) => x.preferita); if (n >= 0) this.audioVoluto = n; }
     if (this.subVoluto === undefined && this.sub === -1 && this.disegnati().disegna === undefined) {
       // Disegnare quelli fatti di immagini toglierebbe l'HDR al film: lì non partono da soli.
@@ -427,7 +428,7 @@ const Player = {
     if (!m) return undefined;
     if (m[1] === "sub") { Scelte.scrivi(this.cosa, { sub: t.sub[m[2]].nome }); return this.scegliSub(t.sub[m[2]]); }
     const file = ((this.video.tracce || {}).audio || this.video.audio || [])[m[2]];
-    if (file && /^[a-z]{2,3}$/.test(file.lingua || "")) Scelte.scrivi(this.cosa, { audio: file.lingua });
+    if (file && /^[a-z]{2,3}$/.test(file.lingua || "")) this.linguaAudio = file.lingua;
     return this.scegliAudio(t.audio[m[2]]);
   },
   /** true se il tasto è stato usato. */

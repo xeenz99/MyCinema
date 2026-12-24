@@ -1,4 +1,4 @@
-"""Prove del registro profili e della separazione dalle credenziali."""
+"""Prove del registro profili."""
 import os
 from pathlib import Path
 import sys
@@ -28,20 +28,20 @@ class ProveProfili(unittest.TestCase):
         self.assertEqual(len(dati["profili"]), 1)
         self.assertFalse(Path(self.temp.name, "profili.json").exists())
 
-    def test_crea_e_seleziona_due_account_jellyfin_distinti(self):
-        primo = profili.crea("Profilo A", "jf-id-a", "utente-a")
-        secondo = profili.crea("Profilo B", "jf-id-b", "utente-b")
+    def test_crea_e_seleziona_due_profili(self):
+        primo = profili.crea("Profilo A")
+        secondo = profili.crea("Profilo B")
         profili.imposta_attivo(primo["id"])
-        self.assertEqual(profili.attivo()["jellyfin_id"], "jf-id-a")
+        self.assertEqual(profili.attivo()["nome"], "Profilo A")
         profili.imposta_attivo(secondo["id"])
-        self.assertEqual(profili.attivo()["jellyfin_utente"], "utente-b")
+        self.assertEqual(profili.attivo()["nome"], "Profilo B")
         testo = Path(self.temp.name, "profili.json").read_text(encoding="utf-8")
         self.assertNotIn("password", testo.lower())
         self.assertNotIn("token", testo.lower())
 
     def test_contesto_cambia_anche_tornando_al_profilo_iniziale(self):
         iniziale = profili.contesto_attivo()
-        secondo = profili.crea("Profilo B", "jf-id-b", "utente-b")
+        secondo = profili.crea("Profilo B")
         self.assertEqual(profili.contesto_attivo(), iniziale)
         profili.imposta_attivo(secondo["id"])
         profili.imposta_attivo(iniziale[0])
@@ -60,8 +60,8 @@ class ProveProfili(unittest.TestCase):
         Path(self.temp.name, "da_vedere.json").write_text(json.dumps(legacy_lista), encoding="utf-8")
         principale_visti = visti._file()
         principale_lista = da_vedere._file()
-        profilo_a = profili.crea("Profilo A", "jf-id-a", "utente-a")
-        profilo_b = profili.crea("Profilo B", "jf-id-b", "utente-b")
+        profilo_a = profili.crea("Profilo A")
+        profilo_b = profili.crea("Profilo B")
         profili.imposta_attivo(profilo_a["id"])
         visti.salva({"serie": {"a": {"nome": "A", "episodi": {"1x1": "manuale"}}}, "film": {}, "tolti": {}})
         da_vedere._salva([{"id": "solo-a", "tipo": "film", "nome": "Solo A"}])
@@ -81,9 +81,9 @@ class ProveProfili(unittest.TestCase):
         self.assertEqual(da_vedere.elenco(), legacy_lista)
 
     def test_rifiuta_duplicati_e_profili_attivi_inesistenti(self):
-        profili.crea("Profilo A", "jf-id-a", "utente-a")
+        profili.crea("Profilo A")
         with self.assertRaises(ValueError):
-            profili.crea("Duplicato", "jf-id-a", "utente-a")
+            profili.crea("profilo a")
         with self.assertRaises(KeyError):
             profili.imposta_attivo("inesistente")
 

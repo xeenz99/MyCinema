@@ -1,6 +1,6 @@
 # MyCinema — roadmap to 1.8.0
 Open work only. Rules: [AGENTS.md](AGENTS.md). Current status and next step: [checkpoint](docs/STATO_LAVORI.md). Restarted from scratch by the owner on 24 Dec 2026: everything planned before is in the [previous version](https://github.com/xeenz99/MyCinema/blob/fe89517/ROADMAP.md) and comes back only if he asks or the audit finds it.
-Separate documents: [tests](ROADMAP-PROVE.md), [security S1–S10](ROADMAP-SICUREZZA.md), [compliance](docs/CONFORMITA.md), [iPhone](docs/APP_IPHONE.md), [without Jellyfin](docs/SENZA_JELLYFIN.md).
+Separate documents: [tests](ROADMAP-PROVE.md), [security S1–S10](ROADMAP-SICUREZZA.md), [compliance](docs/CONFORMITA.md), [iPhone](docs/APP_IPHONE.md).
 
 | Version | Scope |
 |---|---|
@@ -14,9 +14,11 @@ Findings of the owner come before new features. Security, authentication, data i
 ## Beta.31 (confirmed by the owner, 24 Dec 2026)
 - Calendar in every app: posters for older missing episodes, recommended releases by day. **Done on the branch.**
 - iPhone: pages no longer wider than the screen. **Done on the branch.** Other corrections from the beta.30 check.
-- **Complete removal of Jellyfin** (approved after his check): code, pages, setup, texts. What an older version left there can still be copied once.
+- **Complete removal of Jellyfin**: code, pages, setup, texts. **Done on the branch**; who still uses it copies history and resume points with beta.30 before updating.
 - **Forced subtitles that follow the shot (owner request, 24 Dec; beta.31, owner decision):** keep a foreign scene subtitle until the shot changes (scene detection only around each cue, once per movie, at most about 5 s); reading the sign itself is out of scope.
 - **Quality adapted to the network** on every device; a choice made by hand wins.
+- Quarantine: one folder per library instead of one next to every video, «Empty all» (owner request, 24 Dec). **Done on the branch.** Automatic emptying after some days: proposed, not decided.
+- Owner findings of 24 Dec, **done on the branch**: audio always starts in the language of the app (a manual choice lasts for that video), series tied to the movies in the Marvel row and the others in a row of their own, one-line «Up next» label, no redraw when coming back to a movie page, bell and settings swapped.
 - Click on a Windows notification opens its page.
 - Resource measurement: CPU, RAM, disk and network, idle and in use.
 

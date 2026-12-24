@@ -8,7 +8,7 @@ import os
 import threading
 import time
 
-from core import ciclo_vita, impostazioni, media, sincronizza, tmdb
+from core import ciclo_vita, impostazioni, media, sincronizza
 
 
 def cartella_media():
@@ -24,14 +24,12 @@ class Archivio:
         self.analisi, self.film, self.quando = None, [], None
         self.in_corso = False
         self.ascoltatori = []
-        self.attivita = None   # da Jellyfin: {"visti", "continua", "prossimi"}
         self.fase = ""         # cosa sta facendo adesso la lettura (per la schermata d'attesa)
         self.errore = ""       # perché l'ultima lettura non è riuscita ("" se va tutto bene)
         self.iniziata = 0       # quando è partita l'ultima lettura
         self.ultimo_tentativo = 0
         self.revisione_visione = max(getattr(self, 'revisione_visione', 0) + 1, time.monotonic_ns())
         self._blocco_aggiorna_visti = threading.Lock()
-        self._ultimo_aggiorna_visti = -float('inf')
 
     def carica(self, forza=False):
         stop = getattr(self.app, "_chiusura", None)
@@ -53,7 +51,7 @@ class Archivio:
         self.in_corso = True
         self.errore = ""
         self.iniziata = self.ultimo_tentativo = time.time()
-        self.fase = "Leggo cosa hai guardato su Jellyfin…"
+        self.fase = "Leggo i file della cartella…"
 
         def avanz(nome, i, n):
             self.fase = f"Controllo online: {nome} ({i} di {n})"
@@ -62,10 +60,6 @@ class Archivio:
             try:
                 if stop is not None and stop.is_set():
                     return
-                self._leggi_jellyfin()
-                if stop is not None and stop.is_set():
-                    return
-                self.fase = "Leggo i file della cartella…"
                 self.analisi, self.film = media.analizza_libreria(cartella, avanz, forza)
                 if stop is not None and stop.is_set():
                     return
@@ -100,93 +94,33 @@ class Archivio:
                         self.app.after(0, self.carica)
             if stop is None or not stop.is_set():
                 controlla_pulizia(self.app)
-                from core import streaming
-                streaming.sincronizza_profili_non_attivi(stop=stop)
         ciclo_vita.avvia_thread(self.app, stop, lavora, nome="caricamento-libreria")
 
 
-    def _leggi_jellyfin(self, solo_lettura=False):
-        """Quello che hai guardato su Jellyfin: lo aggiungo ai visti del profilo originario."""
-        from core import streaming, visti, profili
-        contesto = profili.contesto_attivo()
-        attivita = None
-        try:
-            attivita = streaming.attivita_jellyfin(solo_lettura=True) if solo_lettura else streaming.attivita_jellyfin()
-            if contesto != profili.contesto_attivo():
-                streaming.riprova_non_visti(attivita)
-                return 0
-            # Titoli di coda confermati anche sotto il 90% della durata.
-            if not solo_lettura and attivita and streaming.visti_ai_titoli_di_coda(attivita, logging.info):
-                streaming.riprova_non_visti(attivita)
-                attivita = streaming.attivita_jellyfin()
-            with profili.mantieni_attivo():
-                if contesto != profili.contesto_attivo():
-                    streaming.riprova_non_visti(attivita)
-                    return 0
-                if attivita is None:
-                    return 0
-                nuovi = visti.unisci_jellyfin(attivita)
-                self.attivita = attivita
-                return nuovi
-        except Exception:
-            streaming.riprova_non_visti(attivita)
-            logging.exception("jellyfin visti")
-            return 0
-
-    def aggiorna_visti(self, sempre=False, intervallo=0):
-        """Solo i visti (veloce, senza ricontrollare online). Avvisa le pagine se è cambiato qualcosa."""
+    def aggiorna_visti(self):
+        """Rilegge i visti (veloce, senza ricontrollare online), avvisa le pagine e fa partire la pulizia automatica."""
         stop = getattr(self.app, "_chiusura", None)
         if (stop is not None and stop.is_set()) or self.in_corso or self.analisi is None:
-            return
-
+            return False
         if not self._blocco_aggiorna_visti.acquire(blocking=False):
             return False
-        if time.monotonic() - self._ultimo_aggiorna_visti < intervallo:
-            self._blocco_aggiorna_visti.release()
-            return False
-        self._ultimo_aggiorna_visti = time.monotonic()
 
         def lavora():
-            blocco_player = getattr(getattr(self.app, "ui", None), "_rilettura_player_lock", None)
-            preso = blocco_player is None or blocco_player.acquire(blocking=False)
             try:
-                if not preso or (stop is not None and stop.is_set()):
+                if stop is not None and stop.is_set():
                     return
-                if intervallo:
-                    lavora_davvero()
-                else:
-                    from core import attivita as reg
-                    with reg.lavoro("Jellyfin: aggiorno i visti"):
-                        lavora_davvero()
-            finally:
-                if preso and blocco_player is not None:
-                    blocco_player.release()
-                self._blocco_aggiorna_visti.release()
-
-        def lavora_davvero():
-            if stop is not None and stop.is_set():
-                return
-            from core import profili
-            contesto = profili.contesto_attivo()
-            prima = self.attivita
-            nuovi = self._leggi_jellyfin(solo_lettura=True) if intervallo else self._leggi_jellyfin()
-            if contesto != profili.contesto_attivo() or (stop is not None and stop.is_set()):
-                return
-            if nuovi:
-                if intervallo:
-                    self.app._pulizia_in_attesa = True
-                else:
-                    cancella_in_automatico(self.app, stop=stop)
-            if stop is not None and stop.is_set():
-                return
-            if nuovi or sempre or prima != self.attivita:
+                cancella_in_automatico(self.app, stop=stop)
+                if stop is not None and stop.is_set():
+                    return
                 media.applica_visti(self.analisi)
                 self.revisione_visione = max(getattr(self, 'revisione_visione', 0) + 1, time.monotonic_ns())
                 for fn in list(self.ascoltatori):
                     if stop is None or not stop.is_set():
                         self.app.after(0, fn)
-            if not intervallo and (stop is None or not stop.is_set()):
-                controlla_pulizia(self.app)
+                if stop is None or not stop.is_set():
+                    controlla_pulizia(self.app)
+            finally:
+                self._blocco_aggiorna_visti.release()
         try:
             if ciclo_vita.avvia_thread(self.app, stop, lavora, nome="aggiornamento-visti") is None:
                 self._blocco_aggiorna_visti.release()
@@ -201,7 +135,6 @@ class Archivio:
         che si aggiorna da sola senza ridisegnarsi tutta)."""
         from core import visti
         visti.segna(serie, st, ep, visto)
-        visti.rifletti([{"tipo": "episodio", "serie": serie, "stagione": st, "episodio": ep}], visto)
         self.dopo_segna(tranne)
 
     def dopo_segna(self, tranne=None):
@@ -298,7 +231,7 @@ def cancella_in_automatico(app, stop=None):
 
 def _cancella_in_automatico(app, stop=None):
     """Cancella i file maturi; interrompe prima di iniziare se MyCinema sta chiudendo."""
-    from core import identificazioni, pulizia_visti, streaming, visti, profili, backup, android
+    from core import identificazioni, pulizia_visti, visti, profili, backup, android
     from contextlib import contextmanager
     if stop is not None and stop.is_set():
         return
@@ -309,13 +242,14 @@ def _cancella_in_automatico(app, stop=None):
         app._pulizia_in_attesa = True
         return
     if getattr(app, "guardando", False) or getattr(app, "gioco", False):
-        # Mentre guardi (o giochi) niente cancellazioni: ognuna fa rileggere a Jellyfin tutta la libreria (e interrompe le
-        # anteprime), e scrive sul disco da cui arriva il video. Le faccio tutte insieme quando hai finito.
+        # Mentre guardi (o giochi) niente cancellazioni: scrivono sul disco da cui arriva il video. Tutte insieme quando hai finito.
         if not getattr(app, "_pulizia_in_attesa", False):
             logging.info("stai guardando: la pulizia automatica aspetta che hai finito")
         app._pulizia_in_attesa = True
         return
     app._pulizia_in_attesa = False
+    if cartella_media():
+        pulizia_visti.raccogli_quarantena(cartella_media())
     try:
         contesto = profili.contesto_attivo()
         storico = visti.carica(rigorosa=True)
@@ -365,9 +299,6 @@ def _cancella_in_automatico(app, stop=None):
         return
     fatti = [v for v in voci if v not in [f[0] for f in falliti]]
     if fatti:
-        streaming.aggiorna_librerie([(v["percorso"], "Deleted") for v in fatti])
-        if stop is not None and stop.is_set():
-            return
         nomi = ", ".join(v["titolo"] for v in fatti[:3]) + (f" e altri {len(fatti) - 3}" if len(fatti) > 3 else "")
         dove = "in quarantena" if imp.get("pulizia_cestino", True) else "eliminati"
         app.after(0, lambda: (app.notifica("Pulizia automatica", f"{nome_libero(liberati)} liberati ({dove}): {nomi}"),
@@ -427,47 +358,18 @@ def accoda_home_raccolta(app, fatti):
 
 
 def dopo_raccolta(app, fatti, avvisa=True):
-    """Dopo aver portato file nuovi: Jellyfin li vede subito, la libreria si aggiorna, arriva un avviso."""
+    """Dopo aver portato file nuovi: la libreria si aggiorna, arriva un avviso."""
     if app._chiusura.is_set():
         return
-    from core import streaming
-    nuovi = [(v["destinazione"], "Created") for v in fatti if v.get("destinazione")]
-    ciclo_vita.avvia_thread(app, app._chiusura, streaming.aggiorna_librerie,
-                            args=(nuovi or None,), kwargs={"stop": app._chiusura},
-                            nome="aggiornamento-librerie-raccolta")
     archivio(app).carica()
     if app._chiusura.is_set():
         return
-    if any(v.get("tipo") == "film" for v in fatti):   # film nuovi: tra qualche minuto aggiorno le saghe sulla TV
-        ciclo_vita.programma(app, app._chiusura, 5 * 60_000, lambda: crea_saghe(app))
     if avvisa:
         from core import raccolta
         if isinstance(getattr(app, "_notifiche_serie", None), raccolta.PianificatoreNotificheSerie):
             fatti = [v for v in fatti if not raccolta.episodio_notificabile(v) and not v.get("sottotitolo")]
         if fatti:
             app.notifica("Nuovi arrivi nella libreria", _riassunto(fatti))
-
-
-def crea_saghe(app):
-    """Saghe della libreria → Collezioni in Jellyfin (in sottofondo)."""
-    stop = getattr(app, "_chiusura", None)
-    if stop is not None and stop.is_set():
-        return
-    from core import streaming
-    arc = archivio(app)
-    if not arc.film or not tmdb.attivo() or not streaming.token_disponibile():
-        return
-
-    def lavora():
-        if stop is not None and stop.is_set():
-            return
-        try:
-            n = streaming.crea_collezioni(media.saghe_libreria(arc.film), logging.info, stop=stop)
-            logging.info("saghe: %s collezioni pronte in Jellyfin", n)
-        except Exception:
-            if stop is None or not stop.is_set():
-                logging.exception("saghe")
-    ciclo_vita.avvia_thread(app, stop, lavora, nome="creazione-saghe")
 
 
 def avvia_raccolta_automatica(app, primo_s=90):
@@ -521,17 +423,15 @@ def avvia_raccolta_automatica(app, primo_s=90):
 
 
 def avvia_sigle(app, primo=6 * 60_000, ogni=10 * 60_000):
-    """Sigle e titoli di coda degli episodi nuovi, una stagione alla volta e mai mentre si guarda qualcosa.
-
-    Finché si usa Jellyfin quelle delle serie le trova lui; ai film pensa sempre MyCinema (core/segmenti.py)."""
-    from core import coordinatore, segmenti, streaming
+    """Sigle e titoli di coda degli episodi nuovi, una stagione alla volta e mai mentre si guarda qualcosa."""
+    from core import coordinatore, segmenti
 
     def lavora():
         try:
             a = archivio(app)
             if app._chiusura.is_set() or a.in_corso or in_visione_ovunque(app):
                 return
-            serie = a.analisi if a.analisi and not streaming.token_disponibile() else []
+            serie = a.analisi or []
             if not segmenti.da_fare(serie) and not segmenti.film_da_fare(a.film):
                 return
             fermo = threading.Event()
@@ -564,13 +464,13 @@ def avvia_sigle(app, primo=6 * 60_000, ogni=10 * 60_000):
 
 def sta_per_riposare():
     """Nessuno usa il PC da quanto basta per mandarlo a riposo: non si comincia un altro lavoro lungo che lo terrebbe acceso."""
-    from core import streaming
+    from core import pc
     imp = impostazioni.carica()
     notte = di_notte(imp, time.time())
     scelta = str(imp.get("riposo_min", "30 min")).split()[0]
     if notte is None and (not imp.get("sospendi_da_solo", True) or not scelta.isdigit()):
         return False
-    return streaming.secondi_inattivo() >= (notte[1] if notte else int(scelta)) * 60
+    return pc.secondi_inattivo() >= (notte[1] if notte else int(scelta)) * 60
 
 
 def file_da_pesare(app):
@@ -650,6 +550,16 @@ def in_visione_ovunque(app):
     return bool(getattr(app, "guardando", False)) or _player_protegge_riposo(app)
 
 
+def qualcuno_collegato(app, secondi=180):
+    """Un telefono o una TV ha MyCinema aperto, anche senza guardare niente."""
+    ui = getattr(app, "ui", None)
+    try:
+        return ui is not None and bool(ui.telefono_attivo(max(60, secondi)))
+    except Exception:
+        logging.debug("telefono collegato", exc_info=True)
+        return True
+
+
 def di_notte(imp, adesso):
     """Che cosa fare adesso se il PC resta fermo: ("Sospendi" o "Spegni", minuti), None se vale la regola del giorno."""
     from core import sonno
@@ -675,24 +585,24 @@ def _player_protegge_riposo(app):
 
 
 def _programma_sospensione(app, stop, spegni=False):
-    from core import streaming
+    from core import pc
     if stop.is_set() or _player_protegge_riposo(app):
         return
 
     def sospendi():
         # Playback may have started since the worker queued this UI callback.
         if not stop.is_set() and not _player_protegge_riposo(app):
-            (streaming.spegni if spegni else streaming.sospendi)()
+            (pc.spegni if spegni else pc.sospendi)()
 
     app.after(0, sospendi)
 
 
 def avvia_guardiano_streaming(app, primo=30_000, stop=None):
-    """Ogni minuto: se si sta guardando qualcosa da Jellyfin, il PC non va a riposo.
+    """Ogni minuto: se si sta guardando qualcosa, il PC non va a riposo.
 
     I lavori e i timer si fermano quando viene chiusa l'app.
     """
-    from core import streaming
+    from core import pc
     stop = stop or getattr(app, "_chiusura", None) or threading.Event()
     stato = {"sveglio": False}
 
@@ -700,7 +610,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
     stato["risveglio"] = None
 
     def torna_a_dormire():
-        """Se il PC si è svegliato (per esempio accendendo la TV) e per qualche minuto nessuno lo usa né apre Jellyfin,
+        """Se il PC si è svegliato (per esempio accendendo la TV) e per qualche minuto nessuno lo usa,
         lo rimetto in sospensione senza aspettare il riposo normale."""
         if stop.is_set():
             return
@@ -713,8 +623,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
         if not r or stato.get("usato"):
             return
         da_quando = adesso - r
-        if (_player_protegge_riposo(app) or streaming.secondi_inattivo() < da_quando - 5
-                or streaming.qualcuno_su_jellyfin()):
+        if _player_protegge_riposo(app) or pc.secondi_inattivo() < da_quando - 5 or qualcuno_collegato(app, da_quando):
             stato["usato"] = True   # qualcuno l'ha usato: da qui vale il riposo normale
             return
         minuti = int(str(impostazioni.carica().get("torna_a_dormire_min", "5")).split()[0])
@@ -730,14 +639,11 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
     def controlla_sonno(svelto=False):
         from core import dispositivi
         dati = getattr(getattr(app, "ui", None), "dati", None)
-        if stop.is_set() or dati is None and not streaming.token_disponibile():
+        if stop.is_set() or dati is None:
             return
         try:
             with blocco_sonno:
-                sessioni = sonno.sessioni_nostre(dispositivi.elenco(), dati._voce_ripresa) if dati is not None else []
-                if streaming.token_disponibile():
-                    sessioni = streaming.sessioni_complete() + sessioni
-                azioni = sorvegliante.controlla(sessioni)
+                azioni = sorvegliante.controlla(sonno.sessioni_nostre(dispositivi.elenco(), dati._voce_ripresa))
         except Exception:
             return
         if stop.is_set():
@@ -748,49 +654,35 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                 return
             if tipo == "film":
                 try:
-                    if sid.startswith(sonno.PREFISSO):
-                        dispositivi.ordina(sid[3:], {"ordine": "sonno", "tipo": "film", "quarto": seg["quarto"]})
-                    else:
-                        streaming.pausa_film(sid, seg["quarto"])
+                    dispositivi.ordina(sid[3:], {"ordine": "sonno", "tipo": "film", "quarto": seg["quarto"]})
                     logging.info("film a %d/4: messo in pausa per «Sei sveglio?»", seg["quarto"])
                 except Exception:
                     logging.exception("pausa film")
                 continue
             if tipo == "chiedi":
                 try:
-                    if sid.startswith(sonno.PREFISSO):
-                        dispositivi.ordina(sid[3:], {"ordine": "sonno", "tipo": "chiedi", "titolo": seg["titolo"]})
-                    else:
-                        streaming.chiedi_se_sveglio(sid, seg["titolo"])
+                    dispositivi.ordina(sid[3:], {"ordine": "sonno", "tipo": "chiedi", "titolo": seg["titolo"]})
                 except Exception:
                     logging.exception("sei sveglio")
                 veloce = True
                 continue
             try:
-                if sid.startswith(sonno.PREFISSO):
-                    qui = sonno.titolo_di(seg["item"])
-                    dispositivi.ordina(sid[3:], {"ordine": "sonno", "tipo": "pausa", "segno": dict(
-                        qui, posizione=round(seg["posizione"], 1), nome=app.ui.nome_video(qui),
-                        avanti=[sonno.titolo_di(i) for i in dict.fromkeys(seg["andati_avanti"][:-1])])})
-                else:
-                    streaming.pausa_sonno(sid)
+                qui = sonno.titolo_di(seg["item"])
+                dispositivi.ordina(sid[3:], {"ordine": "sonno", "tipo": "pausa", "segno": dict(
+                    qui, posizione=round(seg["posizione"], 1), nome=app.ui.nome_video(qui),
+                    avanti=[sonno.titolo_di(i) for i in dict.fromkeys(seg["andati_avanti"][:-1])])})
             except Exception:
                 logging.exception("pausa sonno")
             # subito: il punto dov'eri torna da riprendere e niente risulta visto (né da cancellare)
             try:
-                from core import visti
-                if sonno.nostro(seg):
-                    dati.torna_dove_eri(seg)
-                else:
-                    for percorso, serie, st_, ep in streaming.torna_al_segnalibro(seg):
-                        visti.togli_da_jellyfin(percorso, serie, st_, ep)
+                dati.torna_dove_eri(seg)
                 seg["ripristinato"] = True
                 sonno.aggiorna_segnalibro(seg)
             except Exception:
                 logging.exception("torna al segnalibro")
             app.after(0, lambda seg=seg: (app.notifica(
                 "Ti sei addormentato? 😴", f"Ho messo in pausa su {seg['dispositivo']} e rimesso {seg['titolo']} "
-                                          "dove eri arrivato."), archivio(app).aggiorna_visti(sempre=True)))
+                                          "dove eri arrivato."), archivio(app).aggiorna_visti()))
         if veloce and not svelto and not stop.is_set():   # per un minuto e mezzo guardo ogni 5 secondi se premi pausa/play
             def giro(n):
                 if n > 0 and not stop.is_set():
@@ -815,14 +707,14 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
         if notte is None and (not imp.get("sospendi_da_solo", True) or not scelta.split()[0].isdigit()):
             return
         fine, minuti = notte or ("Sospendi", int(scelta.split()[0]))
-        # appena acceso o appena svegliato (dalla TV): do il tempo di aprire Jellyfin; dopo il risveglio decide
+        # appena acceso o appena svegliato (dalla TV): do il tempo di aprire MyCinema; dopo il risveglio decide
         # «torna a dormire»
         if adesso - stato.setdefault("avvio", adesso) < 10 * 60:
             return
         r = max(stato.get("risveglio") or 0, stato.get("svegliato") or 0)
         if r and adesso - r < max(minuti * 60, 10 * 60):
             return
-        if stop.is_set() or streaming.secondi_inattivo() < minuti * 60:
+        if stop.is_set() or pc.secondi_inattivo() < minuti * 60:
             return
         from core import attivita as reg, raccolta as rac
         if (reg.adesso()[0] or rac.in_corso() or getattr(app, "guardando", False)
@@ -835,62 +727,11 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                 return
         except Exception:
             logging.debug("telefono/player per il riposo", exc_info=True)
-        if streaming.qualcuno_su_jellyfin(600) or streaming.schermo_intero_attivo():
+        if pc.schermo_intero_attivo():
             return
         logging.info("PC fermo da %d minuti: %s", minuti, "lo spengo" if fine == "Spegni" else "lo sospendo")
         stato["ultimo"] = stato["svegliato"] = time.time()   # se lo spegnimento viene annullato non riparte al minuto dopo
         _programma_sospensione(app, stop, spegni=fine == "Spegni")
-
-    def controlla_jellyfin():
-        """Jellyfin è installato e configurato ma non risponde da qualche minuto: lo faccio ripartire da solo
-        (al massimo 3 volte all'ora) e te lo dico sul telefono. Si spegne in Impostazioni."""
-        if stop.is_set():
-            return
-        imp = impostazioni.carica()
-        if not streaming.token_disponibile() or not imp.get("jellyfin_guardiano", True):
-            return
-        adesso = time.time()
-        if adesso - stato.get("jf_ultimo", adesso) > 150:   # il controllo è saltato: il PC dormiva
-            stato["jf_dopo_sveglia"] = adesso
-            stato["jf_giu"] = 0
-        stato["jf_ultimo"] = adesso
-        if streaming.in_esecuzione():
-            stato["jf_giu"] = 0
-            return
-        if stato.get("jf_lavoro") or not streaming.percorso_jellyfin():
-            return
-        if stop.is_set() or adesso - max(stato.get("jf_dopo_sveglia", 0), stato.setdefault("jf_avvio", adesso)) < 300:
-            return   # appena acceso o appena svegliato: gli do il tempo di partire
-        stato["jf_giu"] = stato.get("jf_giu", 0) + 1
-        if stato["jf_giu"] < 3:   # tre controlli di fila (tre minuti) senza risposta
-            return
-        recenti = [t for t in stato.get("jf_riavvii", []) if adesso - t < 3600]
-        stato["jf_riavvii"] = recenti
-        if len(recenti) >= 3:
-            return
-        recenti.append(adesso)
-        stato["jf_lavoro"] = True
-        stato["jf_giu"] = 0
-
-        def riavvia():
-            try:
-                if stop.is_set():
-                    return
-                logging.warning("Jellyfin non risponde: lo faccio ripartire")
-                ok = streaming.avvia_server()
-                if stop.is_set():
-                    return
-                logging.info("Jellyfin %s", "ripartito" if ok else "non riparte")
-                from core import notifiche_tel
-                notifiche_tel.invia("Jellyfin riavviato" if ok else "Jellyfin non riparte",
-                                    "Non rispondeva da qualche minuto: l'ho fatto ripartire." if ok else
-                                    "Non rispondeva e non sono riuscito a farlo ripartire. Controlla il PC.", stop=stop, app=app)
-            except Exception:
-                logging.exception("riavvio Jellyfin")
-            finally:
-                stato["jf_lavoro"] = False
-        if not stop.is_set():
-            ciclo_vita.avvia_thread(app, stop, riavvia, nome="jellyfin-guardiano")
 
     blocco_ciclo = threading.Lock()
 
@@ -903,12 +744,6 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             return
 
         def lavora_davvero():
-            if stop.is_set():
-                return
-            try:
-                controlla_jellyfin()
-            except Exception:
-                logging.exception("guardiano Jellyfin")
             if stop.is_set():
                 return
             controlla_sonno()
@@ -945,88 +780,41 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                     if fatti:
                         logging.info("visti dal telefono: %s", ", ".join(fatti))
                         app.after(0, lambda: app.notifica("Visto dal telefono ✓", ", ".join(fatti)))
-                        archivio(app).aggiorna_visti(sempre=True)
+                        archivio(app).aggiorna_visti()
                 except Exception:
                     logging.exception("visti dal telefono")
             if stop.is_set():
                 return
-            fotografia = streaming.fotografia_visione()
-            sessioni_precedenti = stato.get("guardava_sessioni", set())
-            # Una risposta assente non dimostra che le riproduzioni siano finite.
-            sessioni = sessioni_precedenti if fotografia is None else fotografia
-            elementi = {item for _, item, _ in sessioni}
-            ora_guarda = fotografia is None or bool(elementi)
-            ora_guarda = ora_guarda or _player_protegge_riposo(app)
+            guardava, ora_guarda = stato.get("guardava", False), _player_protegge_riposo(app)
+            stato["guardava"] = ora_guarda
             if ora_guarda:
                 stato["ultima_visione"] = time.time()
             # mentre guardi, le copie e le scansioni pesanti aspettano (finché non smetti da 5 minuti)
             app.guardando = ora_guarda or time.time() - stato.get("ultima_visione", 0) < 300
-            # gioco (o video) a schermo intero su questo PC: come mentre guardi, ma le anteprime di Jellyfin si
-            # fermano del tutto (usano la scheda video). Resta «in gioco» 2 minuti dopo, per i caricamenti.
+            # gioco (o video) a schermo intero su questo PC: come mentre guardi. Resta «in gioco» 2 minuti dopo, per i caricamenti.
             try:
-                schermo = streaming.schermo_intero_attivo()
+                schermo = pc.schermo_intero_attivo()
             except Exception:
                 schermo = False
             if schermo:
                 stato["ultimo_gioco"] = time.time()
             app.gioco = schermo or time.time() - stato.get("ultimo_gioco", 0) < 120
-            # i lavori pesanti di Jellyfin (anteprime, scansione, sigle) si fermano mentre guardi o giochi e
-            # ripartono dopo; mentre guardi, a basso regime continuano piano
             modo = "gioco" if app.gioco else ("guarda" if app.guardando else None)
-            if modo != stato.get("jellyfin_modo"):
-                try:
-                    from core import coordinatore
-                    basso = coordinatore.basso_regime() and modo == "guarda"
-                    if modo:
-                        if basso and streaming.rallenta_jellyfin():
-                            logging.info("stai guardando: anteprime e scansione di Jellyfin a basso regime")
-                        fermati = streaming.ferma_lavori_pesanti(solo_non_rallentabili=basso)
-                        if fermati:
-                            logging.info("%s: fermati %d lavori di Jellyfin",
-                                         "gioco a schermo intero" if modo == "gioco" else "stai guardando", len(fermati))
-                    else:
-                        if streaming.ripristina_jellyfin():
-                            logging.info("hai finito: Jellyfin torna a piena velocità")
-                        ripartiti = streaming.riprendi_lavori_pesanti()
-                        if ripartiti:
-                            logging.info("hai finito: ripartiti %d lavori di Jellyfin", len(ripartiti))
-                    stato["jellyfin_modo"] = modo
-                except Exception:
-                    logging.exception("lavori pesanti jellyfin")
-            elif modo and stato.get("giri", 0) % 5 == 0:
-                try:   # se nel frattempo ne è partito uno da solo (a orario), lo fermo
-                    from core import coordinatore
-                    streaming.ferma_lavori_pesanti(
-                        solo_non_rallentabili=coordinatore.basso_regime() and modo == "guarda")
-                except Exception:
-                    pass
             if not modo and getattr(app, "_pulizia_in_attesa", False) and not stop.is_set():
                 logging.debug("PC libero: riprovo la pulizia automatica rimandata")
-                try:   # una sola volta per tutta la serata: una sola rilettura di Jellyfin
+                try:   # una sola volta per tutta la serata
                     cancella_in_automatico(app, stop=stop)
                 except Exception:
                     logging.exception("pulizia automatica rimandata")
             guardando = impostazioni.carica().get("sveglio_streaming", True) and ora_guarda
             stato["giri"] = stato.get("giri", 0) + 1
-            if stato["giri"] == 1 and not app.guardando:
-                try:   # MyCinema chiuso mentre guardavi: Jellyfin torna ai valori di prima
-                    if streaming.ripristina_jellyfin():
-                        logging.info("Jellyfin riportato a piena velocità (era rimasto a basso regime)")
-                except Exception:
-                    logging.exception("ripristino regime Jellyfin")
-            terminate = sessioni_precedenti - sessioni
-            stato["guardava_sessioni"] = sessioni
-            from core import profili
-            altri = sorted({pid for _, _, pid in terminate if pid and pid != profili.id_attivo()})
-            if (altri or stato["giri"] % 5 == 0) and modo != "gioco" and not stop.is_set():
-                streaming.sincronizza_profili_non_attivi(stop=stop, priorita=altri[0] if altri else None)
-            if terminate or stato["giri"] % 60 == 0:
+            if guardava and not ora_guarda or stato["giri"] % 60 == 0:
                 archivio(app).aggiorna_visti()   # hai appena finito di guardare (o, per sicurezza, ogni ora)
             if guardando != stato["sveglio"]:
                 stato["sveglio"] = guardando
                 def aggiorna_riposo():
                     if not stop.is_set():
-                        streaming.tieni_sveglio(guardando)
+                        pc.tieni_sveglio(guardando)
                 app.after(0, aggiorna_riposo)   # va chiamato dal thread principale
 
         def lavora():

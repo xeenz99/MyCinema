@@ -82,7 +82,7 @@ class ProveLibreria(Base):
 
 
 class ProveProfiloVuoto(Base):
-    """What a new user sees: no folder, no key, no Jellyfin."""
+    """What a new user sees: no folder, no key."""
     MODO = "vuoto"
 
     def test_nessuna_pagina_resta_in_attesa_per_sempre(self):

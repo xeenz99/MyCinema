@@ -1,7 +1,6 @@
 """Storico delle visioni: che cosa si è guardato davvero, quando, per quanto e su quale dispositivo.
 
-Un registro per profilo. Si riempie da solo con gli avanzamenti che player e app mandano già per la ripresa; quello che
-sapeva Jellyfin (Playback Reporting) si copia, senza doppioni. Le statistiche leggono solo da qui."""
+Un registro per profilo. Si riempie da solo con gli avanzamenti che player e app mandano già per la ripresa. Le statistiche leggono solo da qui."""
 import datetime as dt
 import json
 import logging
@@ -109,49 +108,10 @@ def da_avanzamento(prima, dopo, ricevuto=None):
     return min(fatti, passati)
 
 
-def _istante(testo):
-    try:
-        d = dt.datetime.fromisoformat(str(testo).replace("Z", "+00:00")[:26])
-        return d.timestamp()   # Playback Reporting scrive l'ora locale del server, cioè di questo PC
-    except (TypeError, ValueError):
-        return None
-
-
-def importa(righe):
-    """Le righe di Playback Reporting: (data, titolo, tipo, dispositivo, secondi, app). Ritorna quante erano nuove."""
-    global _da_scrivere
-    nuove = 0
-    with profili.mantieni_attivo(), _blocco:
-        sessioni = _dati()["sessioni"]
-        note = {(round(s["inizio"]), s["titolo"]) for s in sessioni if s.get("fonte") == "jellyfin"}
-        nostre = [(s["inizio"] - 120, s["inizio"] + s.get("dura", s["secondi"]) + 120) for s in sessioni if s.get("fonte") != "jellyfin"]
-        for data, nome, tipo, dispositivo, secondi, app in righe:
-            inizio = _istante(data)
-            try:
-                secondi = float(secondi or 0)
-            except (TypeError, ValueError):
-                continue
-            nome = re.sub(r"(?i)^(.+? - s\d+e\d+ - )\1", r"\1", str(nome or ""))
-            if inizio is None or secondi < 1 or not nome or (round(inizio), nome) in note:
-                continue
-            # Il player di MyCinema che passava da Jellyfin è già nel nostro registro.
-            if str(app or "").startswith("MyCinema") and any(a <= inizio <= b for a, b in nostre):
-                continue
-            note.add((round(inizio), nome))
-            sessioni.append({"inizio": round(inizio, 1), "secondi": round(secondi, 1), "titolo": nome, "tipo": "film" if str(tipo).lower() == "movie" else "episodio",
-                             "dispositivo": str(dispositivo or "")[:60], "fonte": "jellyfin"})
-            nuove += 1
-        if nuove:
-            sessioni.sort(key=lambda s: s["inizio"])
-            _scrivi(_letto[0], _letto[1])
-    return nuove
-
-
 def recupera(riprese):
     """Quello che si è guardato con le app prima che esistesse questo registro: dai punti di ripresa, una volta sola.
 
     Di ogni titolo si sa solo dove si è arrivati e quando: ore e giorno sono approssimati."""
-    global _da_scrivere
     with profili.mantieni_attivo(), _blocco:
         dati = _dati()
         if dati.get("recuperato"):

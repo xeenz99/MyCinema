@@ -1,4 +1,4 @@
-"""Resume points written by the native apps, and files served without Jellyfin."""
+"""Resume points written by every player, and files served as they are."""
 import json
 import os
 import sys
@@ -6,7 +6,7 @@ import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -27,8 +27,6 @@ class Preparazione(Base):
         self.archivio.analisi = [{"nome": "Dark", "locale": {1: {1: "e1.mkv", 2: "e2.mkv"}}, "info": {}, "stagioni": {}}]
         self.archivio.dopo_segna = lambda: None
         self.applica(patch.object(media.analizza_libreria, "film_info", {}, create=True))
-        self.applica(patch.object(visti, "rifletti", lambda *a, **k: None))
-        self.applica(patch.object(riprese, "rifletti_su_jellyfin", lambda *a, **k: None))
         self.id = self.dati._id_film("Prova", 2020)
         self.ora = time.time()
 
@@ -93,22 +91,24 @@ class ProveRiprese(Preparazione):
         self.manda({"film": self.id, "pos": 50, "durata": 6000, "quando": self.ora + 3000}, adesso=self.ora + 3600)
         self.assertEqual(self.continua(), {"Prova": 600.0})
 
-    def test_jellyfin_conta_solo_se_piu_recente(self):
-        def jellyfin(eta, pos):
-            quando = riprese.datetime.fromtimestamp(self.ora - eta, riprese.timezone.utc).isoformat()
-            self.archivio.attivita = {"continua": [{"tipo": "film", "titolo": "Nome di Jellyfin", "anno": 2020, "percorso": str(self.film), "visto": False,
-                                                   "ultima_visione": quando, "percentuale": 5, "posizione_s": pos, "durata_s": 6000, "minuti_restanti": 9, "id": "x"}], "prossimi": []}
-        self.manda({"film": self.id, "pos": 600, "durata": 6000, "quando": self.ora - 100})
-        jellyfin(500, 10)
-        self.assertEqual(self.continua(), {"Prova": 600.0})     # stesso file, un titolo solo
-        jellyfin(1, 10)
-        self.assertEqual(self.continua(), {"Nome di Jellyfin": 10})
-        self.assertEqual(self.dati._ripresa_di(self.dati._voce_ripresa({"film": self.id})), 10)
-
     def test_finito_diventa_visto_e_lascia_continua(self):
         self.manda({"serie": "dark", "st": 1, "ep": 2, "pos": 2900, "durata": 3000, "quando": self.ora})
         self.assertIn((1, 2), visti.episodi_visti(visti.carica(), "Dark"))
         self.assertEqual(self.continua(), {})
+
+    def test_finito_un_episodio_in_home_c_e_il_prossimo(self):
+        self.manda({"serie": "dark", "st": 1, "ep": 1, "pos": 2900, "durata": 3000, "quando": self.ora})
+        voci = visti.voci_continua(self.dati._attivita())
+        self.assertEqual([(v["serie"], v["stagione"], v["episodio"]) for v in voci], [("Dark", 1, 2)])
+        self.manda({"serie": "dark", "st": 1, "ep": 2, "pos": 300, "durata": 3000, "quando": self.ora + 1}, adesso=self.ora + 1)
+        self.assertEqual([v["episodio"] for v in self.dati._attivita()["continua"]], [2])
+        self.assertEqual(self.dati._scelta_ripresa(self.archivio.analisi[0])[0]["posizione_s"], 300)
+
+    def test_un_file_rinominato_tiene_il_punto(self):
+        self.manda({"film": self.id, "pos": 600, "durata": 6000, "quando": self.ora - 100})
+        nuovo = str(self.film) + ".nuovo.mkv"
+        self.assertEqual((riprese.sposta({str(self.film): nuovo}), riprese.sposta({"altro": "x"})), (1, 0))
+        self.assertEqual([v["percorso"] for v in riprese.tutte().values()], [nuovo])
 
     def test_segnare_a_mano_azzera_il_punto_su_tutti(self):
         self.manda({"film": self.id, "pos": 600, "durata": 6000, "quando": self.ora - 100})
@@ -125,7 +125,7 @@ class ProveRiprese(Preparazione):
         Path(riprese._file()).parent.mkdir(parents=True, exist_ok=True)
         Path(riprese._file()).write_text("{", encoding="utf-8")
         with self.assertLogs(level="ERROR"):
-            self.assertEqual(self.dati._attivita(), {})
+            self.assertEqual(self.dati._attivita(), {"continua": [], "prossimi": []})
         self.manda({"film": self.id, "pos": 99, "durata": 6000, "quando": self.ora})
         self.assertEqual(len(json.loads(Path(riprese._file()).read_text(encoding="utf-8"))["voci"]), 1)
 
@@ -138,7 +138,7 @@ class ProveRiprese(Preparazione):
         self.manda()
         self.assertFalse(riprese.in_uso())
 
-    def test_file_diretto_senza_jellyfin(self):
+    def test_file_diretto(self):
         info = {"video": {"codec": "hevc", "trasferimento": "smpte2084"}, "audio": [{"codec": "ac3", "lingua": "ita"}], "durata": 100}
         with patch.object(diretto.controllo_file, "leggi", return_value=info):
             r = self.dati.riproduci({"film": self.id}, TELEFONO)
@@ -147,23 +147,21 @@ class ProveRiprese(Preparazione):
 
 
 class ProvePuntoDalPc(Preparazione):
-    """Owner test, 23 Dec 2026: film moved and closed on the PC, opened at once on the TV, old point. Jellyfin was the only way in between."""
+    """Owner test, 23 Dec 2026: film moved and closed on the PC, opened at once on the TV, old point."""
     def setUp(self):
         super().setUp()
-        self.applica(patch("core.player.urllib.request.urlopen", side_effect=OSError("Jellyfin is off")))
         self.player = GestorePlayer(al_punto=self.dati.annota_punto)
         self.addCleanup(self.player.chiudi_tutte)
         # The TV has already watched it: its point is in the register.
         self.dati.posizioni({"adesso": self.ora, "dispositivo": "TV", "voci": [{"film": self.id, "pos": 1200, "durata": 6000, "quando": self.ora - 60}]})
 
     def apri(self, sid):
-        self.player._registra_sessione(sid, {"token": "", "item": "x", "url": "", "base": "", "mode": "diretta", "last": time.monotonic(), "in_visione": 0,
-                                             "resources": {}, "titolo": {"film": self.id}, "durata": 6000, "server": "http://127.0.0.1:1"})
+        self.player._registra_sessione(sid, {"lavoro": MagicMock(), "mode": "copia", "last": time.monotonic(), "in_visione": 0, "titolo": {"film": self.id}, "durata": 6000})
 
     def tv(self):
         return self.dati._ripresa_di(self.dati._voce_ripresa({"film": self.id}))
 
-    def test_subito_anche_indietro_e_senza_jellyfin(self):
+    def test_subito_anche_indietro(self):
         for n, punto in enumerate((3000, 300, 4000)):
             sid = f"{n}" * 32
             self.apri(sid)
@@ -186,7 +184,7 @@ class ProvePuntoDalPc(Preparazione):
             self.player.chiudi("a" * 32, "2000", sequenza=3)
         self.assertEqual(self.tv(), 2500)
 
-    def test_senza_un_punto_nostro_decide_jellyfin(self):
+    def test_senza_un_punto_si_parte_dall_inizio(self):
         self.assertEqual(self.dati.punto_avvio({"serie": "dark", "st": 1, "ep": 1}), "")
         self.assertEqual(self.dati.punto_avvio({"film": "sconosciuto"}), "")
 
@@ -250,11 +248,17 @@ class FilmCollegati(Preparazione):
         self.archivio.film = [("Iron Man", 2008, percorsi["Iron Man"]), ("Thor", 2011, percorsi["Thor"]), ("Avengers", 2012, percorsi["Avengers"])]
         self.applica(patch.object(media.analizza_libreria, "film_info", {percorsi["Iron Man"]: {"id": 1}, percorsi["Thor"]: {"id": 3}, percorsi["Avengers"]: {"id": 4}}, create=True))
         self.parole = [{"id": 7, "name": "parallel universe"}, {"id": 9, "name": "marvel cinematic universe (mcu)"}]
+        self.serie = []
         def film(n, titolo, data):
             return {"id": n, "title": titolo, "release_date": data}
         def chiama(percorso, *a, **k):
             if percorso.endswith("/keywords"):
                 return {"keywords": self.parole}
+            if percorso == "/discover/tv":
+                casa = str(k.get("with_companies", ""))
+                return {"total_pages": 1, "results": [s for s in self.serie if ("with_keywords" not in k or s.get("mcu")) and (not casa or set(casa.split("|")) & s.get("case", {"420"}))]}
+            if percorso == "/search/company":
+                return {"results": [{"id": 420, "name": "Marvel Studios"}, {"id": 5, "name": "Marvel Television"}, {"id": 6, "name": "Not Marvel"}]}
             if percorso == "/discover/movie":
                 self.assertEqual(k["with_keywords"], 9)
                 return {"total_pages": 2, "results": [film(4, "Avengers", "2012-04-25"), film(1, "Iron Man", "2008-04-30")] if k["page"] == 1 else
@@ -274,6 +278,35 @@ class FilmCollegati(Preparazione):
         visti.segna_film("Avengers", True, 2012)
         self.assertEqual(self.dati.film_dopo(self.dati._id_film("Thor", 2011)), {})
         self.assertEqual(self.dati.film_dopo("sconosciuto"), {})
+
+    def test_le_serie_stanno_al_loro_posto(self):
+        """WandaVision comes after the movies before it: the owner follows the whole story in order."""
+        self.serie = [{"id": 1, "name": "Agents", "first_air_date": "2010-09-24", "mcu": True}, {"id": 71, "name": "Dark", "first_air_date": "2011-12-01", "mcu": True}, {"id": 72, "name": "No date", "mcu": True}]
+        iron, thor = self.dati._id_film("Iron Man", 2008), self.dati._id_film("Thor", 2011)
+        def parti(quale=iron):
+            return {p["titolo"]: p for p in self.dati.film(quale)["collegati"]["parti"]}
+        p = parti()
+        self.assertEqual(list(p), ["Iron Man", "Hulk", "Agents", "Thor", "Dark", "Avengers"])   # same number as a movie: both stay
+        self.assertEqual([(p[n]["serie"], p[n]["hai"], p[n]["visto"], p[n]["tmdb"]) for n in ("Agents", "Dark")],
+                         [(None, False, False, 1), (self.dati._id_serie(self.archivio.analisi[0]), True, False, 71)])
+        dopo = self.dati.film_dopo(thor)
+        self.assertEqual((dopo["film"], dopo["serie"], dopo["titolo"]), (None, p["Dark"]["serie"], "Dark"))
+        visti.segna_episodi("Agents", 1, [1], True)   # seen and no longer on the PC
+        visti.segna_episodi("Dark", 1, [1, 2], True)
+        media.applica_visti(self.archivio.analisi)
+        self.assertEqual([parti()[n]["visto"] for n in ("Agents", "Dark")], [True, True])
+        self.assertEqual(self.dati.film_dopo(thor)["titolo"], "Avengers")
+
+    def test_le_serie_di_un_altra_storia_a_parte(self):
+        """Owner's rule: among the movies only the series tied to them; the other Marvel ones in a row of their own."""
+        self.serie = [{"id": 10, "name": "Mutants", "first_air_date": "1992-10-31"}, {"id": 11, "name": "Loki", "first_air_date": "2010-01-01", "mcu": True},
+                      {"id": 12, "name": "Inhumans", "first_air_date": "2017-09-01", "mcu": True, "case": {"5"}}, {"id": 13, "name": "Other house", "first_air_date": "2000-01-01", "case": {"6"}}]
+        f = self.dati.film(self.dati._id_film("Iron Man", 2008))
+        self.assertEqual([p["titolo"] for p in f["collegati"]["parti"] if p["tipo"] == "serie"], ["Loki"])
+        self.assertEqual([p["titolo"] for p in f["altre"]["parti"]], ["Mutants", "Inhumans"])
+        self.parole = [{"id": 9, "name": "dc extended universe (dceu)"}]
+        f = self.dati.film(self.dati._id_film("Iron Man", 2008))
+        self.assertEqual(([p["titolo"] for p in f["collegati"]["parti"] if p["tipo"] == "serie"], f["altre"]), (["Loki", "Inhumans"], None))
 
     def test_un_tema_non_e_un_universo(self):
         self.parole = [{"id": 7, "name": "parallel universe"}, {"id": 8, "name": "shared universe"}]

@@ -9,7 +9,7 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(QUI))
 
 from core.ciclo_vita import programma, programma_timer, annulla_timer, avvia_thread, attendi_thread
-from core import streaming, aggiornamenti, media, notifiche_tel
+from core import pc, aggiornamenti, media, notifiche_tel
 from core import ui_web, fuori_casa, sfondo, osserva, raccolta, attivita
 from core import compiti
 from core.compiti import avvia_guardiano_streaming
@@ -472,39 +472,6 @@ class ProveCicloVita(unittest.TestCase):
         httpd.shutdown.assert_called_once_with()
         httpd.server_close.assert_called_once_with()
 
-    def test_crea_saghe_non_avvia_lavoro_se_app_chiusa(self):
-        app = AppFinto()
-        app._chiusura.set()
-        with mock.patch.object(compiti, "archivio") as archivio_mock, \
-             mock.patch.object(compiti.threading, "Thread") as thread_mock:
-            compiti.crea_saghe(app)
-        archivio_mock.assert_not_called()
-        thread_mock.assert_not_called()
-
-    def test_crea_saghe_interrotta_dalla_chiusura_non_segnala_errori(self):
-        app = AppFinto()
-
-        def chiude(*_, stop, **__):
-            stop.set()
-            raise OSError("Jellyfin closed")
-        with mock.patch.object(compiti, "archivio", return_value=mock.Mock(film=["film"])), \
-             mock.patch.object(compiti.tmdb, "attivo", return_value=True), \
-             mock.patch("core.streaming.token_disponibile", return_value="t"), \
-             mock.patch("core.streaming.crea_collezioni", side_effect=chiude) as crea, \
-             mock.patch.object(compiti.media, "saghe_libreria", return_value=["saga"]), \
-             mock.patch.object(compiti.ciclo_vita, "avvia_thread", side_effect=lambda _a, _s, f, **k: f()), \
-             self.assertNoLogs(level="ERROR"):
-            compiti.crea_saghe(app)
-        crea.assert_called_once()
-
-    def test_precisione_sigle_non_avvia_rete_se_chiuso(self):
-        stop = threading.Event()
-        stop.set()
-        with mock.patch.object(streaming, "_token") as token:
-            with self.assertRaises(InterruptedError):
-                streaming.precisione_sigle(stop=stop)
-        token.assert_not_called()
-
     def test_verifica_nomi_non_avvia_rete_se_chiuso(self):
         stop = threading.Event()
         stop.set()
@@ -763,7 +730,7 @@ class ProveCicloVita(unittest.TestCase):
         app = AppFinto()
         app.ui = mock.Mock()
         app.ui._player.in_uso.return_value = True
-        with mock.patch.object(streaming, "sospendi") as suspend:
+        with mock.patch.object(pc, "sospendi") as suspend:
             compiti._programma_sospensione(app, app._chiusura)
             self.assertIsNone(app.callback)
             app.ui._player.in_uso.return_value = False
@@ -780,7 +747,7 @@ class ProveCicloVita(unittest.TestCase):
         app = AppFinto()
         app.ui = mock.Mock()
         app.ui._player.in_uso.side_effect = RuntimeError("player unavailable")
-        with mock.patch.object(streaming, "sospendi") as suspend:
+        with mock.patch.object(pc, "sospendi") as suspend:
             compiti._programma_sospensione(app, app._chiusura)
             self.assertIsNone(app.callback)
             app.ui._player.in_uso.side_effect = None
@@ -796,19 +763,17 @@ class ProveCicloVita(unittest.TestCase):
         app.ui._player.in_uso.return_value = False
         callbacks = []
         app.after = mock.Mock(side_effect=lambda delay, fn: callbacks.append((delay, fn)))
-        # Stop just before the unrelated archive/streaming reconciliation.
-        class FineCiclo(Exception):
+        # Stop just before the unrelated weekly summary.
+        class FineCiclo(BaseException):
             pass
         lavori = []
         imp = {"torna_a_dormire": True, "torna_a_dormire_min": "1 min", "sospendi_da_solo": False}
         with (mock.patch("core.sonno.Guardiano", return_value=object()),
               mock.patch.object(compiti.time, "time", return_value=1000) as clock,
               mock.patch.object(compiti.impostazioni, "carica", return_value=imp),
-              mock.patch.object(streaming, "token_disponibile", return_value=False),
-              mock.patch.object(streaming, "secondi_inattivo", return_value=9999),
-              mock.patch.object(streaming, "qualcuno_su_jellyfin", return_value=False),
-              mock.patch.object(streaming, "fotografia_visione", side_effect=FineCiclo),
+              mock.patch.object(pc, "secondi_inattivo", return_value=9999),
               mock.patch("core.riepilogo.da_mandare", return_value=False),
+              mock.patch.object(pc, "schermo_intero_attivo", side_effect=FineCiclo),
               mock.patch("core.visti_telefono.gestisci_risposte", return_value=0),
               mock.patch.object(compiti.ciclo_vita, "avvia_thread",
                                 side_effect=lambda app, stop, fn, **kw: lavori.append(fn))):
@@ -892,181 +857,6 @@ class ProveCicloVita(unittest.TestCase):
         stop.set()
         self.assertIsNone(programma(widget, stop, 10, lambda: None))
 
-
-    def test_correggi_sigle_si_arresta_prima_di_ogni_modifica(self):
-        stop = threading.Event()
-        stop.set()
-        with mock.patch("core.streaming._token", return_value="token"), \
-             mock.patch("core.streaming.plugin_installati", return_value={}), \
-             mock.patch("core.streaming._richiesta") as richiesta:
-            self.assertEqual(streaming.correggi_sigle(stop=stop), 0)
-        richiesta.assert_not_called()
-
-
-    def test_attiva_anteprime_non_modifica_se_chiuso(self):
-        stop = threading.Event()
-        stop.set()
-        with mock.patch.object(streaming, "_token", return_value="token"), \
-             mock.patch.object(streaming, "_richiesta") as richiesta:
-            self.assertEqual(streaming.attiva_anteprime(stop=stop), 0)
-        richiesta.assert_not_called()
-
-    def test_migliora_precisione_non_modifica_se_chiuso(self):
-        stop = threading.Event()
-        stop.set()
-        with mock.patch.object(streaming, "_token", return_value="token"), \
-             mock.patch.object(streaming, "_richiesta") as richiesta:
-            self.assertFalse(streaming.migliora_precisione_sigle(stop=stop))
-        richiesta.assert_not_called()
-
-    def test_pc_leggero_non_modifica_se_chiuso(self):
-        from core import pc_leggero
-        stop = threading.Event()
-        stop.set()
-        with mock.patch("core.streaming._token", return_value="token"), \
-             mock.patch("core.streaming._richiesta") as richiesta:
-            self.assertFalse(pc_leggero.sistema_jellyfin(stop=stop))
-        richiesta.assert_not_called()
-
-    def test_anteprime_si_fermano_tra_librerie(self):
-        stop = threading.Event()
-        chiamate = []
-        librerie = [
-            {"ItemId": "uno", "CollectionType": "tvshows", "LibraryOptions": {}},
-            {"ItemId": "due", "CollectionType": "movies", "LibraryOptions": {}},
-        ]
-        def richiesta(metodo, percorso, corpo=None, **kwargs):
-            if metodo == "GET":
-                return librerie
-            chiamate.append(corpo["Id"])
-            stop.set()
-        with mock.patch.object(streaming, "_token", return_value="token"), \
-             mock.patch.object(streaming, "_richiesta", side_effect=richiesta):
-            self.assertEqual(streaming.attiva_anteprime(stop=stop), 1)
-        self.assertEqual(chiamate, ["uno"])
-
-
-    def test_titoli_coda_non_modifica_se_chiuso(self):
-        stop = threading.Event()
-        stop.set()
-        with mock.patch.object(streaming, "_token", return_value="token"), \
-             mock.patch.object(streaming, "_richiesta") as richiesta:
-            self.assertFalse(streaming.titoli_di_coda_con_pulsante(stop=stop))
-        richiesta.assert_not_called()
-
-    def test_pc_leggero_si_ferma_tra_librerie(self):
-        from core import pc_leggero
-        stop = threading.Event()
-        chiamate = []
-        librerie = [
-            {"ItemId": "uno", "LibraryOptions": {}},
-            {"ItemId": "due", "LibraryOptions": {}},
-        ]
-        def richiesta(metodo, percorso, corpo=None, **kwargs):
-            if metodo == "GET":
-                return librerie
-            chiamate.append(corpo["Id"])
-            stop.set()
-        with mock.patch("core.streaming._token", return_value="token"), \
-             mock.patch("core.streaming._richiesta", side_effect=richiesta), \
-             mock.patch("core.pc_leggero._attivita_scansione", return_value=None):
-            self.assertFalse(pc_leggero.sistema_jellyfin(stop=stop))
-        self.assertEqual(chiamate, ["uno"])
-
-
-    def test_aggiorna_librerie_non_contatta_jellyfin_se_chiuso(self):
-        stop = threading.Event()
-        stop.set()
-        with mock.patch.object(streaming, "_richiesta") as richiesta:
-            streaming.aggiorna_librerie([("C:/film.mkv", "Created")], stop=stop)
-        richiesta.assert_not_called()
-
-    def test_crea_collezioni_non_avvia_le_operazioni_se_chiuso(self):
-        stop = threading.Event()
-        stop.set()
-        with mock.patch.object(streaming, "_token") as token, \
-             mock.patch.object(streaming, "_richiesta") as richiesta:
-            self.assertEqual(streaming.crea_collezioni({"Saga": ["film1", "film2"]}, stop=stop), 0)
-        token.assert_not_called()
-        richiesta.assert_not_called()
-
-    def test_crea_collezioni_si_ferma_tra_due_saghe(self):
-        stop = threading.Event()
-        richieste = []
-        def richiesta(metodo, percorso, corpo=None, **kwargs):
-            richieste.append(percorso)
-            stop.set()
-        film = [{"Path": "C:/a.mkv", "Id": "1"}, {"Path": "C:/b.mkv", "Id": "2"}]
-        with mock.patch.object(streaming, "_token", return_value="token"), \
-             mock.patch.object(streaming, "_id_utente", return_value="utente"), \
-             mock.patch.object(streaming, "_elementi", side_effect=[film, []]), \
-             mock.patch.object(streaming, "_richiesta", side_effect=richiesta):
-            n = streaming.crea_collezioni({
-                "Saga A": ["C:/a.mkv", "C:/b.mkv"],
-                "Saga B": ["C:/a.mkv", "C:/b.mkv"],
-            }, stop=stop)
-        self.assertEqual(n, 1)
-        self.assertEqual(len(richieste), 1)
-
-
-    def test_elementi_non_prova_altri_indirizzi_dopo_chiusura(self):
-        stop = threading.Event()
-        chiamate = []
-        def richiesta(metodo, percorso, **kwargs):
-            chiamate.append(percorso)
-            stop.set()
-            return []
-        with mock.patch.object(streaming, "_richiesta", side_effect=richiesta):
-            risultato = streaming._elementi(["/primo", "/secondo"], "token", stop=stop)
-        self.assertEqual(risultato, [])
-        self.assertEqual(chiamate, ["/primo"])
-
-    def test_installa_plugin_non_modifica_se_chiuso(self):
-        stop = threading.Event()
-        stop.set()
-        with mock.patch.object(streaming, "_token", return_value="token"), mock.patch.object(streaming, "plugin_installati", return_value=set()), mock.patch.object(streaming, "_richiesta") as richiesta:
-            self.assertEqual(streaming.installa_plugin(["Plugin"], stop=stop), {})
-        richiesta.assert_not_called()
-
-    def test_attiva_nvidia_non_modifica_se_chiuso(self):
-        stop = threading.Event()
-        stop.set()
-        with mock.patch.object(streaming, "_richiesta") as richiesta:
-            self.assertIsNone(streaming.attiva_nvidia(stop=stop))
-        richiesta.assert_not_called()
-
-    def test_anilist_non_contatta_jellyfin_se_chiuso(self):
-        stop = threading.Event()
-        stop.set()
-        with mock.patch.object(streaming, "_token") as token, \
-             mock.patch.object(streaming, "_richiesta") as richiesta:
-            self.assertFalse(streaming.anime_con_anilist(stop=stop))
-        token.assert_not_called()
-        richiesta.assert_not_called()
-
-    def test_intro_skipper_non_contatta_jellyfin_se_chiuso(self):
-        stop = threading.Event()
-        stop.set()
-        with mock.patch.object(streaming, "_token") as token, \
-             mock.patch.object(streaming, "_richiesta") as richiesta:
-            self.assertFalse(streaming.installa_salta_sigla(stop=stop))
-        token.assert_not_called()
-        richiesta.assert_not_called()
-
-    def test_anilist_non_avvia_refresh_dopo_chiusura(self):
-        stop = threading.Event()
-        chiamate = []
-        libreria = {"Name": "Anime", "ItemId": "anime-id", "LibraryOptions": {"TypeOptions": []}}
-        def richiesta(metodo, percorso, corpo=None, **kwargs):
-            chiamate.append((metodo, percorso))
-            if metodo == "POST":
-                stop.set()
-            return [libreria] if metodo == "GET" else {}
-        with mock.patch.object(streaming, "_token", return_value="token"), \
-             mock.patch.object(streaming, "_richiesta", side_effect=richiesta):
-            self.assertTrue(streaming.anime_con_anilist(stop=stop))
-        self.assertEqual(len([x for x in chiamate if x[0] == "POST"]), 1)
-        self.assertFalse(any("/Items/" in x[1] for x in chiamate))
 
     def test_programma_avvio_non_lancia_installer_se_chiusura_fallisce(self):
         class Radice:
@@ -1199,84 +989,6 @@ class ProveCicloVita(unittest.TestCase):
         browser.assert_called_once_with("https://login.tailscale.com/aBc123")
         self.assertTrue(processo.terminato)
 
-
-
-class ProveAvanzamentoArrivoJellyfin(unittest.TestCase):
-    def test_arrival_progress_requires_visibility(self):
-        progress = mock.Mock()
-        with mock.patch.object(streaming, "_visibili", return_value=False):
-            self.assertFalse(streaming.controlla_arrivo(["episode.mkv"], attese=(), avanzamento=progress))
-        self.assertEqual(progress.call_args_list, [mock.call("waiting"), mock.call("unverified")])
-        progress.reset_mock()
-        with mock.patch.object(streaming, "_visibili", return_value=True):
-            self.assertTrue(streaming.controlla_arrivo(["episode.mkv"], attese=(), avanzamento=progress))
-        self.assertEqual(progress.call_args_list, [mock.call("waiting"), mock.call("verified")])
-
-    def test_arrival_progress_cancelled_without_query(self):
-        stop = threading.Event()
-        stop.set()
-        progress = mock.Mock()
-        with mock.patch.object(streaming, "_visibili") as visible:
-            self.assertFalse(streaming.controlla_arrivo(["episode.mkv"], stop=stop, attese=(), avanzamento=progress))
-            visible.assert_not_called()
-        self.assertEqual(progress.call_args_list, [mock.call("waiting"), mock.call("interrupted")])
-
-
-class ProveVisibilitaArrivoCompleto(unittest.TestCase):
-    def test_partial_arrival_is_not_complete(self):
-        files = ["episode1.mkv", "episode2.mkv"]
-        paths = [os.path.normcase(os.path.abspath(p)) for p in files]
-        with mock.patch.object(streaming, "_indice_jellyfin", return_value={"percorsi": {paths[0]}}):
-            self.assertFalse(streaming._visibili(files))
-        with mock.patch.object(streaming, "_indice_jellyfin", return_value={"percorsi": set(paths)}):
-            self.assertTrue(streaming._visibili(files))
-            self.assertFalse(streaming._visibili([]))
-
-
-class ProveStatoArrivoJellyfin(unittest.TestCase):
-    def test_old_batch_cannot_overwrite_latest_progress(self):
-        with mock.patch.object(streaming, "_arrivo_progress", {"generation": 0, "state": None, "count": 0}):
-            old = streaming._inizia_arrivo(2)
-            current = streaming._inizia_arrivo(3)
-            old("verified")
-            self.assertEqual(streaming.stato_arrivo(), {"state": "waiting", "count": 3})
-            current("checking")
-            self.assertEqual(streaming.stato_arrivo(), {"state": "checking", "count": 3})
-            current("verified")
-            self.assertEqual(streaming.stato_arrivo(), {"state": "verified", "count": 3})
-
-    def test_arrival_state_is_in_existing_activity_projection(self):
-        from core.ui_web_pagine import Pagine
-        page = mock.Mock()
-        page.lavori.elenco.return_value = []
-        with mock.patch.object(streaming, "stato_arrivo", return_value={"state": "checking", "count": 2}):
-            self.assertEqual(Pagine.p_lavori(page, {}), {"lavori": [], "jellyfin_arrivo": {"state": "checking", "count": 2}})
-
-
-    def test_fallback_verification_does_not_request_duplicate_refresh(self):
-        progress = mock.Mock()
-        with (mock.patch.object(streaming, "_visibili", side_effect=[False, True]),
-              mock.patch.object(streaming.time, "sleep"),
-              mock.patch.object(streaming, "_richiesta") as request,
-              mock.patch.object(streaming, "_aggiorna_ora") as refresh):
-            self.assertTrue(streaming.controlla_arrivo(["episode.mkv"], attese=(0,), avanzamento=progress, solo_verifica=True))
-        request.assert_not_called()
-        refresh.assert_not_called()
-        self.assertEqual(progress.call_args_list, [mock.call("waiting"), mock.call("checking"), mock.call("verified")])
-
-    def test_targeted_failure_starts_verification_with_existing_refresh(self):
-        with (mock.patch.object(streaming, "token_attivo", return_value="test"),
-              mock.patch.object(streaming, "in_esecuzione", return_value=True),
-              mock.patch.object(streaming, "_richiesta", side_effect=RuntimeError("test")),
-              mock.patch.object(streaming, "_refresh", {"ultimo": 0, "timer": object()}),
-              mock.patch.object(streaming, "_arrivo_progress", {"generation": 0, "state": None, "count": 0}),
-              mock.patch.object(streaming.threading, "Thread") as thread,
-              mock.patch.object(streaming, "_aggiorna_ora") as refresh):
-            streaming.aggiorna_librerie([("episode.mkv", "Created")])
-            self.assertEqual(streaming.stato_arrivo(), {"state": "waiting", "count": 1})
-        self.assertTrue(thread.call_args.kwargs["kwargs"]["solo_verifica"])
-        thread.return_value.start.assert_called_once()
-        refresh.assert_not_called()
 
 
 class ProveNotificheSerie(unittest.TestCase):

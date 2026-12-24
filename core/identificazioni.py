@@ -1,4 +1,4 @@
-"""Associazioni TMDB della libreria, indipendenti da visti e sessioni Jellyfin."""
+"""Associazioni TMDB della libreria, indipendenti dai visti."""
 
 import hashlib
 import json
@@ -157,8 +157,8 @@ def storico_percorso(percorso, tipo):
             return None
 
 
-def prepara_spostamento(tipo, locale, sorgenti, destinazioni, progresso, impronte):
-    """Registra gli alias e i progressi prima di toccare i file."""
+def prepara_spostamento(tipo, locale, sorgenti, destinazioni, impronte):
+    """Registra gli alias prima di toccare i file."""
     with _BLOCCO:
         dati = _leggi()
         if dati.get("spostamento_in_corso"):
@@ -177,7 +177,7 @@ def prepara_spostamento(tipo, locale, sorgenti, destinazioni, progresso, impront
         registro.update(destinazioni_identita)
         dati["spostamento_in_corso"] = {"sorgenti": sorgenti, "destinazioni": destinazioni, "tipo": tipo,
                                         "mancanti": mancanti, "precedenti": precedenti,
-                                        "progresso": progresso, "impronte": impronte}
+                                        "impronte": impronte}
         catalogo._scrivi_json_atomico(str(_file()), dati)
 
 
@@ -190,8 +190,8 @@ def termina_spostamento(conserva):
     with _BLOCCO:
         dati = _leggi()
         lavoro = dati.pop("spostamento_in_corso")
+        dati.pop("progresso", None)   # until beta.30: resume points waiting for Jellyfin
         if conserva:
-            dati.setdefault("progresso", []).extend(lavoro["progresso"])
             dati.setdefault("rinomine", []).append({"da": lavoro["sorgenti"], "a": lavoro["destinazioni"]})
         else:
             registro = dati if lavoro["tipo"] == "film" else dati["percorsi_serie"]
@@ -201,22 +201,10 @@ def termina_spostamento(conserva):
         catalogo._scrivi_json_atomico(str(_file()), dati)
 
 
-def progressi_da_ripristinare():
-    with _BLOCCO:
-        return _leggi().get("progresso", [])
-
-
-def progresso_ripristinato(voce):
-    with _BLOCCO:
-        dati = _leggi()
-        if voce in dati.get("progresso", []):
-            dati["progresso"].remove(voce)
-            catalogo._scrivi_json_atomico(str(_file()), dati)
-
 def percorsi_protetti():
-    """I file rinominati attendono la conferma di Jellyfin prima di tornare idonei alla pulizia."""
-    return {percorso_canonico(v["destinazione"]) for v in progressi_da_ripristinare()}
-
+    """I file di uno spostamento lasciato a metà non si toccano finché non è sistemato."""
+    lavoro = spostamento_in_corso() or {}
+    return {percorso_canonico(p) for p in (*lavoro.get("sorgenti", ()), *lavoro.get("destinazioni", ()))}
 
 
 def estendi_percorsi_da_tenere(percorsi):

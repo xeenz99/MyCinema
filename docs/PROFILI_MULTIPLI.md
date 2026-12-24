@@ -1,5 +1,7 @@
 # Profili multipli: audit e decisioni architetturali
 
+> Scritto quando i profili avevano un account Jellyfin. Dalla beta 31 un profilo è solo un nome in MyCinema: le parti su account, token e credenziali non valgono più.
+
 Stato: autenticazione per profilo, credenziali DPAPI, isolamento dei dati personali, migrazione protetta e ripristino selettivo sono implementati e coperti da prove automatiche. Resta la prova end-to-end sull'installazione Windows reale; la migrazione del profilo principale non è ancora stata eseguita sull'installazione dell'utente.
 Obiettivo: permettere a più persone di usare MyCinema sullo stesso PC con account Jellyfin distinti, senza mescolare cronologia, lista personale, credenziali e consigli.
 

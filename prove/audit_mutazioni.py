@@ -20,8 +20,8 @@ from pathlib import Path
 
 RADICE = Path(__file__).resolve().parents[1]
 MODULI = ("archivio backup catalogo impostazioni media player pulizia_visti qualita raccolta rollback "
-          "sincronizza streaming tmdb ui_web ui_web_pagine visti").split()
-ESCLUSE = {"prove_windows"}   # installs a real Jellyfin
+          "sincronizza tmdb ui_web ui_web_pagine visti").split()
+ESCLUSE = {"prove_windows"}   # needs a real Windows PC
 SCAMBI = {ast.Lt: "<=", ast.LtE: "<", ast.Gt: ">=", ast.GtE: ">", ast.Eq: "!=", ast.NotEq: "==",
           ast.In: "not in", ast.NotIn: "in", ast.Is: "is not", ast.IsNot: "is"}
 

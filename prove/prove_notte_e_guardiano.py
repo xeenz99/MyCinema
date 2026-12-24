@@ -1,4 +1,4 @@
-"""What MyCinema does by itself: the "are you awake?" watcher, the minute-by-minute guardian (sleep, Jellyfin restart,
+"""What MyCinema does by itself: the "are you awake?" watcher, the minute-by-minute guardian (sleep,
 work paused while watching or playing), releases, weekly summary."""
 import datetime as dt
 import sys
@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core import compiti, impostazioni, notifiche_tel, raccolta, riepilogo, sonno, streaming, visti  # noqa: E402
+from core import compiti, impostazioni, notifiche_tel, raccolta, riepilogo, sonno, pc, visti  # noqa: E402
 from prove.prove_sottotitoli_scaricati import Cartella  # noqa: E402
 
 TICK = sonno.TICK
@@ -20,7 +20,7 @@ def sessione(item="e1", pos=0, durata=2700, pausa=False, serie="Dark", ep=1, **a
     it = {"Id": item, "RunTimeTicks": durata * TICK, "Name": "Film", "Type": "Episode" if serie else "Movie"}
     if serie:
         it.update(SeriesName=serie, ParentIndexNumber=1, IndexNumber=ep)
-    return dict({"Id": "tv", "Client": "Jellyfin", "DeviceName": "TV salotto", "NowPlayingItem": it,
+    return dict({"Id": "tv", "Client": "App MyCinema", "DeviceName": "TV salotto", "NowPlayingItem": it,
                  "PlayState": {"PositionTicks": pos * TICK, "IsPaused": pausa}}, **altro)
 
 
@@ -111,12 +111,10 @@ class Guardiano(Cartella):
         self.applica(patch.object(compiti.ciclo_vita, "avvia_thread", side_effect=lambda app, stop, f, args=(), kwargs=None, nome=None: f(*args, **(kwargs or {})) or True))
         self.applica(patch.object(compiti.time, "time", side_effect=lambda: self.ora))
         self.applica(patch.object(compiti, "archivio", return_value=self.app.archivio_media))
-        self.applica(patch.object(compiti, "_player_protegge_riposo", return_value=False))
+        self.guarda = self.applica(patch.object(compiti, "_player_protegge_riposo", return_value=False))
         self.s = SimpleNamespace()
-        for nome, valore in dict(token_disponibile=True, sessioni_complete=[], in_esecuzione=True, percorso_jellyfin="jellyfin", avvia_server=True, secondi_inattivo=0,
-                                 qualcuno_su_jellyfin=False, schermo_intero_attivo=False, fotografia_visione=set(), sospendi=None, tieni_sveglio=None, ferma_lavori_pesanti=[],
-                                 rallenta_jellyfin=True, ripristina_jellyfin=False, riprendi_lavori_pesanti=[], sincronizza_profili_non_attivi=None).items():
-            setattr(self.s, nome, self.applica(patch.object(streaming, nome, return_value=valore)))
+        for nome, valore in dict(secondi_inattivo=0, schermo_intero_attivo=False, sospendi=None, tieni_sveglio=None).items():
+            setattr(self.s, nome, self.applica(patch.object(pc, nome, return_value=valore)))
         self.applica(patch("core.visti_telefono.gestisci_risposte", return_value=[]))
         self.applica(patch.object(riepilogo, "da_mandare", return_value=False))
         self.avviso = self.applica(patch.object(notifiche_tel, "invia"))
@@ -133,16 +131,14 @@ class Guardiano(Cartella):
         self.minuti(12)
         self.s.sospendi.assert_not_called()   # in use
         self.s.secondi_inattivo.return_value = 1801
-        for chi in ("qualcuno_su_jellyfin", "schermo_intero_attivo"):
-            getattr(self.s, chi).return_value = True
-            self.minuti()
-            getattr(self.s, chi).return_value = False
-        self.ora += 0
+        self.s.schermo_intero_attivo.return_value = True
+        self.minuti()
+        self.s.schermo_intero_attivo.return_value = False
         self.app.guardando = True
-        self.s.fotografia_visione.return_value = {("tv", "x", "p")}
+        self.guarda.return_value = True
         self.minuti(2)
         self.s.sospendi.assert_not_called()
-        self.s.fotografia_visione.return_value = set()
+        self.guarda.return_value = False
         self.app.ui = SimpleNamespace(telefono_attivo=lambda s: True)
         self.minuti(7)
         self.s.sospendi.assert_not_called()   # someone browses from the phone
@@ -153,7 +149,7 @@ class Guardiano(Cartella):
     def test_di_notte_bastano_venti_minuti(self):
         """Asleep in front of the TV: the PC rests, or switches off if chosen; by day it still waits."""
         impostazioni.imposta("riposo_min", "Mai")   # the night has its own rule
-        spegni = self.applica(patch.object(streaming, "spegni"))
+        spegni = self.applica(patch.object(pc, "spegni"))
         ora = self.applica(patch.object(compiti.time, "localtime", return_value=SimpleNamespace(tm_hour=15, tm_min=0)))
         self.s.secondi_inattivo.return_value = 21 * 60
         self.minuti(12)
@@ -198,98 +194,71 @@ class Guardiano(Cartella):
         self.s.sospendi.assert_called_once_with()
         self.s.sospendi.reset_mock()
         self.minuti(passo=4 * 3600)
-        self.s.qualcuno_su_jellyfin.return_value = True   # the TV opened Jellyfin: normal rest applies from here
+        self.app.ui = SimpleNamespace(telefono_attivo=lambda s: True, dati=None)   # the TV opened MyCinema: normal rest applies from here
         self.minuti()
-        self.s.qualcuno_su_jellyfin.return_value = False
+        self.app.ui = None
         self.minuti(9)
         self.s.sospendi.assert_not_called()
 
-    def test_jellyfin_fermo_riparte_al_massimo_tre_volte_l_ora(self):
-        self.s.in_esecuzione.return_value = False
-        self.minuti(4)
-        self.s.avvia_server.assert_not_called()   # just started: give it time
-        self.minuti(60)
-        self.assertEqual(self.s.avvia_server.call_count, 3)
-        self.assertEqual(self.avviso.call_args.args[0], "Jellyfin riavviato")
-        self.s.avvia_server.return_value = False
-        self.minuti(30)
-        self.assertEqual(self.avviso.call_args.args[0], "Jellyfin non riparte")
-        self.s.avvia_server.reset_mock()
-        impostazioni.imposta("jellyfin_guardiano", False)
-        self.minuti(120)
-        self.s.avvia_server.assert_not_called()
-
-    def test_un_momento_senza_risposta_non_riavvia_jellyfin(self):
-        self.minuti(10)
-        for _ in range(5):
-            self.s.in_esecuzione.return_value = False
-            self.minuti(2)
-            self.s.in_esecuzione.return_value = True
-            self.minuti()
-        self.s.avvia_server.assert_not_called()
-
     def test_lavori_pesanti_fermi_mentre_guardi_o_giochi(self):
         self.minuti()
-        self.s.fotografia_visione.return_value = {("tv", "film", "principale")}
+        self.guarda.return_value = True
         self.minuti()
         self.assertTrue(self.app.guardando)
-        self.assertEqual(self.s.ferma_lavori_pesanti.call_count, 1)
         self.s.tieni_sveglio.assert_called_once_with(True)
-        self.s.fotografia_visione.return_value = None   # Jellyfin does not answer: still watching
-        self.minuti()
-        self.assertTrue(self.app.guardando)
-        self.s.riprendi_lavori_pesanti.assert_not_called()
-        self.s.fotografia_visione.return_value = set()
+        self.guarda.return_value = False
         self.app.archivio_media.aggiorna_visti.reset_mock()
         self.minuti()
         self.app.archivio_media.aggiorna_visti.assert_called_once_with()
         self.assertTrue(self.app.guardando)   # five minutes of margin
         self.minuti(5)
         self.assertFalse(self.app.guardando)
-        self.s.riprendi_lavori_pesanti.assert_called_once_with()
+        self.app.archivio_media.aggiorna_visti.assert_called_once_with()
         self.s.tieni_sveglio.assert_called_with(False)
         self.s.schermo_intero_attivo.return_value = True
-        self.s.ferma_lavori_pesanti.reset_mock()
         self.minuti()
         self.assertTrue(self.app.gioco)
-        self.s.ferma_lavori_pesanti.assert_called_once_with(solo_non_rallentabili=False)
 
     def test_addormentato_il_punto_torna_dov_era(self):
         impostazioni.imposta("sonno_quando", "sempre")
-        ferma, chiedi, film, torna, togli = (self.applica(patch.object(streaming, n, return_value=v)) for n, v in
-                                             (("pausa_sonno", None), ("chiedi_se_sveglio", None), ("pausa_film", None), ("torna_al_segnalibro", [("p", "Dark", 1, 1)]), ("sospendi", None)))
-        togli = self.applica(patch.object(visti, "togli_da_jellyfin"))
-        self.s.sessioni_complete.return_value = [sessione(pos=2600)]
+        def visione(ep, pos):
+            s = sessione(f"e{ep}", pos, ep=ep)
+            s["Id"] = "mc:tv"
+            s["NowPlayingItem"]["Id"] = 'mc:{"serie": "dark", "st": 1, "ep": %d}' % ep
+            return [s]
+        dati = MagicMock()
+        self.app.ui = SimpleNamespace(dati=dati, telefono_attivo=lambda s: True, nome_video=lambda v: "Dark · S01E%02d" % v["ep"])
+        aperte = self.applica(patch.object(sonno, "sessioni_nostre", return_value=visione(1, 2600)))
+        ordini = self.applica(patch("core.dispositivi.ordina"))
         self.minuti()
-        self.s.sessioni_complete.return_value = [sessione("e2", 5, ep=2)]
+        aperte.return_value = visione(2, 5)
         self.minuti()
-        chiedi.assert_called_once_with("tv", "Dark S01E02")
+        self.assertEqual(ordini.call_args.args, ("tv", {"ordine": "sonno", "tipo": "chiedi", "titolo": "Dark S01E02"}))
         self.assertEqual(len(self.programmati), 2)   # the fast check every five seconds, and the next minute
-        self.s.sessioni_complete.return_value = [sessione("e2", 90, ep=2)]
+        aperte.return_value = visione(2, 90)
         self.ora += 85
         self.programmati[0]()
-        ferma.assert_called_once_with("tv")
-        torna.assert_called_once()
-        togli.assert_called_once_with("p", "Dark", 1, 1)
+        ordine = ordini.call_args.args[1]
+        self.assertEqual((ordine["tipo"], ordine["segno"]["nome"]), ("pausa", "Dark · S01E01"))
+        dati.torna_dove_eri.assert_called_once()
         self.assertIn("Dark S01E01", self.app.notifica.call_args.args[1])
         self.assertTrue(sonno.segnalibri()[0]["ripristinato"])
-        film.assert_not_called()
 
     def test_pulizia_rimandata_parte_a_pc_libero(self):
         with patch.object(compiti, "cancella_in_automatico") as pulisci:
             self.app._pulizia_in_attesa = True
-            self.s.fotografia_visione.return_value = {("tv", "film", "principale")}
+            self.guarda.return_value = True
             self.minuti(2)
             pulisci.assert_not_called()
-            self.s.fotografia_visione.return_value = set()
+            self.guarda.return_value = False
             self.minuti(6)
             self.assertTrue(pulisci.called)
 
     def test_dopo_la_chiusura_non_fa_piu_niente(self):
         self.app._chiusura.set()
-        self.s.fotografia_visione.reset_mock()
+        self.guarda.reset_mock()
         self.minuti()
-        self.s.fotografia_visione.assert_not_called()
+        self.guarda.assert_not_called()
         self.assertEqual(self.programmati, [])
 
 

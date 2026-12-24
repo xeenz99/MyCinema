@@ -1816,7 +1816,7 @@ def avvisa_telefono(dubbi, massimo=3, app=None, stop=None):
 
 def gestisci_risposte(risposte, dopo=None, app=None, stop=None):
     """Le risposte toccate sul telefono: «racc:ok:<codice>» porta il file, «racc:no:<codice>» lo lascia stare.
-    `dopo(file portati)` serve per aggiornare libreria e Jellyfin. Restituisce quante risposte ha gestito."""
+    `dopo(file portati)` serve per aggiornare la libreria. Restituisce quante risposte ha gestito."""
     if stop is None and app is not None:
         stop = getattr(app, "_chiusura", None)
     attesa = dict(impostazioni.carica().get("racc_da_confermare") or {})

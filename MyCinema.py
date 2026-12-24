@@ -1,7 +1,7 @@
 """MyCinema: film, serie TV e anime.
 
-La tua libreria con gli episodi mancanti e le uscite, i consigli, la raccolta dai download, lo streaming
-sulla TV con Jellyfin e la copia sul telefono.
+La tua libreria con gli episodi mancanti e le uscite, i consigli, la raccolta dai download, la visione su
+TV e telefono con le app MyCinema e la copia sul telefono.
 """
 
 import logging
@@ -121,35 +121,6 @@ class App(tk.Tk):
             self.after(200, self.mostra)
         self.after(t(8 * 60, 5), self._controllo_aggiornamenti_periodico)
         self.after(t(2 * 60, 20), self._avviso_aggiornato)
-        # anteprime e scansione di Jellyfin impostate come vuole MyCinema (ogni 2 e 6 ore, in pausa mentre guardi)
-        def _anteprime():
-            try:
-                if self._chiusura.is_set():
-                    return
-                from core import impostazioni as _imp, streaming as _st
-                if _st.token_disponibile() and _st.in_esecuzione():
-                    _st.sistema_anteprime_vecchie(lambda *_: None, stop=self._chiusura)
-            except Exception:
-                pass
-            try:   # titoli di coda: pulsante «prossimo episodio» invece di saltarli da soli
-                if self._chiusura.is_set():
-                    return
-                from core import streaming as _st2
-                if _st2.salta_sigla_attivo():
-                    _st2.titoli_di_coda_con_pulsante(logging.info, stop=self._chiusura)
-                    _st2.migliora_precisione_sigle(logging.info, stop=self._chiusura)
-            except Exception:
-                logging.exception("titoli di coda")
-            try:   # scansione completa di Jellyfin ogni 6 ore (in pausa mentre guardi)
-                if self._chiusura.is_set():
-                    return
-                from core import impostazioni as _imp, pc_leggero as _pl
-                if _imp.carica().get("pc_leggero", True) and _pl.da_sistemare():
-                    _pl.sistema(logging.info, stop=self._chiusura)
-            except Exception:
-                logging.exception("pc leggero")
-        self.after(t(10 * 60, 20), lambda: ciclo_vita.avvia_thread(self, self._chiusura, _anteprime, nome="manutenzione-jellyfin"))
-        self.after(t(12 * 60, 60), self._correggi_sigle)
         try:   # dopo un aggiornamento l'avvio con Windows deve passare dall'avviatore, non da una versione vecchia
             sfondo.ripara_avvio()
         except Exception:
@@ -194,59 +165,9 @@ class App(tk.Tk):
         self.after(t(60, 10), lambda: ciclo_vita.avvia_thread(self, self._chiusura, _togli_migliora,
                                 args=(self._chiusura,), nome="pulizia-residui"))
         self.after(t(15 * 60, 5 * 60), self._backup_del_giorno)
-        self.after(t(20 * 60, 8 * 60), self._trame_tv)
-
-    def _correggi_sigle(self, ogni_ms=3 * 3600 * 1000):
-        if self._chiusura.is_set():
-            return
-        """Ogni 3 ore (dopo le analisi di Intro Skipper): sigle riconosciute nel posto sbagliato, anche negli
-        episodi appena arrivati. Mai mentre guardi qualcosa."""
-        def lavora():
-            try:
-                if self._chiusura.is_set():
-                    return
-                from core import attivita, streaming as _st
-                if not _st.token_disponibile():
-                    return
-                with coordinatore.lavoro("Jellyfin: controllo dove sono le sigle", self, self._chiusura) as lav:
-                    n = _st.correggi_sigle(logging.info, stop=self._chiusura,
-                                          avanzamento=lambda testo: attivita.dettaglio(lav, testo))
-                if self._chiusura.is_set():
-                    return
-                if n:
-                    logging.info("sigle corrette: %s episodi", n)
-            except (coordinatore.Occupato, InterruptedError):
-                return
-            except Exception:
-                logging.exception("correggi sigle")
-        ciclo_vita.avvia_thread(self, self._chiusura, lavora, nome="controllo-sigle")
-        if not self._chiusura.is_set():
-            self.after(ogni_ms, self._correggi_sigle)
-
-    def _trame_tv(self, ripeti=True):
-        """Trame corte in Jellyfin (se scelte nelle Impostazioni), anche per gli episodi appena arrivati."""
-        if self._chiusura.is_set():
-            return
-
-        def lavora():
-            from core import trame_tv
-            aspetta = lambda: bool(self.guardando or self.gioco)   # noqa: E731
-            prossimo = 3 * 3600 * 1000
-            try:
-                if aspetta():
-                    prossimo = 20 * 60 * 1000
-                else:
-                    n = trame_tv.sistema(self._chiusura, aspetta)
-                    if n:
-                        logging.info("trame per la TV: %s episodi aggiornati in Jellyfin", n)
-            except Exception:
-                logging.exception("trame per la TV")
-            if ripeti and not self._chiusura.is_set():
-                ciclo_vita.programma(self, self._chiusura, prossimo, self._trame_tv)
-        ciclo_vita.avvia_thread(self, self._chiusura, lavora, nome="trame-tv")
 
     def _backup_del_giorno(self):
-        """Una volta al giorno, in sottofondo: backup di MyCinema e Jellyfin (pochi MB)."""
+        """Una volta al giorno, in sottofondo: backup di MyCinema (pochi MB)."""
         if self._chiusura.is_set():
             return
         from core import backup
@@ -259,7 +180,7 @@ class App(tk.Tk):
             prossimo = ritardo
             try:
                 from core import attivita
-                with coordinatore.lavoro("Backup di MyCinema e Jellyfin", self, self._chiusura) as i:
+                with coordinatore.lavoro("Backup di MyCinema", self, self._chiusura) as i:
                     # Recheck after admission: a manual backup may have just finished.
                     if backup.da_fare():
                         backup.fai(logging.info, stop=self._chiusura, scadenza=backup.SCADENZA_AUTO,

@@ -1,8 +1,6 @@
-"""Backup di MyCinema e di Jellyfin su un altro disco.
+"""Backup di MyCinema su un altro disco.
 
-Copia (pochi MB, una volta al giorno, tiene gli ultimi 7):
-  - MyCinema: impostazioni, visti, coda, raccolta, lista, sonno… e il suo database;
-  - Jellyfin: configurazione, utenti, visti e posizioni (database), impostazioni dei plugin.
+Copia (pochi MB, una volta al giorno, tiene gli ultimi 7) impostazioni, visti, coda, raccolta, lista, sonno… e il suo database.
 Non copia film, locandine, anteprime e file temporanei (si ricreano da soli).
 I database si copiano con il metodo di SQLite che dà una copia coerente anche mentre il programma è aperto.
 """
@@ -28,15 +26,6 @@ class BackupParzialeError(RuntimeError):
 
 SALTA_MYCINEMA = {"finestra", "locandine", "platform-tools", "migliora_lavoro", "migliora_anteprima", "realesrgan"}
 SALTA_FILE = (".log", ".importato", ".tmp", "-wal", "-shm")
-
-
-def cartella_jellyfin():
-    for base in (os.environ.get("ProgramData", ""), os.environ.get("LOCALAPPDATA", "")):
-        for rel in (r"Jellyfin\Server", "jellyfin"):
-            p = os.path.join(base, rel)
-            if os.path.isdir(os.path.join(p, "config")):
-                return p
-    return None
 
 
 def destinazione_predefinita():
@@ -142,7 +131,7 @@ class _Ritmo:
 def _copia_db(da, a, attesa=ATTESA_DB_S, stop=None, ritmo=None):
     """Copia coerente di un database SQLite, anche se è aperto da un altro programma.
 
-    Non usa Connection.backup(): se il database resta occupato (Jellyfin che scrive mentre guardi, o un'altra
+    Non usa Connection.backup(): se il database resta occupato (MyCinema che scrive mentre guardi, o un'altra
     connessione con una transazione aperta) quella riprova all'infinito senza mai restituire il controllo,
     e il backup restava «in corso» per ore (dicembre 2026, due volte). VACUUM INTO legge tutto in una sola
     transazione di lettura, rispetta l'attesa massima e se non ce la fa alza un errore: il backup fallisce
@@ -173,8 +162,8 @@ def _copia_db(da, a, attesa=ATTESA_DB_S, stop=None, ritmo=None):
         return
     sorgente = sqlite3.connect(f"file:{da}?mode=ro", uri=True, timeout=attesa)
 
-    # Con il WAL (Jellyfin e MyCinema) chi legge non blocca chi scrive. Con un altro journal una lettura più lunga
-    # terrebbe fermo Jellyfin proprio mentre guardi: lì la copia resta veloce.
+    # Con il WAL chi legge non blocca chi scrive. Con un altro journal una lettura più lunga
+    # terrebbe fermo chi scrive proprio mentre guardi: lì la copia resta veloce.
     if ritmo is not None and sorgente.execute("PRAGMA journal_mode").fetchone()[0].lower() != "wal":
         ritmo = None
 
@@ -285,7 +274,7 @@ def _verifica_json_backup(cartella):
 
 
 def _verifica_sqlite_backup(cartella):
-    """Controlla ogni database SQLite incluso, compresi quelli di Jellyfin."""
+    """Controlla ogni database SQLite incluso."""
     for radice, _, nomi in os.walk(cartella, followlinks=False):
         for nome in nomi:
             if nome.lower().endswith(".db"):
@@ -299,18 +288,18 @@ def _verifica_sqlite_backup(cartella):
                     conn.close()
 
 
-def _stima_dimensione_backup(dati, jellyfin=None):
+def _stima_dimensione_backup(dati):
     """Stima i byte che saranno copiati, rispettando le esclusioni del backup."""
     totale = 0
 
-    def somma(cartella, salta_cartelle=(), solo_db=False):
+    def somma(cartella, salta_cartelle=()):
         nonlocal totale
         if not os.path.isdir(cartella):
             return
         for radice, dirs, nomi in os.walk(cartella, followlinks=False):
             dirs[:] = [d for d in dirs if d not in salta_cartelle]
             for nome in nomi:
-                if nome.lower().endswith(SALTA_FILE) or (solo_db and not nome.lower().endswith(".db")):
+                if nome.lower().endswith(SALTA_FILE):
                     continue
                 percorso = os.path.join(radice, nome)
                 try:
@@ -320,10 +309,6 @@ def _stima_dimensione_backup(dati, jellyfin=None):
                     raise RuntimeError(f"Non riesco a stimare lo spazio necessario per {percorso}: {exc}") from exc
 
     somma(dati, SALTA_MYCINEMA)
-    if jellyfin:
-        for sotto in ("config", os.path.join("plugins", "configurations")):
-            somma(os.path.join(jellyfin, sotto))
-        somma(os.path.join(jellyfin, "data"), solo_db=True)
     return totale
 
 
@@ -479,11 +464,10 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
     if stop is not None and stop.is_set():
         raise InterruptedError("Backup interrotto perché MyCinema si sta chiudendo")
     dati_myc = android.cartella_dati()
-    jellyfin_sorgente = cartella_jellyfin()
     stima_byte = None
     if metadati:
         os.makedirs(base, exist_ok=True)
-        stima_byte = _stima_dimensione_backup(dati_myc, jellyfin_sorgente)
+        stima_byte = _stima_dimensione_backup(dati_myc)
         spazio_richiesto = int(stima_byte * 1.15) + 64 * 1024 * 1024
         try:
             spazio_libero = shutil.disk_usage(base).free
@@ -521,7 +505,7 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
         av = None
         if avanzamento is not None:
             try:
-                av = _Avanzamento(avanzamento, stima_byte or _stima_dimensione_backup(dati_myc, jellyfin_sorgente))
+                av = _Avanzamento(avanzamento, stima_byte or _stima_dimensione_backup(dati_myc))
                 avanzamento(0.0, "Preparo la copia")
             except Exception:
                 av = None   # senza stima niente barra, il backup va avanti lo stesso
@@ -530,32 +514,6 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
                             SALTA_MYCINEMA, errori=errori, stop=stop, copiato=copiato, ritmo=ritmo)
         verifica_stop()
         log(f"Backup di MyCinema: {n} file")
-        j = jellyfin_sorgente
-        nj = 0
-        if j:
-            for sotto in ("config", os.path.join("plugins", "configurations")):
-                verifica_stop()
-                if os.path.isdir(os.path.join(j, sotto)):
-                    nj += _copia_cartella(os.path.join(j, sotto), os.path.join(tmp, "Jellyfin", sotto),
-                                           errori=errori, stop=stop, copiato=copiato, ritmo=ritmo)
-                    verifica_stop()
-            dati = os.path.join(j, "data")
-            if os.path.isdir(dati):
-                for nome_db in os.listdir(dati):
-                    verifica_stop()
-                    if nome_db.lower().endswith(".db"):
-                        os.makedirs(os.path.join(tmp, "Jellyfin", "data"), exist_ok=True)
-                        try:
-                            _copia_db(os.path.join(dati, nome_db), os.path.join(tmp, "Jellyfin", "data", nome_db), stop=stop,
-                                      ritmo=ritmo)
-                            verifica_stop()
-                            nj += 1
-                            if copiato:
-                                copiato(os.path.join(dati, nome_db))
-                        except Exception as exc:
-                            errori.append(f"{os.path.join(dati, nome_db)}: {exc}")
-                            logging.warning("backup jellyfin %s: errore %s", nome_db, type(exc).__name__)
-            log(f"Backup di Jellyfin: {nj} file")
 
         # Non pubblicare e non registrare come riuscita una copia che ha saltato anche un solo file.
         # I backup precedenti restano intatti; la cartella temporanea viene eliminata.
@@ -563,16 +521,14 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
             shutil.rmtree(tmp, ignore_errors=True)
             primo = errori[0]
             messaggio = f"Backup interrotto: {len(errori)} errore/i di copia. Primo problema: {primo}"
-            if n + nj > 0:
+            if n > 0:
                 raise BackupParzialeError(messaggio)
             raise RuntimeError(messaggio)
 
         verifica_stop()
         with open(os.path.join(tmp, "LEGGIMI.txt"), "w", encoding="utf-8") as f:
-            f.write("Backup di MyCinema e Jellyfin del " + nome + ".\n\n"
-                    "MyCinema: si ripristina da MyCinema › Impostazioni › Backup › Ripristina.\n"
-                    "Jellyfin: con Jellyfin chiuso, copia le cartelle config, data e plugins\\configurations in\n"
-                    + (j or r"C:\ProgramData\Jellyfin\Server") + " (sostituendo i file).\n")
+            f.write("Backup di MyCinema del " + nome + ".\n\n"
+                    "MyCinema: si ripristina da MyCinema › Impostazioni › Backup › Ripristina.\n")
         if metadati:
             try:
                 with open(os.path.join(tmp, "manifest-beta.json"), "w", encoding="utf-8") as f:
@@ -610,7 +566,7 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
             shutil.rmtree(os.path.join(base, d), ignore_errors=True)
         impostazioni.imposta("backup_ultimo", nome)
         logging.info("backup: completato (tipo=%s, nome=%s, file=%d, durata=%.1f s)",
-                     "pre-beta" if metadati else "ordinario", os.path.basename(cart), n + nj,
+                     "pre-beta" if metadati else "ordinario", os.path.basename(cart), n,
                      time.perf_counter() - iniziato)
         return cart
     except BaseException:
@@ -1137,8 +1093,6 @@ def ripristina_profilo(nome, profilo_id):
                         if isinstance(v, dict) and v.get("id") == profilo_id), None)
     if voce_backup is None:
         raise RuntimeError("Il backup selezionato non contiene questo profilo.")
-    if voce_backup.get("jellyfin_id") != voce_attiva.get("jellyfin_id"):
-        raise RuntimeError("L'identità Jellyfin del profilo nel backup è diversa da quella attiva.")
     if profilo_id == "principale" and not voce_backup.get("dati_migrati", False):
         raise RuntimeError("Il backup contiene il profilo principale in formato legacy: ripristino selettivo non sicuro.")
 
@@ -1166,25 +1120,10 @@ def ripristina_profilo(nome, profilo_id):
     if os.path.lexists(credenziali_attive) and (
             os.path.islink(credenziali_attive) or not os.path.isfile(credenziali_attive)):
         raise RuntimeError("Il percorso delle credenziali attive non è un file sicuro.")
-    if voce_backup.get("jellyfin_id") and not os.path.isfile(credenziali_backup):
-        raise RuntimeError("Il backup non contiene le credenziali del profilo associato a Jellyfin.")
-    if not voce_backup.get("jellyfin_id") and os.path.exists(credenziali_backup):
-        raise RuntimeError("Il backup contiene credenziali senza un'identità Jellyfin associata.")
     if os.path.exists(credenziali_backup) and (os.path.islink(credenziali_backup)
                                                 or not os.path.isfile(credenziali_backup)
                                                 or os.path.getsize(credenziali_backup) == 0):
         raise RuntimeError("Archivio credenziali del backup non valido.")
-    if voce_backup.get("jellyfin_id"):
-        from core import credenziali
-        try:
-            with open(credenziali_backup, "rb") as f:
-                dati_cifrati = f.read()
-            archivio_decifrato = json.loads(credenziali._decifra(dati_cifrati).decode("utf-8"))
-        except Exception as exc:
-            raise RuntimeError("Le credenziali del backup non sono leggibili con questo account Windows.") from exc
-        if not isinstance(archivio_decifrato, dict) or archivio_decifrato.get("jellyfin_id") != voce_backup["jellyfin_id"]:
-            raise RuntimeError("Le credenziali del backup non corrispondono all'identità Jellyfin del profilo.")
-
     # I file JSON del profilo devono essere leggibili prima di iniziare la sostituzione.
     for radice, _, nomi in os.walk(sorgente_profilo, followlinks=False):
         for nome in nomi:

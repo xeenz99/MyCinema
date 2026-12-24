@@ -1,5 +1,5 @@
 """I dati e le azioni di tutte le pagine oltre a Home e schede (Uscite, Consigliati, Da recuperare,
-Statistiche, Raccolta, Controllo file, TV e streaming, Cosa sta facendo, Impostazioni).
+Statistiche, Raccolta, Controllo file, Centro controllo, Cosa sta facendo, Impostazioni).
 
 La logica è nei moduli core: qui la si prepara per la pagina web. I lavori lunghi girano in sottofondo e la pagina ne legge
 l'avanzamento («lavori»).
@@ -57,11 +57,6 @@ def fra_giorni(d):
     n = (d - dt.date.today()).days
     return "oggi" if n == 0 else "domani" if n == 1 else f"tra {n} giorni" if n > 1 else \
         "ieri" if n == -1 else f"{-n} giorni fa"
-
-
-def riepilogo_credenziali_jellyfin(utente):
-    """Mostra l'identità Jellyfin senza esporre password o token nella UI."""
-    return f"utente «{utente or 'non configurato'}» · password configurata (non mostrata)"
 
 
 def _serie_ammissibile_uscite(d, tmdb):
@@ -166,7 +161,7 @@ def _prove_insieme(compiti, tempo=25):
 
 
 def _riepilogo_rete(st, dispositivi=None):
-    """Riepilogo rete locale e client Jellyfin attualmente collegati."""
+    """Riepilogo della rete locale e delle app MyCinema collegate."""
     from core.lingua import t as _t
     st = st or {}
     scheda = st.get("scheda") or {}
@@ -187,132 +182,6 @@ def _riepilogo_rete(st, dispositivi=None):
     }
 
 
-def _diagnostica_server(st, token_configurato):
-    """Prepara controlli leggibili sul server senza esporre credenziali."""
-    from core.lingua import t as _t
-    st = st or {}
-    info = st.get("info")
-    fc = st.get("tailscale") or {}
-    scheda = st.get("scheda")
-    accesso = st.get("accesso") or {}
-    if not st.get("installato"):
-        jf_stato, jf_ok = "Non installato", False
-        jf_dettaglio = "MyCinema non trova Jellyfin sul PC. Verifica l'installazione."
-    elif not info:
-        jf_stato, jf_ok = "Non raggiungibile", False
-        jf_dettaglio = "Il server non risponde su questo PC. Controlla che Jellyfin sia avviato e che la porta locale 8096 sia corretta e libera."
-    elif not token_configurato:
-        jf_stato, jf_ok = "Token mancante", False
-        jf_dettaglio = "Il server risponde, ma manca il token di accesso. Riconfigura l'accesso a Jellyfin da MyCinema."
-    elif accesso.get("stato") == "token_non_valido":
-        jf_stato, jf_ok = "Token non valido", False
-        jf_dettaglio = "Jellyfin rifiuta le credenziali salvate. Riconfigura l'accesso; il token non viene mostrato."
-    elif accesso.get("stato") == "api_non_disponibile":
-        jf_stato, jf_ok = "API non disponibile", False
-        jf_dettaglio = "Il server risponde, ma l'API di Jellyfin non è disponibile. Controlla i registri del server e riprova."
-    elif accesso.get("stato") == "rete_non_raggiungibile":
-        jf_stato, jf_ok = "Connessione API fallita", False
-        jf_dettaglio = "Il server risponde al controllo iniziale, ma la verifica dell'accesso non riesce. Controlla rete locale e porta 8096."
-    elif accesso.get("stato") == "ok":
-        jf_stato, jf_ok = "Attivo", True
-        jf_dettaglio = "Server raggiungibile e accesso API verificato."
-    else:
-        jf_stato, jf_ok = "Da verificare", False
-        jf_dettaglio = "Il server risponde, ma non è ancora stato verificato l'accesso API."
-    porta = st.get("porta_rete") or {}
-    if porta.get("stato") == "raggiungibile_in_rete":
-        rete_stato, rete_ok = "Raggiungibile", True
-        rete_dettaglio = "La porta 8096 risponde sia sul PC sia tramite l'indirizzo IP locale."
-    elif porta.get("stato") == "rete_non_raggiungibile":
-        rete_stato, rete_ok = "Non raggiungibile dalla rete", False
-        rete_dettaglio = ("Jellyfin risponde sul PC ma non sul suo IP locale. Controlla che ascolti anche sulla scheda di rete "
-                          "e verifica la regola firewall TCP 8096 per reti private.")
-    elif porta.get("stato") == "server_non_raggiungibile":
-        rete_stato, rete_ok = "Server non raggiungibile", False
-        rete_dettaglio = "La porta TCP 8096 non risponde nemmeno sul PC. Verifica che il servizio Jellyfin sia avviato."
-    else:
-        rete_stato, rete_ok = "Non verificabile", False
-        rete_dettaglio = "MyCinema non ha un indirizzo IP locale valido per verificare la porta 8096."
-    ascolto = st.get("ascolto") or {}
-    if ascolto.get("stato") == "tutte_interfacce":
-        ascolto_stato, ascolto_ok = "Tutte le interfacce", True
-        ascolto_dettaglio = "Jellyfin ascolta su tutte le interfacce di rete. La connessione da altri dispositivi dipende comunque da rete e firewall."
-    elif ascolto.get("stato") == "solo_locale":
-        ascolto_stato, ascolto_ok = "Solo sul PC", False
-        ascolto_dettaglio = "Jellyfin ascolta solo su localhost: gli altri dispositivi non possono collegarsi direttamente. Verifica l'indirizzo di ascolto configurato in Jellyfin."
-    elif ascolto.get("stato") == "indirizzo_specifico":
-        ascolto_stato, ascolto_ok = "Indirizzo specifico", True
-        ascolto_dettaglio = "Jellyfin ascolta su: " + ", ".join(ascolto.get("indirizzi") or []) + ". Verifica che sia l'indirizzo della scheda di rete usata dalla TV."
-    elif ascolto.get("stato") == "nessun_ascolto":
-        ascolto_stato, ascolto_ok = "Nessuna porta in ascolto", False
-        ascolto_dettaglio = "Non risulta un processo in ascolto sulla porta TCP 8096."
-    else:
-        ascolto_stato, ascolto_ok = "Non verificabile", False
-        ascolto_dettaglio = "Windows non ha restituito le interfacce di ascolto di Jellyfin."
-    firewall = st.get("firewall") or {}
-    if firewall.get("stato") == "regola_consentita":
-        fw_stato, fw_ok = "Regola TCP 8096 compatibile", True
-        fw_dettaglio = ("La regola consente TCP 8096 per il profilo di rete attuale e include gli indirizzi della rete locale. "
-                          "La sua presenza non garantisce da sola l'accesso dalla TV: possono esserci altri limiti di profilo, rete o indirizzi.")
-    elif firewall.get("stato") == "regola_limitata":
-        fw_stato, fw_ok = "Regola TCP 8096 con restrizioni", False
-        profili = ", ".join(firewall.get("profili") or []) or "non specificati"
-        ambiti = ", ".join(firewall.get("ambiti") or []) or "non specificati"
-        fw_dettaglio = f"La regola trovata è limitata. Profili: {profili}; indirizzi remoti: {ambiti}. Verifica che includa la rete privata e la rete locale."
-    elif firewall.get("stato") == "regola_non_trovata":
-        fw_stato, fw_ok = "Regola TCP 8096 non trovata", False
-        fw_dettaglio = "Non risulta una regola di ingresso che consenta TCP 8096. Se la TV non raggiunge il PC, verifica o crea una regola per reti private."
-    else:
-        fw_stato, fw_ok = "Non verificabile", False
-        fw_dettaglio = "Windows non ha permesso di leggere le regole firewall. La connessione TCP viene comunque controllata separatamente."
-    righe = [
-        {"nome": "Jellyfin", "stato": jf_stato, "ok": jf_ok, "dettaglio": jf_dettaglio},
-        {"nome": "Accesso dalla rete locale", "stato": rete_stato, "ok": rete_ok,
-         "dettaglio": rete_dettaglio},
-        {"nome": "Interfaccia di ascolto", "stato": ascolto_stato, "ok": ascolto_ok,
-         "dettaglio": ascolto_dettaglio},
-        {"nome": "Installazione", "stato": "Installato" if st.get("installato") else "Non trovato",
-         "ok": bool(st.get("installato")),
-         "dettaglio": "Programma presente sul PC." if st.get("installato") else
-         "MyCinema non trova l'installazione di Jellyfin."},
-        {"nome": "Rete locale", "stato": "Privata" if st.get("profilo") == "Private" else
-         "Pubblica" if st.get("profilo") == "Public" else "Non rilevata",
-         "ok": st.get("profilo") == "Private",
-         "dettaglio": "La rete privata permette ai dispositivi di casa di raggiungere il PC."
-         if st.get("profilo") == "Private" else
-         "Una rete pubblica può bloccare la connessione dalla TV." if st.get("profilo") == "Public" else
-         "Non è stato possibile leggere il profilo di rete."},
-        {"nome": "Scheda di rete", "stato": "Rilevata" if scheda else "Non rilevata",
-         "ok": bool(scheda),
-         "dettaglio": ((scheda.get("descrizione") or "Scheda collegata") +
-                       ((" · " + str(scheda.get("velocita"))) if scheda.get("velocita") else ""))
-         if scheda else "Controlla il collegamento di rete del PC."},
-        {"nome": "Accesso fuori casa", "stato": "Collegato" if fc.get("collegato") else
-         "Non collegato" if fc.get("installato") else "Non installato",
-         "ok": bool(fc.get("collegato")),
-         "dettaglio": "Tailscale è collegato." if fc.get("collegato") else
-         "Tailscale è installato ma non collegato." if fc.get("installato") else
-         "Facoltativo: installa Tailscale per accedere da fuori casa."},
-    ]
-    if st.get("nvidia"):
-        attiva = st.get("accelerazione") == "nvenc"
-        righe.append({"nome": "Accelerazione video", "stato": "Attiva" if attiva else "Da configurare",
-                      "ok": attiva, "dettaglio": str(st.get("nvidia")) +
-                      (" gestisce la conversione video." if attiva else
-                       " disponibile, ma Jellyfin non la sta usando per la conversione.")})
-    righe.append({"nome": "Firewall Windows", "stato": fw_stato, "ok": fw_ok, "dettaglio": fw_dettaglio})
-    traduzioni = {"Jellyfin":"streaming.diag.jellyfin","Accesso dalla rete locale":"streaming.diag.local_access","Interfaccia di ascolto":"streaming.diag.listen_interface","Installazione":"streaming.diag.installation","Rete locale":"streaming.diag.local_network","Scheda di rete":"streaming.diag.network_adapter","Accesso fuori casa":"streaming.diag.away_access","Accelerazione video":"streaming.diag.video_acceleration","Firewall Windows":"streaming.diag.windows_firewall","Non installato":"streaming.diag.not_installed","Non raggiungibile":"streaming.diag.unreachable","Token mancante":"streaming.diag.missing_token","Token non valido":"streaming.diag.invalid_token","API non disponibile":"streaming.diag.api_unavailable","Connessione API fallita":"streaming.diag.api_failed","Attivo":"streaming.diag.active","Da verificare":"streaming.diag.to_verify","Raggiungibile":"streaming.diag.reachable","Non raggiungibile dalla rete":"streaming.diag.unreachable_network","Server non raggiungibile":"streaming.diag.server_unreachable","Non verificabile":"streaming.diag.not_verifiable","Tutte le interfacce":"streaming.diag.all_interfaces","Solo sul PC":"streaming.diag.local_only","Indirizzo specifico":"streaming.diag.specific_address","Nessuna porta in ascolto":"streaming.diag.no_listening_port","Regola TCP 8096 compatibile":"streaming.diag.firewall_compatible","Regola TCP 8096 con restrizioni":"streaming.diag.firewall_restricted","Regola TCP 8096 non trovata":"streaming.diag.firewall_missing","Installato":"streaming.diag.installed","Non trovato":"streaming.diag.not_found","Privata":"streaming.diag.private","Pubblica":"streaming.diag.public","Non rilevata":"streaming.diag.not_detected","Rilevata":"streaming.diag.detected","Collegato":"streaming.diag.connected","Non collegato":"streaming.diag.not_connected","Attiva":"streaming.diag.enabled","Da configurare":"streaming.diag.needs_setup","MyCinema non trova Jellyfin sul PC. Verifica l'installazione.":"streaming.diag.jellyfin_missing","Il server non risponde su questo PC. Controlla che Jellyfin sia avviato e che la porta locale 8096 sia corretta e libera.":"streaming.diag.jellyfin_unreachable","Il server risponde, ma manca il token di accesso. Riconfigura l'accesso a Jellyfin da MyCinema.":"streaming.diag.token_missing","Jellyfin rifiuta le credenziali salvate. Riconfigura l'accesso; il token non viene mostrato.":"streaming.diag.token_invalid","Il server risponde, ma l'API di Jellyfin non è disponibile. Controlla i registri del server e riprova.":"streaming.diag.api_unavailable_detail","Il server risponde al controllo iniziale, ma la verifica dell'accesso non riesce. Controlla rete locale e porta 8096.":"streaming.diag.api_failed_detail","Server raggiungibile e accesso API verificato.":"streaming.diag.api_verified","Il server risponde, ma non è ancora stato verificato l'accesso API.":"streaming.diag.api_not_verified","La porta 8096 risponde sia sul PC sia tramite l'indirizzo IP locale.":"streaming.diag.port_reachable","Jellyfin risponde sul PC ma non sul suo IP locale. Controlla che ascolti anche sulla scheda di rete ":"streaming.diag.port_not_reachable_prefix","e verifica la regola firewall TCP 8096 per reti private.":"streaming.diag.port_not_reachable_suffix","La porta TCP 8096 non risponde nemmeno sul PC. Verifica che il servizio Jellyfin sia avviato.":"streaming.diag.port_server_unreachable","MyCinema non ha un indirizzo IP locale valido per verificare la porta 8096.":"streaming.diag.no_local_ip","Jellyfin ascolta su tutte le interfacce di rete. La connessione da altri dispositivi dipende comunque da rete e firewall.":"streaming.diag.all_interfaces_detail","Jellyfin ascolta solo su localhost: gli altri dispositivi non possono collegarsi direttamente. Verifica l'indirizzo di ascolto configurato in Jellyfin.":"streaming.diag.local_only_detail","Jellyfin ascolta su: ":"streaming.diag.specific_address_prefix",". Verifica che sia l'indirizzo della scheda di rete usata dalla TV.":"streaming.diag.specific_address_suffix","Non risulta un processo in ascolto sulla porta TCP 8096.":"streaming.diag.no_process_listening","Windows non ha restituito le interfacce di ascolto di Jellyfin.":"streaming.diag.listen_unavailable","La regola consente TCP 8096 per il profilo di rete attuale e include gli indirizzi della rete locale. ":"streaming.diag.firewall_allowed_prefix","La sua presenza non garantisce da sola l'accesso dalla TV: possono esserci altri limiti di profilo, rete o indirizzi.":"streaming.diag.firewall_allowed_suffix","La regola trovata è limitata. Profili: ":"streaming.diag.firewall_limited_prefix","; indirizzi remoti: ":"streaming.diag.firewall_limited_middle",". Verifica che includa la rete privata e la rete locale.":"streaming.diag.firewall_limited_suffix","non specificati":"streaming.diag.unspecified","Non risulta una regola di ingresso che consenta TCP 8096. Se la TV non raggiunge il PC, verifica o crea una regola per reti private.":"streaming.diag.firewall_not_found_detail","Windows non ha permesso di leggere le regole firewall. La connessione TCP viene comunque controllata separatamente.":"streaming.diag.firewall_unavailable","Programma presente sul PC.":"streaming.diag.installation_present","MyCinema non trova l'installazione di Jellyfin.":"streaming.diag.installation_missing","La rete privata permette ai dispositivi di casa di raggiungere il PC.":"streaming.diag.private_network_detail","Una rete pubblica può bloccare la connessione dalla TV.":"streaming.diag.public_network_detail","Non è stato possibile leggere il profilo di rete.":"streaming.diag.profile_unavailable","Scheda collegata":"streaming.diag.adapter_connected","Controlla il collegamento di rete del PC.":"streaming.diag.adapter_check","Tailscale è collegato.":"streaming.diag.tailscale_connected","Tailscale è installato ma non collegato.":"streaming.diag.tailscale_not_connected","Facoltativo: installa Tailscale per accedere da fuori casa.":"streaming.diag.tailscale_optional"," gestisce la conversione video.":"streaming.diag.gpu_manages"," disponibile, ma Jellyfin non la sta usando per la conversione.":"streaming.diag.gpu_not_used","Titolo non valido":"server.invalid_title","Titolo non trovato su TMDB":"server.title_not_found_tmdb","Genere non valido":"server.invalid_genre","La libreria non è ancora pronta.":"server.library_not_ready","Serve la chiave TMDB (Impostazioni)":"server.tmdb_key_required","Data non valida":"server.invalid_date","File non trovato":"server.file_not_found","titolo sconosciuto":"server.unknown_title","Scrivi un numero di minuti tra 1 e 720 (12 ore).":"server.minutes_between","Non ci sono sottotitoli italiani esterni (.it.srt) nella libreria.":"server.no_external_italian_subtitles","Jellyfin pronto: ora installa l'app Jellyfin sulla TV.":"server.jellyfin_ready_install_tv","Rete di casa: privata":"server.home_network_private","Nessuna sigla da correggere.":"server.no_intros_to_fix","Analisi partita: per gli episodi che mancano ci vuole qualche minuto per stagione.":"server.analysis_started","Scansioni di Jellyfin sistemate.":"server.jellyfin_scans_fixed","Installo Tailscale: conferma la richiesta di Windows, poi premi «Ricontrolla».":"server.tailscale_install","Entra nel browser, poi premi «Ricontrolla».":"server.tailscale_signin","Fatto":"server.done"}
-    def traduci(testo):
-        if not isinstance(testo, str):
-            return testo
-        for originale, chiave in sorted(traduzioni.items(), key=lambda voce: len(voce[0]), reverse=True):
-            testo = testo.replace(originale, _t(chiave))
-        return testo
-    for riga in righe:
-        for campo in ("nome", "stato", "dettaglio"):
-            riga[campo] = traduci(riga[campo])
-    return righe
-
 # --------------------------------------------------------------------------- lavori in sottofondo
 
 def _descrivi_dispositivo(ua, modo=""):
@@ -326,7 +195,7 @@ def _descrivi_dispositivo(ua, modo=""):
 def _traduci_messaggi_ui(risposta):
     """Traduce messaggi applicativi noti senza modificare titoli o dati della libreria."""
     from core.lingua import t as _t
-    traduzioni = {"pagina sconosciuta":"server.page_unknown","Questa si fa dal PC.":"server.action_pc_only","La pagina è vecchia (MyCinema sul PC è stato riavviato): aggiornala e riprova.":"server.page_outdated","azione sconosciuta":"server.action_unknown","Ci sto già lavorando":"server.already_working","impostazione sconosciuta":"server.setting_unknown","Non c'è più":"server.no_longer_available","Non sta più guardando":"server.no_longer_playing","La Raccolta sta già lavorando":"server.collection_busy","La lista è cambiata: riprova":"server.list_changed","Serve Jellyfin (porta con sé ffmpeg): installalo da «TV e streaming».":"server.jellyfin_required","L'analisi è già in corso.":"server.analysis_running","Sul telefono non ci sono video da segnare: risultano già tutti visti.":"server.no_phone_videos","Sto già copiando":"server.copy_busy","La nuova grafica non è attiva.":"server.new_ui_inactive","MyCinema sul telefono è acceso.":"server.phone_running","Nuovo PIN creato (i telefoni già collegati restano collegati).":"server.new_pin_created","Non c'è niente da spostare.":"server.nothing_to_move","Fatto: riprendi da ":"server.resume_from_prefix",", i ":"server.resume_from_middle"," episodi andati avanti non sono più visti.":"server.resume_from_suffix","Torno dov'eri":"server.sleep_job_title","Cancello i file già visti":"server.cleanup_title","Titolo non valido":"server.invalid_title","Titolo non trovato su TMDB":"server.title_not_found_tmdb","Genere non valido":"server.invalid_genre","La libreria non è ancora pronta.":"server.library_not_ready","Serve la chiave TMDB (Impostazioni)":"server.tmdb_key_required","Data non valida":"server.invalid_date","File non trovato":"server.file_not_found","titolo sconosciuto":"server.unknown_title","Scrivi un numero di minuti tra 1 e 720 (12 ore).":"server.minutes_between","Non ci sono sottotitoli italiani esterni (.it.srt) nella libreria.":"server.no_external_italian_subtitles","Jellyfin pronto: ora installa l'app Jellyfin sulla TV.":"server.jellyfin_ready_install_tv","Rete di casa: privata":"server.home_network_private","Nessuna sigla da correggere.":"server.no_intros_to_fix","Analisi partita: per gli episodi che mancano ci vuole qualche minuto per stagione.":"server.analysis_started","Scansioni di Jellyfin sistemate.":"server.jellyfin_scans_fixed","Installo Tailscale: conferma la richiesta di Windows, poi premi «Ricontrolla».":"server.tailscale_install","Entra nel browser, poi premi «Ricontrolla».":"server.tailscale_signin","Fatto":"server.done"}
+    traduzioni = {"pagina sconosciuta":"server.page_unknown","Questa si fa dal PC.":"server.action_pc_only","La pagina è vecchia (MyCinema sul PC è stato riavviato): aggiornala e riprova.":"server.page_outdated","azione sconosciuta":"server.action_unknown","Ci sto già lavorando":"server.already_working","impostazione sconosciuta":"server.setting_unknown","Non c'è più":"server.no_longer_available","Non sta più guardando":"server.no_longer_playing","La Raccolta sta già lavorando":"server.collection_busy","La lista è cambiata: riprova":"server.list_changed","Manca ffmpeg: reinstalla MyCinema.":"server.ffmpeg_required","Sul telefono non ci sono video da segnare: risultano già tutti visti.":"server.no_phone_videos","Sto già copiando":"server.copy_busy","La nuova grafica non è attiva.":"server.new_ui_inactive","MyCinema sul telefono è acceso.":"server.phone_running","Nuovo PIN creato (i telefoni già collegati restano collegati).":"server.new_pin_created","Non c'è niente da spostare.":"server.nothing_to_move","Fatto: riprendi da ":"server.resume_from_prefix",", i ":"server.resume_from_middle"," episodi andati avanti non sono più visti.":"server.resume_from_suffix","Torno dov'eri":"server.sleep_job_title","Cancello i file già visti":"server.cleanup_title","Titolo non valido":"server.invalid_title","Titolo non trovato su TMDB":"server.title_not_found_tmdb","Genere non valido":"server.invalid_genre","La libreria non è ancora pronta.":"server.library_not_ready","Serve la chiave TMDB (Impostazioni)":"server.tmdb_key_required","Data non valida":"server.invalid_date","File non trovato":"server.file_not_found","titolo sconosciuto":"server.unknown_title","Scrivi un numero di minuti tra 1 e 720 (12 ore).":"server.minutes_between","Non ci sono sottotitoli italiani esterni (.it.srt) nella libreria.":"server.no_external_italian_subtitles","Rete di casa: privata":"server.home_network_private","Installo Tailscale: conferma la richiesta di Windows, poi premi «Ricontrolla».":"server.tailscale_install","Entra nel browser, poi premi «Ricontrolla».":"server.tailscale_signin","Fatto":"server.done"}
     campi = {"errore", "messaggio", "testo", "dettaglio", "suggerimento", "titolo_lavoro"}
     def traduci(testo):
         if not isinstance(testo, str):
@@ -1531,7 +1400,7 @@ class Pagine:
         return out
 
     def _calcola_statistiche(self, silenzioso=False):
-        from core import autonomia, riprese, statistiche, streaming, profili, visioni
+        from core import riprese, statistiche, profili, visioni
         contesto = profili.contesto_attivo()
 
         def fn(log):
@@ -1539,25 +1408,18 @@ class Pagine:
             if contesto != profili.contesto_attivo():
                 return None
             try:
-                att = streaming.attivita_jellyfin()
-            except Exception:
-                att = None
-            try:
-                # Lo storico è di MyCinema; finché c'è Jellyfin si aggiunge quello che sa lui.
-                righe = autonomia.righe_visioni() if streaming.token_disponibile() else []
-                if righe:
-                    visioni.importa(righe)
                 riprese.registra([])   # i titoli guardati con le app prima di questo registro
-                rip = visioni.riproduzione() if righe is not None else None
+                rip = visioni.riproduzione()
             except Exception:
+                logging.exception("storico delle visioni")
                 rip = None
             if contesto != profili.contesto_attivo():
                 return None
-            d = statistiche.calcola(cartella_media(), att if att is not None or rip is None else {}, riproduzione=rip)
+            d = statistiche.calcola(cartella_media(), riproduzione=rip)
             if rip and rip.get("serie"):
                 d["per_serie"] = rip["serie"]
             barre = lambda voci, testo: [{"nome": n, "valore": v, "testo": testo(v)} for n, v in voci]   # noqa: E731
-            out = {"jellyfin": d["jellyfin"], "ore": statistiche.ore(d["minuti"]) if d["jellyfin"] else None,
+            out = {"ore": statistiche.ore(d["minuti"]),
                    "totale_esatto": d["totale_esatto"], "periodi_disponibili": d["periodi_disponibili"],
                    "ore_oggi": statistiche.ore(d["minuti_oggi"]) if d["periodi_disponibili"] else None,
                    "ore_7": statistiche.ore(d["minuti_7"]) if d["periodi_disponibili"] else None,
@@ -1589,7 +1451,7 @@ class Pagine:
 
     # ------------------------------------------------------------------ raccolta
     def p_raccolta(self, q):
-        from core import raccolta, streaming, profili
+        from core import raccolta, profili
         contesto = profili.contesto_attivo()
         dest = raccolta.destinazione(cartella_media())
         st = raccolta.stato()
@@ -1622,8 +1484,7 @@ class Pagine:
                              "revisione": _revisione_storico_raccolta(o, contesto)}
                             for i, o in enumerate(storico)],
                 "in_corso": self.lavori.in_corso("raccolta") or raccolta.in_corso(),
-                "da_ricontrollare": bool(dubbi) and not raccolta.esaminata(),
-                "jellyfin_arrivo": streaming.stato_arrivo()}
+                "da_ricontrollare": bool(dubbi) and not raccolta.esaminata()}
 
     # ------------------------------------------------------------------ controllo file
     def p_controllo(self, q):
@@ -1637,7 +1498,7 @@ class Pagine:
             return out
         gruppi = [
             ("tv", "La TV non li legge direttamente", "bad", lambda p: p["tipo"] in ("tv_audio", "tv_video") and p["grave"],
-             "Jellyfin li converte a ogni visione (con la scheda video è fluido). Per l'audio DTS/TrueHD puoi "
+             "MyCinema li converte a ogni visione (con la scheda video è fluido). Per l'audio DTS/TrueHD puoi "
              "sistemarli una volta per tutte: converto solo l'audio, il video resta identico."),
             ("ita", "Senza audio italiano", "warn", lambda p: p["tipo"] == "no_ita", ""),
             ("sub", "Senza sottotitoli italiani", "warn", lambda p: p["tipo"] == "no_sub_ita",
@@ -1678,10 +1539,8 @@ class Pagine:
                           f"{attivita.durata(max(0, oss.prossimo_completo - ora))}")
         guardando = bool(getattr(self.app, "guardando", False))
         if getattr(self.app, "gioco", False):
-            attese.insert(0, "Gioco a schermo intero: backup automatico, sigle e aggiornamenti aspettano, le anteprime di "
-                             "Jellyfin sono ferme, Raccolta e telefono vanno piano")
-        attese.append("Jellyfin: anteprime delle scene ogni 2 ore e scansione completa ogni 6 ore; mentre guardi si "
-                      "fermano e ripartono quando hai finito")
+            attese.insert(0, "Gioco a schermo intero: backup automatico, sigle e aggiornamenti aspettano, "
+                             "Raccolta e telefono vanno piano")
         attivi_uniti = [
             {"testo": v["testo"], "da": attivita.durata(ora - v["inizio"]),
              "dettaglio": v.get("dettaglio") or "", "origine": "Attività di sistema", "frazione": v.get("frazione"),
@@ -1726,349 +1585,120 @@ class Pagine:
         return out
 
     def p_streaming_ora(self, q):
-        from core import autonomia, diagnostica, monitor_risorse, streaming
+        from core import diagnostica, monitor_risorse
         errori = diagnostica.errori_recenti()
         spazio = {"analisi_spazio": self.analisi_spazio,
                   "spazio_in_corso": self.lavori.in_corso("analisi_spazio")}
-        # Le risorse del PC sono utili anche se Jellyfin è momentaneamente spento.
         try:
             risorse = monitor_risorse.campiona(cartella_media())
         except Exception:
             logging.exception("lettura risorse Centro controllo server")
             risorse = None
-        if autonomia.attiva():
-            ui = getattr(self.app, "ui", None)
-            aperti, visione = (ui.dispositivi()["dispositivi"], ui.in_visione()) if ui else ([], [])
-            return dict(self._ora_dispositivi(visione, aperti), jellyfin=True, senza_jellyfin=True, risorse=risorse, diagnosi=[], errori=errori,
-                        rete=_riepilogo_rete(self.streaming_stato, aperti), **spazio)
-        token_configurato = bool(streaming.token_disponibile())
-        diagnosi = _diagnostica_server(self.streaming_stato, token_configurato)
-        rete = _riepilogo_rete(self.streaming_stato)
-        if not token_configurato:
-            return {"jellyfin": False, "risorse": risorse, "diagnosi": diagnosi, "errori": errori, "rete": rete, **spazio}
-        try:
-            ui = getattr(self.app, "ui", None)
-            visione = ui.in_visione() if ui else streaming.in_riproduzione()
-            disp = streaming.dispositivi_jellyfin()
-            disp += [d for d in (ui.dispositivi()["dispositivi"] if ui else []) if d["sessione"].startswith("mc:")]
-        except Exception as exc:
-            return {"jellyfin": False, "errore": str(exc), "risorse": risorse, "diagnosi": diagnosi, "errori": errori, "rete": rete, **spazio}
-        return {"jellyfin": True, "risorse": risorse, "diagnosi": diagnosi, "errori": errori, "rete": _riepilogo_rete(self.streaming_stato, disp), **spazio,
-                **self._ora_dispositivi(visione, disp)}
+        ui = getattr(self.app, "ui", None)
+        aperti, visione = (ui.dispositivi()["dispositivi"], ui.in_visione()) if ui else ([], [])
+        return dict(self._ora_dispositivi(visione, aperti), risorse=risorse, errori=errori, rete=_riepilogo_rete(self.streaming_stato, aperti), **spazio)
 
     @staticmethod
     def _ora_dispositivi(visione, disp):
         return {"visione": [{"titolo": x["titolo"], "dove": x["nome"], "sessione": x["sessione"],
                              "minuto": int((x.get("posizione") or 0) / 10_000_000 // 60),
                              "altri": [{"nome": d["nome"], "sessione": d["sessione"]} for d in disp
-                                       if d["sessione"] != x["sessione"] and d["sessione"].startswith("mc:") == x["sessione"].startswith("mc:")]} for x in visione],
+                                       if d["sessione"] != x["sessione"]]} for x in visione],
                 "dispositivi": [{"nome": d["nome"], "app": d.get("app") or "", "guarda": bool(d.get("sta_guardando"))}
                                 for d in disp]}
 
     def _controlla_streaming(self, silenzioso=False):
-        from core import fuori_casa, streaming
+        from core import fuori_casa, pc
 
         def fn(log):
-            log("Controllo PC, Jellyfin e scheda di rete")
-            tok = streaming.token_attivo()
-
-            def leggero():
-                from core import pc_leggero
-                return pc_leggero.stato()
-
-            def anteprime():
-                return streaming.sistema_anteprime_vecchie(logging.info) or streaming.anteprime_attive()
-
-            # le verifiche partono insieme e hanno un tempo massimo: se Windows o Jellyfin non rispondono,
-            # quella voce resta «non so» invece di lasciare il controllo appeso per sempre
-            r = _prove_insieme({
+            log("Controllo PC e scheda di rete")
+            # le verifiche partono insieme e hanno un tempo massimo: se Windows non risponde, quella voce resta «non so»
+            self.streaming_stato = _prove_insieme({
                 "tailscale": (fuori_casa.stato, {"installato": False}),
-                "installato": (lambda: bool(streaming.percorso_jellyfin()), False),
-                "info": (streaming.in_esecuzione, None),
-                "porta_rete": (lambda: streaming.diagnostica_porta_rete(streaming.ip_locale()), {"stato": "ip_locale_non_disponibile"}),
-                "firewall": ((lambda: streaming.diagnostica_firewall(streaming.profilo_rete())), {"stato": "non_verificabile"}),
-                "ascolto": (streaming.diagnostica_ascolto_jellyfin, {"stato": "non_verificabile", "indirizzi": []}),
-                "accesso": ((lambda: streaming.diagnostica_accesso(tok)) if tok else
-                            (lambda: {"stato": "token_mancante"}), {"stato": "token_mancante"}),
-                "scheda": (streaming.scheda_di_rete, None),
-                "riposo": (streaming.stati_riposo, []),
-                "ip": (streaming.ip_locale, "127.0.0.1"),
-                "profilo": (streaming.profilo_rete, None),
-                "nvidia": (streaming.scheda_nvidia, None),
-                "accelerazione": (streaming.accelerazione_attiva, None),
-                "sigla": ((streaming.salta_sigla_attivo if tok else (lambda: False)), False),
-                "plugin": ((lambda: sorted(streaming.plugin_installati())) if tok else (lambda: []), []),
-                "leggero": (leggero, {}),
-                "anteprime": ((anteprime if tok else (lambda: False)), False),
+                "scheda": (pc.scheda_di_rete, None),
+                "riposo": (pc.stati_riposo, []),
+                "ip": (pc.ip_locale, "127.0.0.1"),
+                "profilo": (pc.profilo_rete, None),
             })
-            st = {"tailscale": r["tailscale"], "installato": r["installato"], "info": r["info"],
-                  "accesso": r["accesso"], "porta_rete": r["porta_rete"], "firewall": r["firewall"], "ascolto": r["ascolto"], "scheda": r["scheda"], "riposo": r["riposo"], "ip": r["ip"], "profilo": r["profilo"],
-                  "nvidia": r["nvidia"], "accelerazione": r["accelerazione"], "sigla": r["sigla"],
-                  "plugin": r["plugin"], "leggero": r["leggero"], "anteprime": r["anteprime"]}
-            self.streaming_stato = st
-            return st
-        return self.lavori.avvia("streaming", "Controllo TV e streaming", fn, silenzioso=silenzioso)
+            return self.streaming_stato
+        return self.lavori.avvia("streaming", "Controllo del PC", fn, silenzioso=silenzioso)
 
     def _streaming_passi(self, st):
-        """I passi per TV e streaming, come dati da disegnare."""
-        from core import autonomia, streaming, tmdb
-        from core.lingua import t as _t
+        """I passi del Centro controllo, come dati da disegnare."""
+        from core.lingua import t
         imp = impostazioni.carica()
-        info = st["info"]
-        ind = f"http://{st['ip']}:{streaming.PORTA}"
-        b = (lambda testo, azione, primario=False, **kw: dict({"testo": testo, "azione": azione,   # noqa: E731
-                                                                "primario": primario}, **kw))
-        conf, com, fuori = [], [], []
-        # ---- riepilogo
-        pezzi, problema = [], None
-        da_solo = autonomia.attiva()
-        pronto = bool(info and streaming.token_disponibile())
-        pezzi.append((_t("senza.riepilogo"), "ok") if da_solo else ("Jellyfin acceso", "ok") if pronto else ("Jellyfin non pronto", "bad"))
-        if not pronto and not da_solo:
-            problema = "Configurazione"
-        if st.get("profilo") == "Public":
-            pezzi.append(("Rete pubblica: la TV non vede il PC", "bad"))
-            problema = problema or "Configurazione"
-        sc = st.get("scheda")
-        risveglio = bool(sc and (sc.get("sveglia_attiva") or sc.get("wol_magic") == "Enabled"
-                                 or imp.get("risveglio_confermato")))
+
+        def passo(n, titolo, stato, colore, testo, *pulsanti, compatto=False):
+            return {"n": n, "titolo": t(titolo), "stato": t(stato), "colore": colore, "testo": testo, "compatto": compatto,
+                    "pulsanti": [{"testo": t(x[0]), "azione": x[1], "primario": len(x) > 2} for x in pulsanti]}
+        conf, com, fuori, pezzi = [], [], [], [(t("senza.riepilogo"), "ok")]
+        pubblica, sc, fc = st.get("profilo") == "Public", st.get("scheda"), st.get("tailscale") or {}
+        problema = "Configurazione" if pubblica else None
+        if pubblica:
+            pezzi.append((t("streaming.sum.public_network"), "bad"))
+        risveglio = bool(sc and (sc.get("sveglia_attiva") or sc.get("wol_magic") == "Enabled" or imp.get("risveglio_confermato")))
         if sc:
-            pezzi.append(("Risveglio", "ok") if risveglio else ("Risveglio da attivare", "warn"))
+            pezzi.append((t("streaming.sum.wake"), "ok") if risveglio else (t("streaming.sum.wake_enable"), "warn"))
             if not risveglio:
                 problema = problema or "Configurazione"
-        if st.get("nvidia") and not da_solo:
-            pezzi.append(("Scheda video", "ok") if st.get("accelerazione") == "nvenc" else ("Scheda video spenta", "warn"))
-        if not da_solo:
-            pezzi.append(("Salta intro", "ok") if st.get("sigla") else ("Salta intro spento", "warn"))
-        fc = st.get("tailscale") or {}
-        pezzi.append(("Fuori casa", "ok") if fc.get("collegato") else ("Fuori casa non attivo", "dim"))
+        pezzi.append((t("streaming.sum.away"), "ok") if fc.get("collegato") else (t("streaming.sum.away_off"), "dim"))
         # ---- Configurazione
-        if da_solo:
-            conf.append({"n": 1, "titolo": _t("senza.app_titolo"), "stato": "pronto", "colore": "ok", "testo": _t("senza.app_testo"), "compatto": True})
-        elif pronto and info.get("StartupWizardCompleted", True):
-            conf.append({"n": 1, "titolo": "Jellyfin sul PC", "stato": "pronto", "colore": "ok", "compatto": True,
-                         "testo": f"Server attivo all'indirizzo {ind}  ·  {riepilogo_credenziali_jellyfin(imp.get('jellyfin_utente'))}\nLibrerie: Serie TV, Anime e Film dalla cartella {cartella_media()}. Le aggiorno da solo quando aggiungi file.",
-                         "pulsanti": [b("Apri Jellyfin", "apri_url", url=ind), b("Aggiorna librerie", "aggiorna_librerie")]})
-        else:
-            conf.append({"n": 1, "titolo": "Jellyfin sul PC", "stato": "da fare", "colore": "warn",
-                         "testo": "Jellyfin è installato ma non configurato." if st["installato"] else
-                         "Installo Jellyfin (gratuito) e lo configuro in italiano con le tue cartelle Serie TV, Anime "
-                         "e Film. Windows chiederà una conferma come amministratore.",
-                         "pulsanti": [b("Installa e configura", "prepara", True)]})
-        testo_tv = ("Sulla TV: Home › App › cerca «Jellyfin» › Installa. Aprila: il server «PC di casa» compare da solo "
-                    f"(se no scrivi {ind}). Entra con l'utente e la password del passo 1.")
-        if st.get("profilo") == "Public":
-            conf.append({"n": 2, "titolo": "App sulla TV Samsung", "stato": "rete pubblica", "colore": "bad",
-                         "testo": "Windows considera «pubblica» la rete di casa e blocca la TV (errore di connessione). "
-                                  "Va segnata come rete privata: Windows chiederà una conferma come amministratore.\n"
-                                  + ("" if da_solo else testo_tv), "pulsanti": [b("Rendi privata la rete", "rete_privata", True)]})
-        elif not da_solo:
-            conf.append({"n": 2, "titolo": "App sulla TV Samsung", "stato": "sulla TV", "colore": "info",
-                         "testo": testo_tv, "compatto": True})
+        conf.append(passo(1, "senza.app_titolo", "streaming.state.ready", "ok", t("senza.app_testo"), compatto=True))
+        if pubblica:
+            conf.append(passo(2, "streaming.conf.home_network", "streaming.state.public_network", "bad", t("streaming.body.public_network") + t("streaming.body.private_network").strip(),
+                              ("streaming.conf.make_private", "rete_privata", True)))
         if not sc:
-            conf.append({"n": 3, "titolo": "Risveglio dal riposo", "stato": "nessun cavo", "colore": "bad",
-                         "testo": "Non trovo una scheda di rete collegata col cavo: il risveglio dalla TV funziona solo "
-                                  "via cavo."})
+            conf.append(passo(3, "streaming.conf.wake_title", "streaming.state.no_cable", "bad", t("streaming.conf.no_wired_card")))
         else:
             mac = (sc.get("mac") or "").replace("-", ":")
-            testo = (f"Scheda: {sc.get('descrizione')} ({sc.get('velocita')})  ·  MAC {mac}\n"
-                     + ("La TV da sola non sveglia il PC: lo svegli tu dal telefono con un'app «Wake On LAN» (meglio il "
-                        f"widget sulla schermata home): MAC {mac}, indirizzo {st['ip'].rsplit('.', 1)[0]}.255, porta 9. "
-                        "Poi apri Jellyfin sulla TV. In automatico: SmartThings con il driver «Virtual WOL Switch» e la "
-                        "routine «quando la TV si accende → sveglia il PC»." if risveglio else
-                        "Va attivato il risveglio dalla rete su questa scheda.")
-                     + "\nSe non si sveglia: nel BIOS «Resume By PCI-E Device» su Enabled ed «ErP Ready» su Disabled "
-                       "(nomi MSI; su altre schede «Power On by PCI-E» / «Wake on PCIe»)."
-                     + ("\nAttenzione: è una scheda USB, il risveglio dipende dalla porta USB." if sc.get("usb") else ""))
+            testo = [f"{t('streaming.body.adapter')} {sc.get('descrizione')} ({sc.get('velocita')})  ·  MAC {mac}",
+                     t("streaming.body.wol").replace("{mac}", mac).replace("{ip}", st["ip"].rsplit(".", 1)[0] + ".255") if risveglio else t("streaming.body.wol_enable"),
+                     t("streaming.body.wol_bios").strip()]
+            if sc.get("usb"):
+                testo.append(t("streaming.body.wol_usb").strip())
             if "S0" in (st.get("riposo") or []) and "S3" not in (st.get("riposo") or []):
-                testo += "\nQuesto PC usa il «Modern Standby»: a riposo resta collegato alla rete e risponde da solo."
-            conf.append({"n": 3, "titolo": "Risveglio dal riposo", "stato": "attivo" if risveglio else "da attivare",
-                         "colore": "ok" if risveglio else "warn", "testo": testo, "compatto": risveglio,
-                         "pulsanti": [b("Il PC non si sospende?", "sblocca_sospensione")] if risveglio else
-                         [b("Attiva il risveglio", "prepara", True), b("Funziona già", "risveglio_ok")]})
-        if st.get("nvidia") and info:
-            attiva = st.get("accelerazione") == "nvenc"
-            conf.append({"n": 4, "titolo": "Scheda video per lo streaming", "stato": "attiva" if attiva else "consigliato",
-                         "colore": "ok" if attiva else "warn", "compatto": attiva,
-                         "testo": f"{st['nvidia']}: " + (
-                             "Jellyfin la usa per convertire al volo i file che un dispositivo non legge (TV, iPhone, "
-                             "browser: audio DTS, MKV su iPhone, Dolby Vision, sottotitoli grafici…). Lo streaming resta "
-                             "fluido e il PC fatica poco." if attiva else
-                             "attivala in Jellyfin: quando la TV, l'iPhone o il browser non leggono un file, la "
-                             "conversione al volo la fa la scheda video invece del processore, senza scatti."),
-                         "pulsanti": [] if attiva else [b("Attiva la scheda video", "nvidia", True)]})
+                testo.append(t("streaming.body.modern_standby").strip())
+            conf.append(passo(3, "streaming.conf.wake_title", "streaming.state.active" if risveglio else "streaming.state.enable", "ok" if risveglio else "warn", "\n".join(testo),
+                              *([("streaming.conf.wake_question", "sblocca_sospensione")] if risveglio else
+                                [("streaming.conf.enable_wake", "risveglio", True), ("streaming.conf.already_works", "risveglio_ok")]), compatto=risveglio))
         # ---- Comodità
-        com.append(self._passo_autonomia(imp, da_solo, pronto, b))
-        if info and streaming.token_disponibile():
-            sigla = st.get("sigla")
-            com.append({"n": "sigla", "titolo": "Salta la sigla", "stato": "attivo" if sigla else "consigliato",
-                        "colore": "ok" if sigla else "info",
-                        "testo": "Jellyfin riconosce sigla e titoli di coda ascoltando l'audio degli episodi: sulla TV "
-                                 "compare «Salta intro», e quando arrivano i titoli di coda il pulsante del prossimo "
-                                 "episodio, già selezionato: basta premere OK. (Se non li vedi, una volta per ogni app: "
-                                 "Impostazioni › Riproduzione › «Azioni dei segmenti» › Intro e Outro su «Chiedi di "
-                                 "saltare», e accendi «Mostra le informazioni del prossimo video».)"
-                                 + ("" if sigla else " Lo installo io in Jellyfin (plugin Intro Skipper)."),
-                        "pulsanti": [b("Controlla la precisione", "precisione", True),
-                                     b("Rianalizza gli episodi", "salta_sigla")] if sigla else
-                        [b("Attiva «Salta intro»", "salta_sigla", True)]})
-            com.append({"n": "saghe", "titolo": "Saghe sulla TV", "stato": "con TMDB" if tmdb.attivo() else "serve TMDB",
-                        "colore": "info",
-                        "testo": "I film di una stessa saga (es. Il Signore degli Anelli) diventano una «Collezione» in "
-                                 "Jellyfin: sulla TV stanno insieme e in ordine. Lo rifaccio da solo quando arrivano "
-                                 "film nuovi.", "pulsanti": [b("Crea le saghe ora", "saghe", True)] if tmdb.attivo() else []})
-            righe, mancano = [], 0
-            for nome, (cosa, _) in streaming.PLUGIN_EXTRA.items():
-                ok = nome in (st.get("plugin") or [])
-                mancano += not ok
-                righe.append(("✓ " if ok else "• ") + f"{nome}: {cosa}")
-            ok = st.get("anteprime")
-            mancano += not ok
-            righe.append(("✓ " if ok else "• ") + "Anteprime mentre scorri: le miniature delle scene quando vai avanti "
-                                                  "o indietro (si creano ogni 2 ore; mentre guardi si fermano)")
-            com.append({"n": "extra", "titolo": "Extra di Jellyfin", "stato": "tutti attivi" if not mancano else
-                        f"{mancano} da attivare", "colore": "ok" if not mancano else "info", "testo": "\n".join(righe),
-                        "pulsanti": [] if not mancano else [b("Attiva tutto", "extra", True)]})
-        leg = st.get("leggero") or {}
-        if leg.get("jellyfin") is not None:
-            ok = bool(leg.get("jellyfin"))
-            com.append({"n": "leggero", "titolo": "PC leggero", "stato": "a posto" if ok else "da sistemare",
-                        "colore": "ok" if ok else "warn",
-                        "testo": ("✓ " if ok else "• ") + "Jellyfin: rilegge tutta la libreria ogni 6 ore (i file nuovi "
-                                 "li vede subito)\nMentre guardi qualcosa si ferma tutto: anteprime, scansione, "
-                                 "Raccolta, copia sul telefono e le analisi. Riparte da solo 5 minuti dopo che hai finito.",
-                        "pulsanti": [] if ok else [b("Sistema", "pc_leggero", True)]})
+        esiti = imp.get("prova_motore") or []
+        righe = [t("senza.prova_spiega")]
+        for v in esiti:
+            veloce = v.get("velocita")
+            buono = t("senza.velocita").replace("{n}", str(veloce).replace(".", ",") if veloce < 10 else str(round(veloce))) if veloce else t("senza.funziona")
+            righe.append(("✓ " if v.get("ok") else "✗ ") + f"{v.get('caso')}: {buono if v.get('ok') else v.get('errore') or ''} · {v.get('titolo')}")
+        male = any(not v.get("ok") for v in esiti)
+        com.append(passo("autonomia", "senza.prova_titolo", "streaming.state.fix" if male else "streaming.state.ok" if esiti else "streaming.state.recommended", "warn" if male else "ok" if esiti else "info",
+                         "\n".join(righe), ("senza.prova", "prova_motore")))
         # ---- Fuori casa
-        fuori.append({"n": 1, "titolo": "Tailscale sul PC", "stato": "installato" if fc.get("installato") else
-                      "da installare", "colore": "ok" if fc.get("installato") else "warn",
-                      "compatto": bool(fc.get("installato")),
-                      "testo": "Installato." if fc.get("installato") else "Lo installo io (Windows chiede una conferma).",
-                      "pulsanti": [] if fc.get("installato") else [b("Installa Tailscale", "installa_ts", True)]})
-        if fc.get("installato"):
-            fuori.append({"n": 2, "titolo": "Accedi", "stato": "fatto" if fc.get("collegato") else "da fare",
-                          "colore": "ok" if fc.get("collegato") else "warn", "compatto": bool(fc.get("collegato")),
-                          "testo": ("Collegato" + (f" come «{fc.get('nome')}»" if fc.get("nome") else "") + "."
-                                    if fc.get("collegato") else
-                                    "Si apre il browser: entra con un account Google, Microsoft o Apple. Usa lo STESSO "
-                                    "account anche sul telefono."),
-                          "pulsanti": [] if fc.get("collegato") else [b("Accedi a Tailscale", "accedi_ts", True)]})
+        c_e, dentro = bool(fc.get("installato")), bool(fc.get("collegato"))
+        fuori.append(passo(1, "streaming.away.pc_title", "streaming.state.installed" if c_e else "streaming.state.install", "ok" if c_e else "warn",
+                           t("streaming.body.tailscale_installed" if c_e else "streaming.body.tailscale_installing"),
+                           *([] if c_e else [("streaming.away.install", "installa_ts", True)]), compatto=c_e))
+        if c_e:
+            fuori.append(passo(2, "streaming.away.sign_in", "streaming.state.done" if dentro else "streaming.state.todo", "ok" if dentro else "warn",
+                               t("streaming.body.connected") + (f" · {fc['nome']}" if fc.get("nome") else "") if dentro else t("streaming.body.tailscale_login"),
+                               *([] if dentro else [("streaming.away.sign_in_tailscale", "accedi_ts", True)]), compatto=dentro))
         tel = [n for n, _ in fc.get("altri") or []]
-        fuori.append({"n": 3, "titolo": "Tailscale sul telefono", "stato": "collegato" if tel else "sul telefono",
-                      "colore": "ok" if tel else "info", "compatto": bool(tel),
-                      "testo": "Dispositivi collegati: " + ", ".join(tel) + "." if tel else
-                      "Installa l'app «Tailscale» (Play Store / App Store) ed entra con lo stesso account del PC. Quando "
-                      "sei fuori casa lascia Tailscale acceso sul telefono."})
-        if da_solo:
-            return self._streaming_tradotti(pezzi, problema, conf, com, fuori)
-        ind_ts = f"http://{fc['ip']}:{streaming.PORTA}" if fc.get("ip") else None
-        fuori.append({"n": 4, "titolo": "Nell'app Jellyfin del telefono", "stato": "indirizzo pronto" if ind_ts else
-                      "dopo l'accesso", "colore": "info" if ind_ts else "dim",
-                      "testo": (f"Aggiungi un server con questo indirizzo: {ind_ts}\nEntra con lo stesso utente di casa. "
-                                "A casa funziona anche questo indirizzo, quindi puoi usare sempre lui." if ind_ts else
-                                "Quando il PC è collegato a Tailscale qui compare l'indirizzo da scrivere nell'app."),
-                      "pulsanti": [b("Copia l'indirizzo", "copia", True, valore=ind_ts)] if ind_ts else []})
-        fuori.append({"n": "!", "titolo": "Da sapere", "stato": "importante", "colore": "warn",
-                      "testo": "Fuori casa il PC deve essere acceso: il risveglio dalla TV funziona solo in casa. Se esci "
-                               "a lungo, in «Comodità» metti il riposo su «Mai» oppure lascialo acceso.\nSe l'app non si "
-                               "collega, apri Tailscale sul PC e controlla che risulti «Connected»."})
-        return self._streaming_tradotti(pezzi, problema, conf, com, fuori)
-
-    @staticmethod
-    def _passo_autonomia(imp, da_solo, pronto, b):
-        """La scheda che porta MyCinema a fare tutto da solo: prova, copia e passaggio, sempre reversibile."""
-        from core import autonomia
-        from core.lingua import t as _t
-        righe = [_t("senza.attivo" if da_solo else "senza.spiega")]
-        for v in imp.get("prova_motore") or []:
-            righe.append(("✓ " if v.get("ok") else "✗ ") + f"{v.get('caso')}: " + (
-                (_t("senza.velocita").replace("{n}", (str(v["velocita"]).replace(".", ",") if v["velocita"] < 10 else str(round(v["velocita"])))) if v.get("velocita") else _t("senza.funziona")) if v.get("ok") else str(v.get("errore") or "")) + f" · {v.get('titolo')}")
-        altri = autonomia.altri_profili()
-        if altri:
-            righe.append(_t("senza.altri_profili").replace("{nomi}", ", ".join(altri)))
-        pulsanti = [b(_t("senza.prova"), "prova_motore", not da_solo and not imp.get("prova_motore"))]
-        if da_solo:
-            pulsanti.append(b(_t("senza.torna"), "torna_jellyfin"))
-        elif pronto:
-            pulsanti.append(b(_t("senza.passa"), "senza_jellyfin", bool(imp.get("prova_motore"))))
-        else:
-            pulsanti.append(b(_t("senza.passa_senza_copia"), "senza_jellyfin", False, senza_copia=True))
-        passo = {"n": "autonomia", "titolo": _t("senza.titolo"), "stato": _t("senza.stato_si" if da_solo else "senza.stato_no"), "colore": "ok" if da_solo else "info",
-                 "testo": "\n".join(righe), "pulsanti": pulsanti}
-        if not da_solo:
-            passo["opzioni"] = [{"tipo": "si_no", "chiave": "motore_mycinema", "testo": _t("senza.solo_motore"), "valore": bool(imp.get("motore_mycinema"))}]
-        return passo
+        fuori.append(passo(3, "streaming.away.phone_title", "streaming.state.phone", "ok" if tel else "info",
+                           t("streaming.body.devices_connected") + ", ".join(tel) if tel else t("streaming.body.tailscale_phone"), compatto=bool(tel)))
+        fuori.append(passo("!", "streaming.away.know", "streaming.state.important", "warn", t("streaming.body.away_note")))
+        return {"riepilogo": [{"testo": x, "colore": c} for x, c in pezzi], "problema": problema,
+                "schede": {"Configurazione": conf, "Comodità": com, "Fuori casa": fuori}}
 
     def a_prova_motore(self, c):
-        from core import autonomia
+        from core import prova_motore
         a = self.dati.arc()
 
         def fn(log):
-            esiti = autonomia.prova(a.analisi, a.film, log, getattr(self.app, "_chiusura", None))
+            esiti = prova_motore.prova(a.analisi, a.film, log, getattr(self.app, "_chiusura", None))
             if not esiti:
                 raise RuntimeError("Non ho trovato video da provare.")
             impostazioni.imposta("prova_motore", esiti)
             male = sum(not v["ok"] for v in esiti)
             return f"Prova finita: {male} casi su {len(esiti)} non vanno" if male else f"Prova finita: vanno tutti e {len(esiti)} i casi"
-        return self._job("prova_motore", "Provo i video senza Jellyfin", fn)
-
-    def a_senza_jellyfin(self, c):
-        """Copia quello che sa solo Jellyfin e smette di usarlo. Se la copia non riesce non cambia niente."""
-        from core import autonomia, controllo_file, streaming
-        a, ui = self.dati.arc(), getattr(self.app, "ui", None)
-        if a.analisi is None:
-            return {"ok": False, "errore": "La libreria si sta ancora leggendo: riprova tra poco."}
-        if not controllo_file.proprio("ffmpeg"):
-            return {"ok": False, "errore": "Qui FFmpeg è ancora quello di Jellyfin: serve MyCinema installato con il suo installer."}
-
-        def fn(log):
-            esito = None
-            if not c.get("senza_copia"):
-                esito = autonomia.copia(a.analisi, a.film, ui._gestore_player()._segmenti, log, getattr(self.app, "_chiusura", None))
-                autonomia.segna_copiato(esito)
-            impostazioni.imposta("senza_jellyfin", True)
-            self.streaming_stato = None
-            streaming.dimentica_risposte()
-            self.dati._ricordo.clear()
-            self.app.after(0, lambda: self.dati.arc().carica())
-            if esito is None:
-                return "Fatto: MyCinema non usa più Jellyfin"
-            storico = "storico assente" if esito["visioni"] is None else f"{esito['visioni']} visioni"
-            return f"Fatto: copiati {esito['visti']} visti, {esito['riprese']} punti di ripresa, {storico} e le sigle di {esito['sigle']} file"
-        return self._job("senza_jellyfin", "Passo a MyCinema senza Jellyfin", fn)
-
-    def a_torna_jellyfin(self, c):
-        impostazioni.imposta("senza_jellyfin", False)
-        self.streaming_stato = None
-        self.dati._ricordo.clear()
-        self.app.after(0, lambda: self.dati.arc().carica())
-        return {"ok": True, "testo": "MyCinema usa di nuovo Jellyfin."}
-
-    @staticmethod
-    def _streaming_tradotti(pezzi, problema, conf, com, fuori):
-        # I testi della procedura TV/Streaming vengono tradotti sul server, mantenendo invariati i dati dinamici.
-        from core.lingua import t as _t
-        traduzioni = {"Jellyfin acceso":"streaming.sum.jellyfin_on","Jellyfin non pronto":"streaming.sum.jellyfin_not_ready","Rete pubblica: la TV non vede il PC":"streaming.sum.public_network","Risveglio":"streaming.sum.wake","Risveglio da attivare":"streaming.sum.wake_enable","Scheda video":"streaming.sum.gpu","Scheda video spenta":"streaming.sum.gpu_off","Salta intro":"streaming.sum.skip_intro","Salta intro spento":"streaming.sum.skip_intro_off","Fuori casa":"streaming.sum.away","Fuori casa non attivo":"streaming.sum.away_off","pronto":"streaming.state.ready","da fare":"streaming.state.todo","rete pubblica":"streaming.state.public_network","sulla TV":"streaming.state.on_tv","nessun cavo":"streaming.state.no_cable","attivo":"streaming.state.active","da attivare":"streaming.state.enable","consigliato":"streaming.state.recommended","riserva":"streaming.state.backup","con TMDB":"streaming.state.with_tmdb","serve TMDB":"streaming.state.need_tmdb","tutti attivi":"streaming.state.all_active","da sistemare":"streaming.state.fix","a posto":"streaming.state.ok","installato":"streaming.state.installed","da installare":"streaming.state.install","fatto":"streaming.state.done","sul telefono":"streaming.state.phone","indirizzo pronto":"streaming.state.address_ready","dopo l'accesso":"streaming.state.after_login","importante":"streaming.state.important","Jellyfin sul PC":"streaming.conf.jellyfin_title","Apri Jellyfin":"streaming.conf.open_jellyfin","Aggiorna librerie":"streaming.conf.refresh_libraries","Installa e configura":"streaming.conf.install_configure","App sulla TV Samsung":"streaming.conf.tv_app","Rendi privata la rete":"streaming.conf.make_private","Risveglio dal riposo":"streaming.conf.wake_title","Non trovo una scheda di rete collegata col cavo: il risveglio dalla TV funziona solo via cavo.":"streaming.conf.no_wired_card","Il PC non si sospende?":"streaming.conf.wake_question","Attiva il risveglio":"streaming.conf.enable_wake","Funziona già":"streaming.conf.already_works","Scheda video per lo streaming":"streaming.conf.gpu_title","Attiva la scheda video":"streaming.conf.enable_gpu","Se il PC non si sveglia":"streaming.conf.if_pc_not_wake","Riposo automatico":"streaming.comfort.sleep_title","Riposo dopo":"streaming.comfort.sleep_after","Tienilo sveglio mentre guardo":"streaming.comfort.keep_awake","Se si sveglia e nessuno lo usa, torna a dormire":"streaming.comfort.sleep_if_idle","Torna a dormire dopo":"streaming.comfort.sleep_again_after","«Sei sveglio?» a ogni episodio partito da solo: se non rispondi entro un minuto metto in pausa e torno dov'eri":"streaming.comfort.awake_prompt","«Sei sveglio?» nei film: a ogni quarto metto in pausa, premi Play per continuare":"streaming.comfort.movie_prompt","Sospendi da solo quando il PC non lavora (nessuno lo usa, nessuno guarda, nessun lavoro in corso, nessun gioco a schermo intero)":"streaming.comfort.auto_sleep","Salta la sigla":"streaming.comfort.skip_title","Saghe sulla TV":"streaming.comfort.saga_title","Crea le saghe ora":"streaming.comfort.create_sagas","Extra di Jellyfin":"streaming.comfort.extra_title","Attiva tutto":"streaming.comfort.enable_all","Anteprime mentre scorri: le miniature delle scene quando vai avanti o indietro (si creano ogni 2 ore; mentre guardi si fermano)":"streaming.comfort.preview_line","Chi prepara i video":"streaming.comfort.engine","in prova":"streaming.comfort.engine_trial","MyCinema può preparare i video da solo, senza Jellyfin. Se Jellyfin è spento lo fa comunque.":"streaming.comfort.engine_text","Usa il motore di MyCinema":"streaming.comfort.engine_use","PC leggero":"streaming.comfort.pc_light","Sistema":"streaming.comfort.setup","Tailscale sul PC":"streaming.away.pc_title","Installa Tailscale":"streaming.away.install","Accedi":"streaming.away.sign_in","Accedi a Tailscale":"streaming.away.sign_in_tailscale","Tailscale sul telefono":"streaming.away.phone_title","Nell'app Jellyfin del telefono":"streaming.away.jellyfin_phone","Copia l'indirizzo":"streaming.away.copy_address","Da sapere":"streaming.away.know"}
-        traduzioni.update({"Server attivo all'indirizzo ":"streaming.body.server_running_prefix","Librerie: Serie TV, Anime e Film dalla cartella ":"streaming.body.libraries_prefix",". Le aggiorno da solo quando aggiungi file.":"streaming.body.library_auto_update","Jellyfin è installato ma non configurato.":"streaming.body.jellyfin_not_configured","Installo Jellyfin (gratuito) e lo configuro in italiano con le tue cartelle Serie TV, Anime e Film. Windows chiederà una conferma come amministratore.":"streaming.body.install_jellyfin","Sulla TV: Home › App › cerca «Jellyfin» › Installa. Aprila: il server «PC di casa» compare da solo ":"streaming.body.tv_setup_prefix","(se no scrivi ":"streaming.body.tv_setup_fallback","). Entra con l'utente e la password del passo 1.":"streaming.body.tv_login","Windows considera «pubblica» la rete di casa e blocca la TV (errore di connessione). ":"streaming.body.public_network","Va segnata come rete privata: Windows chiederà una conferma come amministratore.\n":"streaming.body.private_network","La TV da sola non sveglia il PC: lo svegli tu dal telefono con un'app «Wake On LAN» (meglio il ":"streaming.body.wol_phone","widget sulla schermata home): MAC ":"streaming.body.wol_widget",", indirizzo ":"streaming.body.wol_address",", porta 9. ":"streaming.body.wol_port","Poi apri Jellyfin sulla TV. In automatico: SmartThings con il driver «Virtual WOL Switch» e la routine «quando la TV si accende → sveglia il PC».":"streaming.body.wol_smartthings","Va attivato il risveglio dalla rete su questa scheda.":"streaming.body.wol_enable","\nSe non si sveglia: nel BIOS «Resume By PCI-E Device» su Enabled ed «ErP Ready» su Disabled (nomi MSI; su altre schede «Power On by PCI-E» / «Wake on PCIe»).":"streaming.body.wol_bios","\nAttenzione: è una scheda USB, il risveglio dipende dalla porta USB.":"streaming.body.wol_usb","\nQuesto PC usa il «Modern Standby»: a riposo resta collegato alla rete e risponde da solo.":"streaming.body.modern_standby","Jellyfin la usa per convertire al volo i file che un dispositivo non legge (TV, iPhone, browser: audio DTS, MKV su iPhone, Dolby Vision, sottotitoli grafici…). Lo streaming resta fluido e il PC fatica poco.":"streaming.body.gpu_active","attivala in Jellyfin: quando la TV, l'iPhone o il browser non leggono un file, la conversione al volo la fa la scheda video invece del processore, senza scatti.":"streaming.body.gpu_enable","Le serie sono anche sul telefono (sezione «Cinema in tasca»): le guardi lì e, se vuoi, le mandi sulla TV con Smart View.":"streaming.body.phone_backup","Il PC va a riposo da solo dopo un po' che non lo usi, e MyCinema lo tiene sveglio finché stai guardando qualcosa sulla TV.":"streaming.body.sleep_auto","Jellyfin riconosce sigla e titoli di coda ascoltando l'audio degli episodi: sulla TV compare «Salta intro», e quando arrivano i titoli di coda il pulsante del prossimo episodio, già selezionato: basta premere OK. (Se non li vedi, una volta per ogni app: Impostazioni › Riproduzione › «Azioni dei segmenti» › Intro e Outro su «Chiedi di saltare», e accendi «Mostra le informazioni del prossimo video».)":"streaming.body.skip_intro"," Lo installo io in Jellyfin (plugin Intro Skipper).":"streaming.body.install_intro_plugin","I film di una stessa saga (es. Il Signore degli Anelli) diventano una «Collezione» in Jellyfin: sulla TV stanno insieme e in ordine. Lo rifaccio da solo quando arrivano film nuovi.":"streaming.body.sagas","Anteprime mentre scorri: le miniature delle scene quando vai avanti o indietro (si creano ogni 2 ore; mentre guardi si fermano)":"streaming.body.preview","Jellyfin: rilegge tutta la libreria ogni 6 ore (i file nuovi li vede subito)\nMentre guardi qualcosa si ferma tutto: anteprime, scansione, Raccolta, copia sul telefono e le analisi. Riparte da solo 5 minuti dopo che hai finito.":"streaming.body.pc_light","Installato.":"streaming.body.tailscale_installed","Lo installo io (Windows chiede una conferma).":"streaming.body.tailscale_installing","Collegato":"streaming.body.connected","Si apre il browser: entra con un account Google, Microsoft o Apple. Usa lo STESSO account anche sul telefono.":"streaming.body.tailscale_login","Dispositivi collegati: ":"streaming.body.devices_connected","Installa l'app «Tailscale» (Play Store / App Store) ed entra con lo stesso account del PC. Quando sei fuori casa lascia Tailscale acceso sul telefono.":"streaming.body.tailscale_phone","Aggiungi un server con questo indirizzo: ":"streaming.body.jellyfin_address_prefix","\nEntra con lo stesso utente di casa. A casa funziona anche questo indirizzo, quindi puoi usare sempre lui.":"streaming.body.jellyfin_home_login","Quando il PC è collegato a Tailscale qui compare l'indirizzo da scrivere nell'app.":"streaming.body.address_after_login","Fuori casa il PC deve essere acceso: il risveglio dalla TV funziona solo in casa. Se esci a lungo, in «Comodità» metti il riposo su «Mai» oppure lascialo acceso.\nSe l'app non si collega, apri Tailscale sul PC e controlla che risulti «Connected».":"streaming.body.away_note"})
-        traduzioni.update({"attiva":"streaming.state.active_f","spenta":"streaming.state.inactive"})
-        def traduci(valore):
-            if not isinstance(valore, str):
-                return valore
-            for originale, chiave in sorted(traduzioni.items(), key=lambda voce: len(voce[0]), reverse=True):
-                valore = valore.replace(originale, _t(chiave))
-            return valore
-        pezzi = [(traduci(testo), colore) for testo, colore in pezzi]
-        for gruppo in (conf, com, fuori):
-            for passo in gruppo:
-                for campo in ("titolo", "stato", "testo"):
-                    if campo in passo:
-                        passo[campo] = traduci(passo[campo])
-                for pulsante in passo.get("pulsanti", []):
-                    pulsante["testo"] = traduci(pulsante.get("testo", ""))
-                for opzione in passo.get("opzioni", []):
-                    opzione["testo"] = traduci(opzione.get("testo", ""))
-
-        return {"riepilogo": [{"testo": t, "colore": c} for t, c in pezzi], "problema": problema,
-                "schede": {"Configurazione": conf, "Comodità": com, "Fuori casa": fuori}}
+        return self._job("prova_motore", "Provo i video", fn)
 
     def p_anteprima(self, q):
         from core import media
@@ -2101,7 +1731,7 @@ class Pagine:
         if q.get("_remoto"):
             # Il telefono non deve ricevere percorsi locali, credenziali o dettagli interni del backup.
             for k in ("tmdb_chiave", "cartella_dati", "cartella_media", "backup_cartella",
-                      "backup_elenco", "backup_errore", "ntfy_nome", "ritorno", "jellyfin_tema"):
+                      "backup_elenco", "backup_errore", "ntfy_nome", "ritorno"):
                 d.pop(k, None)
             d["riposo"] = {"sonno": d["riposo"]["sonno"]}   # quando dorme il PC si decide dal PC
         else:
@@ -2132,9 +1762,7 @@ class Pagine:
             avvio = sfondo.avvio_attivo()
         except Exception:
             avvio = False
-        from core import tema_jellyfin
-        tema = tema_jellyfin.stato()
-        return {"jellyfin_tema": tema, "versione": VERSIONE, "repo": aggiornamenti.repo() or "", "cartella_media": cartella_media(),
+        return {"versione": VERSIONE, "repo": aggiornamenti.repo() or "", "cartella_media": cartella_media(),
                 "lingua": imp.get("lingua") or "it", "tmdb": tmdb.attivo(), "tmdb_chiave": tmdb.chiave() or "", "nomi_italiani": imp.get("nomi_italiani", True),
                 "avvio": avvio, "sfondo": imp.get("sfondo", True), "notifiche": imp.get("notifiche", True),
                 "icona": bool(getattr(self.app, "icona", None) and self.app.icona.attiva),
@@ -2146,7 +1774,6 @@ class Pagine:
                 **{k: imp.get(k, v) for k, v in impostazioni.PREDEFINITE.items() if k in impostazioni.SCELTE or k in ("salta_sigle", "riquadro_visione", "consigli_altro", "barra_1", "barra_2")},
                 "recupera_nuovi": imp.get("recupera_nuovi", True),
                 "aggiorna_da_solo": imp.get("aggiorna_da_solo", False),
-                "senza_jellyfin": bool(imp.get("senza_jellyfin")), "jellyfin_guardiano": imp.get("jellyfin_guardiano", True), "trame_tv": imp.get("trame_tv", 0),
                 "cartella_dati": android.cartella_dati(),
                 "backup_auto": imp.get("backup_auto", True), "backup_cartella": backup.destinazione() or "non scelta",
                 "backup_ultimo": imp.get("backup_ultimo") or "mai", "backup_elenco": backup.elenco(),
@@ -2180,7 +1807,7 @@ class Pagine:
         try:
             attivo = profili.attivo()
             return {"attivo": attivo["id"],
-                    "elenco": [{"id": v["id"], "nome": v["nome"], "account": v.get("jellyfin_utente") or "",
+                    "elenco": [{"id": v["id"], "nome": v["nome"],
                                 "attivo": v["id"] == attivo["id"]} for v in profili.elenco()],
                     "da_migrare": attivo["id"] == "principale" and not attivo.get("dati_migrati", False),
                     "backup_pronto": bool(backup.destinazione())}
@@ -2285,7 +1912,7 @@ class Pagine:
             return self._correggi_identificazione(corpo)
 
     def _correggi_identificazione(self, corpo):
-        from core import identificazioni, lingua, media, rinomina_identificazione, streaming, tmdb
+        from core import identificazioni, lingua, media, rinomina_identificazione, riprese, tmdb
         tipo, sid = corpo.get("tipo"), corpo.get("id")
         id_tmdb = corpo.get("tmdb")
         if type(id_tmdb) is not int or not 0 < id_tmdb <= 2_147_483_647:
@@ -2306,7 +1933,7 @@ class Pagine:
             attuale = self._titolo_identificabile(tipo, sid)
             if archivio.in_corso or attuale != locale:
                 return {"ok": False, "errore": lingua.t("identificazione.libreria_in_corso")}
-            spostamenti, progresso = [], []
+            spostamenti = []
             if corpo.get("firma") is not None:
                 if corpo.get("conferma_rinomina") is not True:
                     return {"ok": False, "errore": lingua.t("identificazione.conferma_richiesta")}
@@ -2317,10 +1944,9 @@ class Pagine:
                     spostamenti, firma, _ = rinomina_identificazione.anteprima(cartella, tipo, locale, dati)
                     if not spostamenti or corpo["firma"] != firma:
                         raise ValueError("Anteprima cambiata")
-                    progresso = streaming.salva_progressi_rinomina(spostamenti)
                     _, verifica, _ = rinomina_identificazione.anteprima(cartella, tipo, locale, dati)
                     if verifica != firma:
-                        raise ValueError("File cambiati durante la lettura dei progressi")
+                        raise ValueError("File cambiati durante la verifica")
                 except (OSError, RuntimeError, ValueError):
                     return {"ok": False, "errore": lingua.t("identificazione.rinomina_bloccata")}
                 if archivio.in_corso or self._titolo_identificabile(tipo, sid) != locale:
@@ -2334,7 +1960,7 @@ class Pagine:
             mappa = dict(spostamenti)
             if spostamenti:
                 try:
-                    rinomina_identificazione.applica(cartella, tipo, locale, spostamenti, progresso)
+                    rinomina_identificazione.applica(cartella, tipo, locale, spostamenti)
                 except (OSError, ValueError):
                     return {"ok": False, "errore": lingua.t("identificazione.rinomina_fallita")}
             if tipo == "film":
@@ -2360,17 +1986,12 @@ class Pagine:
         self.dati._attori_quando = 0
         self.dati._ricordo.clear()
         if spostamenti:
-            for voci in (getattr(archivio, "attivita", None) or {}).values():
-                for v in voci or []:
-                    if v.get("percorso") in mappa:
-                        v["percorso"] = mappa[v["percorso"]]
-            streaming.aggiorna_librerie([(p, "Created") for p in mappa.values()] + [(p, "Deleted") for p in mappa])
-            return {"ok": True, "rinominati": len(mappa), "progressi_in_attesa": bool(progresso)}
+            riprese.sposta(mappa)
+            return {"ok": True, "rinominati": len(mappa)}
         return {"ok": True}
 
     def p_lavori(self, q):
-        from core import streaming
-        return {"lavori": self.lavori.elenco(), "jellyfin_arrivo": streaming.stato_arrivo()}
+        return {"lavori": self.lavori.elenco()}
 
     # ================================================================== POST
     # Dal telefono si può fare SOLO quello che è in questo elenco (tutto il resto: «Questa si fa dal PC»).
@@ -2379,8 +2000,8 @@ class Pagine:
         "aggiorna_libreria", "libreria_riprova", "lista_aggiungi", "lista_togli", "sonno_ignora", "sonno_torna",
         "sposta", "consigli", "statistiche", "raccogli", "raccolta_conferma", "raccolta_conferma_gruppo",
         "raccolta_ignora", "controlla",
-        "streaming_controlla", "aggiorna_librerie", "risveglio_ok", "prepara", "salta_sigla",
-        "prova_ntfy", "aggiornamenti", "extra", "saghe", "disco",
+        "streaming_controlla", "risveglio_ok",
+        "prova_ntfy", "aggiornamenti", "disco",
         "esito_riavvio_letto", "notifiche_lette", "notifiche_cancella", "imposta", "consigli_scarta", "consigli_ripristina",
     }
     # dal telefono solo le preferenze personali, non quelle del PC
@@ -2413,9 +2034,9 @@ class Pagine:
         permesse = {"raccolta_auto", "raccolta_migliora", "sveglio_streaming", "torna_a_dormire", "torna_a_dormire_min", "sonno_attivo",
                     "sonno_film", "sottotitoli_forzati", "sospendi_da_solo", "sfondo", "notifiche", "ntfy_attivo", "riepilogo_settimana",
                     "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi",
-                    "aggiorna_da_solo", "jellyfin_guardiano", "cancella_finiti", "mentre_guardi",
-                    "streaming_scheda", "uscite_extra", "lingua", "motore_mycinema",
-                    "riposo_min", "impianto", "scorta", "sottotitoli_extra", "sonno_quando", "notte", "notte_min", "notte_da", "notte_a", "trame_tv",
+                    "aggiorna_da_solo", "cancella_finiti", "mentre_guardi",
+                    "streaming_scheda", "uscite_extra", "lingua",
+                    "riposo_min", "impianto", "scorta", "sottotitoli_extra", "sonno_quando", "notte", "notte_min", "notte_da", "notte_a",
                     "salta_sigle", "riquadro_visione", "consigli_altro", "barra_1", "barra_2", *impostazioni.SCELTE}
         k, v = c.get("chiave"), c.get("valore")
         if k not in permesse:
@@ -2456,32 +2077,15 @@ class Pagine:
             return {"ok": False, "errore": "impostazione sconosciuta"}
         if k == "raccolta_migliora" and type(v) is not bool:
             return {"ok": False, "errore": "impostazione sconosciuta"}
-        if k == "trame_tv":
-            from core import trame_tv
-            v = int(v) if str(v) in {"0", *map(str, trame_tv.LIMITI)} else None
-            if v is None:
-                return {"ok": False, "errore": "impostazione sconosciuta"}
         impostazioni.imposta(k, v)
         if k == "consigli_altro":
             self._calcola_consigli(False, silenzioso=True)
         if k == "cancella_finiti":
             self.app._pulizia_in_attesa = True   # vale anche per i film già visti: il guardiano li riconsidera
-        if k == "trame_tv" and callable(getattr(self.app, "_trame_tv", None)):
-            self.app.after(0, lambda: self.app._trame_tv(ripeti=False))
         if k == "riposo_min":
-            from core import streaming
-            threading.Thread(target=lambda: streaming.imposta_riposo(minuti), daemon=True).start()
+            from core import pc
+            threading.Thread(target=lambda: pc.imposta_riposo(minuti), daemon=True).start()
         return {"ok": True}
-
-    def a_tema_jellyfin(self, c):
-        """Applica o rimuove il tema MyCinema dal branding globale di Jellyfin."""
-        from core import tema_jellyfin
-        attivo = c.get("valore") is True
-        risultato = tema_jellyfin.applica() if attivo else tema_jellyfin.togli()
-        if risultato.get("errore"):
-            return {"ok": False, "errore": risultato["errore"]}
-        return {"ok": True, "testo": "Aspetto MyCinema applicato su Jellyfin." if attivo
-                else "Aspetto MyCinema rimosso da Jellyfin."}
 
     def a_apri_url(self, c):
         url = str(c.get("url") or "")
@@ -2538,43 +2142,28 @@ class Pagine:
         return {"ok": True}
 
     def a_sonno_torna(self, c):
-        from core import sonno, streaming, visti
+        from core import sonno
         seg = next((s for s in sonno.segnalibri() if s["quando"] == c.get("quando")), None)
         if not seg:
             return {"ok": False, "errore": "Non c'è più"}
 
         def fn(log):
-            if sonno.nostro(seg):
-                tolti = self.dati.torna_dove_eri(seg)
-            else:
-                tolti = streaming.torna_al_segnalibro(seg)
-                for percorso, serie, st, ep in tolti:
-                    visti.togli_da_jellyfin(percorso, serie, st, ep)
+            tolti = self.dati.torna_dove_eri(seg)
             sonno.togli_segnalibro(seg["quando"])
-            self.app.after(0, lambda: self.dati.arc().aggiorna_visti(sempre=True))
+            self.app.after(0, lambda: self.dati.arc().aggiorna_visti())
             return f"Fatto: riprendi da {seg['titolo']}, i {len(tolti)} episodi andati avanti non sono più visti."
         return self._job("sonno", "Torno dov'eri", fn)
 
     def a_sposta(self, c):
-        from core import dispositivi, streaming
-        da, a = str(c.get("da") or ""), str(c.get("a") or "")
-        if da.startswith("mc:") or a.startswith("mc:"):
-            if not (da.startswith("mc:") and a.startswith("mc:")):
-                return {"ok": False, "errore": "Si può spostare solo tra due app MyCinema"}
-            try:
-                dispositivi.sposta(da[3:], a[3:], self.app.ui.nome_video)
-            except RuntimeError as exc:
-                return {"ok": False, "errore": str(exc)}
-            return {"ok": True}
+        from core import dispositivi
         try:
-            x = next(v for v in streaming.in_riproduzione() if v["sessione"] == c.get("da"))
-        except StopIteration:
-            return {"ok": False, "errore": "Non sta più guardando"}
-        streaming.sposta(x, c.get("a"))
+            dispositivi.sposta(str(c.get("da") or "").removeprefix("mc:"), str(c.get("a") or "").removeprefix("mc:"), self.app.ui.nome_video)
+        except RuntimeError as exc:
+            return {"ok": False, "errore": str(exc)}
         return {"ok": True}
 
     def a_pulizia_cancella(self, c):
-        from core import pulizia_visti, streaming
+        from core import pulizia_visti
         scelti = set(c.get("percorsi") or [])
         voci = [v for v in pulizia_visti.candidati(cartella_media()) if v["percorso"] in scelti]
         # Scelta valida solo per questa richiesta: «pulizia_cestino» governa la quarantena automatica.
@@ -2583,8 +2172,6 @@ class Pagine:
         def fn(log):
             log(f"Cancello {len(voci)} file")
             liberati, falliti = pulizia_visti.cancella(voci, cestino, cartella_media(), logging.info)
-            nomi_falliti = {f[0]["percorso"] for f in falliti}
-            streaming.aggiorna_librerie([(v["percorso"], "Deleted") for v in voci if v["percorso"] not in nomi_falliti])
             self.dati._ricordo.pop("pulizia", None)
             self.app.after(0, lambda: self.dati.arc().carica())
             testo = f"Liberati {gb(liberati)}"
@@ -2690,22 +2277,14 @@ class Pagine:
         return {"ok": True, "chiede_libreria": diversa}
 
     def a_raccolta_libreria_segue(self, c):
-        """La libreria (MyCinema e Jellyfin) usa la cartella di destinazione della Raccolta."""
-        from core import raccolta, streaming
+        """La libreria usa la cartella di destinazione della Raccolta."""
+        from core import raccolta
         dest = raccolta.destinazione_scelta()
         if not dest or not os.path.isdir(dest):
             return {"ok": False, "errore": "Scegli prima la cartella di destinazione."}
         impostazioni.imposta("cartella_media", dest)
-        avviso = ""
-        token = streaming.token_attivo()
-        if token and streaming.in_esecuzione():
-            try:
-                streaming.aggiungi_percorso_librerie(dest, token, logging.info)
-            except Exception as exc:
-                logging.exception("librerie Jellyfin")
-                avviso = f"MyCinema usa la nuova cartella, ma Jellyfin no: {exc}"
         self.app.after(0, lambda: self.dati.arc().carica(forza=True))
-        return {"ok": True, "avviso": avviso}
+        return {"ok": True}
 
     def a_raccolta_destinazione_predefinita(self, c):
         """Torna a usare la cartella della libreria come destinazione."""
@@ -2947,7 +2526,7 @@ class Pagine:
         return self._job("controllo", "Controllo i file", fn)
 
     def a_sistema_audio(self, c):
-        from core import controllo_file, streaming
+        from core import controllo_file
         voci = self._voci_controllo(c.get("percorsi"))
 
         def fn(log):
@@ -2963,7 +2542,6 @@ class Pagine:
                 except Exception as exc:
                     errori.append(f"{os.path.basename(x['percorso'])}: {exc}")
             self._ricontrolla(voci)
-            streaming.aggiorna_librerie()
             return f"Audio sistemato in {fatti} file." + (f" Non riusciti: {len(errori)} ({errori[0]})" if errori else "")
         return self._job("controllo", "Sistemo l'audio", fn)
 
@@ -3024,7 +2602,7 @@ class Pagine:
         from core import controllo_file, sincronia_sub
         ffmpeg = controllo_file._strumento("ffmpeg")
         if not ffmpeg:
-            return {"ok": False, "errore": "Serve Jellyfin (porta con sé ffmpeg): installalo da «TV e streaming»."}
+            return {"ok": False, "errore": "Manca ffmpeg: reinstalla MyCinema."}
         coppie = []
         for radice, _, nomi in os.walk(cartella_media()):
             for n in nomi:
@@ -3106,149 +2684,47 @@ class Pagine:
             self._controlla_streaming(silenzioso=True)
         return self._job("st_" + chiave, titolo, fn, poi)
 
-    def a_aggiorna_librerie(self, c):
-        from core import streaming
-        threading.Thread(target=streaming.aggiorna_librerie, daemon=True).start()
-        return {"ok": True}
-
     def a_risveglio_ok(self, c):
         impostazioni.imposta("risveglio_confermato", True)
         self._controlla_streaming()
         return {"ok": True}
 
-    def a_prepara(self, c):
-        from core import streaming
-        cart = cartella_media()
-        if not cart or not os.path.isdir(cart):
-            return {"ok": False, "errore": "Scegli prima la cartella dei film e delle serie (Impostazioni)."}
+    def a_risveglio(self, c):
+        from core import pc
 
         def fn(log):
-            installer = None
-            if not streaming.percorso_jellyfin():
-                installer = streaming.scarica_installer(log)
-            sc = streaming.scheda_di_rete()
+            sc = pc.scheda_di_rete()
+            if not sc:
+                raise RuntimeError("Non trovo una scheda di rete collegata col cavo.")
             log("Windows ti chiede la conferma come amministratore…")
-            esito = streaming.esegui_come_amministratore(
-                streaming.script_preparazione(installer, sc.get("nome") if sc else None, cart))
-            logging.info("preparazione streaming: %s", esito)
-            log("Avvio Jellyfin…")
-            if not streaming.avvia_server():
-                raise RuntimeError("Jellyfin non parte: riavvia il PC e premi «Ricontrolla».")
-            streaming.configura(cart, log)
-            self.app.notifica("TV e streaming pronto", "Ora installa l'app Jellyfin sulla TV.")
-            return "Jellyfin pronto: ora installa l'app Jellyfin sulla TV."
-        return self._streaming_job("prepara", "Preparo Jellyfin e il risveglio", fn)
+            esito = pc.esegui_come_amministratore(pc.script_risveglio(sc.get("nome")), timeout=120)
+            logging.info("risveglio dalla rete: %s", esito)
+            if not re.search("wake=True|pm=ok", esito or ""):
+                raise RuntimeError("Windows non ha attivato il risveglio su questa scheda.")
+            return "Risveglio dalla rete attivo."
+        return self._streaming_job("risveglio", "Attivo il risveglio", fn)
 
     def a_rete_privata(self, c):
-        from core import streaming
+        from core import pc
 
         def fn(log):
             log("Segno la rete di casa come privata… conferma la richiesta di Windows")
-            esito = streaming.esegui_come_amministratore(streaming.script_rete_privata(), timeout=120)
+            esito = pc.esegui_come_amministratore(pc.script_rete_privata(), timeout=120)
             return "Rete di casa: privata" if "privata=" in (esito or "") else \
                 "Non sono riuscito a cambiare il tipo di rete"
         return self._streaming_job("rete", "Rendo privata la rete", fn)
 
     def a_sblocca_sospensione(self, c):
-        from core import streaming
+        from core import pc
 
         def fn(log):
             log("Cerco chi blocca la sospensione… conferma la richiesta di Windows")
-            esito = streaming.esegui_come_amministratore(streaming.script_blocchi_sospensione(), timeout=120)
+            esito = pc.esegui_come_amministratore(pc.script_blocchi_sospensione(), timeout=120)
             ignorati = [r.split("=", 1)[1] for r in (esito or "").splitlines() if r.startswith("ignorato=")]
             return ("Sistemato: Windows ora ignora " + ", ".join(ignorati) + ". Prova a sospendere il PC." if ignorati
                     else "Nessun programma blocca la sospensione adesso. Se le ventole restano accese, riprova "
                          "mentre succede.")
         return self._job("st_sospensione", "Cerco chi blocca la sospensione", fn)
-
-    def a_salta_sigla(self, c):
-        from core import streaming
-
-        def fn(log):
-            log("Installo «Salta intro» in Jellyfin (Jellyfin si riavvia, un minuto)")
-            ok = streaming.installa_salta_sigla(log)
-            return ("Fatto: Jellyfin sta analizzando gli episodi. Quando ha finito (anche qualche ora per una libreria "
-                    "grande) sulla TV compare «Salta intro»." if ok else
-                    "Il plugin non risulta installato: riprova tra poco.")
-        return self._streaming_job("sigla", "Attivo «Salta intro»", fn)
-
-    def a_precisione(self, c):
-        from core import streaming
-
-        def fn(log):
-            righe = streaming.precisione_sigle(lambda i, n: log(f"Leggo gli episodi… {i} di {n}", i / n if n else None))
-            tot = sum(r["episodi"] for r in righe)
-            return {"testo": f"{tot} episodi: sigla riconosciuta in {sum(r['sigla'] for r in righe)}, titoli di coda in "
-                             f"{sum(r['coda'] for r in righe)}. (Alcune serie non hanno una sigla vera: lì è normale "
-                             "che manchi.)", "righe": righe}
-        return self._job("precisione", "Controllo sigle e titoli di coda", fn)
-
-    def p_precisione(self, q):
-        r = self.lavori.risultato("precisione")
-        v = self.lavori._v.get("precisione")
-        return {"in_corso": self.lavori.in_corso("precisione"), "risultato": r,
-                "testo": v["testo"] if v else ""}
-
-    def a_correggi_sigle(self, c):
-        from core import streaming
-
-        def fn(log):
-            log("Controllo dove sono le sigle")
-            n = streaming.correggi_sigle(log)
-            return f"Sigle corrette in {n} episodi." if n else "Nessuna sigla da correggere."
-        return self._job("correggi_sigle", "Correggo le sigle riconosciute male", fn)
-
-    def a_analizza_sigle(self, c):
-        from core import streaming
-        try:
-            n = streaming.analizza_sigle_ora()
-        except Exception as exc:
-            return {"ok": False, "errore": f"Non sono riuscito a farla partire: {exc}"}
-        return {"ok": True, "testo": "Analisi partita: per gli episodi che mancano ci vuole qualche minuto per stagione."
-                if n else "L'analisi è già in corso."}
-
-    def a_extra(self, c):
-        from core import streaming
-
-        def fn(log):
-            note = []
-            esito = streaming.installa_plugin(list(streaming.PLUGIN_EXTRA), log)
-            note += [f"{n}: {'ok' if v else 'non disponibile'}" for n, v in esito.items()]
-            if esito.get("AniList"):
-                streaming.anime_con_anilist(log)
-            streaming.attiva_anteprime(log)
-            note.append("Anteprime: attivate")
-            return "Fatto. " + " · ".join(note)
-        return self._streaming_job("extra", "Installo gli extra di Jellyfin", fn)
-
-    def a_saghe(self, c):
-        from core import media, streaming, tmdb
-        a = self.dati.arc()
-        if not a.film or not tmdb.attivo() or not streaming.token_disponibile():
-            return {"ok": False, "errore": "Per le saghe servono la libreria caricata, la chiave TMDB e Jellyfin."}
-
-        def fn(log):
-            n = streaming.crea_collezioni(media.saghe_libreria(a.film), log)
-            return f"Saghe sulla TV: {n} collezioni pronte in Jellyfin." if n else \
-                "Nessuna saga con almeno due film nella libreria (o Jellyfin non ha ancora letto i film)."
-        return self._job("st_saghe", "Creo le saghe", fn)
-
-    def a_nvidia(self, c):
-        from core import streaming
-
-        def fn(log):
-            streaming.attiva_nvidia()
-            return "Fatto: Jellyfin ora usa la scheda video NVIDIA per le conversioni al volo."
-        return self._streaming_job("nvidia", "Attivo la scheda video", fn)
-
-    def a_pc_leggero(self, c):
-        from core import pc_leggero
-
-        def fn(log):
-            pc_leggero.sistema(log)
-            impostazioni.imposta("pc_leggero", True)
-            return "Scansioni di Jellyfin sistemate."
-        return self._streaming_job("leggero", "Sistemo le scansioni di Jellyfin", fn)
 
     def a_installa_ts(self, c):
         from core import fuori_casa
@@ -3331,11 +2807,11 @@ class Pagine:
 
     # ------------------------------------------------------------------ MyCinema sul telefono
     def _indirizzi_telefono(self):
-        from core import streaming
+        from core import pc
         porta = self.app.ui.PORTA_TELEFONO if getattr(self.app, "ui", None) else 47672
         out = []
         try:
-            out.append({"dove": "A casa (Wi-Fi)", "url": f"http://{streaming.ip_locale()}:{porta}"})
+            out.append({"dove": "A casa (Wi-Fi)", "url": f"http://{pc.ip_locale()}:{porta}"})
         except Exception:
             pass
         try:
@@ -3422,7 +2898,7 @@ class Pagine:
             impostazioni.imposta("web_pin", f"{random.SystemRandom().randint(0, 999999):06d}")
 
         def fn(log):
-            from core import streaming
+            from core import pc
             if not impostazioni.carica().get("web_firewall"):
                 log("Apro la porta per il telefono: conferma la richiesta di Windows")
                 script = (f'$n = "MyCinema sul telefono"\n'
@@ -3430,7 +2906,7 @@ class Pagine:
                           f'New-NetFirewallRule -DisplayName $n -Direction Inbound -Action Allow -Protocol TCP '
                           f'-LocalPort {ui.PORTA_TELEFONO} -RemoteAddress LocalSubnet,100.64.0.0/10 -Profile Any | Out-Null\n'
                           f'Set-Content -Path $ESITO -Value "firewall=ok"\n')
-                esito = streaming.esegui_come_amministratore(script, timeout=120)
+                esito = pc.esegui_come_amministratore(script, timeout=120)
                 if "firewall=ok" not in (esito or ""):
                     raise RuntimeError("Windows non ha aperto la porta")
                 impostazioni.imposta("web_firewall", True)
@@ -3465,8 +2941,8 @@ class Pagine:
             def leggi():
                 mac = ""
                 try:
-                    from core import streaming
-                    sc = streaming.scheda_di_rete() or {}
+                    from core import pc
+                    sc = pc.scheda_di_rete() or {}
                     m = re.sub(r"[^0-9A-Fa-f]", "", str(sc.get("mac") or ""))
                     mac = ":".join(m[i:i + 2] for i in range(0, 12, 2)).upper() if len(m) == 12 else ""
                 except Exception:
@@ -3500,7 +2976,7 @@ class Pagine:
 
     def p_inizio(self, q):
         """I passi della configurazione iniziale. Dal telefono si legge soltanto."""
-        from core import autonomia, raccolta, streaming, tmdb
+        from core import raccolta, tmdb
         if q.get("_remoto"):
             return {"remoto": True}
         cartella = cartella_media()
@@ -3508,7 +2984,7 @@ class Pagine:
         return {"cartella": cartella, "cartella_ok": bool(cartella) and os.path.isdir(cartella),
                 "libreria": {"pronta": a.analisi is not None, "errore": a.errore or "",
                              "serie": len(a.analisi or []), "film": len(self.dati.film_uniti())},
-                "tmdb": tmdb.attivo(), "jellyfin": bool(streaming.token_disponibile()), "senza_jellyfin": autonomia.attiva(),
+                "tmdb": tmdb.attivo(),
                 "raccolta": len(raccolta.cartelle()), "impianto": impostazioni.carica().get("impianto") or "",
                 "telefono": bool(impostazioni.carica().get("web_telefono"))}
 
@@ -3609,11 +3085,10 @@ class Pagine:
 
     # ------------------------------------------------------------------ profili
     def _riavvio_compatibile(self):
-        from core import streaming
         ui = getattr(self.app, "ui", None)
         player = getattr(ui, "_player", None)
         return (not getattr(self.app, "guardando", False) and
-                not (player and player.in_uso()) and not streaming.sta_guardando() and
+                not (player and player.in_uso()) and
                 not any(l["attivo"] for l in self.lavori.elenco()))
 
     def a_riavvia_mycinema(self, c):
@@ -3670,37 +3145,20 @@ class Pagine:
         return {"ok": True}
 
     def a_profilo_crea(self, c):
-        from core import streaming
-        nome, utente, password = (str(c.get(k) or "") for k in ("nome", "utente", "password"))
-        if not utente.strip() and not password:   # un profilo di MyCinema: basta il nome
-            from core import profili
-            try:
-                voce = profili.crea_locale(nome)
-            except ValueError as exc:
-                return {"ok": False, "errore": str(exc)}
-            return {"ok": True, "testo": f"Profilo «{voce['nome']}» pronto"}
-        if not nome.strip() or not utente.strip() or not password:
-            return {"ok": False, "errore": "Compila nome, utente e password."}
-
-        def fn(log):
-            log("Verifico l'account con Jellyfin…")
-            voce = streaming.crea_profilo_autenticato(nome, utente, password)
-            return f"Profilo «{voce['nome']}» pronto: attivalo dalle Impostazioni"
-        return self._job("profilo_crea", "Aggiungo un profilo", fn)
+        from core import profili
+        try:
+            voce = profili.crea(str(c.get("nome") or ""))
+        except ValueError as exc:
+            return {"ok": False, "errore": str(exc)}
+        return {"ok": True, "testo": f"Profilo «{voce['nome']}» pronto"}
 
     def a_profilo_attiva(self, c):
-        from core import autonomia, profili, streaming
+        from core import profili
         scelto = str(c.get("id") or "")
-        voce = next((v for v in profili.elenco() if v["id"] == scelto), None)
-        if voce is None:
+        if scelto not in {v["id"] for v in profili.elenco()}:
             return {"ok": False, "errore": "Profilo non trovato."}
         if scelto == profili.id_attivo():
             return {"ok": True}
-        try:
-            if voce.get("jellyfin_id") and not autonomia.attiva():
-                streaming.verifica_profilo(scelto)
-        except Exception as exc:
-            return {"ok": False, "errore": f"Non posso attivare questo profilo: {exc}"}
         self._riavvia_dopo(lambda: profili.imposta_attivo(scelto), "cambio profilo")
         return {"ok": True}
 
@@ -3762,19 +3220,15 @@ class Pagine:
             return {"ok": False, "errore": lingua.t("settings.history_review_error")}
         try:
             if "scelta" in c:
-                voci = visti.decidi_conflitto(c["scelta"], revisione=revisione, contesto=tuple(contesto))
-                if c["scelta"] == "storico":
-                    visti.rifletti(voci, True, poi=self._rileggi_visti)
+                visti.decidi_conflitto(c["scelta"], revisione=revisione, contesto=tuple(contesto))
             else:
                 visti.risolvi_conflitto_inventario(conferma=True, revisione=revisione, contesto=tuple(contesto))
         except (OSError, ValueError, RuntimeError, TypeError):
             return {"ok": False, "errore": lingua.t("settings.history_review_error")}
-        return {"ok": True}
-
-    def _rileggi_visti(self):
         archivio = getattr(self.app, "archivio_media", None)
         if archivio is not None:
             archivio.aggiorna_visti()
+        return {"ok": True}
 
     @staticmethod
     def _quarantena_web(voce):
@@ -3791,6 +3245,8 @@ class Pagine:
         if c.get("_remoto"):
             return {"ok": False, "errore": "Questa si fa dal PC."}
         radice = cartella_media()
+        if radice:
+            pulizia_visti.raccogli_quarantena(radice)
         voci = pulizia_visti.inventario_quarantena_windows(radice) if radice else []
         return {"ok": True, "voci": [self._quarantena_web(v) for v in voci],
                 "totale": gb(sum(v.get("dimensione", 0) for v in voci if v.get("verificata") is True))}
@@ -3823,12 +3279,33 @@ class Pagine:
             logging.exception("Quarantena: operazione rifiutata")
             return rifiuto
 
+    def a_quarantena_svuota(self, c):
+        """Elimina insieme le voci mostrate e confermate: quello che è arrivato o cambiato dopo resta."""
+        from core import lingua, pulizia_visti
+        if c.get("_remoto"):
+            return {"ok": False, "errore": "Questa si fa dal PC."}
+        radice, chieste = cartella_media(), c.get("voci")
+        if c.get("conferma") is not True or not isinstance(chieste, list) or not chieste or not radice:
+            return {"ok": False, "errore": lingua.t("settings.quarantine_error")}
+        chieste = {v.get("cartella"): (v.get("origine"), v.get("identita")) for v in chieste if isinstance(v, dict)}
+        liberati = eliminati = 0
+        for voce in pulizia_visti.inventario_quarantena_windows(radice):
+            mostrata = self._quarantena_web(voce)
+            if not mostrata["verificata"] or chieste.get(voce["cartella"]) != (mostrata["origine"], mostrata["identita"]):
+                continue
+            try:
+                liberati += pulizia_visti.svuota_voce_quarantena_windows(voce["cartella"], conferma=True, attesa=(voce["origine"], voce["identita"]))
+                eliminati += 1
+            except (OSError, ValueError, TypeError, KeyError):
+                logging.exception("Quarantena: una voce non è stata eliminata")
+        return {"ok": True, "liberati": gb(liberati), "eliminati": eliminati, "rimasti": len(chieste) - eliminati}
+
     def a_backup_ora(self, c):
         from core import attivita, backup, coordinatore
 
         def fn(log):
             stop = getattr(self.app, "_chiusura", None)
-            with coordinatore.lavoro("Backup di MyCinema e Jellyfin", self.app, stop, manuale=True) as i:
+            with coordinatore.lavoro("Backup di MyCinema", self.app, stop, manuale=True) as i:
                 def progresso(f, testo):
                     if coordinatore.limite_backup(self.app):
                         testo += " · piano, per non disturbare la visione"

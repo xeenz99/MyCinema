@@ -992,7 +992,7 @@ window.addEventListener("load", async () => { try {
         app = (web / "app.js").read_text(encoding="utf-8")
         a = app.index("let BARRA =")
         codice = app[a:app.index("if (!contenitoreMisuraMobile()) setInterval(aggiornaStato", a)]
-        codice += app[app.index("function sistemaStato("):app.index("async function aggiornaStato(")]
+        codice += app[app.index("let VISIONI_CHIUSE"):app.index("async function aggiornaStato(")]
         interno = (web / "index.html").read_text(encoding="utf-8")
         interno = interno.replace('<link rel="stylesheet" href="/app.css">', "<style>" + (web / "app.css").read_text(encoding="utf-8") + "</style>")
         self.assertEqual(interno.count('<script src="/app.js"></script>'), 1)
@@ -1013,7 +1013,7 @@ window.addEventListener("load", async () => {
   };
   try {
     if (pc) { document.body.classList.add("cornice"); $("#comandi-finestra").hidden = false; }
-    $("#stato").innerHTML = '<button class="pillola agg">Aggiorna alla 1.8.0-beta.25</button><span class="pillola"><span class="punto"></span>Jellyfin spento</span>';
+    $("#stato").innerHTML = '<button class="pillola agg">Aggiorna alla 1.8.0-beta.25</button><span class="pillola"><span class="rotella"></span>Aggiorno la libreria</span>';
     $("#campana-nuove").hidden = false; $("#campana-nuove").textContent = "9+";
     menuTelefono();
     scegliBarra(["da_recuperare", "attivita"]);   // the longest names there are
@@ -1052,18 +1052,6 @@ window.addEventListener("load", async () => {
       if (!$("#foglio-altro").hidden || document.activeElement !== altro) errori.push("Esc non chiude o perde il fuoco");
     }
     if (document.documentElement.scrollWidth > innerWidth) errori.push("scorrimento orizzontale");
-    // The Jellyfin status is either fully readable or a dot with its name kept for tooltips: never half a word.
-    $("#stato").innerHTML = '<span class="pillola pillola-jellyfin ok" title="Jellyfin acceso"><span class="punto"></span><span class="pillola-testo">Jellyfin acceso</span></span>';
-    sistemaStato();
-    const stato = $("#stato").getBoundingClientRect();
-    if (stato.width) {
-      const pillola = $(".pillola-jellyfin").getBoundingClientRect(), punto = $(".pillola-jellyfin .punto").getBoundingClientRect();
-      if (pillola.right > stato.right + 1 || punto.width < 6 || punto.right > stato.right) errori.push("stato di Jellyfin tagliato");
-      if (innerWidth >= 1400 && $("#stato").classList.contains("stretto")) errori.push("stato di Jellyfin senza nome con spazio disponibile");
-      if ($(".cerca-veloce").getBoundingClientRect().width < 100) errori.push("ricerca troppo stretta con Jellyfin");
-      const campana = $("#campana").getBoundingClientRect();
-      if (pillola.right > campana.left + 1) errori.push("Jellyfin sotto la campanella");
-    }
     // What is playing elsewhere: a small card only while it lasts; hidden by hand it comes back with the next title.
     const film = { titolo: "Un film dal titolo davvero molto lungo che non ci sta", dove: "Samsung TV", sessione: "mc:tv", vai: "#/film/x", pct: 40, mancano: 70 };
     const carte = () => $$("#visione .visione").filter(x => x.getClientRects().length).length, quante = innerWidth > 640 ? 1 : 0;

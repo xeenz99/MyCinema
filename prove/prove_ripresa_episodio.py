@@ -1,62 +1,40 @@
 """Regressione della selezione dell’episodio senza un server o libreria reali."""
 
+import datetime as dt
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from core import streaming, visti
+from core import visti
 from core.ui_web import Dati
 
 
 class ProveRipresaEpisodio(unittest.TestCase):
-    @staticmethod
-    def episodio(n, data, posizione):
-        return {"Id": str(n), "Name": f"Episodio {n}", "Type": "Episode",
-                "SeriesName": "Serie di prova", "ParentIndexNumber": 1, "IndexNumber": n,
-                "RunTimeTicks": 1_800 * 10_000_000,
-                "UserData": {"LastPlayedDate": data, "PlaybackPositionTicks": posizione * 10_000_000}}
-
-    def test_scheda_e_voci_riprendono_la_visione_piu_recente_con_posizione_invariata(self):
-        vecchio = self.episodio(32, "2026-12-17T17:00:00+02:00", 830)
-        recente = self.episodio(33, "2026-12-17T15:40:00.1234567Z", 140)
-        prossimo = self.episodio(34, None, 0)
-        with (patch.object(streaming, "token_attivo", return_value="prova"),
-              patch.object(streaming, "in_esecuzione", return_value=True),
-              patch.object(streaming, "_id_utente", return_value="utente"),
-              patch.object(streaming.profili, "id_attivo", return_value="principale"),
-              patch.object(streaming, "_ripristina_progressi_rinomina", return_value=set()),
-              patch.object(streaming, "_stati_visione", return_value=[]),
-              patch.object(streaming, "_elementi", side_effect=[[vecchio, recente], [prossimo]]),
-              patch.object(streaming, "_non_visti", return_value=[])):
-            attivita = streaming.attivita_jellyfin()
-        self.assertEqual([(v["episodio"], v["posizione_s"]) for v in attivita["continua"]],
-                         [(33, 140), (32, 830)])
-        self.assertEqual([v["episodio"] for v in attivita["prossimi"]], [34])
+    def test_dopo_un_episodio_finito_viene_il_prossimo(self):
+        """The next one is the first unseen episode on the PC, for the series watched lately."""
+        serie = {"nome": "Dark", "locale": {0: {1: "s0"}, 1: {1: "a", 2: "b", 4: "d"}, 2: {1: "e"}}}
+        altra = {"nome": "Lost", "locale": {1: {1: "x", 2: "y"}}}
+        def finito(nome, st, ep, data="2026-12-23"):
+            return {"tipo": "episodio", "serie": nome, "stagione": st, "episodio": ep, "percorso": "", "data": data, "ultima_visione": data + "T20:00:00+00:00"}
         dati = Dati(None)
-        serie = {"nome": "Serie di prova", "locale": {1: {32: "ep32.mkv", 33: "ep33.mkv"}}}
-        archivio = SimpleNamespace(attivita=attivita, analisi=[serie])
-        with patch.object(dati, "arc", return_value=archivio):
-            ripresa = dati._episodio_a_meta(serie)
-        self.assertEqual(ripresa[:2], (1, 33))
-
-    def test_prossimi_richiedono_una_visione_precedente_verificata(self):
-        def episodio(serie, st, ep, posizione=0):
-            return dict(tipo="episodio", serie=serie, stagione=st, episodio=ep, posizione_s=posizione)
-
-        ripresa = episodio("Serie interrotta", 1, 1, 30)
-        finale = episodio("Serie avviata", 2, 1)
-        mai_iniziata = episodio("Serie nuova", 1, 1)
-        reset = episodio("Serie con reset", 1, 2)
-        d = {"serie": {
-            "serieavviata": {"episodi": {"1x8": "jellyfin"}},
-            "serieconreset": {"episodi": {"1x1": "jellyfin"}},
-        }, "tolti": {"serieconreset": ["1x1"]}}
-        attivita = {"continua": [ripresa], "prossimi": [mai_iniziata, finale, reset]}
-        with patch("core.identificazioni.indice_gruppi_serie", return_value={}), \
-                patch("core.identificazioni.storico_percorso", return_value=None):
-            self.assertEqual(visti.voci_continua(attivita, d), [ripresa, finale])
-        self.assertEqual(attivita["prossimi"], [mai_iniziata, finale, reset])
-        self.assertEqual(d["tolti"], {"serieconreset": ["1x1"]})
+        class Oggi(dt.date):
+            @classmethod
+            def today(cls):
+                return cls(2026, 12, 24)
+        gia = {"Dark": {(1, 1), (1, 2)}, "Lost": {(1, 1)}}
+        with patch("core.visti.carica", return_value={}), patch("core.visti.episodi_visti", side_effect=lambda d, n, a=(): gia[n]), \
+                patch("core.ui_web.dt.date", Oggi), patch("core.identificazioni.storico_percorso", return_value=None):
+            def dopo(*finiti):
+                return [(v["serie"], v["stagione"], v["episodio"]) for v in dati._prossimi(list(finiti), [serie, altra], visti.carica())]
+            self.assertEqual(dopo(finito("Dark", 1, 2)), [("Dark", 1, 4)])   # 3 is not on the PC
+            self.assertEqual(dopo(finito("Lost", 1, 1), finito("Dark", 1, 2), finito("Dark", 1, 1)), [("Lost", 1, 2), ("Dark", 1, 4)])
+            self.assertEqual(dopo(finito("Lost", 1, 1, "2026-01-01")), [])   # left there months ago
+            gia["Dark"] |= {(1, 4)}
+            self.assertEqual(dopo(finito("Dark", 1, 4)), [("Dark", 2, 1)])
+            gia["Dark"] |= {(2, 1)}
+            self.assertEqual(dopo(finito("Dark", 2, 1)), [])
+            gia["Lost"] = set()
+            self.assertEqual(dopo(finito("Lost", 1, 1)), [])   # marked as unseen afterwards
 
     def test_resume_non_iniziato_non_crea_titolo_fantasma(self):
         fantasma = dict(tipo="episodio", serie="Dexter", stagione=1, episodio=1,
@@ -73,6 +51,7 @@ class ProveRipresaEpisodio(unittest.TestCase):
                 "percentuale": 38, "percorso": "b1.mkv"}
         archivio = SimpleNamespace(analisi=[originale, remake], attivita={"continua": [voce]})
         dati = Dati(None)
+        dati._attivita = lambda: archivio.attivita
         with patch.object(dati, "arc", return_value=archivio), \
                 patch("core.identificazioni.storico_percorso", return_value=None):
             self.assertIsNone(dati._episodio_a_meta(originale))
@@ -92,6 +71,7 @@ class ProveRipresaEpisodio(unittest.TestCase):
         voci = [dict(tipo="episodio", stagione=1, serie=serie["nome"], episodio=n, percentuale=p)
                 for n, p in ((8, 24), (3, 60))]
         dati = Dati(None)
+        dati._attivita = lambda: archivio.attivita
         archivio = SimpleNamespace(attivita={"continua": voci}, analisi=[serie])
         with patch.object(dati, "arc", return_value=archivio):
             self.assertEqual(dati._episodio_a_meta(serie), (1, 3, 60, None))
@@ -106,6 +86,7 @@ class ProveRipresaEpisodio(unittest.TestCase):
         primo, secondo = voce(1, 40), voce(2, 15)
         estranee = [voce(3, 70, serie="Altra serie"), voce(4, 80, visto=True), voce(5, 0)]
         dati = Dati(None)
+        dati._attivita = lambda: archivio.attivita
         for ordine, bersaglio in (([secondo, primo], 2), ([primo, secondo], 1)):
             archivio = SimpleNamespace(analisi=[serie], film=[], attivita={
                 "continua": ordine + estranee, "prossimi": [voce(3, 55)]})
@@ -199,6 +180,7 @@ class ProveRipresaEpisodio(unittest.TestCase):
         prossimo = voce(7, False, 0)
         archivio = SimpleNamespace(analisi=[serie], attivita={"continua": [residua, attiva], "prossimi": [prossimo]})
         dati = Dati(None)
+        dati._attivita = lambda: archivio.attivita
         with patch.object(dati, "arc", return_value=archivio), \
                 patch("core.visti.voci_continua", side_effect=lambda att: att["continua"] + att["prossimi"]):
             self.assertEqual(dati._episodio_a_meta(serie)[:2], (1, 5))
@@ -209,22 +191,6 @@ class ProveRipresaEpisodio(unittest.TestCase):
             self.assertIs(dati._scelta_ripresa(serie)[0], residua)
         self.assertEqual(residua["posizione_s"], 1288)
 
-    def test_scheda_e_home_ignorano_attivita_memorizzata_di_altro_profilo(self):
-        serie = {"nome": "Serie di prova", "locale": {1: {1: "ep1"}}}
-        voce = dict(tipo="episodio", serie=serie["nome"], stagione=1, episodio=1, percentuale=20)
-        attivita = {"continua": [voce], "_contesto_profilo": ("A", 1)}
-        archivio = SimpleNamespace(analisi=[serie], attivita=attivita)
-        dati = Dati(None)
-        with patch.object(dati, "arc", return_value=archivio), \
-                patch("core.profili.contesto_attivo", return_value=("B", 2)):
-            self.assertIsNone(dati._episodio_a_meta(serie))
-            self.assertEqual(visti.voci_continua(attivita, {}), [])
-        self.assertEqual(attivita["continua"], [voce])
-
-    def test_data_assente_o_non_valida_non_toglie_la_ripresa(self):
-        eventi = [self.episodio(8, "malformata", 10), self.episodio(9, None, 20)]
-        ordinati = sorted(eventi, key=streaming._ultima_riproduzione, reverse=True)
-        self.assertEqual(ordinati, eventi)
 
 
 if __name__ == "__main__":

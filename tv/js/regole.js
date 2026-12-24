@@ -67,5 +67,5 @@ const Regole = {
   },
   /** Resta davvero dello spazio da riempire? Meno dell'1,5% non si vede. */
   haBande: (larghezza, altezza) => !(larghezza > 0 && altezza > 0) || Math.abs(larghezza / altezza / (16 / 9) - 1) > .015,
-  errore: (m) => /contemporanee/.test(m) ? "err_limite" : /raggiungibile|configurato|Jellyfin/.test(m) ? "err_jellyfin" : "err_video",
+  errore: (m) => /contemporanee/.test(m) ? "err_limite" : /FFmpeg|in tempo/.test(m) ? "err_pc" : "err_video",
 };

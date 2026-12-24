@@ -89,7 +89,7 @@ _registra({"sync"}, "prove/prove_sincronia.py")
 _registra(ANDROID,
     "core/android.py", "core/sincronizza.py", "prove/prove_android.py")
 _registra(ANDROID | GRAFICA, "prove/prove_app_android.py")
-_registra(ANDROID, "prove/prove_app_iphone.py", "prove/prova_iphone.py")
+_registra(ANDROID, "prove/prove_app_iphone.py", "prove/prova_iphone.py", "core/scarico_iphone.py", "prove/prove_scarico_iphone.py")
 _registra(ANDROID | GRAFICA | SICUREZZA_WEB, "core/tv.py", "prove/prove_app_tv.py", "prove/prova_app_tv.py", "strumenti/pacchetto_tv.py")
 _registra(ANDROID, "prove/prove_cavo.py", "prove/prove_esterni.py", "prove/prove_protezioni.py")
 _registra(LIBRERIA | GRAFICA, "prove/prove_sottotitoli_scaricati.py", "prove/prove_controllo_file.py", "prove/prove_notte_e_guardiano.py",

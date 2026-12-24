@@ -277,6 +277,33 @@ def _banda(p):
     return 40 if larghezza > 2600 else 16 if larghezza > 1400 else 8
 
 
+def filtri_video(p, modo):
+    largo, filtri = p["larghezza"], []
+    if modo == "cuda":
+        filtri.append(f"scale_cuda={largo or 'iw'}:-2" + ("" if p["hdr"] else ":format=yuv420p"))
+        if p["hdr"]:
+            filtri.append("tonemap_cuda=format=yuv420p:p=bt709:t=bt709:m=bt709:tonemap=bt2390:peak=100:desat=0")
+    else:
+        if p["interlacciato"]:
+            filtri.append("yadif")
+        if largo:
+            filtri.append(f"scale={largo}:-2")   # prima si rimpicciolisce: i colori dell'HDR costano per ogni punto
+        if p["hdr"] and p.get("colori", True):
+            filtri.append("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv")
+        filtri.append("format=yuv420p")
+    return filtri
+
+
+def codifica(p, modo):
+    """Il codificatore di [modo] con le sue impostazioni."""
+    m = _banda(p)
+    codificatore = "h264_nvenc" if modo == "cuda" else modo
+    return ["-c:v", codificatore, *{"h264_nvenc": ["-preset", "p4", "-rc", "vbr", "-cq", "22", "-forced-idr", "1"], "h264_qsv": ["-preset", "veryfast", "-global_quality", "22", "-forced_idr", "1"],
+                                "h264_amf": ["-quality", "speed"], "libx264": ["-preset", "veryfast", "-crf", "21", "-sc_threshold", "0"]}[codificatore],
+        *(["-b:v", f"{m // 2}M"] if codificatore == "h264_amf" else []), "-maxrate", f"{m}M", "-bufsize", f"{2 * m}M", "-profile:v", "high",
+        "-g", "600", "-force_key_frames", f"expr:gte(t,n_forced*{PEZZO:g})"]
+
+
 def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella, pezzi=None):
     """FFmpeg da [da] secondi: pezzi numerati da [primo], che finiscono ai [tempi]; l'ultimo tempo è la fine del giro."""
     c = [ffmpeg, "-v", "error", "-nostdin", "-y"]
@@ -299,19 +326,7 @@ def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella, pezzi=None):
             (lato, sopra), (w, h), (cw, ch) = p["ritaglio"], (p["larghezza_video"], p["altezza_video"]), p["codificata"]
             c += ["-bsf:v", f"{p['codec']}_metadata=crop_left={lato}:crop_right={cw - w + lato}:crop_top={sopra}:crop_bottom={ch - h + sopra}"]
     else:
-        largo, filtri = p["larghezza"], []
-        if modo == "cuda":
-            filtri.append(f"scale_cuda={largo or 'iw'}:-2" + ("" if p["hdr"] else ":format=yuv420p"))
-            if p["hdr"]:
-                filtri.append("tonemap_cuda=format=yuv420p:p=bt709:t=bt709:m=bt709:tonemap=bt2390:peak=100:desat=0")
-        else:
-            if p["interlacciato"]:
-                filtri.append("yadif")
-            if largo:
-                filtri.append(f"scale={largo}:-2")   # prima si rimpicciolisce: i colori dell'HDR costano per ogni punto
-            if p["hdr"] and p.get("colori", True):
-                filtri.append("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv")
-            filtri.append("format=yuv420p")
+        largo, filtri = p["larghezza"], filtri_video(p, modo)
         if incidi is None:
             c += ["-vf", ",".join(filtri)]
         else:
@@ -321,12 +336,7 @@ def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella, pezzi=None):
                 filtri.append("hwdownload,format=yuv420p")
             c += ["-filter_complex", f"[0:v:0]{','.join(filtri)}[v];[0:{incidi}]scale={largo or p['larghezza_video']}:-2[s];"
                   "[v][s]overlay=x=(W-w)/2:y=H-h:eof_action=pass,format=yuv420p[pronto]"]
-        m = _banda(p)
-        codificatore = "h264_nvenc" if modo == "cuda" else modo
-        c += ["-c:v", codificatore, *{"h264_nvenc": ["-preset", "p4", "-rc", "vbr", "-cq", "22", "-forced-idr", "1"], "h264_qsv": ["-preset", "veryfast", "-global_quality", "22", "-forced_idr", "1"],
-                                      "h264_amf": ["-quality", "speed"], "libx264": ["-preset", "veryfast", "-crf", "21", "-sc_threshold", "0"]}[codificatore],
-              *(["-b:v", f"{m // 2}M"] if codificatore == "h264_amf" else []), "-maxrate", f"{m}M", "-bufsize", f"{2 * m}M", "-profile:v", "high",
-              "-g", "600", "-force_key_frames", f"expr:gte(t,n_forced*{PEZZO:g})"]
+        c += codifica(p, modo)
     if p["audio"]:
         if p["copia_audio"] and modo == "copia":   # ricodificando il video, l'audio copiato comincerebbe prima
             c += ["-c:a", "copy"]

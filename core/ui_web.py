@@ -1332,6 +1332,7 @@ class Server:
     PORTA_TELEFONO = 47672
 
     ultimo_telefono = 0.0
+    _scarichi_iphone = None
 
     def rileggi_continua(self):
         """Dopo la chiusura del player: rilegge da Jellyfin «Continua a guardare» (in sottofondo, dopo un attimo
@@ -1395,6 +1396,13 @@ class Server:
             return False
         finally:
             self._rilettura_player_lock.release()
+
+    def scarichi_iphone(self):
+        from core import compiti, scarico_iphone
+        with self._player_lock:
+            if self._scarichi_iphone is None:
+                self._scarichi_iphone = scarico_iphone.Scarichi(lambda: compiti.in_visione_ovunque(self.app))
+            return self._scarichi_iphone
 
     def rileggi_continua_ogni(self, secondi):
         """Durante la visione: rilegge «Continua a guardare» al massimo una volta ogni «secondi»."""
@@ -1721,13 +1729,35 @@ class Server:
                     return self._manda(404, {"errore": "non trovato"})
                 return self._manda(200, {"bande": list(conversione.bande(p, info)[:2]), "larghezza": info["video"]["larghezza"], "altezza": info["video"]["altezza"]})
 
+            def _scarica_stato(self, arg):
+                """A che punto è il PC con un video per l'iPhone, e ciò che servirà per guardarlo senza rete."""
+                from core import diretto, scarico_iphone
+                corpo = {k: arg(k) for k in ("film", "serie", "st", "ep")}
+                p = server.dati.percorso(corpo)
+                info = diretto.tracce(p) if p and os.path.isfile(p) else None
+                if info is None:
+                    return self._manda(404, {"errore": "non trovato"})
+                fatto = scarico_iphone.va_bene(p, info)
+                return self._manda(200, dict({"stato": "pronto", "frazione": 1, "errore": ""} if fatto else server.scarichi_iphone().stato(p),
+                                             byte=os.path.getsize(p), durata=float(info.get("durata") or 0) * 60, tracce=scarico_iphone.tracce(p, info), segmenti=server._segmenti(corpo)))
+
             def _scarica(self, q, arg):
                 """Il file originale per l'app del telefono, riprendibile. Solo titoli della libreria, scelti per ID."""
-                if set(q) - {"film", "serie", "st", "ep", "t", "_remoto"}:
+                if set(q) - {"film", "serie", "st", "ep", "t", "apple", "_remoto"}:
                     return self._manda(400, {"errore": "parametri non validi"})
+                preparato = None
                 try:
                     p = server.dati.percorso({k: arg(k) for k in ("film", "serie", "st", "ep")})
+                    if p and arg("apple") == "1":
+                        from core import diretto, scarico_iphone
+                        info = diretto.tracce(p)
+                        if info and not scarico_iphone.va_bene(p, info):
+                            def vivo():
+                                server.ultimo_telefono = time.monotonic()   # mentre prepara il PC non va a riposo
+                            p = preparato = server.scarichi_iphone().file(p, info, vivo)
                     fh = open(p, "rb") if p else None
+                except RuntimeError as exc:
+                    return self._manda(503, {"errore": str(exc)})
                 except (OSError, ValueError):
                     fh = None
                 if fh is None:
@@ -1764,6 +1794,8 @@ class Server:
                             self.wfile.write(blocco)
                             server.ultimo_telefono = time.monotonic()   # uno scaricamento lungo tiene sveglio il PC
                             velocita.mandati(len(blocco))
+                        if preparato:
+                            server.scarichi_iphone().consegnato(preparato, a + 1 >= totale)
                     except OSError:
                         self.close_connection = True   # telefono uscito dalla rete: riprenderà da qui
                     finally:
@@ -2118,6 +2150,8 @@ class Server:
                     return self._manda(200, esterni.vtt(x["percorso"], arg("calma") == "1"), "text/vtt; charset=utf-8")
                 if percorso == "/api/scarica":
                     return self._scarica(q, arg)
+                if percorso == "/api/scarica_stato":
+                    return self._scarica_stato(arg)
                 if percorso == "/img":
                     if not media.immagine_permessa(arg("u")):
                         return self._manda(404, b"", "image/jpeg", "no-store")
@@ -2178,6 +2212,8 @@ class Server:
             self._player = None
         if player:
             player.chiudi_tutte()
+        if self._scarichi_iphone:
+            self._scarichi_iphone.chiudi()
         try:
             from core import visioni
             visioni.salva()   # l'ultimo minuto guardato
@@ -2322,6 +2358,9 @@ class Server:
                 d._azzera_dopo(corpo, int(corpo["st"]), max(numeri))
             app.after(0, lambda: d.arc().dopo_segna())
             return {"ok": True}
+        if percorso == "/api/scarica_annulla":
+            p = d.percorso(corpo)
+            return {"ok": bool(p and self.scarichi_iphone().annulla(p))}
         if percorso == "/api/arrivato":
             return d.arrivato_qui(corpo)
         if percorso == "/api/posizioni":

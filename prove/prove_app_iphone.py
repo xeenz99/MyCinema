@@ -118,12 +118,13 @@ class Progetto(unittest.TestCase):
     def test_permessi_e_esempi(self):
         p = plistlib.loads((ROOT / "ios/Info.plist").read_bytes())
         self.assertIn("NSLocalNetworkUsageDescription", p)
-        self.assertEqual(p["UIBackgroundModes"], ["audio"])
+        self.assertEqual(p["UIBackgroundModes"], ["audio", "fetch"])   # playing, and asking the PC for alerts
+        self.assertIn('lavoro = "%s"' % p["BGTaskSchedulerPermittedIdentifiers"][0], (ROOT / "ios/MyCinema/Avvisi.swift").read_text(encoding="utf-8"))
         self.assertEqual(json.loads((ROOT / "ios/MyCinemaTests/pc.json").read_text(encoding="utf-8")), json.loads((ROOT / "android/app/src/test/resources/pc.json").read_text(encoding="utf-8")))
 
     def test_niente_librerie_di_terzi(self):
         moduli = {m for f in (ROOT / "ios/MyCinema").glob("*.swift") for m in re.findall(r"^import (\w+)", f.read_text(encoding="utf-8"), re.M)}
-        self.assertLessEqual(moduli, {"Foundation", "SwiftUI", "AVKit", "AVFoundation"})
+        self.assertLessEqual(moduli, {"Foundation", "SwiftUI", "AVKit", "AVFoundation", "UIKit", "BackgroundTasks", "UserNotifications"})
 
     def test_due_lingue(self):
         for f in (ROOT / "ios/MyCinema").glob("*.swift"):

@@ -231,11 +231,14 @@ class ComandiPlayerTest {
         for (n in listOf("Pausa", "Indietro di 10 secondi", "Avanti di 10 secondi", "Audio e sottotitoli", "Impostazioni del video", "Chiudi il video")) pagina.onNodeWithContentDescription(n).performClick()
         pagina.onNodeWithText("Salta sigla").performClick()
         assertEquals(listOf("pausa", "passo -10", "passo 10", "pannello TRACCE", "pannello OPZIONI", "chiudi", "salta"), fatti)
+        val schermo = pagina.onRoot().fetchSemanticsNode().boundsInRoot
+        for (n in listOf("Audio e sottotitoli", "Impostazioni del video", "Blocca i tocchi", "Posizione nel video")) assertTrue(n, pagina.onNodeWithContentDescription(n).fetchSemanticsNode().boundsInRoot.top > schermo.height * .6f)
         assertTrue(pagina.onNodeWithText("Salta sigla").fetchSemanticsNode().boundsInRoot.left > pagina.onRoot().fetchSemanticsNode().boundsInRoot.width / 2)
     }
 
     @Test fun prossimoEpisodio() {
         mostra(stato.copy(prossimo = "Prossimo episodio S01E05 · parte fra 8 s"))
+        foto("20-player-prossimo")
         pagina.onNodeWithText("Guarda ora").performClick()
         assertEquals(listOf("prossimo"), fatti)
     }

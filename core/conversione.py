@@ -472,6 +472,8 @@ class Conversione:
         self.tagli = tagli(self.durata, chiave)
         self.mp4 = bool(self.piano["mp4"] and self.piano["copia_video"])   # l'iPhone apre l'HEVC solo in pezzi MP4
         self.testa, self.partenza = None, 0
+        from core import impostazioni
+        self.extra = float(impostazioni.del_dispositivo().get("sottotitoli_extra", 1) or 0)   # di chi sta guardando
         self.impaziente = bool((dispositivo or {}).get("apple"))
         togli_avanzi()
         self.cartella = tempfile.mkdtemp(prefix="mycinema-video-")
@@ -686,12 +688,13 @@ class Conversione:
         return self.TESTA_VTT + "\n\n".join(buoni) + "\n"
 
     @staticmethod
-    def _con_calma(battute):
+    def _con_calma(battute, extra=None):
         """[(da, a, testo)] → le stesse, a schermo più a lungo (scelta nelle impostazioni) ma mai sopra la battuta dopo.
 
         L'ultima letta resta com'è: non si sa ancora quando arriva la prossima."""
-        from core import impostazioni
-        extra = float(impostazioni.carica().get("sottotitoli_extra", 1) or 0)
+        if extra is None:
+            from core import impostazioni
+            extra = float(impostazioni.del_dispositivo().get("sottotitoli_extra", 1) or 0)
         if not extra:
             return battute
         fuori = []
@@ -719,7 +722,7 @@ class Conversione:
         def scritto(s):
             return f"{int(s // 3600):02d}:{int(s // 60 % 60):02d}:{s % 60:06.3f}"
         ordine = sorted((secondi(q.split(" ")[0]), secondi(q.split("--> ")[1].split()[0]), t) for q, t in battute.items())
-        return "WEBVTT\n\n" + "".join(f"{scritto(da)} --> {scritto(a)}\n{t}\n\n" for da, a, t in cartelli.allunga(self._con_calma(ordine), cartelli.noti(self.percorso, indice)))
+        return "WEBVTT\n\n" + "".join(f"{scritto(da)} --> {scritto(a)}\n{t}\n\n" for da, a, t in cartelli.allunga(self._con_calma(ordine, self.extra), cartelli.noti(self.percorso, indice)))
 
     def in_lavoro(self):
         with self.blocco:

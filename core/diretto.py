@@ -58,7 +58,7 @@ def sottotitolo_forzato(info, audio):
 
     Chi prepara i file spesso non li segna come forzati: li tradisce il nome, o le poche righe accanto a quelli completi."""
     from core import impostazioni
-    if not audio or not impostazioni.carica().get("sottotitoli_forzati", True):
+    if not audio or not impostazioni.del_dispositivo().get("sottotitoli_forzati", True):
         return None
     lingua = next((l for l in CODICI if _della_lingua(audio, l)), audio.get("lingua") or "")
     if not lingua or lingua == "und":

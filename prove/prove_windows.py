@@ -534,18 +534,16 @@ def _():
 
 
 
-@prova("Backup di MyCinema, ripristino; Fuori casa (Tailscale); film in pausa a ogni quarto")
+@prova("Backup di MyCinema, ripristino; film in pausa a ogni quarto")
 def _():
     import tempfile
-    from core import backup, fuori_casa, impostazioni, pc, sonno
+    from core import backup, impostazioni, pc, sonno
     dest = tempfile.mkdtemp()
     impostazioni.imposta("backup_cartella", dest)
     cart = backup.fai(print)
     assert os.path.isfile(os.path.join(cart, "MyCinema", "impostazioni.json")), os.listdir(cart)
     assert backup.elenco() and not backup.da_fare()
     assert backup.ripristina_mycinema(backup.elenco()[0])
-    fc = fuori_casa.stato()
-    assert isinstance(fc, dict) and "installato" in fc
     assert pc.schermo_intero_attivo() in (True, False)
     impostazioni.imposta("sonno_quando", "sempre")
     g = sonno.Guardiano()
@@ -557,7 +555,7 @@ def _():
     g.controlla(sess(1700), 1000)
     azioni = g.controlla(sess(1820), 1120)
     assert azioni and azioni[0][0] == "film" and azioni[0][2]["quarto"] == 1, azioni
-    return {"backup": os.listdir(cart), "tailscale": fc}
+    return {"backup": os.listdir(cart)}
 
 
 @prova("Al telefono: notifica «✓ L'ho visto» e risposta tramite ntfy (vero, andata e ritorno)")

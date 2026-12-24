@@ -1734,7 +1734,7 @@ pagine = [("01_home", "#/home"), ("02_home_scorri", "#/home"), ("03_serie", f"#/
           ("07_anime", "#/elenco/anime"), ("08_cerca", "#/cerca"), ("09_da_recuperare", "#/da_recuperare"),
           ("10_uscite", "#/uscite"), ("11_consigliati", "#/consigliati"), ("12_statistiche", "#/statistiche"),
           ("13_raccolta", "#/raccolta"), ("14_controllo", "#/controllo"), ("15_tv_ora", "#/streaming"),
-          ("16_tv_configurazione", "#/streaming"), ("17_tv_comodita", "#/streaming"), ("18_tv_fuori_casa", "#/streaming"),
+          ("16_tv_configurazione", "#/streaming"), ("17_tv_comodita", "#/streaming"),
           ("20_anteprima", "#/anteprima"), ("21_attivita", "#/attivita"),
           ("22_impostazioni_generale", "#/impostazioni/generale"),
           ("23_impostazioni_visione", "#/impostazioni/visione"),
@@ -1746,8 +1746,7 @@ pagine = [("01_home", "#/home"), ("02_home_scorri", "#/home"), ("03_serie", f"#/
           ("28_impostazioni_backup", "#/impostazioni/backup"),
           ("28b_impostazioni_avanzate", "#/impostazioni/avanzate"),
           ("29_genere_dramma", "#/genere/Dramma")]
-schede_tv = {"15_tv_ora": "Ora", "16_tv_configurazione": "Configurazione", "17_tv_comodita": "Comodità",
-             "18_tv_fuori_casa": "Fuori casa"}
+schede_tv = {"15_tv_ora": "Ora", "16_tv_configurazione": "Configurazione", "17_tv_comodita": "Comodità"}
 if FOTO or GRUPPI:
     for nome, hash_ in pagine:
         if not foto_gruppo(nome):

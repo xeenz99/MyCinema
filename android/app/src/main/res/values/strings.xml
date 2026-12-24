@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="address_help">Scrivi l’indirizzo che vedi sul PC in MyCinema › Impostazioni › Telefono.\nA casa: http://192.168.…:47672. Con Tailscale: l’indirizzo HTTPS.</string>
+    <string name="address_help">Scrivi l’indirizzo che vedi sul PC in MyCinema › Impostazioni › Telefono.\nPer esempio: http://192.168.…:47672.</string>
     <string name="address_title">Indirizzo di MyCinema</string>
     <string name="connect">Collegati</string>
     <string name="cancel">Annulla</string>
     <string name="offline_title">MyCinema non risponde</string>
-    <string name="offline_help">Controlla che il PC sia acceso con MyCinema aperto e che il telefono sia sulla stessa rete o con Tailscale acceso. Se il PC è a riposo, «Sveglia il PC» lo accende dalla rete di casa.</string>
+    <string name="offline_help">Controlla che il PC sia acceso con MyCinema aperto e che il telefono sia sulla stessa rete. Se il PC è a riposo, «Sveglia il PC» lo accende dalla rete di casa.</string>
     <string name="retry">Riprova</string>
     <string name="change_address">Cambia indirizzo</string>
     <string name="wake">Sveglia il PC</string>
@@ -248,7 +248,9 @@
     <string name="sleep_stay">Continua da qui</string>
     <string name="up_next">Prossimo</string>
     <string name="next_to_watch">Il prossimo da vedere</string>
-    <string name="set_controls">Player e consigli</string>
+    <string name="set_controls">Player di questo telefono</string>
+    <string name="set_forced_subs">Sottotitoli delle scene in lingua straniera</string>
+    <string name="set_longer_subs">Sottotitoli a schermo più a lungo</string>
     <string name="set_jump">Tasti avanti e indietro</string>
     <string name="set_seconds">%1$d s</string>
     <string name="set_next">L\'episodio dopo parte dopo</string>

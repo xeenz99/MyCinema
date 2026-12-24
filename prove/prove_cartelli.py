@@ -49,9 +49,9 @@ class Cartelli(Base):
 
     def test_nel_video_preparato_e_accanto(self):
         cartelli.lavora([self.film])
-        c = conversione.Conversione(self.film, self.info, {"video": ["h264"], "audio": ["aac"], "hdr": False})
-        self.addCleanup(c.chiudi)
-        with patch("core.impostazioni.carica", return_value={"sottotitoli_extra": 0}):
+        with patch("core.impostazioni.carica", return_value={"sottotitoli_extra": 0}):   # the choice of who opened the video
+            c = conversione.Conversione(self.film, self.info, {"video": ["h264"], "audio": ["aac"], "hdr": False})
+            self.addCleanup(c.chiudi)
             c.pezzo(c.pezzi - 1)
             c.pezzo(0)
             testo = c.sottotitoli(2)

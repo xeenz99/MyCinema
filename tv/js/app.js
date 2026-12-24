@@ -65,7 +65,7 @@ const App = {
     if (d.lista) return this.lista(JSON.parse(d.lista));
     if (d.online) return this.titoloOnline(e);
     if (d.imposta) {
-      try { await Pc.chiedi("/api/fai", { azione: "imposta", chiave: d.imposta, valore: d.valore === "true" }); } catch (x) { this.avviso(tr("non_salvato")); }
+      try { await Pc.chiedi("/api/fai", { azione: "imposta", chiave: d.imposta, valore: JSON.parse(d.valore) }); } catch (x) { this.avviso(tr("non_salvato")); }
       return this.disegna(true);
     }
     if (d.riprova !== undefined) return this.disegna();
@@ -131,7 +131,7 @@ const App = {
   esci() { try { tizen.application.getCurrentApplication().exit(); } catch (e) { this.via(); } },
 
   // ---------------------------------------------------------------- collegamento
-  pagina(html) { this.giro++; clearTimeout(this.fra); this.pila = ["collega"]; $("#menu").hidden = true; $("#foglio").innerHTML = `<div class="messaggio collega"><img src="icon.png" alt="">${html}</div>`; Fuoco.ambito = null; Fuoco.primo(); return this.giro; },
+  pagina(html) { this.giro++; clearTimeout(this.fra); this.pila = ["collega"]; $("#menu").hidden = true; $("#foglio").innerHTML = `<div class="messaggio collega"><img src="icona.png" alt="">${html}</div>`; Fuoco.ambito = null; Fuoco.primo(); return this.giro; },
   async collega(nota) {
     if (nota) this.avviso(nota);
     const giro = this.pagina(`<div class="ruota"></div><p>${tr("cerco_pc")}</p><div class="azioni">${pulsante(tr("scrivi_indirizzo"), 'data-fatto="scriviIndirizzo"')}</div>`);

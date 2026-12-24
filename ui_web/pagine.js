@@ -1195,18 +1195,17 @@ P.streaming = () => apri(async () => {
   if (!ancoraQui("streaming")) return;
   const d = await pagina("streaming");
   if (!ancoraQui("streaming")) return;
-  SCHEDA_ST = SCHEDA_ST || d.scheda || "Ora";
-  const schede = ["Ora", "Configurazione", "Comodità", "Fuori casa"];
-  const nomiSchede = { "Ora": tr("streaming.tab_now", "Now"), "Configurazione": tr("streaming.tab_setup", "Setup"), "Comodità": tr("streaming.tab_convenience", "Convenience"), "Fuori casa": tr("streaming.tab_away", "Away from home") };
+  const schede = ["Ora", "Configurazione", "Comodità"];
+  SCHEDA_ST = SCHEDA_ST || (schede.includes(d.scheda) ? d.scheda : "Ora");
+  const nomiSchede = { "Ora": tr("streaming.tab_now", "Now"), "Configurazione": tr("streaming.tab_setup", "Setup"), "Comodità": tr("streaming.tab_convenience", "Convenience") };
   const az = bp(d.controllo ? tr("streaming.checking", "Checking…") : IC.aggiorna + tr("streaming.recheck", "Recheck"), `id="b-ricontrolla" ${d.controllo ? "disabled" : ""}`);
   const riep = d.pronta ? `<div class="riepilogo">${d.riepilogo.map((x) => `<span class="etic ${x.colore}"><span class="punto"></span>${esc(x.testo)}</span>`).join("")}
       ${d.problema ? bp(tr("streaming.fix_in_setup", "Fix in Setup"), `data-vai-scheda="${d.problema}"`, "primario piccolo") : ""}</div>` : `<div class="riepilogo" aria-hidden="true" style="visibility:hidden"><span class="etic">&nbsp;</span></div>`;   // stesso spazio: le schede non si spostano sotto il dito
   let corpo;
   if (SCHEDA_ST === "Ora") corpo = `<div id="st-ora">${attendi(tr("streaming.loading_now", "Checking what is playing…"))}</div>`;
   else if (!d.pronta) corpo = attendi(tr("streaming.checking_system", "Checking PC and network adapter…"));
-  else corpo = (SCHEDA_ST === "Fuori casa" ? `<p class="spiega" style="color:var(--tenue);margin:0 0 16px;max-width:820px">${tr("streaming.away_description", "Watch your movies from your phone even away from home, as if you were on your home Wi-Fi. Tailscale is free: no router ports to open, and only your devices can connect.")}</p>` : "")
-    + d.schede[SCHEDA_ST].map(passo).join("");
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("streaming.title", "TV & Streaming"), tr("streaming.description", "Your library on the TV and away from home."), az, tr("menu.guarda", "Watch"))}
+  else corpo = d.schede[SCHEDA_ST].map(passo).join("");
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("streaming.title", "TV & Streaming"), tr("streaming.description", "Your library on the TV."), az, tr("menu.guarda", "Watch"))}
     ${riep}<div class="schede" role="group" aria-label="${tr("streaming.tabs", "TV & Streaming sections")}">${schede.map((s) => `<button type="button" data-st-scheda="${s}" aria-pressed="${s === SCHEDA_ST}" class="${s === SCHEDA_ST ? "attivo" : ""}">${nomiSchede[s] || s}</button>`).join("")}</div>${corpo}</div>`;
   $("#b-ricontrolla").onclick = () => fai("streaming_controlla").then(() => setTimeout(P.streaming, 300));
   $$("[data-st-scheda]").forEach((b) => b.onclick = () => { SCHEDA_ST = b.dataset.stScheda; fai("imposta", { chiave: "streaming_scheda", valore: SCHEDA_ST }); P.streaming(); });
@@ -1883,7 +1882,7 @@ async function telefonoWeb() {
   try { d = await pagina("telefono_web"); } catch (e) { return; }
   const giro = el.dataset.giro = String(Math.random());
   el.innerHTML = interr("telefono_web", d.attivo, tr("telefono.attiva","Usa MyCinema anche dal telefono"),
-      tr("telefono.descrizione","Sul telefono, con il browser: la libreria, le uscite, la lista, «visto» con un tocco e «Guarda su…» la TV. A casa e, con Tailscale, anche fuori. Entra solo chi conosce il PIN."), "data-tw")
+      tr("telefono.descrizione","Sul telefono, con il browser: la libreria, le uscite, la lista, «visto» con un tocco e «Guarda su…» la TV. Sulla rete di casa. Entra solo chi conosce il PIN."), "data-tw")
     + (d.attivo ? `
       ${interr("telefono_cavo", d.cavo.attivo, tr("telefono.cavo", "Use the cable when the phone is connected"), tr("telefono.cavo_desc"), "data-tw-cavo")}
       ${d.cavo.attivo ? `<p class="spiega" id="tw-cavo" role="status">${statoCavo(d.cavo)}</p>` : ""}
@@ -1893,9 +1892,6 @@ async function telefonoWeb() {
         <span style="font-size:26px;font-weight:800;letter-spacing:.2em;font-family:var(--font-titoli)">${esc(d.pin)}</span>${bp(tr("telefono.nuovo_pin","Nuovo PIN"), 'id="tw-pin"', "fantasma piccolo")}</div>
       ${d.indirizzi.map((x) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(x.dove)}</b><small class="mono">${esc(x.url)}</small></span>
         ${bp(IC.copia + tr("telefono.copia","Copia"), `data-copia="${esc(x.url)}"`, "piccolo")}</div>`).join("")}
-      <label class="opzione"><span class="interr"><input type="checkbox" data-ts-https ${d.tailscale_https ? "checked" : ""}><i></i></span>
-        <span class="testo-op"><b style="font-weight:650">${tr("telefono.https","Indirizzo sicuro (HTTPS) con Tailscale")}</b><small>${tr("telefono.https_desc","Accessibile solo ai dispositivi collegati alla tua rete Tailscale. Non attiva Funnel.")}</small></span></label>
-      ${!d.tailscale.nome_https ? `<p class="spiega" style="margin:4px 0 8px">${esc(d.tailscale.errore || tr("telefono.https_nome_assente","Nome HTTPS non disponibile."))} <a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noopener">${tr("telefono.dns","Apri impostazioni DNS di Tailscale")}</a></p>` : ""}
       <div class="azioni" style="gap:8px;margin:10px 0 6px">${bp(IC.campana + tr("telefono.manda_link","Manda il link al telefono"), 'id="tw-link"', "primario piccolo")}</div>
       <p class="spiega" style="margin:10px 0 4px">${tr("telefono.apri_link","Sul telefono apri il link (o tocca la notifica), scrivi il PIN e poi:")} <b>Android</b> › ${tr("telefono.android_home","menu del browser › «Aggiungi a schermata Home»")}; <b>iPhone</b> › ${tr("telefono.iphone_home","Condividi › «Aggiungi alla schermata Home»")}. ${tr("telefono.icona_app","Avrai l'icona di MyCinema come un'app.")}</p>
       ${d.dispositivi.length ? `<div class="gruppo-titolo">${tr("telefono.collegati","Telefoni collegati")}</div><div class="righe">${d.dispositivi.map((x) => `<div class="riga"><span class="ic-riga">${x.tv ? ICONE.tv : ICONE.tel}</span>
@@ -1921,20 +1917,6 @@ async function telefonoWeb() {
   }, 4000);
   if ($("#tw-pin")) $("#tw-pin").onclick = async () => { await fai("telefono_pin"); telefonoWeb(); };
   if ($("#tw-link")) $("#tw-link").onclick = () => fai("telefono_link");
-  const tsHttps = $("[data-ts-https]", el);
-  if (tsHttps) tsHttps.addEventListener("change", async () => {
-    const valore = tsHttps.checked;
-    tsHttps.disabled = true;
-    const r = await fai("telefono_https", { valore });
-    // fai() mostra già l'errore o il testo della risposta: qui niente secondo avviso
-    if (!r.ok) {
-      tsHttps.checked = !valore;
-      if (!r.errore) avviso(tr("settings.https_errore","Non riesco a modificare l'indirizzo HTTPS."), "errore");
-    } else {
-      setTimeout(telefonoWeb, 300);
-    }
-    tsHttps.disabled = false;
-  });
   $$("[data-copia]", el).forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copia); avviso(tr("telefono.copiato","Copiato")); } catch (e) { avviso(b.dataset.copia); } });
   $$("[data-tw-togli]", el).forEach((b) => b.onclick = async () => { await fai("telefono_togli", { id: b.dataset.twTogli }); telefonoWeb(); });
 }

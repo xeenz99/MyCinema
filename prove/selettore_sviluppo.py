@@ -10,11 +10,11 @@ from pathlib import Path, PurePosixPath
 GRUPPI = frozenset({
     "tecnico", "adb", "lifecycle", "backup", "restore",
     "settings", "cleanup", "collection", "sqlite", "screen", "web", "giro",
-    "web_security", "web_tailscale", "web_generi",
+    "web_security", "web_generi",
 })
 DATI = frozenset({"backup", "restore", "settings", "sqlite"})
 STORICO = DATI | {"lifecycle", "cleanup"}
-SICUREZZA_WEB = frozenset({"web_security", "web_tailscale"})
+SICUREZZA_WEB = frozenset({"web_security"})
 GRAFICA = frozenset({"screen", "web", "giro"})
 PLAYER = STORICO | SICUREZZA_WEB
 PROFILI = PLAYER | {"tecnico"}
@@ -68,8 +68,8 @@ _registra(LIBRERIA, "core/archivio.py", "core/catalogo.py", "core/media.py", "co
     "prove/prove_uscite_extra.py", "prove/prove_stati_locandine.py",
     "prove/prove_archivio.py", "prove/prove_cronologia_copertine.py",
     "prove/prove_persona.py", "prove/prove_consigli.py", "prove/prove_cerca_globale.py")
-_registra(SICUREZZA_WEB, "core/tailscale.py", "core/fuori_casa.py", "ui_web/sw.js",
-    "ui_web/manifest.json", "prove/prove_tailscale.py")
+_registra(SICUREZZA_WEB, "ui_web/sw.js",
+    "ui_web/manifest.json")
 _registra({"web_security"}, "prove/prove_sicurezza_ui_web.py")
 _registra({"web_generi"}, "core/generi.py", "prove/prove_generi.py", "prove/prove_generi_italiano.py")
 _registra(GRAFICA | {"web_generi"}, "core/lingua.py",
@@ -132,7 +132,7 @@ SCRIPT_GRUPPI = {
     "settings": {"prove_impostazioni"}, "cleanup": {"prove_pulizia_visti"},
     "collection": {"prove_raccolta"}, "sqlite": {"prove_archivio_db"},
     "web_security": {"prove_sicurezza_ui_web"},
-    "web_tailscale": {"prove_tailscale"}, "web_generi": {"prove_generi"},
+    "web_generi": {"prove_generi"},
 }
 
 

@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="address_help">Enter the address shown on your PC in MyCinema › Settings › Phone.\nAt home: http://192.168.…:47672. With Tailscale: use the HTTPS address.</string>
+    <string name="address_help">Enter the address shown on your PC in MyCinema › Settings › Phone.\nFor example: http://192.168.…:47672.</string>
     <string name="address_title">MyCinema address</string>
     <string name="connect">Connect</string>
     <string name="cancel">Cancel</string>
     <string name="offline_title">MyCinema is not responding</string>
-    <string name="offline_help">Check that MyCinema is running on your PC and that your phone is on the same network or connected to Tailscale. If the PC is asleep, Wake PC can start it from your home network.</string>
+    <string name="offline_help">Check that MyCinema is running on your PC and that your phone is on the same network. If the PC is asleep, Wake PC can start it from your home network.</string>
     <string name="retry">Retry</string>
     <string name="change_address">Change address</string>
     <string name="wake">Wake PC</string>
@@ -248,7 +248,9 @@
     <string name="sleep_stay">Continue from here</string>
     <string name="up_next">Up next</string>
     <string name="next_to_watch">Next to watch</string>
-    <string name="set_controls">Player and suggestions</string>
+    <string name="set_controls">Player on this phone</string>
+    <string name="set_forced_subs">Subtitles for foreign scenes</string>
+    <string name="set_longer_subs">Subtitles on screen longer</string>
     <string name="set_jump">Back and forward keys</string>
     <string name="set_seconds">%1$d s</string>
     <string name="set_next">The next episode starts after</string>

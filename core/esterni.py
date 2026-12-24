@@ -31,7 +31,7 @@ def per_player(percorso, info, q, suffisso="", lingua=""):
     """Quelli da offrire in un player, con l'indirizzo da cui leggerli. I soli dialoghi stranieri partono come quelli dentro al file."""
     import urllib.parse
     audio = diretto.scegli_audio(info, lingua)
-    gia = diretto.sottotitolo_forzato(info, audio) is not None or not impostazioni.carica().get("sottotitoli_forzati", True)
+    gia = diretto.sottotitolo_forzato(info, audio) is not None or not impostazioni.del_dispositivo().get("sottotitoli_forzati", True)
     out = []
     for x in elenco(percorso):
         parte = not gia and x["forzati"] and bool(audio) and bool(x["lingua"]) and diretto._della_lingua(audio, x["lingua"])

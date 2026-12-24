@@ -447,14 +447,15 @@ struct Impostazioni: View {
                 Picker(tr("Lingua", "Language"), selection: $stato.lingua) { Text("Italiano").tag("it"); Text("English").tag("en") }
             }.listRowBackground(Colori.pannello)
             if delPc != nil {
-                Section(tr("Player e consigli", "Player and suggestions")) {
+                Section(header: Text(tr("Player di questo iPhone", "Player on this iPhone"))) {
                     numero("salto_s", 10, tr("Tasti avanti e indietro", "Back and forward keys"), [5, 10, 15, 30])
                     numero("prossimo_dopo", 10, tr("L'episodio dopo parte dopo", "The next episode starts after"), [0, 5, 10, 15, 30])
-                    numero("sonno_attesa_s", 75, tr("Tempo per rispondere a «Sei sveglio?»", "Time to answer “Are you awake?”"), [45, 75, 120, 180])
                     si("salta_sigle", tr("Salta le sigle da solo", "Skip intros automatically"))
-                    si("consigli_altro", tr("Consigli di tendenza e più votati", "Popular and top rated suggestions"))
+                    si("sottotitoli_forzati", tr("Sottotitoli delle scene in lingua straniera", "Subtitles for foreign scenes"))
                 }.listRowBackground(Colori.pannello)
                 Section(tr("MyCinema sul PC", "MyCinema on the PC")) {
+                    numero("sonno_attesa_s", 75, tr("Tempo per rispondere a «Sei sveglio?»", "Time to answer “Are you awake?”"), [45, 75, 120, 180])
+                    si("consigli_altro", tr("Consigli di tendenza e più votati", "Popular and top rated suggestions"))
                     si("recupera_nuovi", tr("Episodi appena usciti in Da recuperare", "New episodes in To catch up"))
                     si("riepilogo_settimana", tr("Riepilogo della domenica", "Sunday summary"))
                 }.listRowBackground(Colori.pannello)

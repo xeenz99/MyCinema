@@ -27,22 +27,20 @@ def prova_passi():
 
     def passi(imp=None, **stato):
         with patch.object(impostazioni, "carica", return_value=imp or {}):
-            return pagine._streaming_passi(dict({"ip": "192.168.1.25", "profilo": "Private", "scheda": dict(scheda, sveglia_attiva=True), "riposo": ["S3"],
-                                                 "tailscale": {"installato": True, "collegato": True, "altri": [("S24", "x")]}}, **stato))
+            return pagine._streaming_passi(dict({"ip": "192.168.1.25", "profilo": "Private", "scheda": dict(scheda, sveglia_attiva=True), "riposo": ["S3"]}, **stato))
 
     def azioni(r, parte):
         return [b["azione"] for x in r["schede"][parte] for b in x["pulsanti"]]
     bene = passi()
-    assert bene["problema"] is None and [x["colore"] for x in bene["riepilogo"]] == ["ok", "ok", "ok"], bene["riepilogo"]
-    assert azioni(bene, "Configurazione") == ["sblocca_sospensione"] and azioni(bene, "Fuori casa") == []
+    assert bene["problema"] is None and [x["colore"] for x in bene["riepilogo"]] == ["ok", "ok"], bene["riepilogo"]
+    assert azioni(bene, "Configurazione") == ["sblocca_sospensione"] and list(bene["schede"]) == ["Configurazione", "Comodità"]
     risveglio = bene["schede"]["Configurazione"][-1]["testo"]
     assert "AA:BB:CC:DD:EE:FF" in risveglio and "192.168.1.255" in risveglio and "{" not in risveglio, risveglio
-    male = passi(profilo="Public", scheda=scheda, tailscale={})
+    male = passi(profilo="Public", scheda=scheda)
     assert male["problema"] == "Configurazione"
-    assert azioni(male, "Configurazione") == ["rete_privata", "risveglio", "risveglio_ok"] and azioni(male, "Fuori casa") == ["installa_ts"]
+    assert azioni(male, "Configurazione") == ["rete_privata", "risveglio", "risveglio_ok"]
     assert passi(imp={"risveglio_confermato": True}, scheda=scheda)["problema"] is None
     assert azioni(passi(scheda=None), "Configurazione") == []   # no cable: nothing to press
-    assert azioni(passi(tailscale={"installato": True}), "Fuori casa") == ["accedi_ts"]
     prova = passi(imp={"prova_motore": [{"caso": "4K HDR", "titolo": "Dune", "ok": True, "velocita": 5.5}, {"caso": "HEVC", "titolo": "Thor", "ok": False, "errore": "troppo lento"}]})
     testo = prova["schede"]["Comodità"][0]["testo"]
     assert "4K HDR: 5,5 volte" in testo and "✗ HEVC: troppo lento · Thor" in testo, testo

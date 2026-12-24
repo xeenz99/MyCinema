@@ -23,7 +23,6 @@ PAGINE_RESPONSIVE = (
     "15_tv_ora",
     "16_tv_configurazione",
     "17_tv_comodita",
-    "18_tv_fuori_casa",
     "20_anteprima",
     "21_attivita",
     "22_impostazioni_generale",
@@ -69,7 +68,7 @@ GRUPPI_SCHERMATE = {
     "strumenti": ("09_da_recuperare", "11_consigliati", "12_statistiche", "13_raccolta", "14_controllo", "20_anteprima", "21_attivita"),
     "impostazioni": tuple(n for n in PAGINE_RESPONSIVE + SCHERMATE_EXTRA if "impostazioni_" in n),
     "calendario_ricerca": ("08_cerca", "10_uscite"),
-    "tv": ("15_tv_ora", "16_tv_configurazione", "17_tv_comodita", "18_tv_fuori_casa", "mobile_streaming"),
+    "tv": ("15_tv_ora", "16_tv_configurazione", "17_tv_comodita", "mobile_streaming"),
 }
 
 
@@ -121,10 +120,10 @@ def verifica_schermate_js(foto, includi_player=True):
     presenti = set(controlli_js)
     falliti = sorted(nome for nome, errori in controlli_js.items()
                      if not isinstance(errori, list) or errori)
-    if len(controlli_js) != 44 or presenti != attese or falliti:
+    if len(controlli_js) != 43 or presenti != attese or falliti:
         raise ValueError(
             f"Schermate o controlli JavaScript mancanti/non superati: "
-            f"{len(controlli_js)}/44 controlli; pagine fallite: "
+            f"{len(controlli_js)}/43 controlli; pagine fallite: "
             + (", ".join(falliti) or "nessuna tra quelle presenti")
             + "; mancanti: " + (", ".join(sorted(attese - presenti)) or "nessuna")
             + "; inattese: " + (", ".join(sorted(presenti - attese)) or "nessuna")
@@ -210,7 +209,7 @@ def unisci(cartella, completa):
         gruppo = dati["responsive_mobile"]
         # La serie sintetica a 38 stagioni viene misurata soltanto nei viewport mobili.
         attese = {f"{nome}@{larghezza}" for nome in PAGINE_RESPONSIVE}
-        if len(attese) != 30 or set(gruppo) != attese | {f"30_serie_lunga@{larghezza}"}:
+        if len(attese) != 29 or set(gruppo) != attese | {f"30_serie_lunga@{larghezza}"}:
             raise ValueError(f"Misure responsive incomplete a {larghezza}px")
         for chiave, valore in gruppo.items():
             if valore.get("errore") or valore["viewport"]["larghezza"] != larghezza:
@@ -222,7 +221,7 @@ def unisci(cartella, completa):
         misure.update(gruppo)
     foto["responsive_mobile"] = misure
     (cartella / "risposte.json").write_text(json.dumps(foto, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"Rapporto ricomposto: {len(misure)} misure, 44 schermate e 2 schermate player")
+    print(f"Rapporto ricomposto: {len(misure)} misure, 43 schermate e 2 schermate player")
 
 
 if __name__ == "__main__":

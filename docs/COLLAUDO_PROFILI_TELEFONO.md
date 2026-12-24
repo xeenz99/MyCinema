@@ -90,18 +90,6 @@ manualmente file o cartelle di MyCinema.
 
 **Se qualcosa non torna:** annota modello/browser del telefono, rete usata, messaggio e se il problema avviene prima o dopo l'inserimento del PIN. Non inviare il PIN nei registri o nelle segnalazioni.
 
-## 7. Smartphone — accesso tramite Tailscale
-
-1. Verifica che Tailscale sia connesso sia sul PC sia sullo smartphone.
-2. Sul PC apri la sezione **MyCinema sul telefono** e individua l'indirizzo Tailscale, se disponibile.
-3. Sullo smartphone, usando la connessione Tailscale, apri quell'indirizzo.
-4. Inserisci il PIN e verifica che la pagina si apra.
-5. Controlla le stesse sezioni e le stesse protezioni verificate tramite Wi-Fi.
-
-**Risultato atteso:** l'accesso funziona anche fuori dalla rete Wi-Fi domestica quando entrambi i dispositivi sono collegati correttamente a Tailscale.
-
-**Se qualcosa non torna:** annota lo stato di Tailscale su entrambi i dispositivi, l'indirizzo usato e il messaggio mostrato. Non disattivare firewall o protezioni di rete per aggirare il problema.
-
 ## 8. PC — scollegamento di un dispositivo
 
 1. Sul PC torna alla sezione **MyCinema sul telefono**.
@@ -138,7 +126,7 @@ Per ogni prova annota:
 - versione di MyCinema;
 - profilo attivo, quando pertinente;
 - dispositivo e browser usati;
-- rete usata (Wi-Fi o Tailscale);
+- rete usata (Wi-Fi o cavo);
 - risultato atteso e risultato effettivo;
 - messaggio di errore completo, se presente.
 

@@ -73,8 +73,9 @@ class Collegamenti:
     def biglietto(self, impronta_sessione):
         return hmac.new(self._chiave, impronta_sessione.encode(), hashlib.sha256).hexdigest()
 
-    def biglietto_ok(self, biglietto, impronte_valide):
-        return bool(biglietto) and any(hmac.compare_digest(str(biglietto).encode(), self.biglietto(i).encode()) for i in impronte_valide)
+    def di_chi(self, biglietto, impronte_valide):
+        """La sessione a cui è stato dato il biglietto; vuoto se non vale."""
+        return next((i for i in impronte_valide if hmac.compare_digest(str(biglietto or "").encode(), self.biglietto(i).encode())), "")
 
 
 def gettone(intestazione):

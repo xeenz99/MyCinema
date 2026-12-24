@@ -498,7 +498,7 @@ class Dati:
         return {"sessione": "", "modalita": "diretta", "flusso": "/api/scarica?" + urllib.parse.urlencode(q),
                 "durata_secondi": round((info.get("durata") or 0) * 60, 1), "posizione_secondi": self._ripresa_di(voce) if voce else 0,
                 "scorta": peso.scorta(percorso, chi, (info.get("durata") or 0) * 60, impostazioni.carica().get("scorta") or "auto"),
-                "sottotitoli_extra": impostazioni.carica().get("sottotitoli_extra", 1), "audio": [], "sottotitoli": [], "segmenti": [], "cartelli": cartelli.noti(percorso), "tracce": diretto.nomi(info, lingua), "copertina": self.copertina(tipo, ident),
+                "sottotitoli_extra": impostazioni.del_dispositivo().get("sottotitoli_extra", 1), "audio": [], "sottotitoli": [], "segmenti": [], "cartelli": cartelli.noti(percorso), "tracce": diretto.nomi(info, lingua), "copertina": self.copertina(tipo, ident),
                 "prossimo": GestorePlayer._next(self, ident, corpo["st"], corpo["ep"]) if tipo == "serie" else None}
 
     def voci_chiare(self, corpo, scelta, audio, lingua_audio):
@@ -1255,7 +1255,7 @@ class Dati:
         except Exception:
             nuove = 0
         imp = impostazioni.carica()
-        return dict(self._cache("stato", 5, calcola), lingua=lingua.lingua_attiva(), notifiche=nuove, comandi=impostazioni.comandi_player(imp),
+        return dict(self._cache("stato", 5, calcola), lingua=lingua.lingua_attiva(), notifiche=nuove, comandi=impostazioni.comandi_player(),
                     riquadro_visione=imp.get("riquadro_visione", True), barra=[imp.get("barra_1", ""), imp.get("barra_2", "")])
 
     def percorso(self, corpo):
@@ -1369,7 +1369,7 @@ class Server:
         self._thread_server = None
         self.porta = None
         self.finestra = None   # il processo della finestra
-        self.httpd_tel = None   # MyCinema sul telefono (rete di casa e Tailscale)
+        self.httpd_tel = None   # MyCinema sul telefono (rete di casa)
         self._pin_lock = threading.RLock()
         self._player_lock = threading.RLock()
         self._player = None
@@ -1420,6 +1420,7 @@ class Server:
         if not any(secrets.compare_digest(impronta, k) for k in self._impronte_valide()):
             return False
         self._rinnova(impronta)
+        impostazioni.dispositivo.set(impronta)
         return True
 
     @staticmethod
@@ -1428,12 +1429,13 @@ class Server:
         def scadenza(v):
             return time.time() + (_numero(v.get("giorni")) or 30) * 24 * 3600
         v = (impostazioni.carica().get("web_sessioni") or {}).get(impronta) or {}
-        if scadenza(v) - _numero(v.get("scadenza")) < 24 * 3600:
+        if "preferenze" in v and scadenza(v) - _numero(v.get("scadenza")) < 24 * 3600:
             return
+        iniziali = impostazioni.preferenze_iniziali()
 
         def rinnova(sessioni):   # revocata un attimo prima: non rinasce
             if impronta in sessioni:
-                sessioni[impronta] = dict(sessioni[impronta], scadenza=scadenza(sessioni[impronta]))
+                sessioni[impronta] = dict({"preferenze": iniziali}, **dict(sessioni[impronta], scadenza=max(scadenza(sessioni[impronta]), _numero(sessioni[impronta].get("scadenza")))))
             return sessioni
         try:
             impostazioni.aggiorna_sessioni_web(rinnova)
@@ -1539,26 +1541,8 @@ class Server:
         impostazioni.aggiorna_sessioni_web(aggiungi_sessione)
         return tok
 
-    def tailscale_stato(self):
-        """Stato di Tailscale per la pagina Telefono: si rilegge al massimo ogni 30 s (ogni lettura avvia
-        «tailscale status», e la pagina lo chiede più volte)."""
-        from core import tailscale
-        memo = getattr(self, "_tailscale_memo", None)
-        if memo and time.monotonic() - memo[0] < 30:
-            return dict(memo[1])
-        stato = tailscale.stato()
-        self._tailscale_memo = (time.monotonic(), dict(stato))
-        return stato
-
-    def tailscale_imposta(self, attivo):
-        from core import tailscale
-        self._tailscale_memo = None
-        esito = tailscale.imposta(bool(attivo))
-        self._tailscale_memo = None
-        return esito
-
     def avvia_telefono(self):
-        """Apre MyCinema anche agli altri dispositivi (rete di casa e Tailscale), con il PIN."""
+        """Apre MyCinema anche agli altri dispositivi (rete di casa), con il PIN."""
         if getattr(self, "httpd_tel", None):
             return True
         try:
@@ -1849,8 +1833,9 @@ class Server:
                 """Un biglietto valido apre soltanto video e locandine, in sola lettura."""
                 from core.tv import CON_BIGLIETTO
                 b = (q.pop("b", None) or [""])[0]
-                if not (b and self.remoto and percorso in CON_BIGLIETTO and server.tv.biglietto_ok(b, server._impronte_valide())):
+                if not (b and self.remoto and percorso in CON_BIGLIETTO and (chi := server.tv.di_chi(b, server._impronte_valide()))):
                     return False
+                impostazioni.dispositivo.set(chi)
                 self._biglietto = b
                 return True
 
@@ -1871,34 +1856,12 @@ class Server:
                 # Il PIN dipende dal server che ha ricevuto la richiesta, non dall'IP del peer.
                 return bool(getattr(getattr(self, "server", None), "remoto", False))
 
-            def _proxy_locale(self):
-                """Gli header Tailscale sono attendibili solo dal loopback del server del telefono."""
-                try:
-                    import ipaddress
-                    peer = ipaddress.ip_address(str(self.client_address[0]))
-                    return bool(peer == ipaddress.ip_address("127.0.0.1") and
-                                getattr(server, "httpd_tel", None) is self.server)
-                except (ValueError, AttributeError, IndexError, TypeError):
-                    return False
-
             def _ip_pin(self):
-                intestazioni = getattr(self, "headers", None) or {}
-                if self._proxy_locale():
-                    from core.tailscale import ip_proxy_valido
-                    inoltrato = ip_proxy_valido(intestazioni.get("X-Forwarded-For"))
-                    login = str(intestazioni.get("Tailscale-User-Login") or "").strip()
-                    if login and len(login) <= 200 and not any(ord(c) < 32 for c in login):
-                        identita = "tailscale:" + login.lower()
-                        return f"{inoltrato}|{identita}" if inoltrato else identita
-                    if inoltrato:
-                        return inoltrato
+                """Gli errori di PIN si contano per indirizzo: quello del collegamento, mai uno dichiarato da chi chiede."""
                 return str(getattr(self, "client_address", ("sconosciuto",))[0])
 
-            def _https_proxy(self):
-                return self._proxy_locale() and str((getattr(self, "headers", None) or {}).get("X-Forwarded-Proto", "")).lower() == "https"
-
             def _origine_ok(self):
-                """Blocca POST cross-origin: Origin deve coincidere con Host, anche sull'HTTPS Tailscale."""
+                """Blocca POST cross-origin: Origin deve coincidere con Host."""
                 if self._gettone():
                     return True
                 try:
@@ -1912,6 +1875,7 @@ class Server:
             def _ok(self, q):
                 """Accesso alle API: dal telefono solo con la sessione del PIN (la chiave locale non basta),
                 in locale solo con la chiave. Qualsiasi errore durante il controllo vale come «no»."""
+                impostazioni.dispositivo.set("")   # lo stesso filo può servire richieste diverse
                 try:
                     if self.remoto:
                         return bool(self._gettone()) or server._sessione_ok((getattr(self, "headers", None) or {}).get("Cookie"))
@@ -2012,7 +1976,7 @@ class Server:
                     self.send_response(200)
                     self.send_header("Content-Type", "application/json")
                     self.send_header("Content-Length", str(len(corpo)))
-                    self.send_header("Set-Cookie", f"mc={tok}; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax" + ("; Secure" if self._https_proxy() else ""))
+                    self.send_header("Set-Cookie", f"mc={tok}; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax")
                     self.end_headers()
                     self.wfile.write(corpo)
                     return None

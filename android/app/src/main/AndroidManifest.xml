@@ -5,7 +5,7 @@
     <!-- Gli avvisi di MyCinema: mostrarli, e riprendere il giro dopo un riavvio del telefono -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- usesCleartextTraffic: l'indirizzo di casa del PC è http (rete locale); quello di Tailscale è https -->
+    <!-- usesCleartextTraffic: l'indirizzo di casa del PC è http (rete locale) -->
     <application
         android:name=".MyCinemaApp"
         android:label="@string/app_name"

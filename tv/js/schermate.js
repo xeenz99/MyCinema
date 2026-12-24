@@ -122,7 +122,12 @@ const Schermate = {
   },
   async impostazioni() {
     const s = await Pc.chiedi("/api/stato").catch(() => ({}));
-    return { html: `<h1 class="titolo">${tr("impostazioni")}</h1><dl><dt>${tr("computer")}</dt><dd>${esc(Pc.indirizzo.replace(/^https?:\/\//, ""))}</dd><dt>${tr("versione")}</dt><dd>${esc(App.versione())}${s.versione ? " · PC " + esc(s.versione) : ""}</dd></dl><div class="azioni">${pulsante(tr("scollega"), 'data-scollega=""')}</div><p class="fonti"><img src="tmdb.svg" alt="TMDB"><br>This product uses the TMDB API but is not endorsed or certified by TMDB.<br>${tr("fonti")}</p>` };
+    const p = await Pc.pagina("impostazioni").catch(() => null);
+    // Le scelte sono di questa TV: il PC le ricorda, ma non cambiano sugli altri dispositivi.
+    const riga = (nome, chiave, valori) => p && p[chiave] !== undefined ? `<h2 class="gruppo">${tr(nome)}</h2><div class="stagioni" data-riga>${valori.map(([v, testo]) => `<button class="f gettone ${p[chiave] === v ? "si" : ""}" aria-pressed="${p[chiave] === v}" data-posto="${chiave}-${v}" data-imposta="${chiave}" data-valore="${v}">${testo}</button>`).join("")}</div>` : "";
+    const siNo = [[true, tr("si")], [false, tr("no")]], secondi = (l) => l.map((n) => [n, n ? n + " s" : tr("solo_scelto")]);
+    const player = riga("salta_da_solo", "salta_sigle", siNo) + riga("prossimo_parte", "prossimo_dopo", secondi([0, 5, 10, 15, 30])) + riga("tasti_salto", "salto_s", secondi([5, 10, 15, 30])) + riga("sub_forzati", "sottotitoli_forzati", siNo) + riga("sub_calma", "sottotitoli_extra", [[0, tr("normale")], [1, "+1 s"], [2, "+2 s"]]);
+    return { html: `<h1 class="titolo">${tr("impostazioni")}</h1>${player}<dl><dt>${tr("computer")}</dt><dd>${esc(Pc.indirizzo.replace(/^https?:\/\//, ""))}</dd><dt>${tr("versione")}</dt><dd>${esc(App.versione())}${s.versione ? " · PC " + esc(s.versione) : ""}</dd></dl><div class="azioni">${pulsante(tr("scollega"), 'data-scollega=""')}</div><p class="fonti"><img src="tmdb.svg" alt="TMDB"><br>This product uses the TMDB API but is not endorsed or certified by TMDB.<br>${tr("fonti")}</p>` };
   },
 };
 const testa = (t, durata, azioni) => `<header class="vetrina scheda-testa">${img(t.sfondo || t.poster, "sfondo")}<div class="dentro">${img(t.poster, "locandina", t.titolo)}<div><h1>${esc(t.titolo)}</h1>${dati(t, durata)}<p class="trama">${esc(t.trama)}</p><div class="azioni" data-riga>${azioni}</div></div></div></header>`;

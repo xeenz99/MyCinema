@@ -58,7 +58,6 @@ jobs:
       web: ${{ steps.changes.outputs.web }}
       giro: ${{ steps.changes.outputs.giro }}
       web_security: ${{ steps.changes.outputs.web_security }}
-      web_tailscale: ${{ steps.changes.outputs.web_tailscale }}
       web_generi: ${{ steps.changes.outputs.web_generi }}
     steps:
       - uses: actions/checkout@v5
@@ -149,12 +148,9 @@ jobs:
             python -m $modulo
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-      - name: Sicurezza web (PIN, Origin, proxy Tailscale)
+      - name: Sicurezza web (PIN, Origin, PWA)
         if: needs.piano.outputs.full != 'true' && needs.piano.outputs.web_security == 'true'
         run: python prove/prove_sicurezza_ui_web.py
-      - name: Tailscale e PWA (comandi simulati)
-        if: needs.piano.outputs.full != 'true' && needs.piano.outputs.web_tailscale == 'true'
-        run: python prove/prove_tailscale.py
       - name: Pagina Generi (prove dati, filtri e normalizzazione)
         if: needs.piano.outputs.full != 'true' && needs.piano.outputs.web_generi == 'true'
         run: python prove/prove_generi.py
@@ -287,12 +283,9 @@ jobs:
           cache: pip
           cache-dependency-path: requisiti.txt
       - run: python -m pip install -r requisiti.txt
-      - name: Sicurezza web (PIN, Origin, proxy Tailscale)
+      - name: Sicurezza web (PIN, Origin, PWA)
         if: always()
         run: python prove/prove_sicurezza_ui_web.py
-      - name: Tailscale e PWA (comandi simulati)
-        if: always()
-        run: python prove/prove_tailscale.py
       - name: Pagina Generi (prove dati, filtri e normalizzazione)
         if: always()
         run: python prove/prove_generi.py

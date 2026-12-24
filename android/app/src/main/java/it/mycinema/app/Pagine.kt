@@ -514,14 +514,16 @@ fun SchermataImpostazioni(app: String, indirizzo: String, avvisi: Boolean, soloW
     sezione(R.string.language)
     item { Pastiglie { Pastiglia("Italiano", lingua == "it") { g.lingua("it") }; Pastiglia("English", lingua == "en") { g.lingua("en") } } }
     if (pc != null) {
+        sezione(R.string.set_controls)
+        item { Scelta(stringResource(R.string.set_jump), listOf(5, 10, 15, 30), pc.intero("salto_s") ?: 10, { stringResource(R.string.set_seconds, it) }) { g.pc("salto_s", it) } }
+        item { Scelta(stringResource(R.string.set_next), listOf(0, 5, 10, 15, 30), pc.intero("prossimo_dopo") ?: 10, { if (it == 0) stringResource(R.string.set_next_manual) else stringResource(R.string.set_seconds, it) }) { g.pc("prossimo_dopo", it) } }
+        item { Interruttore(stringResource(R.string.set_forced_subs), "", pc.optBoolean("sottotitoli_forzati", true)) { g.pc("sottotitoli_forzati", it) } }
+        item { Scelta(stringResource(R.string.set_longer_subs), listOf(0, 1, 2), pc.intero("sottotitoli_extra") ?: 1, { if (it == 0) stringResource(R.string.normal_speed) else "+" + stringResource(R.string.set_seconds, it) }) { g.pc("sottotitoli_extra", it) } }
         sezione(R.string.on_mycinema)
         item { Interruttore(stringResource(R.string.set_new_episodes), stringResource(R.string.set_new_episodes_help), pc.optBoolean("recupera_nuovi")) { g.pc("recupera_nuovi", it) } }
         // ntfy è di terzi: qui compare solo per spegnerlo, se è stato acceso sul PC.
         if (pc.optBoolean("ntfy_attivo")) item { Interruttore(stringResource(R.string.set_phone_notifications), stringResource(R.string.set_phone_notifications_help), pc.optBoolean("ntfy_attivo")) { g.pc("ntfy_attivo", it) } }
         item { Interruttore(stringResource(R.string.set_weekly), stringResource(R.string.set_weekly_help), pc.optBoolean("riepilogo_settimana")) { g.pc("riepilogo_settimana", it) } }
-        sezione(R.string.set_controls)
-        item { Scelta(stringResource(R.string.set_jump), listOf(5, 10, 15, 30), pc.intero("salto_s") ?: 10, { stringResource(R.string.set_seconds, it) }) { g.pc("salto_s", it) } }
-        item { Scelta(stringResource(R.string.set_next), listOf(0, 5, 10, 15, 30), pc.intero("prossimo_dopo") ?: 10, { if (it == 0) stringResource(R.string.set_next_manual) else stringResource(R.string.set_seconds, it) }) { g.pc("prossimo_dopo", it) } }
         item { Scelta(stringResource(R.string.set_awake), listOf(45, 75, 120, 180), pc.intero("sonno_attesa_s") ?: 75, { stringResource(R.string.set_seconds, it) }) { g.pc("sonno_attesa_s", it) } }
         item { Interruttore(stringResource(R.string.set_other_recs), stringResource(R.string.set_other_recs_help), pc.optBoolean("consigli_altro", true)) { g.pc("consigli_altro", it) } }
         item { Text(stringResource(R.string.on_pc_only), Modifier.padding(horizontal = lato, vertical = 12.dp), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp) }
@@ -532,7 +534,7 @@ fun SchermataImpostazioni(app: String, indirizzo: String, avvisi: Boolean, soloW
     item { Text(stringResource(R.string.versions, app, pc?.testo("versione")?.ifEmpty { null } ?: "—"), Modifier.padding(lato), color = Colori.debole, fontSize = 13.sp) }
 }
 
-/** Un numero fra pochi: vale su PC, TV e telefono. */
+/** Un numero fra pochi. */
 @Composable
 private fun Scelta(nome: String, valori: List<Int>, valore: Int, testo: @Composable (Int) -> String, scegli: (Int) -> Unit) = Column(Modifier.padding(top = 10.dp)) {
     Text(nome, Modifier.padding(horizontal = lato), color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)

@@ -5,6 +5,7 @@ ne viene conservata una copia .bak; un JSON danneggiato viene preservato per
 diagnosi e, se possibile, recuperato dalla copia precedente.
 """
 
+import contextvars
 import copy
 import json
 import os
@@ -74,9 +75,37 @@ SCELTE = {"salto_s": (5, 10, 15, 30), "prossimo_dopo": (0, 5, 10, 15, 30), "sonn
 PAGINE_BARRA = ("", "da_recuperare", "consigliati", "streaming", "raccolta", "controllo", "statistiche", "attivita")
 
 
-def comandi_player(imp=None):
-    """Le scelte che valgono in tutti i player: PC, TV e telefono."""
-    imp = carica() if imp is None else imp
+# Come si guarda: ogni TV e ogni telefono ha le sue scelte, il PC le proprie. Stanno con la sua sessione e spariscono con lei.
+PER_DISPOSITIVO = ("salto_s", "prossimo_dopo", "salta_sigle", "sottotitoli_extra", "sottotitoli_forzati")
+dispositivo = contextvars.ContextVar("dispositivo", default="")   # impronta della sessione che sta chiedendo; vuota sul PC
+
+
+def del_dispositivo():
+    """Le impostazioni come valgono per chi sta chiedendo."""
+    imp = carica()
+    sue = ((imp.get("web_sessioni") or {}).get(dispositivo.get()) or {}).get("preferenze") or {}
+    return dict(imp, **{k: sue[k] for k in PER_DISPOSITIVO if k in sue})
+
+
+def preferenze_iniziali():
+    """Un dispositivo nuovo comincia dalle scelte del PC; da lì in poi non si seguono più."""
+    imp = carica()
+    return {k: imp.get(k, PREDEFINITE[k]) for k in PER_DISPOSITIVO}
+
+
+def imposta_dispositivo(chiave, valore):
+    chi = dispositivo.get()
+
+    def cambia(sessioni):
+        if chi in sessioni:
+            sessioni[chi] = dict(sessioni[chi], preferenze=dict(sessioni[chi].get("preferenze") or {}, **{chiave: valore}))
+        return sessioni
+    return aggiorna_sessioni_web(cambia)
+
+
+def comandi_player():
+    """Le scelte del player per chi sta chiedendo."""
+    imp = del_dispositivo()
     return {"salto": imp.get("salto_s", 10), "prossimo_dopo": imp.get("prossimo_dopo", 10), "salta_sigle": bool(imp.get("salta_sigle"))}
 
 

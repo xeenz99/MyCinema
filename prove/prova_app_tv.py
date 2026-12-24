@@ -341,7 +341,9 @@ class App(Prova):
 
     def episodio_finito(self):
         """Nothing goes on by itself, or the video fails: the PC may sleep and the TV may use its screen saver."""
-        self.sul_pc("/api/fai", {"azione": "imposta", "chiave": "prossimo_dopo", "valore": 0})
+        self.sul_pc("/api/fai", {"azione": "imposta", "chiave": "prossimo_dopo", "valore": 5})   # the PC's own choice does not change this TV
+        self.b.js("window.FATTO=0;Pc.chiedi('/api/fai',{azione:'imposta',chiave:'prossimo_dopo',valore:0}).then(()=>{FATTO=1})")
+        self.attendi("FATTO")
         serie = next(x for x in self.chiedi("/api/home")["serie"] if x["titolo"] == "Dark")["id"]
         self.b.js("window.DETTO=[];const v=Pc.chiedi;Pc.chiedi=function(p,c){if(p==='/api/posizioni')DETTO.push(c.in_corso);return v.apply(this,arguments)}")
         for fine in ("SIM.velocita=60", "Player.fallito('err_video')"):
@@ -356,7 +358,9 @@ class App(Prova):
             self.premi("stop")
             self.attendi("!Player.aperto")
         self.b.js("SIM.velocita=1")
-        self.sul_pc("/api/fai", {"azione": "imposta", "chiave": "prossimo_dopo", "valore": 10})
+        self.verifica(self.b.js("return Player.video.comandi.prossimo_dopo") == 0, "the choice of this TV")
+        self.b.js("FATTO=0;Pc.chiedi('/api/fai',{azione:'imposta',chiave:'prossimo_dopo',valore:10}).then(()=>{FATTO=1})")
+        self.attendi("FATTO")
 
     def scelte_del_pc(self):
         """Jump length, countdown and intros follow what was chosen on the PC."""
@@ -366,6 +370,16 @@ class App(Prova):
           p.premi('avanti');p.premi('indietro');p.tempo(100);p.tempo(101);
           return JSON.stringify([fatto,Regole.passo(1,5),Regole.passo(5,5),Regole.passo(13,5)])"""))
         self.verifica(r == [[30, -30, 150], 5, 15, 30], f"choices respected: {r}")
+        self.b.js("window.PRIMA=App.pila.slice()")
+        self.menu("Settings")
+        self.premi("ok")
+        self.testo("Skip intros automatically", "Subtitles for foreign scenes")
+        self.b.js("Fuoco.metti(document.querySelector('[data-posto=\"salta_sigle-true\"]'))")
+        self.premi("ok")
+        self.attendi("document.activeElement.dataset.posto==='salta_sigle-true'&&document.activeElement.classList.contains('si')", "chosen on this TV")
+        self.foto("12-impostazioni")
+        self.b.js("App.pila=PRIMA;App.disegna()")
+        self.attendi("document.querySelector('.episodio')&&(document.activeElement.dataset||{}).guarda", "back on the series, on its play button")
         r = json.loads(self.b.js("""const p=Object.create(Player),chiedi=Pc.chiedi,apri=Pc.apri,ambito=Fuoco.ambito,url=[],ep=(n)=>({serie:'s',st:1,ep:n});
           Object.assign(p,{disegna(){},fallito(){},serveTaglio:async()=>'',aperto:true,cosa:ep(1),linguaAudio:'eng'});
           Pc.apri=async()=>{};Pc.chiedi=async(u)=>{url.push(/lingua=(\\w+)/.exec(u)?.[1]||'');throw {tipo:'assente'}};

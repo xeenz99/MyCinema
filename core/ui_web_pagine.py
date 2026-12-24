@@ -194,7 +194,7 @@ def _descrivi_dispositivo(ua, modo=""):
 def _traduci_messaggi_ui(risposta):
     """Traduce messaggi applicativi noti senza modificare titoli o dati della libreria."""
     from core.lingua import t as _t
-    traduzioni = {"pagina sconosciuta":"server.page_unknown","Questa si fa dal PC.":"server.action_pc_only","La pagina è vecchia (MyCinema sul PC è stato riavviato): aggiornala e riprova.":"server.page_outdated","azione sconosciuta":"server.action_unknown","Ci sto già lavorando":"server.already_working","impostazione sconosciuta":"server.setting_unknown","Non c'è più":"server.no_longer_available","Non sta più guardando":"server.no_longer_playing","La Raccolta sta già lavorando":"server.collection_busy","La lista è cambiata: riprova":"server.list_changed","Manca ffmpeg: reinstalla MyCinema.":"server.ffmpeg_required","Sul telefono non ci sono video da segnare: risultano già tutti visti.":"server.no_phone_videos","Sto già copiando":"server.copy_busy","La nuova grafica non è attiva.":"server.new_ui_inactive","MyCinema sul telefono è acceso.":"server.phone_running","Nuovo PIN creato (i telefoni già collegati restano collegati).":"server.new_pin_created","Non c'è niente da spostare.":"server.nothing_to_move","Fatto: riprendi da ":"server.resume_from_prefix",", i ":"server.resume_from_middle"," episodi andati avanti non sono più visti.":"server.resume_from_suffix","Torno dov'eri":"server.sleep_job_title","Cancello i file già visti":"server.cleanup_title","Titolo non valido":"server.invalid_title","Titolo non trovato su TMDB":"server.title_not_found_tmdb","Genere non valido":"server.invalid_genre","La libreria non è ancora pronta.":"server.library_not_ready","Serve la chiave TMDB (Impostazioni)":"server.tmdb_key_required","Data non valida":"server.invalid_date","File non trovato":"server.file_not_found","titolo sconosciuto":"server.unknown_title","Scrivi un numero di minuti tra 1 e 720 (12 ore).":"server.minutes_between","Non ci sono sottotitoli italiani esterni (.it.srt) nella libreria.":"server.no_external_italian_subtitles","Rete di casa: privata":"server.home_network_private","Installo Tailscale: conferma la richiesta di Windows, poi premi «Ricontrolla».":"server.tailscale_install","Entra nel browser, poi premi «Ricontrolla».":"server.tailscale_signin","Fatto":"server.done"}
+    traduzioni = {"pagina sconosciuta":"server.page_unknown","Questa si fa dal PC.":"server.action_pc_only","La pagina è vecchia (MyCinema sul PC è stato riavviato): aggiornala e riprova.":"server.page_outdated","azione sconosciuta":"server.action_unknown","Ci sto già lavorando":"server.already_working","impostazione sconosciuta":"server.setting_unknown","Non c'è più":"server.no_longer_available","Non sta più guardando":"server.no_longer_playing","La Raccolta sta già lavorando":"server.collection_busy","La lista è cambiata: riprova":"server.list_changed","Manca ffmpeg: reinstalla MyCinema.":"server.ffmpeg_required","Sul telefono non ci sono video da segnare: risultano già tutti visti.":"server.no_phone_videos","Sto già copiando":"server.copy_busy","La nuova grafica non è attiva.":"server.new_ui_inactive","MyCinema sul telefono è acceso.":"server.phone_running","Nuovo PIN creato (i telefoni già collegati restano collegati).":"server.new_pin_created","Non c'è niente da spostare.":"server.nothing_to_move","Fatto: riprendi da ":"server.resume_from_prefix",", i ":"server.resume_from_middle"," episodi andati avanti non sono più visti.":"server.resume_from_suffix","Torno dov'eri":"server.sleep_job_title","Cancello i file già visti":"server.cleanup_title","Titolo non valido":"server.invalid_title","Titolo non trovato su TMDB":"server.title_not_found_tmdb","Genere non valido":"server.invalid_genre","La libreria non è ancora pronta.":"server.library_not_ready","Serve la chiave TMDB (Impostazioni)":"server.tmdb_key_required","Data non valida":"server.invalid_date","File non trovato":"server.file_not_found","titolo sconosciuto":"server.unknown_title","Scrivi un numero di minuti tra 1 e 720 (12 ore).":"server.minutes_between","Non ci sono sottotitoli italiani esterni (.it.srt) nella libreria.":"server.no_external_italian_subtitles","Rete di casa: privata":"server.home_network_private","Fatto":"server.done"}
     campi = {"errore", "messaggio", "testo", "dettaglio", "suggerimento", "titolo_lavoro"}
     def traduci(testo):
         if not isinstance(testo, str):
@@ -1606,13 +1606,12 @@ class Pagine:
                                 for d in disp]}
 
     def _controlla_streaming(self, silenzioso=False):
-        from core import fuori_casa, pc
+        from core import pc
 
         def fn(log):
             log("Controllo PC e scheda di rete")
             # le verifiche partono insieme e hanno un tempo massimo: se Windows non risponde, quella voce resta «non so»
             self.streaming_stato = _prove_insieme({
-                "tailscale": (fuori_casa.stato, {"installato": False}),
                 "scheda": (pc.scheda_di_rete, None),
                 "riposo": (pc.stati_riposo, []),
                 "ip": (pc.ip_locale, "127.0.0.1"),
@@ -1629,8 +1628,8 @@ class Pagine:
         def passo(n, titolo, stato, colore, testo, *pulsanti, compatto=False):
             return {"n": n, "titolo": t(titolo), "stato": t(stato), "colore": colore, "testo": testo, "compatto": compatto,
                     "pulsanti": [{"testo": t(x[0]), "azione": x[1], "primario": len(x) > 2} for x in pulsanti]}
-        conf, com, fuori, pezzi = [], [], [], [(t("senza.riepilogo"), "ok")]
-        pubblica, sc, fc = st.get("profilo") == "Public", st.get("scheda"), st.get("tailscale") or {}
+        conf, com, pezzi = [], [], [(t("senza.riepilogo"), "ok")]
+        pubblica, sc = st.get("profilo") == "Public", st.get("scheda")
         problema = "Configurazione" if pubblica else None
         if pubblica:
             pezzi.append((t("streaming.sum.public_network"), "bad"))
@@ -1639,7 +1638,6 @@ class Pagine:
             pezzi.append((t("streaming.sum.wake"), "ok") if risveglio else (t("streaming.sum.wake_enable"), "warn"))
             if not risveglio:
                 problema = problema or "Configurazione"
-        pezzi.append((t("streaming.sum.away"), "ok") if fc.get("collegato") else (t("streaming.sum.away_off"), "dim"))
         # ---- Configurazione
         conf.append(passo(1, "senza.app_titolo", "streaming.state.ready", "ok", t("senza.app_testo"), compatto=True))
         if pubblica:
@@ -1669,21 +1667,8 @@ class Pagine:
         male = any(not v.get("ok") for v in esiti)
         com.append(passo("autonomia", "senza.prova_titolo", "streaming.state.fix" if male else "streaming.state.ok" if esiti else "streaming.state.recommended", "warn" if male else "ok" if esiti else "info",
                          "\n".join(righe), ("senza.prova", "prova_motore")))
-        # ---- Fuori casa
-        c_e, dentro = bool(fc.get("installato")), bool(fc.get("collegato"))
-        fuori.append(passo(1, "streaming.away.pc_title", "streaming.state.installed" if c_e else "streaming.state.install", "ok" if c_e else "warn",
-                           t("streaming.body.tailscale_installed" if c_e else "streaming.body.tailscale_installing"),
-                           *([] if c_e else [("streaming.away.install", "installa_ts", True)]), compatto=c_e))
-        if c_e:
-            fuori.append(passo(2, "streaming.away.sign_in", "streaming.state.done" if dentro else "streaming.state.todo", "ok" if dentro else "warn",
-                               t("streaming.body.connected") + (f" · {fc['nome']}" if fc.get("nome") else "") if dentro else t("streaming.body.tailscale_login"),
-                               *([] if dentro else [("streaming.away.sign_in_tailscale", "accedi_ts", True)]), compatto=dentro))
-        tel = [n for n, _ in fc.get("altri") or []]
-        fuori.append(passo(3, "streaming.away.phone_title", "streaming.state.phone", "ok" if tel else "info",
-                           t("streaming.body.devices_connected") + ", ".join(tel) if tel else t("streaming.body.tailscale_phone"), compatto=bool(tel)))
-        fuori.append(passo("!", "streaming.away.know", "streaming.state.important", "warn", t("streaming.body.away_note")))
         return {"riepilogo": [{"testo": x, "colore": c} for x, c in pezzi], "problema": problema,
-                "schede": {"Configurazione": conf, "Comodità": com, "Fuori casa": fuori}}
+                "schede": {"Configurazione": conf, "Comodità": com}}
 
     def a_prova_motore(self, c):
         from core import prova_motore
@@ -1755,7 +1740,7 @@ class Pagine:
     def _impostazioni(self, q):
         from core import aggiornamenti, android, backup, notifiche_tel, sfondo, tmdb
         from core.versione import VERSIONE
-        imp = impostazioni.carica()
+        imp = impostazioni.del_dispositivo()
         try:
             avvio = sfondo.avvio_attivo()
         except Exception:
@@ -2075,6 +2060,9 @@ class Pagine:
             return {"ok": False, "errore": "impostazione sconosciuta"}
         if k == "raccolta_migliora" and type(v) is not bool:
             return {"ok": False, "errore": "impostazione sconosciuta"}
+        if c.get("_remoto") and k in impostazioni.PER_DISPOSITIVO:
+            impostazioni.imposta_dispositivo(k, v)
+            return {"ok": True}
         impostazioni.imposta(k, v)
         if k == "consigli_altro":
             self._calcola_consigli(False, silenzioso=True)
@@ -2718,22 +2706,6 @@ class Pagine:
                          "mentre succede.")
         return self._job("st_sospensione", "Cerco chi blocca la sospensione", fn)
 
-    def a_installa_ts(self, c):
-        from core import fuori_casa
-        winget = fuori_casa.installa()
-        return {"ok": True, "testo": "Installo Tailscale: conferma la richiesta di Windows, poi premi «Ricontrolla»."
-                if winget else "Ho aperto la pagina di Tailscale: scarica e installa, poi premi «Ricontrolla»."}
-
-    def a_accedi_ts(self, c):
-        from core import fuori_casa
-
-        def fn(log):
-            log("Apro l'accesso a Tailscale nel browser")
-            ok = fuori_casa.accedi()
-            return "Entra nel browser, poi premi «Ricontrolla»." if ok else \
-                "Usa l'icona di Tailscale vicino all'orologio › Log in, poi «Ricontrolla»."
-        return self._job("st_ts", "Accesso a Tailscale", fn)
-
     def a_anteprima(self, c):
         from core import media
         pc, titoli = cartella_media(), True
@@ -2806,20 +2778,6 @@ class Pagine:
             out.append({"dove": "A casa (Wi-Fi)", "url": f"http://{pc.ip_locale()}:{porta}"})
         except Exception:
             pass
-        try:
-            from core import fuori_casa
-            fc = fuori_casa.stato()
-            if fc.get("ip"):
-                out.append({"dove": "Fuori casa (Tailscale)", "url": f"http://{fc['ip']}:{porta}"})
-        except Exception:
-            pass
-        try:
-            ui = getattr(self.app, "ui", None)
-            stato = ui.tailscale_stato() if ui else {}
-            if impostazioni.carica().get("web_tailscale_https") and stato.get("nome_https"):
-                out.insert(0, {"dove": "Indirizzo sicuro (HTTPS)", "url": stato["nome_https"]})
-        except Exception:
-            pass
         return out
 
     def p_telefono_web(self, q):
@@ -2827,21 +2785,11 @@ class Pagine:
         imp = impostazioni.carica()
         attivo = bool(imp.get("web_telefono")) and bool(getattr(self.app, "ui", None) and self.app.ui.httpd_tel)
         if q.get("_remoto"):
-            # al telefono (già entrato col PIN) basta sapere se c'è l'indirizzo sicuro, per proporgli di passarci
-            https = ""
-            try:
-                ui = getattr(self.app, "ui", None)
-                stato = ui.tailscale_stato() if ui else {}
-                if attivo and imp.get("web_tailscale_https") and stato.get("nome_https"):
-                    https = stato["nome_https"]
-            except Exception:
-                https = ""
-            return {"attivo": attivo, "https": https, "mac": self._mac_pc()}
+            return {"attivo": attivo, "mac": self._mac_pc()}
         ui = getattr(self.app, "ui", None)
-        ts = ui.tailscale_stato() if ui else {"attivo": False, "errore": "La nuova grafica non è attiva."}
         return {"attivo": attivo, "pin": imp.get("web_pin") or "", "indirizzi": self._indirizzi_telefono() if attivo else [],
                 "cavo": dict(cavo.stato(), attivo=cavo.attivo()),
-                "tailscale_https": bool(imp.get("web_tailscale_https")), "tailscale": ts, "tv": ui.tv.elenco() if ui else [],
+                "tv": ui.tv.elenco() if ui else [],
                 "dispositivi": [{"id": k[:10], "tv": v.get("modo") == "tv", "nome": _descrivi_dispositivo(v.get("nome", ""), v.get("modo", "")),
                                  "creato": v.get("creato", "")}
                                 for k, v in (imp.get("web_sessioni") or {}).items()]}
@@ -2865,16 +2813,6 @@ class Pagine:
         if c.get("valore") is not True or android.percorso_adb():
             return {"ok": True}
         return self._job("cavo", "Preparo il cavo del telefono", lambda log: android.scarica_adb(log, getattr(self.app, "_chiusura", None)) and "Cavo pronto.")
-
-    def a_telefono_https(self, c):
-        ui = getattr(self.app, "ui", None)
-        if not ui or not getattr(ui, "httpd_tel", None):
-            return {"ok": False, "errore": "Accendi prima MyCinema sul telefono."}
-        esito = ui.tailscale_imposta(bool(c.get("valore")))
-        if not esito.get("ok"):
-            return esito
-        impostazioni.imposta("web_tailscale_https", bool(c.get("valore")))
-        return {"ok": True, "testo": "Indirizzo HTTPS aggiornato.", "tailscale": esito}
 
     def a_telefono_web(self, c):
         """Accende o spegne MyCinema sul telefono. La prima volta apre la porta nel firewall di Windows."""

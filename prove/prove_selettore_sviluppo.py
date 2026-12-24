@@ -54,7 +54,7 @@ class ProveSelettoreSviluppo(unittest.TestCase):
             with self.subTest(file=file):
                 p = seleziona([file])
                 self.assertFalse(p["full"])
-                self.assert_gruppi(p, ("web_security", "web_tailscale", "lifecycle", "backup", "restore"), GRAFICA)
+                self.assert_gruppi(p, ("web_security", "lifecycle", "backup", "restore"), GRAFICA)
         self.assert_gruppi(seleziona(["prove/prove_sicurezza_ui_web.py"]), ("web_security",),
                            GRUPPI - {"web_security"})
         for file in ("core/ui_web.py", "core/ui_web_pagine.py"):
@@ -89,7 +89,7 @@ class ProveSelettoreSviluppo(unittest.TestCase):
                 p = seleziona([file])
                 self.assertFalse(p["full"])
                 self.assert_gruppi(p, GRAFICA)
-        self.assert_gruppi(seleziona(["ui_web/app.css"]), GRAFICA, ("web_security", "web_tailscale"))
+        self.assert_gruppi(seleziona(["ui_web/app.css"]), GRAFICA, ("web_security",))
 
     def test_android_e_installer(self):
         self.assert_gruppi(seleziona(["core/android.py"]), ("adb", "collection", "restore", "web_security"), GRAFICA)

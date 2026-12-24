@@ -94,6 +94,7 @@ import SwiftUI
                     let largo = Int(max(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height))
                     v = try await pc.video(c, posizione: da, audio: traccia, converti: convertito || traccia != nil, larghezza: largo, hdr: AVPlayer.eligibleForHDRPlayback && !senzaHdr, lingua: linguaAudio ?? Lingua.codice, qualita: qualita, ridotta: ridotta)
                     if Task.isCancelled { try? await pc.chiudi(v.sessione, da ?? 0, 1); return }
+                    UserDefaults.standard.set(v.saltaSigle, forKey: "pc_salta_sigle")   // vale anche per i video scaricati
                     guard let x = pc.media(v.flusso) else { throw Guasto.risposta("flusso") }
                     u = x
                 }

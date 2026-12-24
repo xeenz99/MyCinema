@@ -4317,7 +4317,7 @@ function contenitoreMisuraMobile(parametri = new URLSearchParams(location.search
 }
 window.addEventListener("DOMContentLoaded", async () => {
   if (contenitoreMisuraMobile()) return;
-  await caricaLinguaWeb(); verificaGeneriBrowser(); registraServiceWorker(); vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); menuTelefono(); proponiHttps(); preparaSveglia();
+  await caricaLinguaWeb(); verificaGeneriBrowser(); registraServiceWorker(); vai(); aggiornaStato(); if (window.seguiLavori) seguiLavori(); menuTelefono(); preparaSveglia();
 });
 
 // App Android: si annota il MAC del PC, così quando il PC dorme può svegliarlo (Wake on LAN) dalla rete di casa.
@@ -4398,31 +4398,6 @@ async function apriNotifiche() {
   if (r.ok) segnaCampana(0);
 }
 $("#campana")?.addEventListener("click", apriNotifiche);
-
-// ------------------------------------------------------------------ telefono: indirizzo sicuro
-// Aperto dal telefono con http (rete di casa) mentre l'indirizzo HTTPS di Tailscale è attivo: lo propone una volta
-// per sessione. Con https l'app si installa a schermo intero e lo schermo resta acceso durante i video.
-async function proponiHttps() {
-  try {
-    if (ANDROID || location.protocol !== "http:" || !matchMedia("(pointer: coarse)").matches) return;
-    if (sessionStorage.getItem("mycinema-https-visto")) return;
-  } catch (e) { return; }
-  let d;
-  try { d = await pagina("telefono_web"); } catch (e) { return; }
-  if (!d || !d.https || !/^https:\/\/[a-z0-9.-]+$/i.test(d.https)) return;
-  const box = document.createElement("div");
-  box.className = "banner-https";
-  box.setAttribute("role", "dialog");
-  box.setAttribute("aria-label", tr("https.titolo", "Indirizzo sicuro disponibile"));
-  box.innerHTML = `<div class="banner-https-testo"><b>${tr("https.titolo", "Usa l\'indirizzo sicuro")}</b>
-      <span>${tr("https.testo", "Con https MyCinema si installa come app a schermo intero e lo schermo resta acceso mentre guardi. Ti chiederà il PIN una volta.")}</span></div>
-    <div class="banner-https-azioni"><a class="b b-primario" href="${esc(d.https)}/">${tr("https.apri", "Apri")}</a><button type="button" class="b b-vetro" data-https-dopo>${tr("https.non_ora", "Non ora")}</button></div>`;
-  document.body.appendChild(box);
-  $("[data-https-dopo]", box).onclick = () => {
-    try { sessionStorage.setItem("mycinema-https-visto", "1"); } catch (e) { /* niente */ }
-    box.remove();
-  };
-}
 
 // ------------------------------------------------------------------ telefono: barra in basso
 // Cinque voci chiare con il nome sotto l'icona (Home, Serie TV, Anime, Film, Altro); «Altro» apre un pannello

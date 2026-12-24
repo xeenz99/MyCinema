@@ -168,6 +168,7 @@ class Sessioni(Base):
 
     def test_si_scrive_al_massimo_una_volta_al_giorno(self):
         tok = self.server._nuova_sessione("Telefono")
+        self.server._gettone_ok(tok)   # the first time its own settings are written
         with patch.object(impostazioni, "aggiorna_sessioni_web") as scrivi:
             for _ in range(5):
                 self.assertTrue(self.server._gettone_ok(tok))
@@ -185,6 +186,46 @@ class Sessioni(Base):
         with patch.object(ui_web.time, "time", return_value=time.time() + 5 * 86400):
             self.assertFalse(self.server._gettone_ok("x" * 40))
         self.assertEqual(self.scadenza(), prima)
+
+
+class OgnunoLeSue(Base):
+    """Each TV and phone keeps its own player settings (owner decision, 24 Dec 23:43)."""
+    def setUp(self):
+        super().setUp()
+        self.server = ui_web.Server(self.app)
+        self.addCleanup(impostazioni.dispositivo.set, "")
+        impostazioni.imposta("salto_s", 30)
+        self.tv, self.telefono = self.server._nuova_sessione("TV", "tv", 365), self.server._nuova_sessione("Telefono")
+
+    def da(self, tok, **scelte):
+        impostazioni.dispositivo.set("")
+        self.assertTrue(tok is None or self.server._gettone_ok(tok))
+        for k, v in scelte.items():
+            self.assertTrue(self.pagine.fai({"azione": "imposta", "chiave": k, "valore": v, **({"_remoto": True} if tok else {})})["ok"])
+        return impostazioni.comandi_player()
+
+    def test_la_scelta_di_uno_non_cambia_gli_altri(self):
+        self.assertEqual([self.da(t)["salto"] for t in (self.tv, self.telefono)], [30, 30])   # they start like the PC
+        self.assertEqual(self.da(self.tv, salta_sigle=True, salto_s=5), {"salto": 5, "prossimo_dopo": 10, "salta_sigle": True})
+        self.da(None, salto_s=15, prossimo_dopo=0)
+        self.assertEqual(self.da(self.telefono), {"salto": 30, "prossimo_dopo": 10, "salta_sigle": False})
+        self.assertEqual(self.da(None), {"salto": 15, "prossimo_dopo": 0, "salta_sigle": False})
+        self.assertEqual(self.da(self.tv)["salto"], 5)
+
+    def test_valori_sbagliati_rifiutati(self):
+        self.assertTrue(self.server._gettone_ok(self.tv))
+        self.assertFalse(self.pagine.fai({"azione": "imposta", "chiave": "salto_s", "valore": 7, "_remoto": True})["ok"])
+
+    def test_i_sottotitoli_seguono_chi_guarda(self):
+        self.da(self.tv, sottotitoli_extra=0)
+        battute = [(1.0, 2.0, "Ciao"), (9.0, 10.0, "Fine")]
+        self.assertEqual(conversione.Conversione._con_calma(battute), battute)
+        self.da(self.telefono)
+        self.assertEqual(conversione.Conversione._con_calma(battute)[0][1], 3.0)
+
+    def test_il_biglietto_dice_di_chi_e(self):
+        self.assertEqual(len({self.server.tv.di_chi(self.server.biglietto_tv(t), self.server._impronte_valide()) for t in (self.tv, self.telefono)}), 2)
+        self.assertEqual(self.server.tv.di_chi("x", self.server._impronte_valide()), "")
 
 
 class Piccoli(Base):

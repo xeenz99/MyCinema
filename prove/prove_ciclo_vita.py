@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(QUI))
 
 from core.ciclo_vita import programma, programma_timer, annulla_timer, avvia_thread, attendi_thread
 from core import pc, aggiornamenti, media, notifiche_tel
-from core import ui_web, fuori_casa, sfondo, osserva, raccolta, attivita
+from core import ui_web, sfondo, osserva, raccolta, attivita
 from core import compiti
 from core.compiti import avvia_guardiano_streaming
 
@@ -87,22 +87,6 @@ class ProvePendentiRaccolta(unittest.TestCase):
             self.assertTrue(raccolta.ignora(current, verifica_revisione=True))
             self.assertEqual(state["da_controllare"], {})
             save.assert_called_once()
-
-    def test_pending_notification_link_requires_safe_enabled_https(self):
-        app = mock.Mock()
-        app.ui.httpd_tel = True
-        settings = {"web_telefono": True, "web_tailscale_https": True}
-        with mock.patch.object(raccolta.impostazioni, "carica", return_value=settings):
-            app.ui.tailscale_stato.return_value = {"nome_https": "https://pc.example.ts.net/"}
-            self.assertEqual(raccolta._link_pendenti_telefono(app),
-                             "https://pc.example.ts.net/#/raccolta")
-            for url in ("http://pc.example.ts.net", "https://user:secret@pc.example.ts.net",
-                        "https://pc.example.ts.net/?pin=1234", "https://pc.example.ts.net/#token"):
-                app.ui.tailscale_stato.return_value = {"nome_https": url}
-                self.assertIsNone(raccolta._link_pendenti_telefono(app))
-            app.ui.tailscale_stato.return_value = {"nome_https": "https://pc.example.ts.net"}
-            settings["web_telefono"] = False
-            self.assertIsNone(raccolta._link_pendenti_telefono(app))
 
     def test_stale_phone_decision_does_not_refresh_or_ignore(self):
         app = AppFinto()
@@ -926,68 +910,6 @@ class ProveCicloVita(unittest.TestCase):
         self.assertIsNone(sfondo._server)
         self.assertIsNone(sfondo._thread_server)
         self.assertIsNone(sfondo._stop_server)
-
-    def test_tailscale_non_parte_se_app_chiusa(self):
-        stop = threading.Event()
-        stop.set()
-        with (mock.patch.object(fuori_casa, "eseguibile", return_value="tailscale.exe"),
-              mock.patch.object(fuori_casa.subprocess, "Popen") as popen):
-            self.assertFalse(fuori_casa.accedi(stop=stop))
-        popen.assert_not_called()
-
-    def test_tailscale_interrotto_termina_il_processo_cli(self):
-        import io
-
-        class ProcessoFinto:
-            def __init__(self):
-                self.stdout = io.StringIO("")
-                self.terminato = False
-            def poll(self):
-                return 0 if self.terminato else None
-            def terminate(self):
-                self.terminato = True
-            def wait(self, timeout=None):
-                self.terminato = True
-                return 0
-            def kill(self):
-                self.terminato = True
-
-        stop = threading.Event()
-        processo = ProcessoFinto()
-
-        def avvia(*args, **kwargs):
-            stop.set()
-            return processo
-
-        with (mock.patch.object(fuori_casa, "eseguibile", return_value="tailscale.exe"),
-              mock.patch.object(fuori_casa.subprocess, "Popen", side_effect=avvia)):
-            self.assertFalse(fuori_casa.accedi(stop=stop))
-        self.assertTrue(processo.terminato)
-
-    def test_tailscale_termina_il_cli_dopo_apertura_browser(self):
-        import io
-
-        class ProcessoFinto:
-            def __init__(self):
-                self.stdout = io.StringIO("Apri https://login.tailscale.com/aBc123\n")
-                self.terminato = False
-            def poll(self):
-                return 0 if self.terminato else None
-            def terminate(self):
-                self.terminato = True
-            def wait(self, timeout=None):
-                self.terminato = True
-                return 0
-            def kill(self):
-                self.terminato = True
-
-        processo = ProcessoFinto()
-        with (mock.patch.object(fuori_casa, "eseguibile", return_value="tailscale.exe"),
-              mock.patch.object(fuori_casa.subprocess, "Popen", return_value=processo),
-              mock.patch("webbrowser.open", return_value=True) as browser):
-            self.assertTrue(fuori_casa.accedi())
-        browser.assert_called_once_with("https://login.tailscale.com/aBc123")
-        self.assertTrue(processo.terminato)
 
 
 

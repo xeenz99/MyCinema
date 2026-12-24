@@ -15,7 +15,7 @@ Navigation index, not a dependency contract. Verified file headers/imports on ha
 | Activity/background load | core/attivita.py (work registry); core/coordinatore.py (atomic lavoro admission, advisory occupato, basso_regime, limite_telefono); MyCinema.py |
 | Language | core/lingua.py; ui_web/traduzioni/; ui_web/app.js (caricaLinguaWeb, t); core/impostazioni.py |
 | Samsung TV app | tv/ (Tizen web app); core/tv.py (pairing, media ticket) and core/ui_web.py; docs/APP_TV.md; strumenti/pacchetto_tv.py; prove/prove_app_tv.py, prove/prova_app_tv.py |
-| Android APK / mobile web | android/app/src/main/AndroidManifest.xml (AppActivity, PlayerActivity); docs/APP_ANDROID.md; shared ui_web and HTTP backend; core/tailscale.py (private Serve, never Funnel); prove/verifica_apk.py and .github/workflows/pubblica-beta.yml (official APK signature/pin gate), apk.yml (real signed artifact regression) |
+| Android APK / mobile web | android/app/src/main/AndroidManifest.xml (AppActivity, PlayerActivity); docs/APP_ANDROID.md; shared ui_web and HTTP backend; prove/verifica_apk.py and .github/workflows/pubblica-beta.yml (official APK signature/pin gate), apk.yml (real signed artifact regression) |
 | Phone downloads over the USB cable (optional) | core/cavo.py (adb reverse, handshake); core/ui_web.py (`/api/cavo`); android Cavo.kt, Scarichi.kt |
 | Profiles, data isolation | core/profili.py; core/percorsi_profili.py (percorso_personale); core/impostazioni.py (atomic JSON); core/ui_web.py (access boundary) |
 | Backup/restore/migration | core/backup.py; core/archivio_db.py; core/migrazione.py; MyCinema.py (startup recovery before migration) |

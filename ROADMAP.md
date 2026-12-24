@@ -63,6 +63,11 @@ Done 24 Dec, search only: nothing corrected yet. 1104 tests pass, every address 
 - **Story so far (owner decision, 24 Dec 23:37):** on the page of every series, at any time, the story up to the episode reached and nothing after it. Built from the plots of TMDB; no outside AI service.
 - **A few seconds back after a long pause (owner decision, 24 Dec 23:37).**
 - **Phone as a remote control for MyCinema on the TV and on the PC (owner idea, 24 Dec 23:37):** the orders between devices already exist; to verify on a real TV: volume from the app.
+- **Own player settings on every device (owner decision, 24 Dec 23:43):** they start from the choices of the PC, then each device keeps its own. **Done on the branch.**
+- **Download on more devices at once (owner idea, 24 Dec 23:53):** when downloading on a phone, choose which other phones get the episodes too (not from the PC page: owner, 23:54). The PC keeps the request until each phone collects it, also when that app is closed.
+- **Stronger tests for the Collection (owner decision, 25 Dec 00:00):** it moves the owner's files and only 74% of its lines run in the tests.
+- **Language per device:** changing it on the phone web page still changes the PC.
+- TV icon: version 1.8.31 installed but the TV shows the old picture; the file has a new name so the TV reads it again. To check on the TV.
 
 ## 1.8.0 stable
 - Several profiles at the same time: own watched marks, resume points and session on more devices together; revocation, separate backup and restore ([study](docs/PROFILI_MULTIPLI.md)).

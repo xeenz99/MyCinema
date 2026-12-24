@@ -2391,3 +2391,24 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
 .film-dopo img { width: 110px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; flex: none; }
 .film-dopo b { font-size: 18px; }
 .film-dopo p { margin: 4px 0 14px; color: var(--tenue); }
+.impostazioni-pannello { max-width: 900px; }
+.impostazioni-pannello .riquadro { padding-bottom: 14px; }
+.impostazioni-pannello .riquadro > div > :last-child { margin-bottom: 0; }
+.impostazioni-pannello .testo-op small:empty { display: none; }
+@media (max-width: 640px) {
+  /* La scritta a tutta larghezza, il comando sotto: niente colonne strette con il vuoto accanto. */
+  .impostazioni-pannello .riquadro { padding: 18px 16px 12px; }
+  .impostazioni-pannello .opzione:not(label) { flex-wrap: wrap; gap: 10px; }
+  .impostazioni-pannello .opzione:not(label) > .testo-op { flex: 1 1 100%; }
+  .impostazioni-pannello .opzione:not(label) > :is(select, .bp, .segmenti, .scelta-minuti) { flex: 1 1 100%; justify-content: center; }
+  .impostazioni-pannello .segmenti { display: flex; }
+  .impostazioni-pannello .segmenti button { flex: 1 1 auto; padding-inline: 6px; }
+}
+.pagina:has(> .impostazioni-contenuto) { max-width: 1180px; margin-inline: auto; }
+.riga .fine:empty { display: none; }
+@media (max-width: 640px) {
+  .impostazioni-pannello .riga { flex-wrap: wrap; }
+  .impostazioni-pannello .riga .corpo { flex: 1 1 60%; }
+  .impostazioni-pannello .scelta-minuti { display: flex; flex-wrap: wrap; gap: 8px; }
+  .impostazioni-pannello .scelta-minuti > .segmenti { flex: 1 1 100%; }
+}

@@ -313,6 +313,7 @@ class App(Prova):
         self.b.js("Fuoco.primo()")
         self.arriva("Watch S01E04", "sinistra", 3)
         self.foto("9-serie")
+        self.attendi("!document.querySelector('#avviso').classList.contains('su')", "the message goes away")
         self.b.js("SIM.durata=20000")
         self.premi("ok")
         self.attendi("SIM.stato==='PLAYING'")
@@ -389,6 +390,8 @@ class App(Prova):
         # The end of a movie offers the next one of the same universe; then the page with all of them.
         self.b.js("window.VERO_=Pc.chiedi;Pc.chiedi=function(p){return p.startsWith('/api/film_dopo')?Promise.resolve({film:'hulk2008',titolo:'Hulk',anno:'2008',gruppo:'Marvel Cinematic Universe'}):VERO_.apply(Pc,arguments)};Player.pos=Player.durata()-1;Player.chiudi()")
         self.testo("Next to watch", "Hulk · 2008")
+        time.sleep(1)
+        self.verifica("Watch" in self.fuoco(), "the choice stays selected while the page refreshes")
         self.foto("17-film-dopo")
         self.b.js("App.via();Pc.chiedi=VERO_")
         self.b.js("Ascolto.esegui({ordine:'ferma'})")

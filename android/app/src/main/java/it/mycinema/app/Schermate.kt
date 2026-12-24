@@ -3,6 +3,7 @@
 package it.mycinema.app
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -400,6 +401,7 @@ fun SchermataSerie(s: SchedaSerie, punto: (st: Int, ep: Int) -> Int, visto: (Epi
 @Composable
 private fun nomeStagione(n: Int) = if (n == 0) stringResource(R.string.specials) else stringResource(R.string.season, n)
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RigaEpisodio(e: Episodio, visto: Boolean, s: SchedaSerie, gesti: Gesti, scarico: Scaricato?, segna: (List<Episodio>, Boolean) -> Unit) {
     val nome = e.titolo.ifEmpty { stringResource(R.string.episode, e.n) }

@@ -37,7 +37,7 @@ const App = {
     if (giro !== this.giro) return;
     el.innerHTML = r.html;
     if (!stessa) { Fuoco.scorri(null); el.classList.remove("entra"); void el.offsetWidth; el.classList.add("entra"); }
-    if (!Player.aperto) { const torna = prima && this.trova(prima); if (torna) Fuoco.metti(torna); else if (!(a && a.closest("#menu") && a.isConnected && stessa)) Fuoco.primo(r.fuoco); }
+    if (!Player.aperto && !$(".finestra")) { const torna = prima && this.trova(prima); if (torna) Fuoco.metti(torna); else if (!(a && a.closest("#menu") && a.isConnected && stessa)) Fuoco.primo(r.fuoco); }
     if (r.fra) this.fra = setTimeout(() => this.disegna(true), r.fra);
   },
   menu(attivo) {

@@ -1,0 +1,242 @@
+{
+ "home": {
+  "pronta": true,
+  "evidenza": 3,
+  "continua": 2,
+  "nuovi": 1,
+  "acquisizioni_pendenti": 1,
+  "uscita": 0,
+  "da_finire": 2,
+  "serie": 5,
+  "anime": 2,
+  "film": 5,
+  "ex": {
+   "serie": [
+    {
+     "id": "ex-cowboybebop",
+     "ex": true,
+     "tipo": "serie",
+     "titolo": "Cowboy Bebop",
+     "poster": null,
+     "anno": "",
+     "voto": null,
+     "trama": "",
+     "generi": [],
+     "episodi": 0,
+     "totale": 0,
+     "visti": 1,
+     "mancanti": 0,
+     "per_stagione": [],
+     "tmdb": null
+    },
+    {
+     "id": "ex-lost",
+     "ex": true,
+     "tipo": "serie",
+     "titolo": "Lost",
+     "poster": null,
+     "anno": "2004",
+     "voto": 7.9,
+     "trama": "Sopravvissuti su un'isola misteriosa.",
+     "generi": [],
+     "episodi": 0,
+     "totale": 6,
+     "visti": 6,
+     "mancanti": 0,
+     "per_stagione": [],
+     "tmdb": 4607
+    }
+   ],
+   "anime": [],
+   "film": [
+    {
+     "id": "ex-seguitochenonhai",
+     "ex": true,
+     "tipo": "film",
+     "titolo": "Seguito che non hai",
+     "poster": null,
+     "anno": "2019",
+     "voto": null,
+     "trama": "",
+     "generi": [],
+     "visto": true,
+     "tmdb": null
+    }
+   ]
+  },
+  "conteggi": {
+   "serie": 7,
+   "film": 5,
+   "episodi": 52
+  }
+ },
+ "stato": {
+  "aggiornamento": null,
+  "senza_jellyfin": false,
+  "jellyfin": false,
+  "visione": 0,
+  "caricamento": false,
+  "lingua": "it",
+  "notifiche": 0,
+  "comandi": {
+   "salto": 10,
+   "prossimo_dopo": 10,
+   "salta_sigle": false
+  },
+  "riquadro_visione": true,
+  "barra": 2
+ },
+ "pagina_genere_api": {
+  "titoli": 3,
+  "tmdb": false
+ },
+ "serie": {
+  "titolo": "Breaking Bad",
+  "stagioni": 2,
+  "errore": null
+ },
+ "p_avvisi": [
+  "esito_riavvio",
+  "in_onda",
+  "pulizia",
+  "sonno"
+ ],
+ "p_da_recuperare": [
+  "voci"
+ ],
+ "p_uscite": [
+  "arrivo",
+  "mancanti_prima",
+  "oggi",
+  "pronta",
+  "recenti",
+  "serie_stato"
+ ],
+ "p_consigliati": [
+  "calcolo",
+  "pronta",
+  "tmdb"
+ ],
+ "p_statistiche": [
+  "pronta"
+ ],
+ "p_raccolta": [
+  "auto",
+  "cartelle",
+  "da_ricontrollare",
+  "dest_esiste",
+  "dest_scelta",
+  "destinazione",
+  "doppioni",
+  "doppioni_in_corso",
+  "dubbi",
+  "in_corso",
+  "jellyfin_arrivo",
+  "migliora",
+  "storico",
+  "suggerite"
+ ],
+ "p_controllo": [
+  "account",
+  "cartella",
+  "disponibile",
+  "gruppi",
+  "os_chiave",
+  "os_utente",
+  "perfetti",
+  "totale"
+ ],
+ "p_attivita": [
+  "attese",
+  "basso_regime",
+  "disco",
+  "disco_in_corso",
+  "finiti",
+  "guardando",
+  "in_corso"
+ ],
+ "p_streaming": [
+  "controllo",
+  "pronta",
+  "scheda"
+ ],
+ "p_streaming_ora": [
+  "analisi_spazio",
+  "diagnosi",
+  "errori",
+  "jellyfin",
+  "rete",
+  "risorse",
+  "spazio_in_corso"
+ ],
+ "p_telefono": [
+  "errore"
+ ],
+ "p_impostazioni": [
+  "aggiorna_da_solo",
+  "auto_cancella",
+  "auto_cancella_dopo",
+  "avvio",
+  "backup_auto",
+  "backup_cartella",
+  "backup_elenco",
+  "backup_errore",
+  "backup_esito",
+  "backup_tentativo",
+  "backup_ultimo",
+  "barra_1",
+  "barra_2",
+  "cancella_finiti",
+  "cartella_dati",
+  "cartella_media",
+  "consigli_altro",
+  "icona",
+  "impianto",
+  "jellyfin_guardiano",
+  "jellyfin_tema",
+  "lingua",
+  "mentre_guardi",
+  "nomi_italiani",
+  "notifiche"
+ ],
+ "p_lavori": [
+  "jellyfin_arrivo",
+  "lavori"
+ ],
+ "a_imposta": {
+  "ok": true
+ },
+ "a_tel_imposta": {
+  "ok": false,
+  "errore": "azione sconosciuta"
+ },
+ "a_anteprima": {
+  "ok": true,
+  "lavoro": "anteprima"
+ },
+ "lavoro_streaming": [
+  "ok",
+  "Fatto"
+ ],
+ "lavoro_statistiche": [
+  "ok",
+  "Fatto"
+ ],
+ "lavoro_consigli": [
+  "ok",
+  "Fatto"
+ ],
+ "lavoro_anteprima": [
+  "ok",
+  "Fatto"
+ ],
+ "telefono_pagine_vere": {
+  "provate": 32,
+  "saltate": {},
+  "trappole_viste_sul_pc": [
+   "987654",
+   "argomento-trappola",
+   "chiave-trappola-os"
+  ]
+ }
+}

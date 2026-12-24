@@ -83,8 +83,7 @@
     <string name="close_video">Close the video</string>
     <string name="forward_n">Forward %1$d seconds</string>
     <string name="position">Position in the video</string>
-    <string name="audio_subtitles">Audio, subtitles and more</string>
-    <string name="audio">Audio</string>
+    <string name="audio_subtitles">Audio and subtitles</string>
     <string name="subtitles">Subtitles</string>
     <string name="off">Off</string>
     <string name="speed">Speed</string>
@@ -96,7 +95,6 @@
     <string name="auto_skip">Skip intros automatically</string>
     <string name="lock">Lock touch</string>
     <string name="unlock">Press and hold to unlock</string>
-    <string name="rotate">Lock or free rotation</string>
     <string name="pip">Picture-in-picture</string>
     <string name="watch_now">Watch now</string>
     <string name="next_in">%1$s · starts in %2$d s</string>
@@ -253,4 +251,10 @@
     <string name="space_limit">Maximum space for videos</string>
     <string name="no_limit">No limit</string>
     <string name="limit_reached">You reached the %1$d GB limit for videos.</string>
+    <string name="player_options">Video settings</string>
+    <string name="audio_language">Audio language</string>
+    <string name="one_audio">This video has only one language.</string>
+    <string name="no_subtitles">This video has no subtitles.</string>
+    <string name="keep_landscape">Keep the video horizontal</string>
+    <string name="follows_phone">The video turns with the phone.</string>
 </resources>

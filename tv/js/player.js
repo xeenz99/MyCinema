@@ -224,7 +224,8 @@ const Player = {
       const v = this.video, nomi = Regole.sottotitoli(v.sottotitoli.map((s) => ({ index: s.indice, extra_info: "{}" })), v.sottotitoli);
       this.tracce = { audio: v.audio.map((a, i) => ({ id: a.indice, nome: Regole.nomeTraccia({ extra_info: JSON.stringify({ language: a.lingua, channels: a.canali }) }, i + 1), attiva: a.attiva })),
         sub: nomi.map((x, i) => ({ id: x.id, nome: x.nome, predefinito: x.predefinito, url: v.sottotitoli[i].url })) };
-      return this.aggiungiDisegnati(v.da_disegnare);
+      this.aggiungiDisegnati(v.da_disegnare);
+      return this.aggiungiEsterni();
     }
     if (!this.video.diretto) {
       this.tracce = { audio: (this.video.audio || []).map((a) => ({ id: a.indice, nome: a.nome, attiva: a.attiva || a.selezionata })), sub: (this.video.sottotitoli || []).map((s) => ({ id: s.indice, nome: s.nome, url: s.url })) };
@@ -235,6 +236,11 @@ const Player = {
     this.tracce = { audio: di("AUDIO"), sub: Regole.sottotitoli(tutte.filter((t) => t.type === "TEXT"), (this.video.tracce || {}).sottotitoli) };
     this.av("setSilentSubtitle", true);
     this.aggiungiDisegnati(((this.video.tracce || {}).sottotitoli || []).filter((x) => x.immagine && x.indice !== undefined));
+    this.aggiungiEsterni();
+  },
+  /** I file di sottotitoli accanto al video: li manda il PC. Sempre in fondo, così le tracce del file restano contate. */
+  aggiungiEsterni() {
+    (this.video.esterni || []).forEach((x) => this.tracce.sub.push({ id: x.indice, url: x.url, esterno: true, predefinito: x.predefinito, nome: [Regole.lingua(x.lingua), x.titolo, x.forzati ? tr("forzati") : "", tr("file_a_parte")].filter(Boolean).join(" · ") }));
   },
   /** Quelli dei Blu-ray sono immagini: la TV non li mostra, ma il PC può disegnarli sul video. */
   aggiungiDisegnati(voci) {
@@ -260,12 +266,13 @@ const Player = {
     }
     this.sub = t ? t.id : -1; this.vtt = null; this.testoSub = "";
     if (t && t.url) {
+      if (this.video.diretto) this.av("setSilentSubtitle", true);
       const giro = this.giro;
       const leggi = async () => { const r = await fetch(Pc.media(t.url), { credentials: "omit" }); if (!r.ok) throw new Errore("risposta"); const testo = await r.text(); if (giro === this.giro && this.sub === t.id) this.vtt = leggiVtt(testo); };
       try { await leggi(); } catch (e) { this.sub = -1; }
       // I sottotitoli arrivano insieme al video che si prepara: si richiedono ogni tanto.
       clearInterval(this.rileggiSub);
-      if (this.video.motore === "mycinema") this.rileggiSub = setInterval(() => { if (giro !== this.giro || this.sub !== t.id || !this.aperto) clearInterval(this.rileggiSub); else leggi().catch(() => {}); }, 6000);
+      if (this.video.motore === "mycinema" && !t.esterno) this.rileggiSub = setInterval(() => { if (giro !== this.giro || this.sub !== t.id || !this.aperto) clearInterval(this.rileggiSub); else leggi().catch(() => {}); }, 6000);
     } else if (t) { this.av("setSelectTrack", "TEXT", t.id); this.av("setSilentSubtitle", false); } else this.av("setSilentSubtitle", true);
     this.disegna();
   },

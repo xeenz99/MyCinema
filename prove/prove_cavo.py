@@ -79,6 +79,7 @@ class Server(unittest.TestCase):
         from core import ui_web
         s = ui_web.Server(SimpleNamespace(after=lambda *a: None)).avvia()
         s.httpd_tel = ThreadingHTTPServer(("127.0.0.1", 0), s._gestore)
+        s.httpd_tel.remoto = True
         threading.Thread(target=s.httpd_tel.serve_forever, daemon=True).start()
         self.addCleanup(lambda: [x() for h in (s.httpd, s.httpd_tel) for x in (h.shutdown, h.server_close)])
         k, n = hashlib.sha256(b"tok").hexdigest(), "ab" * 16

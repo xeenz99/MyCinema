@@ -1635,7 +1635,7 @@ class Server:
                 self.send_header("Content-Type", tipo)
                 self.send_header("Content-Length", str(len(corpo)))
                 self.send_header("Cache-Control", cache or "no-store")
-                if getattr(self, "_per_tv", False):
+                if getattr(self, "_per_tv", False) or getattr(self, "_biglietto", ""):
                     # Senza credenziali del browser: chi legge la risposta ha già dimostrato di essere l'app.
                     self.send_header("Access-Control-Allow-Origin", "*")
                 self.end_headers()
@@ -1660,6 +1660,7 @@ class Server:
                     return self._con_mycinema(corpo, dispositivo, arg, voci)
                 pronto = None if arg("converti") else server.dati.riproduci(corpo, dispositivo, arg("lingua"), self.client_address[0])
                 if pronto:
+                    pronto["esterni"] = self._esterni(corpo, arg("lingua"))
                     return self._manda(200, dict(pronto, comandi=impostazioni.comandi_player()))
                 if server.motore_mycinema():
                     return self._con_mycinema(corpo, dispositivo, arg)
@@ -1674,6 +1675,15 @@ class Server:
                 except ErrorePlayer as exc:
                     return self._manda(exc.codice, {"errore": str(exc)})
                 return self._manda(200, dict(info, copertina=server.dati.copertina(tipo, ident), comandi=impostazioni.comandi_player()))
+
+            def _esterni(self, corpo, lingua=""):
+                from core import diretto, esterni
+                p = server.dati.percorso(corpo)
+                try:
+                    return esterni.per_player(p, diretto.tracce(p) or {}, dict(corpo, **({"calma": 1} if self._gettone() or not self.remoto else {})), "" if self.remoto else self._suffisso(), lingua)
+                except (OSError, ValueError, TypeError):
+                    logging.exception("sottotitoli accanto al video")
+                    return []
 
             def _con_mycinema(self, corpo, dispositivo, arg, voci=False):
                 """Il video preparato da MyCinema: perché richiesto (senza bande nere), scelto nelle impostazioni o Jellyfin non c'è."""
@@ -1695,6 +1705,9 @@ class Server:
                 tipo = "film" if corpo.get("film") else "serie"
                 if dispositivo is None:   # le app chiedono sigle e titoli di coda a parte
                     pronto["segmenti"] = server._segmenti(corpo)
+                    pronto["sottotitoli"] = pronto["sottotitoli"] + self._esterni(corpo, arg("lingua"))
+                else:
+                    pronto["esterni"] = self._esterni(corpo, arg("lingua"))
                 return self._manda(200, dict(pronto, copertina=server.dati.copertina(tipo, corpo[tipo]), comandi=impostazioni.comandi_player()))
 
             def _bande(self, q, arg):
@@ -2095,6 +2108,13 @@ class Server:
                     return self._manda(200, {"b": server.biglietto_tv(tok)}) if tok else self._manda(403, {"errore": "solo per l'app"})
                 if percorso == "/api/riprese":
                     return self._manda(200, {"adesso": time.time(), "riprese": server.dati.riprese()})
+                if percorso == "/api/sottotitolo":
+                    from core import esterni
+                    p = server.dati.percorso({k: arg(k) for k in ("film", "serie", "st", "ep") if arg(k)})
+                    x = next((x for x in esterni.elenco(p) if str(x["n"]) == arg("n")), None) if p else None
+                    if x is None:
+                        return self._manda(404, {"errore": "non trovato"})
+                    return self._manda(200, esterni.vtt(x["percorso"], arg("calma") == "1"), "text/vtt; charset=utf-8")
                 if percorso == "/api/scarica":
                     return self._scarica(q, arg)
                 if percorso == "/img":

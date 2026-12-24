@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -208,7 +209,7 @@ class SchermateTest {
 class ComandiPlayerTest {
     @get:Rule val pagina = createAndroidComposeRule<ComponentActivity>()
     private val fatti = mutableListOf<String>()
-    private val gesti = GestiPlayer(pausa = { fatti += "pausa" }, passo = { fatti += "passo $it" }, salta = { fatti += "salta" }, prossimo = { fatti += "prossimo" }, blocca = { fatti += "blocca $it" }, pannello = { fatti += "pannello $it" }, chiudi = { fatti += "chiudi" })
+    private val gesti = GestiPlayer(pausa = { fatti += "pausa" }, passo = { fatti += "passo $it" }, salta = { fatti += "salta" }, prossimo = { fatti += "prossimo" }, blocca = { fatti += "blocca $it" }, orizzontale = { fatti += "orizzontale $it" }, pannello = { fatti += "pannello $it" }, chiudi = { fatti += "chiudi" })
     private val stato = StatoPlayer("Le città di nebbia · S01E04", posizione = 1017.0, durata = 2900.0, haProssimo = true, diretto = true, finisce = "Finisce alle 23:45")
     private fun mostra(s: StatoPlayer) = pagina.setContent { Tema { Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF24303A))) { ComandiPlayer(s, gesti) } } }
     private fun foto(nome: String) = pagina.onRoot().captureRoboImage("build/schermate/$nome.png", roborazziOptions = RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(resizeScale = .6)))
@@ -216,17 +217,30 @@ class ComandiPlayerTest {
     @Test fun comandi() {
         mostra(stato.copy(salta = "Salta sigla", prossimo = "Prossimo episodio S01E05 · parte fra 8 s"))
         foto("14-player")
-        for (n in listOf("Pausa", "Indietro di 10 secondi", "Avanti di 10 secondi", "Chiudi il video")) pagina.onNodeWithContentDescription(n).performClick()
+        for (n in listOf("Pausa", "Indietro di 10 secondi", "Avanti di 10 secondi", "Audio e sottotitoli", "Impostazioni del video", "Chiudi il video")) pagina.onNodeWithContentDescription(n).performClick()
         pagina.onNodeWithText("Salta sigla").performClick()
         pagina.onNodeWithText("Guarda ora").performClick()
-        assertEquals(listOf("pausa", "passo -10", "passo 10", "chiudi", "salta", "prossimo"), fatti)
+        assertEquals(listOf("pausa", "passo -10", "passo 10", "pannello TRACCE", "pannello OPZIONI", "chiudi", "salta", "prossimo"), fatti)
     }
 
     @Test fun pannello() {
-        mostra(stato.copy(pannello = true, audio = listOf(Scelta("Italiano · 5.1", true) {}, Scelta("Inglese · 5.1", false) { fatti += "inglese" }), sottotitoli = listOf(Scelta("Disattivati", true) {}, Scelta("Italiano", false) {})))
+        mostra(stato.copy(pannello = Pannello.TRACCE, audio = listOf(Scelta("Italiano · 5.1", true) {}, Scelta("Inglese · 5.1", false) { fatti += "inglese" }), sottotitoli = listOf(Scelta("Disattivati", true) {}, Scelta("Italiano", false) {})))
         foto("15-player-pannello")
         pagina.onNodeWithText("Inglese · 5.1").performClick()
         assertEquals(listOf("inglese"), fatti)
+    }
+
+    @Test fun unaSolaLinguaSiDiceELeOpzioniStannoAParte() {
+        mostra(stato.copy(pannello = Pannello.TRACCE, audio = listOf(Scelta("Giapponese · Stereo", true) {})))
+        for (t in listOf("Giapponese · Stereo", "Questo video ha una sola lingua.", "Questo video non ha sottotitoli.")) pagina.onNodeWithText(t).assertIsDisplayed()
+    }
+
+    @Test fun opzioni() {
+        mostra(stato.copy(pannello = Pannello.OPZIONI))
+        foto("17-player-opzioni")
+        assertEquals(0, pagina.onAllNodesWithText("Questo video non ha sottotitoli.").fetchSemanticsNodes().size)
+        pagina.onNodeWithText("Tieni il video in orizzontale").performScrollTo().performClick()
+        assertEquals(listOf("orizzontale false"), fatti)
     }
 
     @Test fun nascostiEBloccato() {

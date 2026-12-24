@@ -50,6 +50,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onLongClick
@@ -61,6 +62,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Quale pannello è aperto a destra. */
+enum class Pannello { TRACCE, OPZIONI }
+
 data class Scelta(val nome: String, val attiva: Boolean, val premi: () -> Unit)
 
 /** Tutto ciò che si vede sopra il video. */
@@ -68,13 +72,13 @@ data class StatoPlayer(
     val titolo: String, val inPausa: Boolean = false, val caricamento: Boolean = false, val posizione: Double = 0.0, val durata: Double = 0.0, val caricato: Double = 0.0,
     val salta: String? = null, val prossimo: String? = null, val haProssimo: Boolean = false, val errore: String? = null, val diretto: Boolean? = null,
     val audio: List<Scelta> = emptyList(), val sottotitoli: List<Scelta> = emptyList(), val velocita: Float = 1f, val formato: Int = 0,
-    val saltaDaSolo: Boolean = false, val salto: Int = 10, val pip: Boolean = true, val bloccato: Boolean = false, val comandi: Boolean = true, val pannello: Boolean = false,
+    val saltaDaSolo: Boolean = false, val salto: Int = 10, val orizzontale: Boolean = true, val pip: Boolean = true, val bloccato: Boolean = false, val comandi: Boolean = true, val pannello: Pannello? = null,
     val indicatore: Pair<Boolean, Float>? = null, /** «Finisce alle 23:45». */ val finisce: String? = null,
 )
 
 class GestiPlayer(
     val pausa: () -> Unit = {}, val vai: (Double) -> Unit = {}, val passo: (Int) -> Unit = {}, val chiudi: () -> Unit = {}, val comandi: () -> Unit = {},
-    val pannello: (Boolean) -> Unit = {}, val blocca: (Boolean) -> Unit = {}, val pip: () -> Unit = {}, val ruota: () -> Unit = {}, val salta: () -> Unit = {},
+    val pannello: (Pannello?) -> Unit = {}, val blocca: (Boolean) -> Unit = {}, val pip: () -> Unit = {}, val orizzontale: (Boolean) -> Unit = {}, val salta: () -> Unit = {},
     val prossimo: () -> Unit = {}, val annullaProssimo: () -> Unit = {}, val riprova: () -> Unit = {}, val velocita: (Float) -> Unit = {}, val formato: (Int) -> Unit = {},
     val saltaDaSolo: (Boolean) -> Unit = {}, /** Luminosità (true) o volume: variazione da -1 a 1 dell'altezza dello schermo. */
     val regola: (Boolean, Float) -> Unit = { _, _ -> }, val fineRegola: () -> Unit = {},
@@ -90,14 +94,14 @@ fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
         Box(Modifier.fillMaxSize().pointerInput(g) {
             detectTapGestures(
                 onDoubleTap = { p -> if (!attuale.bloccato) when { p.x < size.width * .38f -> g.passo(-attuale.salto); p.x > size.width * .62f -> g.passo(attuale.salto); else -> g.pausa() } },
-                onTap = { if (attuale.pannello) g.pannello(false) else g.comandi() },
+                onTap = { if (attuale.pannello != null) g.pannello(null) else g.comandi() },
             )
         }.pointerInput(g) {
             var sinistra = true
             var attivo = false
             detectVerticalDragGestures(
                 // I bordi restano ai gesti di sistema.
-                onDragStart = { p -> sinistra = p.x < size.width / 2; attivo = !attuale.bloccato && !attuale.pannello && p.y > size.height * .1f && p.y < size.height * .92f },
+                onDragStart = { p -> sinistra = p.x < size.width / 2; attivo = !attuale.bloccato && attuale.pannello == null && p.y > size.height * .1f && p.y < size.height * .92f },
                 onDragEnd = { g.fineRegola() }, onDragCancel = { g.fineRegola() },
             ) { cambio, dy -> if (attivo) { cambio.consume(); g.regola(sinistra, -dy / size.height) } }
         })
@@ -114,10 +118,15 @@ fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
                         Text(s.titolo, Modifier.semantics { heading() }, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (s.finisce != null) Text(s.finisce, color = Color.White.copy(alpha = .75f), fontSize = 13.sp, maxLines = 1)
                     }
-                    PulsanteIcona(R.drawable.ic_lucchetto, stringResource(R.string.lock)) { g.blocca(true) }
-                    PulsanteIcona(R.drawable.ic_ruota, stringResource(R.string.rotate), premi = g.ruota)
+                    val tracce = stringResource(R.string.audio_subtitles)
+                    Row(Modifier.clip(CircleShape).background(Color.Black.copy(alpha = .45f)).border(1.dp, Color.White.copy(alpha = .25f), CircleShape).clickable(role = Role.Button) { g.pannello(if (s.pannello == Pannello.TRACCE) null else Pannello.TRACCE) }
+                        .semantics { contentDescription = tracce }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_sottotitoli), null, Modifier.size(22.dp), tint = Color.White)
+                        Text(tracce, Modifier.clearAndSetSemantics { }, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                    PulsanteIcona(R.drawable.ic_impostazioni, stringResource(R.string.player_options)) { g.pannello(if (s.pannello == Pannello.OPZIONI) null else Pannello.OPZIONI) }
                     if (s.pip) PulsanteIcona(R.drawable.ic_pip, stringResource(R.string.pip), premi = g.pip)
-                    PulsanteIcona(R.drawable.ic_ingranaggio, stringResource(R.string.audio_subtitles)) { g.pannello(!s.pannello) }
+                    PulsanteIcona(R.drawable.ic_lucchetto, stringResource(R.string.lock)) { g.blocca(true) }
                     PulsanteIcona(R.drawable.ic_chiudi, stringResource(R.string.close_video), premi = g.chiudi)
                 }
                 if (!s.caricamento) Row(Modifier.align(Alignment.Center), Arrangement.spacedBy(38.dp), Alignment.CenterVertically) {
@@ -147,7 +156,11 @@ fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
             Text(s.errore, color = Colori.testo, fontSize = 17.sp, textAlign = TextAlign.Center)
             Riga { Pulsante(stringResource(R.string.retry), principale = true, premi = g.riprova); Pulsante(stringResource(R.string.close_video), premi = g.chiudi) }
         }
-        AnimatedVisibility(s.pannello, Modifier.align(Alignment.CenterEnd), enter = fadeIn(), exit = fadeOut()) { Pannello(s, g) }
+        AnimatedVisibility(s.pannello != null, Modifier.align(Alignment.CenterEnd), enter = fadeIn(), exit = fadeOut()) {
+            val aperto = remember { mutableStateOf(Pannello.TRACCE) }
+            s.pannello?.let { aperto.value = it }   // mentre sfuma resta quello che era
+            PannelloPlayer(aperto.value, s, g)
+        }
     }
 }
 
@@ -198,7 +211,7 @@ private fun Indicatore(luce: Boolean, valore: Float, modifier: Modifier) {
 }
 
 @Composable
-private fun Pannello(s: StatoPlayer, g: GestiPlayer) = Column(Modifier.fillMaxHeight().widthIn(max = 340.dp).fillMaxWidth().background(Colori.pannello.copy(alpha = .98f))
+private fun PannelloPlayer(quale: Pannello, s: StatoPlayer, g: GestiPlayer) = Column(Modifier.fillMaxHeight().widthIn(max = 340.dp).fillMaxWidth().background(Colori.pannello.copy(alpha = .98f))
     .windowInsetsPadding(WindowInsets.displayCutout).verticalScroll(rememberScrollState()).padding(vertical = 14.dp)) {
     val titolo: @Composable (Int) -> Unit = { Text(stringResource(it).uppercase(), Modifier.padding(horizontal = 20.dp, vertical = 8.dp).semantics { heading() }, color = Colori.accento, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
     val voce: @Composable (Scelta) -> Unit = { v ->
@@ -207,15 +220,27 @@ private fun Pannello(s: StatoPlayer, g: GestiPlayer) = Column(Modifier.fillMaxHe
             if (v.attiva) Icon(painterResource(R.drawable.ic_spunta), null, Modifier.size(20.dp), tint = Colori.accento)
         }
     }
-    if (s.audio.isNotEmpty()) { titolo(R.string.audio); s.audio.forEach { voce(it) } }
-    if (s.sottotitoli.isNotEmpty()) { titolo(R.string.subtitles); s.sottotitoli.forEach { voce(it) } }
+    val nota: @Composable (Int) -> Unit = { Text(stringResource(it), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = Colori.debole, fontSize = 14.sp, lineHeight = 19.sp) }
+    if (quale == Pannello.TRACCE) {
+        titolo(R.string.audio_language)
+        s.audio.forEach { voce(it) }
+        if (s.audio.size == 1) nota(R.string.one_audio)
+        titolo(R.string.subtitles)
+        if (s.sottotitoli.isEmpty()) nota(R.string.no_subtitles) else s.sottotitoli.forEach { voce(it) }
+        return@Column
+    }
     titolo(R.string.picture)
     listOf(R.string.picture_original, R.string.picture_fill, R.string.picture_stretch).forEachIndexed { i, n -> voce(Scelta(stringResource(n), s.formato == i) { g.formato(i) }) }
     titolo(R.string.speed)
     listOf(.75f, 1f, 1.25f, 1.5f, 2f).forEach { v -> voce(Scelta(if (v == 1f) stringResource(R.string.normal_speed) else "$v×", s.velocita == v) { g.velocita(v) }) }
-    Row(Modifier.fillMaxWidth().clickable(role = Role.Switch) { g.saltaDaSolo(!s.saltaDaSolo) }.heightIn(min = 56.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.auto_skip), Modifier.weight(1f), color = Colori.testo, fontSize = 15.sp)
-        Switch(s.saltaDaSolo, null, colors = SwitchDefaults.colors(checkedTrackColor = Colori.accento))
+    val interruttore: @Composable (Int, Boolean, (Boolean) -> Unit) -> Unit = { nome, acceso, cambia ->
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Switch) { cambia(!acceso) }.heightIn(min = 56.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Text(stringResource(nome), Modifier.weight(1f), color = Colori.testo, fontSize = 15.sp)
+            Switch(acceso, null, colors = SwitchDefaults.colors(checkedTrackColor = Colori.accento))
+        }
     }
+    interruttore(R.string.keep_landscape, s.orizzontale, g.orizzontale)
+    if (!s.orizzontale) nota(R.string.follows_phone)
+    interruttore(R.string.auto_skip, s.saltaDaSolo, g.saltaDaSolo)
     s.diretto?.let { Text(stringResource(if (it) R.string.direct else R.string.converted), Modifier.padding(horizontal = 20.dp, vertical = 10.dp), color = Colori.debole, fontSize = 13.sp) }
 }

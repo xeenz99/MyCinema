@@ -116,7 +116,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         Ascolto.player(this)
         setContent {
             Tema {
-                BackHandler { if (stato.pannello) stato = stato.copy(pannello = false) else if (stato.bloccato) mostraComandi() else esci() }
+                BackHandler { if (stato.pannello != null) stato = stato.copy(pannello = null) else if (stato.bloccato) mostraComandi() else esci() }
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
                     AndroidView({ vista }, Modifier.fillMaxSize())
                     if (!inRiquadro) ComandiPlayer(stato, gesti)
@@ -247,8 +247,9 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         conto = 0
         annullatoProssimo = false
         audioScelto = audio
-        stato = StatoPlayer(nome, caricamento = true, velocita = stato.velocita, formato = prefs.getInt("player_formato", 0), saltaDaSolo = prefs.getBoolean("player_salta_sigle", prefs.getBoolean("pc_salta_sigle", false)), salto = prefs.getInt("pc_salto", 10), pip = pipDisponibile())
+        stato = StatoPlayer(nome, caricamento = true, velocita = stato.velocita, formato = prefs.getInt("player_formato", 0), saltaDaSolo = prefs.getBoolean("player_salta_sigle", prefs.getBoolean("pc_salta_sigle", false)), salto = prefs.getInt("pc_salto", 10), orizzontale = prefs.getBoolean("player_orizzontale", true), pip = pipDisponibile())
         applicaFormato()
+        orientamento()
         locale = scarichi.pronto(c)
         locale?.let { s ->
             player.trackSelectionParameters = preferenzeTracce()
@@ -271,10 +272,10 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
                 val m = MediaItem.Builder().setUri(p.origine + v.flusso).setMediaMetadata(dati())
                 if (!v.diretto) {
                     m.setMimeType(MimeTypes.APPLICATION_M3U8)
-                    m.setSubtitleConfigurations(v.sottotitoli.map { t ->
-                        MediaItem.SubtitleConfiguration.Builder(Uri.parse(p.origine + t.url)).setMimeType(MimeTypes.TEXT_VTT).setLanguage(t.lingua.ifEmpty { null }).setLabel(t.nome).setId("sub${t.indice}").build()
-                    })
                 }
+                m.setSubtitleConfigurations((if (v.diretto) v.esterni else v.sottotitoli + v.esterni).map { t ->
+                    MediaItem.SubtitleConfiguration.Builder(Uri.parse(p.origine + t.url)).setMimeType(MimeTypes.TEXT_VTT).setLanguage(t.lingua.ifEmpty { null }).setLabel(t.nome.ifEmpty { null }).setId("sub${t.indice}").build()
+                })
                 player.trackSelectionParameters = preferenzeTracce()
                 avvia(m.build(), da ?: v.posizione)
             } catch (e: CancellationException) {
@@ -283,6 +284,11 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
                 stato = stato.copy(caricamento = false, errore = getString(when (e) { is PcAssente -> R.string.offline_title; is PinRichiesto -> R.string.pin_help; else -> Regole.errore(e.message.orEmpty()) }))
             }
         }
+    }
+
+    /** Fermo in orizzontale, oppure come sta il telefono, anche con la rotazione di Android spenta. */
+    private fun orientamento() {
+        requestedOrientation = if (stato.orizzontale) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
     }
 
     private fun avvia(m: MediaItem, da: Double) {
@@ -522,12 +528,12 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         val v = video
         val audio = if (v != null && !v.diretto) v.audio.map { t ->   // convertito: la traccia la prepara il PC
             Scelta(Regole.nomeTraccia(t.nome, t.lingua, lingua, t.indice) { getString(R.string.track, it) }, t.indice == v.audioScelto) {
-                if (t.indice != v.audioScelto) { salvaTraccia("audio", t.lingua); val qui = posizione(); stato = stato.copy(pannello = false); lascia { apri(qui, t.indice) } }
+                if (t.indice != v.audioScelto) { salvaTraccia("audio", t.lingua); val qui = posizione(); stato = stato.copy(pannello = null); lascia { apri(qui, t.indice) } }
             }
         } else nomi(C.TRACK_TYPE_AUDIO) { g, i -> salvaTraccia("audio", g.getTrackFormat(i).language); scegli(C.TRACK_TYPE_AUDIO, g, i) }
         val testi = nomi(C.TRACK_TYPE_TEXT) { g, i -> salvaTraccia("sottotitoli", g.getTrackFormat(i).language); scegli(C.TRACK_TYPE_TEXT, g, i) }
         val spenti = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT) || testi.none { it.attiva }
-        stato = stato.copy(audio = if (audio.size > 1) audio else emptyList(), sottotitoli = if (testi.isEmpty()) testi else listOf(Scelta(getString(R.string.off), spenti) {
+        stato = stato.copy(audio = audio, sottotitoli = if (testi.isEmpty()) testi else listOf(Scelta(getString(R.string.off), spenti) {
             salvaTraccia("sottotitoli", "")   // spenti a mano: non ripartono da soli
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
             aggiornaTracce()
@@ -565,7 +571,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         orologioComandi?.cancel()
         orologioComandi = ambito.launch {
             delay(4000)
-            if (player.isPlaying && !stato.pannello && stato.errore == null) stato = stato.copy(comandi = false)
+            if (player.isPlaying && stato.pannello == null && stato.errore == null) stato = stato.copy(comandi = false)
         }
     }
 
@@ -602,10 +608,8 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     private val gesti = GestiPlayer(
         pausa = ::pausa, vai = { vai(it); mostraComandi() }, passo = { vai(posizione() + it); mostraComandi() }, chiudi = ::esci,
         comandi = { if (stato.comandi) { orologioComandi?.cancel(); stato = stato.copy(comandi = false) } else mostraComandi() },
-        pannello = { stato = stato.copy(pannello = it); if (it) aggiornaTracce(); mostraComandi() }, blocca = { stato = stato.copy(bloccato = it, pannello = false); mostraComandi() },
-        pip = ::entraRiquadro, ruota = {
-            requestedOrientation = if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_FULL_USER) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_FULL_USER
-        },
+        pannello = { stato = stato.copy(pannello = it); if (it != null) aggiornaTracce(); mostraComandi() }, blocca = { stato = stato.copy(bloccato = it, pannello = null); mostraComandi() },
+        pip = ::entraRiquadro, orizzontale = { prefs.edit().putBoolean("player_orizzontale", it).apply(); stato = stato.copy(orizzontale = it); orientamento() },
         salta = { Regole.daSaltare(segmenti(), posizione())?.let { vai(it.fine) } }, prossimo = ::vaiAlProssimo, annullaProssimo = { annullatoProssimo = true; stato = stato.copy(prossimo = null) },
         riprova = { val da = stato.posizione.takeIf { it > 0 }; riprovato = false; lascia(tieni = da) { apri(da, audioScelto) } },
         velocita = { player.setPlaybackSpeed(it); stato = stato.copy(velocita = it) },

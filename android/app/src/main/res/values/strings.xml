@@ -83,8 +83,7 @@
     <string name="close_video">Chiudi il video</string>
     <string name="forward_n">Avanti di %1$d secondi</string>
     <string name="position">Posizione nel video</string>
-    <string name="audio_subtitles">Audio, sottotitoli e altro</string>
-    <string name="audio">Audio</string>
+    <string name="audio_subtitles">Audio e sottotitoli</string>
     <string name="subtitles">Sottotitoli</string>
     <string name="off">Disattivati</string>
     <string name="speed">Velocità</string>
@@ -96,7 +95,6 @@
     <string name="auto_skip">Salta le sigle da solo</string>
     <string name="lock">Blocca i tocchi</string>
     <string name="unlock">Tieni premuto per sbloccare</string>
-    <string name="rotate">Blocca o libera la rotazione</string>
     <string name="pip">Riquadro sopra le altre app</string>
     <string name="watch_now">Guarda ora</string>
     <string name="next_in">%1$s · parte fra %2$d s</string>
@@ -253,4 +251,10 @@
     <string name="space_limit">Spazio massimo per i video</string>
     <string name="no_limit">Nessun limite</string>
     <string name="limit_reached">Hai raggiunto il limite di %1$d GB per i video.</string>
+    <string name="player_options">Impostazioni del video</string>
+    <string name="audio_language">Lingua dell\'audio</string>
+    <string name="one_audio">Questo video ha una sola lingua.</string>
+    <string name="no_subtitles">Questo video non ha sottotitoli.</string>
+    <string name="keep_landscape">Tieni il video in orizzontale</string>
+    <string name="follows_phone">Il video gira insieme al telefono.</string>
 </resources>

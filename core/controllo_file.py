@@ -109,7 +109,7 @@ def sottotitoli_esterni(percorso):
         return out
     for n in nomi:
         b, est = os.path.splitext(n)
-        if est.lower() in catalogo.SOTTOTITOLI and b.lower().startswith(base):
+        if est.lower() in catalogo.SOTTOTITOLI and b.lower().startswith(base) and b[len(base):][:1] in ("", ".", "-", "_"):   # «Film 1» non prende quelli di «Film 10»
             lingua = b[len(base):].strip(".").lower().split(".")[0] if len(b) > len(base) else ""
             out.append({"percorso": os.path.join(cartella, n), "lingua": lingua})
     return out

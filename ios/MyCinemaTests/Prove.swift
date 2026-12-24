@@ -136,6 +136,17 @@ final class DatiProve: XCTestCase {
         let voce = try await pc.chiedi("/api/riprese").lista("riprese").first { $0.testo("film") == film.id }
         XCTAssertEqual(voce?.num("pos") ?? 0, punto, accuracy: 6)
 
+        // HEVC in an MKV: only the container changes, so the size of the picture is the one of the file.
+        let nuovo = try XCTUnwrap(home?.film.first { $0.titolo.hasPrefix("Blade Runner") })
+        let h = Motore(pc, DaGuardare(cosa: .film(nuovo.id), nome: nuovo.titolo))
+        h.avvia(20)
+        try await finche("HEVC plays from the middle") { h.pos > 23 || h.errore != nil }
+        XCTAssertNil(h.errore)
+        XCTAssertEqual(h.player.currentItem?.presentationSize.width, 1280)
+        h.vai(45)
+        try await finche("HEVC after a jump") { h.pos > 47 && !h.attesa }
+        h.chiudi()
+
         // A codec the iPhone cannot read: the PC converts it.
         let altro = try XCTUnwrap(home?.film.first { $0.titolo.hasPrefix("Iron Man") })
         let c = Motore(pc, DaGuardare(cosa: .film(altro.id), nome: altro.titolo))

@@ -1,4 +1,5 @@
-"""I video da tenere sull'iPhone: lui apre solo MP4, quindi il PC rifà il contenitore.
+"""I video da tenere sul telefono. L'iPhone apre solo MP4, quindi il PC rifà il contenitore; a chi lo chiede (anche Android) il PC
+prepara una copia adatta allo schermo: HEVC a 10 bit, colori HDR conservati, grande quanto serve.
 
 Video e audio restano com'erano quando l'iPhone li sa leggere; il resto si converte. Dentro ci sono tutte le lingue e tutti i
 sottotitoli di testo, anche quelli in un file accanto al video. Un lavoro alla volta; il file pronto resta finché il telefono
@@ -25,11 +26,57 @@ class ErroreScarico(RuntimeError):
     pass
 
 
-def tracce(percorso, info):
+PER_PUNTO = .1        # bit per punto e fotogramma: con HEVC la differenza su uno schermo da telefono non si vede
+CONVIENE = .7         # una copia grande quasi come l'originale non vale il lavoro
+HDR = {"smpte2084", "arib-std-b67"}
+_hevc = {}
+
+
+def codificatori(ffmpeg):
+    """I codificatori HEVC a 10 bit che funzionano davvero su questo PC, provati una volta."""
+    if ffmpeg not in _hevc:
+        _hevc[ffmpeg] = [c for c, colori in (("hevc_nvenc", "p010le"), ("hevc_qsv", "p010le"), ("hevc_amf", "p010le"), ("libx265", "yuv420p10le"))
+                         if conversione._prova(ffmpeg, "-f", "lavfi", "-i", "color=black:s=640x360:r=24:d=0.2", "-pix_fmt", colori, "-c:v", c, "-f", "null", "-")]
+        logging.info("scarico: HEVC %s", _hevc[ffmpeg])
+    return _hevc[ffmpeg]
+
+
+def adatta(percorso, info, largo):
+    """La copia per uno schermo largo [largo] punti: {"larghezza", "mbit", "byte"}; None se non conviene o il PC non può farla."""
+    v, durata = info.get("video") or {}, float(info.get("durata") or 0) * 60
+    if not largo or not durata or not v.get("larghezza") or not v.get("altezza") or v.get("dolby_vision") and v.get("dv_profilo") == 5:
+        return None
+    fuori = min(v["larghezza"], max(1280, largo)) // 2 * 2
+    ffmpeg = controllo_file._strumento("ffmpeg")
+    possibili = codificatori(ffmpeg) if ffmpeg else []
+    if not possibili or possibili == ["libx265"] and fuori > 1920:   # senza scheda video un film in 4K occuperebbe il PC per un giorno
+        return None
+    alto = fuori * v["altezza"] / v["larghezza"]
+    mbit = max(1.5, fuori * alto * 24 * PER_PUNTO * (1.2 if v.get("trasferimento") in HDR else 1) / 1e6)
+    suono = sum(a.get("bitrate") or 448_000 if a["codec"] in AUDIO else 192_000 if (a.get("canali") or 2) <= 2 else 640_000 for a in info.get("audio") or [])
+    byte = int((mbit * 1e6 + suono) * durata / 8)
+    return {"larghezza": fuori, "mbit": round(mbit, 2), "byte": byte} if byte < os.path.getsize(percorso) * CONVIENE else None
+
+
+def _video_adatto(info, a, modo):
+    """Filtri e codificatore della copia adattata. [modo]: un codificatore, oppure «cuda» quando anche lettura e misura le fa la scheda."""
+    v, m = info["video"], a["mbit"]
+    if modo == "cuda":
+        filtri = f"scale_cuda={a['larghezza']}:-2:format=p010le"
+    else:
+        filtri = ("yadif," if v.get("interlacciato") else "") + f"scale={a['larghezza']}:-2:flags=lanczos,format=" + ("yuv420p10le" if modo == "libx265" else "p010le")
+    nome = "hevc_nvenc" if modo == "cuda" else modo
+    come = {"hevc_nvenc": ["-preset", "p5", "-tune", "hq", "-rc", "vbr", "-spatial-aq", "1"], "hevc_qsv": ["-preset", "medium"], "hevc_amf": ["-quality", "quality"],
+            "libx265": ["-preset", "fast", "-x265-params", "log-level=error"]}[nome]
+    colori = ["-color_primaries", "bt2020", "-color_trc", v["trasferimento"], "-colorspace", "bt2020nc"] if v.get("trasferimento") in HDR else []
+    return ["-vf", filtri, "-c:v", nome, *come, "-profile:v", "main10", "-b:v", f"{m}M", "-maxrate", f"{2 * m:g}M", "-bufsize", f"{4 * m:g}M", "-g", "240", *colori, "-tag:v", "hvc1"]
+
+
+def tracce(percorso, info, adattato=False):
     """Le tracce nell'ordine in cui stanno nel file che arriva al telefono."""
     n = diretto.nomi(info)
     testi = [s for s in n["sottotitoli"] if not s["immagine"]]
-    if not va_bene(percorso, info):
+    if adattato or not va_bene(percorso, info):
         testi += [{"indice": 1000 + x["n"], "lingua": x["lingua"], "titolo": x["titolo"], "forzati": x["forzati"], "immagine": False, "predefinito": False} for x in esterni.elenco(percorso)]
     return {"audio": n["audio"], "sottotitoli": testi}
 
@@ -45,13 +92,13 @@ def _iphone():
     return {"video": {"h264", "hevc"}, "audio": set(AUDIO), "hdr": True, "apple": True}
 
 
-def _argomenti(ffmpeg, percorso, info, modo, p, testi, uscita):
+def _argomenti(ffmpeg, percorso, info, modo, p, testi, uscita, adatto=None):
     """[testi]: i sottotitoli accanto al video, già scritti in WebVTT."""
     c = [ffmpeg, "-v", "error", "-nostdin", "-y", *(["-hwaccel", "cuda", "-hwaccel_output_format", "cuda"] if modo == "cuda" else ["-hwaccel", "auto"] if modo != "copia" else []), "-i", percorso]
     for t, _ in testi:
         c += ["-i", t]
     c += ["-map", "0:v:0"]
-    c += ["-c:v", "copy", *(["-tag:v", "hvc1"] if info["video"]["codec"] == "hevc" else [])] if modo == "copia" else ["-vf", ",".join(conversione.filtri_video(p, modo)), *conversione.codifica(p, modo)]
+    c += _video_adatto(info, adatto, modo) if adatto else ["-c:v", "copy", *(["-tag:v", "hvc1"] if info["video"]["codec"] == "hevc" else [])] if modo == "copia" else ["-vf", ",".join(conversione.filtri_video(p, modo)), *conversione.codifica(p, modo)]
     fuori = ["-map_metadata", "-1", "-map_chapters", "-1", "-dn"]
     for n, a in enumerate(info.get("audio") or []):
         c += ["-map", f"0:{a['indice']}"]
@@ -91,8 +138,8 @@ def _luoghi(percorso):
 
 
 class Lavoro:
-    def __init__(self, percorso, info):
-        self.percorso, self.info = percorso, info
+    def __init__(self, percorso, info, adatto=None):
+        self.percorso, self.info, self.adatto = percorso, info, adatto
         self.stato, self.frazione, self.errore = "coda", 0.0, ""
         self.cartella = self.file = self.processo = None
         self.usato, self.preso, self.annullato = time.monotonic(), False, False
@@ -107,26 +154,28 @@ class Scarichi:
         self.lavori, self.chiuso = {}, False
 
     @staticmethod
-    def _chiave(percorso):
+    def _chiave(percorso, largo=0):
         st = os.stat(percorso)
-        return percorso, st.st_mtime_ns, st.st_size
+        return percorso, st.st_mtime_ns, st.st_size, largo or 0
 
-    def stato(self, percorso):
+    def stato(self, percorso, largo=0):
         with self.blocco:
             self._pulisci()
-            l = self.lavori.get(self._chiave(percorso))
+            l = self.lavori.get(self._chiave(percorso, largo))
             return {"stato": l.stato, "frazione": round(l.frazione, 3), "errore": l.errore} if l else {"stato": "nuovo", "frazione": 0, "errore": ""}
 
-    def file(self, percorso, info, vivo=lambda: None):
-        """Il file pronto; aspetta quanto serve. [vivo] viene chiamato mentre si aspetta."""
-        k = self._chiave(percorso)
+    def file(self, percorso, info, vivo=lambda: None, largo=0):
+        """Il file pronto; aspetta quanto serve. [vivo] viene chiamato mentre si aspetta. [largo]: copia adatta a uno schermo di tanti punti."""
+        k, adatto = self._chiave(percorso, largo), adatta(percorso, info, largo) if largo else None
+        if largo and not adatto:
+            raise ErroreScarico("Questo video si scarica già com'è")
         with self.blocco:
             if self.chiuso:
                 raise ErroreScarico("MyCinema si sta chiudendo")
             self._pulisci()
             l = self.lavori.get(k)
             if l is None or l.stato == "errore" or l.stato == "pronto" and not os.path.isfile(l.file):
-                l = self.lavori[k] = Lavoro(percorso, info)
+                l = self.lavori[k] = Lavoro(percorso, info, adatto)
                 threading.Thread(target=self._prepara, args=(l,), daemon=True, name="scarico-iphone").start()
         while not l.finito.wait(1):
             l.usato = time.monotonic()
@@ -153,14 +202,15 @@ class Scarichi:
     def annulla(self, percorso):
         """Tolto dal telefono prima che fosse pronto."""
         with self.blocco:
-            l = self.lavori.pop(self._chiave(percorso), None)
-            if not l:
-                return False
-            l.annullato = True
-            self._uccidi(l)
-        if l.finito.is_set() and l.cartella:
-            _togli(l.cartella)
-        return True
+            chiave = self._chiave(percorso)[:3]
+            miei = [self.lavori.pop(k) for k in list(self.lavori) if k[:3] == chiave]
+            for l in miei:
+                l.annullato = True
+                self._uccidi(l)
+        for l in miei:
+            if l.finito.is_set() and l.cartella:
+                _togli(l.cartella)
+        return bool(miei)
 
     @staticmethod
     def _uccidi(l):
@@ -194,8 +244,8 @@ class Scarichi:
                     _togli(l.cartella)
                 l.finito.set()
 
-    def _cartella(self, percorso):
-        serve = os.path.getsize(percorso) * 1.05 + RISERVA
+    def _cartella(self, percorso, byte=None):
+        serve = (byte or os.path.getsize(percorso)) * 1.05 + RISERVA
         for luogo in _luoghi(percorso):
             for voce in os.scandir(luogo):   # avanzi di una chiusura improvvisa
                 if voce.name.startswith(NOME) and not any(l.cartella == voce.path for l in self.lavori.values()):
@@ -211,7 +261,7 @@ class Scarichi:
         ffmpeg = controllo_file._strumento("ffmpeg")
         if not ffmpeg:
             raise ErroreScarico("FFmpeg non trovato")
-        l.cartella = self._cartella(l.percorso)
+        l.cartella = self._cartella(l.percorso, l.adatto and l.adatto["byte"])
         l.file = os.path.join(l.cartella, "video.mp4")
         testi = []
         for x in esterni.elenco(l.percorso):
@@ -222,10 +272,13 @@ class Scarichi:
         p, cap = conversione.piano(l.info, _iphone()), conversione.capacita(ffmpeg)
         p["colori"] = {"zscale", "tonemap"} <= cap["filtri"]
         modi = conversione.modi(p, cap)
-        if modi[:1] == ["copia"]:
+        if l.adatto:
+            capaci = codificatori(ffmpeg)
+            modi = (["cuda"] if "hevc_nvenc" in capaci and "scale_cuda" in cap["filtri"] and not p["interlacciato"] else []) + capaci
+        elif modi[:1] == ["copia"]:
             modi = ["copia"] + conversione.modi(dict(p, copia_video=False), cap)
         for modo in modi:
-            if self._ffmpeg(l, _argomenti(ffmpeg, l.percorso, l.info, modo, dict(p, copia_video=modo == "copia"), testi, l.file)):
+            if self._ffmpeg(l, _argomenti(ffmpeg, l.percorso, l.info, modo, dict(p, copia_video=modo == "copia"), testi, l.file, l.adatto)):
                 return
             if l.annullato or self.chiuso:
                 return

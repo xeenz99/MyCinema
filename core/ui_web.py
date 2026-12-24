@@ -1344,6 +1344,11 @@ def descrivi_dispositivo(ua, modo=""):
     return " · ".join(parti)
 
 
+def _larghezza(testo):
+    """I punti del lato lungo dello schermo di un telefono; 0 se non è un numero sensato."""
+    return int(testo) if str(testo or "").isdigit() and 640 <= int(testo) <= 8192 else 0
+
+
 def _numero(v):
     """Un numero dal file delle impostazioni; qualsiasi valore strano vale 0 (= scaduto)."""
     try:
@@ -1380,7 +1385,7 @@ class Server:
         from core import compiti, scarico_iphone
         with self._player_lock:
             if self._scarichi_iphone is None:
-                self._scarichi_iphone = scarico_iphone.Scarichi(lambda: compiti.in_visione_ovunque(self.app))
+                self._scarichi_iphone = scarico_iphone.Scarichi(lambda: compiti.in_visione_ovunque(self.app) or bool(getattr(self.app, "gioco", False)))
             return self._scarichi_iphone
 
     def telefono_attivo(self, secondi=10 * 60):
@@ -1681,31 +1686,37 @@ class Server:
                 return self._manda(200, {"bande": list(conversione.bande(p, info)[:2]), "larghezza": info["video"]["larghezza"], "altezza": info["video"]["altezza"]})
 
             def _scarica_stato(self, arg):
-                """A che punto è il PC con un video per l'iPhone, e ciò che servirà per guardarlo senza rete."""
+                """A che punto è il PC con un video per il telefono, e ciò che servirà per guardarlo senza rete.
+                [largo]: quanto peserebbe adattato a quello schermo; [adatto]: si parla della copia già scelta."""
                 from core import diretto, scarico_iphone
                 corpo = {k: arg(k) for k in ("film", "serie", "st", "ep")}
                 p = server.dati.percorso(corpo)
                 info = diretto.tracce(p) if p and os.path.isfile(p) else None
                 if info is None:
                     return self._manda(404, {"errore": "non trovato"})
-                fatto = scarico_iphone.va_bene(p, info)
-                return self._manda(200, dict({"stato": "pronto", "frazione": 1, "errore": ""} if fatto else server.scarichi_iphone().stato(p),
-                                             byte=os.path.getsize(p), durata=float(info.get("durata") or 0) * 60, tracce=scarico_iphone.tracce(p, info), segmenti=server._segmenti(corpo)))
+                adatto = _larghezza(arg("adatto"))
+                misura = scarico_iphone.adatta(p, info, adatto or _larghezza(arg("largo")))
+                if adatto and not misura:
+                    return self._manda(409, {"errore": "Questo video si scarica già com'è"})
+                fatto = not adatto and (arg("apple") == "0" or scarico_iphone.va_bene(p, info))   # Android legge anche l'originale
+                return self._manda(200, dict({"stato": "pronto", "frazione": 1, "errore": ""} if fatto else server.scarichi_iphone().stato(p, adatto),
+                                             byte=misura["byte"] if adatto else os.path.getsize(p), adatto=misura, durata=float(info.get("durata") or 0) * 60, tracce=scarico_iphone.tracce(p, info, bool(adatto)), segmenti=server._segmenti(corpo)))
 
             def _scarica(self, q, arg):
                 """Il file originale per l'app del telefono, riprendibile. Solo titoli della libreria, scelti per ID."""
-                if set(q) - {"film", "serie", "st", "ep", "t", "apple", "_remoto"}:
+                if set(q) - {"film", "serie", "st", "ep", "t", "apple", "adatto", "_remoto"}:
                     return self._manda(400, {"errore": "parametri non validi"})
                 preparato = None
                 try:
                     p = server.dati.percorso({k: arg(k) for k in ("film", "serie", "st", "ep")})
-                    if p and arg("apple") == "1":
+                    largo = _larghezza(arg("adatto"))
+                    if p and (largo or arg("apple") == "1"):
                         from core import diretto, scarico_iphone
                         info = diretto.tracce(p)
-                        if info and not scarico_iphone.va_bene(p, info):
+                        if info and (largo or not scarico_iphone.va_bene(p, info)):
                             def vivo():
                                 server.ultimo_telefono = time.monotonic()   # mentre prepara il PC non va a riposo
-                            p = preparato = server.scarichi_iphone().file(p, info, vivo)
+                            p = preparato = server.scarichi_iphone().file(p, info, vivo, largo)
                     fh = open(p, "rb") if p else None
                 except RuntimeError as exc:
                     return self._manda(503, {"errore": str(exc)})

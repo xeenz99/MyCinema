@@ -64,6 +64,40 @@ class Preparazione(unittest.TestCase):
         file, info = self.film(codec=("-c:v", "ffv1"))
         self.assertEqual(tracce(self.s.file(file, info))[0][1], "h264")
 
+    def test_adattato_allo_schermo(self):
+        """HEVC 10 bit at the size of the phone screen, HDR kept, and only when it is worth the work."""
+        file = os.path.join(self.dove, "Grande.mkv")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=2560x1080:r=24:d=2", "-f", "lavfi", "-i", "sine=440:d=2", "-pix_fmt", "yuv420p10le", "-c:v", "libx265", "-preset", "ultrafast",
+                        "-x265-params", "log-level=error:qp=4", "-color_primaries", "bt2020", "-color_trc", "smpte2084", "-colorspace", "bt2020nc", "-c:a", "ac3", file], check=True)
+        info = controllo_file.leggi(file)
+        with patch.object(scarico_iphone, "codificatori", return_value=["libx265"]):
+            self.assertIsNone(scarico_iphone.adatta(file, info, 3120))   # 4K without a video card: a day of work
+            self.assertIsNone(scarico_iphone.adatta(file, dict(info, video=dict(info["video"], dolby_vision=True, dv_profilo=5)), 1600))
+            a = scarico_iphone.adatta(file, info, 1600)
+            self.assertEqual(a["larghezza"], 1600)
+            self.assertLess(a["byte"], os.path.getsize(file) * .7)
+            pronto = self.s.file(file, info, largo=1600)
+            self.assertEqual((self.s.stato(file, 1600)["stato"], self.s.stato(file)["stato"]), ("pronto", "nuovo"))
+            v = controllo_file.leggi(pronto)["video"]
+            self.assertEqual((v["codec"], v["larghezza"], v["profilo"], v["trasferimento"]), ("hevc", 1600, "Main 10", "smpte2084"))
+            self.assertAlmostEqual(v["altezza"], 675, delta=1)
+            self.assertLess(os.path.getsize(pronto), a["byte"] * 1.6)   # the promised size, on a clip this short
+            piccolo, i2 = self.film()
+            self.assertIsNone(scarico_iphone.adatta(piccolo, i2, 1600))
+            with self.assertRaises(scarico_iphone.ErroreScarico):
+                self.s.file(piccolo, i2, largo=1600)
+            self.assertTrue(self.s.annulla(file))
+            self.assertFalse(os.path.exists(pronto))
+
+    def test_comando_delle_schede_video(self):
+        info = {"video": {"codec": "hevc", "larghezza": 3840, "altezza": 1600, "trasferimento": "smpte2084"}, "audio": []}
+        a = {"larghezza": 3120, "mbit": 11.6}
+        for modo, colori in (("cuda", "scale_cuda=3120:-2:format=p010le"), ("hevc_nvenc", "format=p010le"), ("hevc_qsv", "format=p010le"), ("hevc_amf", "format=p010le"), ("libx265", "format=yuv420p10le")):
+            c = scarico_iphone._argomenti("ffmpeg", "f.mkv", info, modo, {}, [], "u.mp4", a)
+            self.assertIn(colori, c[c.index("-vf") + 1])
+            self.assertEqual((c[c.index("-profile:v") + 1], c[c.index("-color_trc") + 1], c[c.index("-tag:v") + 1]), ("main10", "smpte2084", "hvc1"))
+            self.assertNotIn("copy", c)
+
     def test_si_toglie_dopo_la_consegna_e_alla_chiusura(self):
         file, info = self.film()
         pronto = self.s.file(file, info)
@@ -141,6 +175,13 @@ class Preparazione(unittest.TestCase):
             codice, _, resto = chiedi("/api/scarica?film=x&apple=1", Range="bytes=500-", If_Range=h["ETag"])
             self.assertEqual((codice, dati[:500] + resto), (206, dati))
             self.assertNotEqual(chiedi("/api/scarica?film=x")[2], dati)   # Android still gets the original
+            self.assertIsNone(json.loads(chiedi("/api/scarica_stato?film=x&largo=1600")[2])["adatto"])   # already small: no choice to offer
+            self.assertEqual(chiedi("/api/scarica_stato?film=x&adatto=1600")[0], 409)
+            with patch.object(scarico_iphone, "adatta", return_value={"larghezza": 160, "mbit": 1, "byte": 999}), patch.object(scarico_iphone, "codificatori", return_value=["libx265"]):
+                stato = json.loads(chiedi("/api/scarica_stato?film=x&adatto=1600")[2])
+                self.assertEqual((stato["stato"], stato["byte"]), ("nuovo", 999))
+                codice, _, piccolo = chiedi("/api/scarica?film=x&adatto=1600")
+                self.assertEqual((codice, piccolo[4:8], piccolo != dati), (200, b"ftyp", True))
             self.assertEqual(json.loads(chiedi("/api/scarica_annulla", b'{"film":"x"}')[2]), {"ok": True})
             self.assertEqual(json.loads(chiedi("/api/scarica_stato?film=x")[2])["stato"], "nuovo")
             with patch.object(scarico_iphone, "RISERVA", 10 ** 18), self.assertLogs(level="WARNING"):

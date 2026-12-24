@@ -1,4 +1,5 @@
 import AVFoundation
+import MediaPlayer
 import SwiftUI
 import XCTest
 @testable import MyCinema
@@ -81,6 +82,18 @@ final class RegoleNuoveProve: XCTestCase {
     private func scaricato(_ ep: Int, visto: Bool = false, automatico: Bool = true, quando: Double = 0) -> Scaricato {
         var s = Scaricato(cosa: .episodio(serie: "nebbia", st: 1, ep: ep), titolo: "Le città di nebbia", sotto: sigla(1, ep), poster: nil, file: "x\(ep).mp4")
         s.fase = .pronto; s.visto = visto; s.automatico = automatico; s.quando = quando; return s
+    }
+    func testComandiDiSistema() {
+        let m = Motore(Pc("http://127.0.0.1:9"), DaGuardare(cosa: .episodio(serie: "nebbia", st: 1, ep: 6), nome: "Le città di nebbia · S01E06"))
+        let c = MPRemoteCommandCenter.shared(), info = MPNowPlayingInfoCenter.default()
+        m.provaIniziato(); m.attesa = false
+        XCTAssertEqual(info.nowPlayingInfo?[MPMediaItemPropertyTitle] as? String, m.nome)
+        XCTAssertTrue(c.skipBackwardCommand.isEnabled && c.skipForwardCommand.isEnabled); XCTAssertEqual(c.skipForwardCommand.preferredIntervals, [10])
+        XCTAssertFalse(c.previousTrackCommand.isEnabled || c.nextTrackCommand.isEnabled)
+        m.offreProssimo = true
+        XCTAssertTrue(c.nextTrackCommand.isEnabled); XCTAssertFalse(c.skipForwardCommand.isEnabled)
+        m.chiudi()
+        XCTAssertNil(info.nowPlayingInfo)
     }
     func testEpisodiPronti() throws {
         let s = try SchedaSerie(Esempi.di("serie")), d = try XCTUnwrap(s.daVedere)

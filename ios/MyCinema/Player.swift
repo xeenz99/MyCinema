@@ -10,10 +10,10 @@ import SwiftUI
     @Published var video: Video?
     @Published var pos = 0.0
     @Published var inPausa = false
-    @Published var attesa = true
+    @Published var attesa = true { didSet { if attesa != oldValue { tendina() } } }
     @Published var errore: String?
     @Published var salta: Segmento?
-    @Published var offreProssimo = false
+    @Published var offreProssimo = false { didSet { if offreProssimo != oldValue { tendina() } } }
     @Published var conto = 0
     @Published var velocita: Float = 1
     @Published var sottotitolo: Int?
@@ -71,9 +71,12 @@ import SwiftUI
     private func mosso(_ fermo: Bool) {
         if inPausa == fermo { return }
         inPausa = fermo
+        tendina()
         if !fermo, iniziato, let d = domanda, chiesto { domanda = nil; d.fai() }
         Ascolto.qui.novita()
     }
+
+    private func tendina() { if iniziato, !chiuso { Tendina.qui.mostra(self) } }
 
     private func apri(_ da: Double?, _ traccia: Int?) {
         apertura?.cancel()
@@ -111,7 +114,7 @@ import SwiftUI
 
     private func stato(_ i: AVPlayerItem) {
         guard i === player.currentItem else { return }
-        if i.status == .readyToPlay { iniziato = true; fermoDa = 0; tentativi = 0; Task { if locale { await suona(audio) }; await mostraSottotitolo(sottotitolo) } }
+        if i.status == .readyToPlay { iniziato = true; fermoDa = 0; tentativi = 0; tendina(); Task { if locale { await suona(audio) }; await mostraSottotitolo(sottotitolo) } }
         if i.status == .failed {
             // Il file com'è non si apre: una volta sola lo si fa preparare dal PC.
             if !convertito, !locale, video?.sessione.isEmpty == true { convertito = true; return apri(pos, nil) }
@@ -153,7 +156,7 @@ import SwiftUI
             if conto > v.prossimoDopo { return prossimo() }
         }
         guard n % 10 == 0 else { return }
-        salva(aperto: true)
+        salva(aperto: true); tendina()
         if !v.sessione.isEmpty {
             sequenza += 1
             let q = sequenza, p = pos, f = inPausa
@@ -176,11 +179,12 @@ import SwiftUI
     func vai(_ s: Double) {
         let d = min(max(0, s), max(0, durata - 1))
         pos = d; conto = 0
+        tendina()
         player.seek(to: CMTime(seconds: d, preferredTimescale: 600), toleranceBefore: CMTime(seconds: 0.5, preferredTimescale: 600), toleranceAfter: CMTime(seconds: 0.5, preferredTimescale: 600))
         if !inPausa { player.playImmediately(atRate: velocita) }   // riparte con il primo pezzo, senza aspettarne altri
     }
     func passo(_ s: Int) { vai(pos + Double(s)) }
-    func cambiaVelocita(_ v: Float) { velocita = v; if !inPausa { player.rate = v } }
+    func cambiaVelocita(_ v: Float) { velocita = v; if !inPausa { player.rate = v }; tendina() }
     func saltaOra() {
         guard let s = salta else { return }
         salta = nil
@@ -304,6 +308,7 @@ import SwiftUI
     func chiudi(fino: Double? = nil) {
         guard !chiuso else { return }
         chiuso = true
+        Tendina.qui.togli(self)
         apertura?.cancel(); giro?.cancel()
         lasciaSessione(fino: fino)
         if let o = orologioPlayer { player.removeTimeObserver(o) }

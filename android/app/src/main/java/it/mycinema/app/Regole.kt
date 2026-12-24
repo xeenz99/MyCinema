@@ -38,8 +38,8 @@ object Regole {
     fun allaFine(s: Segmento, durata: Double) = s.tipo == "coda" && durata > 0 && durata - s.fine < 15
 
     /** I tre comandi del riquadro: il terzo diventa «Salta» o «Prossimo episodio» quando serve. */
-    fun comandiRiquadro(inPausa: Boolean, salta: Boolean, prossimo: Boolean): List<String> =
-        listOf("indietro", if (inPausa) "play" else "pausa", if (salta) "salta" else if (prossimo) "prossimo" else "avanti")
+    fun comandiRiquadro(inPausa: Boolean, salta: Boolean, prossimo: Boolean, risposte: Int = 0): List<String> =
+        if (risposte > 0) listOf("torna", "si").takeLast(risposte) else listOf("indietro", if (inPausa) "play" else "pausa", if (salta) "salta" else if (prossimo) "prossimo" else "avanti")
 
     /** La carta del prossimo episodio: ai titoli di coda, se il PC li conosce, altrimenti negli ultimi 30 secondi. */
     fun mostraProssimo(segmenti: List<Segmento>, pos: Double, durata: Double): Boolean {

@@ -68,6 +68,24 @@ import androidx.compose.ui.unit.sp
 /** Quale pannello è aperto a destra. */
 enum class Pannello { TRACCE, OPZIONI }
 
+/** «Sei sveglio?»: una risposta che continua e, se si è rimasti indietro, una che torna al punto giusto. */
+class Domanda(val titolo: String, val testo: String, val si: String, val fai: () -> Unit, val no: String? = null, val torna: () -> Unit = {})
+
+/** Nel riquadro si legge solo una frase grande: si risponde toccandolo, con i pulsanti che mostra Android. */
+@Composable
+fun DomandaRiquadro(d: Domanda) = Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .82f)).padding(8.dp), Arrangement.spacedBy(5.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+    Text(d.titolo, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2)
+    Text(stringResource(R.string.pip_answer), color = Colori.tenue, fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center)
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.ic_spunta), null, Modifier.size(15.dp), tint = Colori.accento)
+        Text(d.si, color = Color.White, fontSize = 12.sp, maxLines = 1)
+    }
+    if (d.no != null) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.ic_indietro), null, Modifier.size(15.dp), tint = Colori.accento)
+        Text(d.no, color = Color.White, fontSize = 12.sp, maxLines = 1)
+    }
+}
+
 /** Quanto spazio prende la fotocamera su ogni lato dello schermo, in pixel. */
 data class Bordi(val sinistra: Int = 0, val alto: Int = 0, val destra: Int = 0, val basso: Int = 0)
 

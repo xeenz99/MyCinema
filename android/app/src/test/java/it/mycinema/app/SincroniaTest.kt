@@ -168,6 +168,8 @@ class SincroniaTest {
         assertEquals(listOf("indietro", "pausa", "salta"), Regole.comandiRiquadro(false, true, true))
         assertEquals(listOf("indietro", "play", "prossimo"), Regole.comandiRiquadro(true, false, true))
         assertEquals("avanti", Regole.comandiRiquadro(false, false, false).last())
+        assertEquals(listOf("si"), Regole.comandiRiquadro(true, true, true, 1))
+        assertEquals(listOf("torna", "si"), Regole.comandiRiquadro(true, false, false, 2))
     }
 
     @Test fun elencoRovinatoNonFermaLApp() {

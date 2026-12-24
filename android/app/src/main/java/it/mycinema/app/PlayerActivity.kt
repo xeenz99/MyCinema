@@ -142,6 +142,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
                 Box(Modifier.fillMaxSize().background(Color.Black).onSizeChanged { schermo = it }) {
                     val fuori = foroFuori && !inRiquadro && coperta(stato.formato, aspetto, schermo.width, schermo.height, bordi)
                     AndroidView({ vista }, Modifier.fillMaxSize().then(if (fuori) Modifier.windowInsetsPadding(foro) else Modifier))
+                    if (inRiquadro) chiesta?.let { DomandaRiquadro(it) }
                     if (!inRiquadro) ComandiPlayer(stato.copy(foroFuori = foroFuori.takeIf { bordi != Bordi() }), gesti)
                 }
             }
@@ -458,37 +459,50 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         return o
     }
 
+    // ------------------------------------------------------------ «Sei sveglio?», a schermo intero o nel riquadro
     private var domanda: AlertDialog? = null
+    private var chiesta by mutableStateOf<Domanda?>(null)
+
+    private fun poniDomanda(d: Domanda?) {
+        domanda?.setOnDismissListener(null)
+        domanda?.dismiss()
+        domanda = null
+        chiesta = d
+        // Una finestra nel riquadro è minuscola e non si può toccare: lì si risponde con i pulsanti di Android.
+        if (d != null && !inRiquadro && !isFinishing) domanda = AlertDialog.Builder(this).setTitle(d.titolo).setMessage(d.testo)
+            .setPositiveButton(d.si) { _, _ -> haRisposto(d.fai) }.apply { if (d.no != null) setNegativeButton(d.no) { _, _ -> haRisposto(d.torna) } }
+            .setOnCancelListener { chiesta = null }.show()
+        if (inRiquadro) aggiornaRiquadro()
+    }
+
+    private fun haRisposto(fai: () -> Unit) { poniDomanda(null); fai() }
 
     override fun ordine(o: JSONObject) {
         when (o.optString("ordine")) {
-            "ferma" -> esci()
+            "ferma" -> { poniDomanda(null); esci() }
             "pausa" -> player.playWhenReady = false
-            "riprendi" -> player.playWhenReady = true
+            "riprendi" -> { poniDomanda(null); player.playWhenReady = true }
             "sonno" -> if (iniziato) {
                 val chiedi = o.optString("tipo") == "chiedi"
                 val segno = o.optJSONObject("segno")
                 val sveglio = segno?.let { s -> Cosa.da(if (s.testo("film").isNotEmpty()) "film/" + s.testo("film") else "serie/${s.testo("serie")}/${s.intero("st")}/${s.intero("ep")}") }
                 dorme = sveglio != null
                 if (!chiedi) player.playWhenReady = false
-                domanda?.dismiss()
-                val rispondi = {
+                val rispondi: () -> Unit = {
                     // Era sveglio: gli episodi passati intanto li ha visti davvero.
                     if (dorme) pc?.let { p -> CHIUSURE.launch { segno?.oggetti("avanti").orEmpty().forEach { v -> runCatching { p.segna(v.put("visto", true)) } } } }
                     dorme = false
                     Ascolto.sveglio = true; if (chiedi) Ascolto.novita() else player.playWhenReady = true }
-                domanda = AlertDialog.Builder(this).setTitle(if (o.optString("tipo") == "pausa") R.string.sleep_asleep else R.string.sleep_awake)
-                    .setMessage(when (o.optString("tipo")) { "film" -> getString(R.string.sleep_movie, o.optInt("quarto")); "chiedi" -> getString(R.string.sleep_ask); else -> getString(R.string.sleep_paused) })
-                    .setPositiveButton(if (chiedi) R.string.sleep_yes else if (sveglio != null) R.string.sleep_stay else R.string.sleep_continue) { _, _ -> rispondi() }
-                    .apply {
-                        if (segno == null || sveglio == null) return@apply
-                        val da = segno.optDouble("posizione", 0.0)
-                        val dove = segno.testo("nome").substringAfterLast(" · ")
-                        setNegativeButton(getString(R.string.sleep_back, dove + " · " + orologio(da.toInt()))) { _, _ ->
-                            // Il punto di adesso non si annota: lascia() lo farebbe prima di ripartire.
-                            lascia { apriDa(sveglio.chiave, segno.testo("nome"), da) }
-                        }
-                    }.show()
+                val torna = if (segno == null || sveglio == null) null else {
+                    val da = segno.optDouble("posizione", 0.0)
+                    getString(R.string.sleep_back, segno.testo("nome").substringAfterLast(" · ") + " · " + orologio(da.toInt())) to {
+                        // Il punto di adesso non si annota: lascia() lo farebbe prima di ripartire.
+                        lascia { apriDa(sveglio.chiave, segno.testo("nome"), da) }
+                    }
+                }
+                poniDomanda(Domanda(getString(if (o.optString("tipo") == "pausa") R.string.sleep_asleep else R.string.sleep_awake),
+                    when (o.optString("tipo")) { "film" -> getString(R.string.sleep_movie, o.optInt("quarto")); "chiedi" -> getString(R.string.sleep_ask); else -> getString(R.string.sleep_paused) },
+                    getString(if (chiedi) R.string.sleep_yes else if (sveglio != null) R.string.sleep_stay else R.string.sleep_continue), rispondi, torna?.first, torna?.second ?: {}))
             }
         }
     }
@@ -661,7 +675,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         return PictureInPictureParams.Builder().setAspectRatio(valida).setActions(azioniRiquadro()).apply { if (Build.VERSION.SDK_INT >= 31) setAutoEnterEnabled(player.isPlaying) }.build()
     }
 
-    private fun comandiRiquadro() = Regole.comandiRiquadro(!player.playWhenReady, stato.salta != null, stato.prossimo != null)
+    private fun comandiRiquadro() = Regole.comandiRiquadro(!player.playWhenReady, stato.salta != null, stato.prossimo != null, chiesta?.let { if (it.no == null) 1 else 2 } ?: 0)
     private var riquadroCon = ""
 
     /** Nel riquadro ci sono solo i pulsanti di Android: gli si danno i nostri, così si salta la sigla anche lì. */
@@ -672,6 +686,8 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
             "play" -> R.drawable.ic_play to getString(R.string.play)
             "pausa" -> R.drawable.ic_pausa to getString(R.string.pause)
             "salta" -> R.drawable.ic_prossimo to stato.salta.orEmpty()
+            "si" -> R.drawable.ic_spunta to chiesta?.si.orEmpty()
+            "torna" -> R.drawable.ic_indietro to chiesta?.no.orEmpty()
             else -> R.drawable.ic_prossimo to getString(R.string.next_episode)
         }
         val tocco = PendingIntent.getBroadcast(this, n, Intent(RIQUADRO).setPackage(packageName).putExtra(COMANDO, c), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -687,6 +703,8 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
                 "play", "pausa" -> gesti.pausa()
                 "salta" -> gesti.salta()
                 "prossimo" -> gesti.prossimo()
+                "si" -> chiesta?.let { haRisposto(it.fai) }
+                "torna" -> chiesta?.let { haRisposto(it.torna) }
             }
         }
     }
@@ -701,6 +719,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     override fun onPictureInPictureModeChanged(dentro: Boolean, configurazione: Configuration) {
         super.onPictureInPictureModeChanged(dentro, configurazione)
         inRiquadro = dentro
+        chiesta?.let(::poniDomanda)   // la stessa domanda, nella forma che ci sta
     }
 
     override fun onWindowFocusChanged(dentro: Boolean) {

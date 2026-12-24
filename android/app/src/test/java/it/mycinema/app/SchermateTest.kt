@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasText
@@ -268,6 +270,12 @@ class ComandiPlayerTest {
     }
 
     @Test fun gestiSoloAiLati() = assertEquals(listOf(true, true, null, null, null, false, false), listOf(10f, 240f, 260f, 500f, 740f, 760f, 990f).map { latoGesto(it, 1000) })
+
+    @Test fun domandaNelRiquadro() {
+        pagina.setContent { Tema { Box(Modifier.size(230.dp, 130.dp)) { DomandaRiquadro(Domanda("Ti sei addormentato?", "", "Continua da qui", {}, "Torna a S01E04 · 12:12")) } } }
+        foto("19-riquadro")
+        for (x in listOf("Ti sei addormentato?", "Tocca il riquadro e scegli:", "Continua da qui", "Torna a S01E04 · 12:12")) pagina.onNodeWithText(x).assertIsDisplayed()
+    }
 
     @Test fun senzaForoNienteScelta() {
         mostra(stato.copy(pannello = Pannello.OPZIONI))

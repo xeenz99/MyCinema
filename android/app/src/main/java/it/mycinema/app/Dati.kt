@@ -201,8 +201,13 @@ data class Ricerca(val persone: List<Persona>, val saghe: List<Saga>, val titoli
 data class StagioneOnline(val n: Int, val nome: String, val episodi: Int, val anno: String)
 data class SchedaOnline(val base: Titolo, val riferimento: String, val durata: Int?, val link: String?, val visto: Boolean, val inLista: Boolean, val voce: JSONObject?, val stagioni: List<StagioneOnline>, val rete: String)
 data class SchedaPersona(val nome: String, val bio: String, val foto: String?, val nascita: String, val gruppi: List<Pair<String, List<Voce>>>)
-data class Uscita(val iso: String, val giorno: String, val quando: String, val serie: String, val id: String, val st: Int, val ep: Int, val titolo: String, val poster: String?)
-data class Calendario(val arrivo: List<Uscita>, val recenti: List<Uscita>, val prima: List<Triple<String, String, Int>>)
+data class Uscita(val iso: String, val giorno: String, val quando: String, val serie: String, val id: String, val st: Int, val ep: Int, val titolo: String, val poster: String?,
+    /** Di quello che non hai: «per_te», «popolare» o «cinema»; [rif] è la sua scheda, «serie-123». */
+    val extra: String? = null, val rif: String? = null, val film: Boolean = false)
+/** Una serie con episodi usciti da più di un mese che sul PC non ci sono. */
+data class Mancante(val id: String, val titolo: String, val n: Int, val hai: Int, val usciti: Int, val stagioni: String, val poster: String?)
+/** [consigli]: le uscite consigliate, come sul PC; null se il PC è di una versione che non le manda. */
+data class Calendario(val arrivo: List<Uscita>, val recenti: List<Uscita>, val prima: List<Mancante>, val consigli: Boolean? = null, val cerca: Boolean = false)
 data class DaRecuperare(val nome: String, val sotto: String, val poster: String?, val ids: List<String>, val episodi: String, val tipo: String, val tmdb: Long?)
 
 /** «#/film/a%20b» → «film/a b»: la chiave con cui l'app apre una scheda. */
@@ -236,8 +241,10 @@ fun leggiPersona(o: JSONObject): SchedaPersona {
 fun leggiCast(o: JSONObject) = o.oggetti("cast").map { Persona(it.optLong("id"), it.testo("nome"), it.testo("ruolo"), it.testoONull("foto")) }
 
 fun leggiCalendario(o: JSONObject): Calendario {
-    fun uscite(k: String) = o.oggetti(k).map { Uscita(it.testo("iso"), it.testo("data"), it.testo("quando"), it.testo("serie"), it.testo("id"), it.intero("st") ?: 0, it.intero("ep") ?: 0, it.testo("titolo"), it.testoONull("poster")) }
-    return Calendario(uscite("arrivo"), uscite("recenti"), o.oggetti("mancanti_prima").map { Triple(it.testo("id"), it.testo("titolo"), it.intero("n") ?: 0) })
+    fun uscite(k: String) = o.oggetti(k).map { Uscita(it.testo("iso"), it.testo("data"), it.testo("quando"), it.testo("serie"), it.testo("id"), it.intero("st") ?: 0, it.intero("ep") ?: 0, it.testo("titolo"), it.testoONull("poster"), it.testoONull("extra"), it.testoONull("rif"), it.optBoolean("film")) }
+    return Calendario(uscite(if (o.has("arrivo_tutto")) "arrivo_tutto" else "arrivo"), uscite("recenti"),
+        o.oggetti("mancanti_prima").map { Mancante(it.testo("id"), it.testo("titolo"), it.intero("n") ?: 0, it.intero("hai") ?: 0, it.intero("usciti") ?: 0, it.testo("stagioni"), it.testoONull("poster")) },
+        if (o.has("consigli")) o.optBoolean("consigli") else null, o.optBoolean("consigli_in_arrivo"))
 }
 
 fun leggiDaRecuperare(o: JSONObject) = o.oggetti("voci").map { v ->

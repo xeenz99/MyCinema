@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,12 +54,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -276,20 +281,52 @@ fun SchermataPersona(p: SchedaPersona, indietro: () -> Unit, apri: (String) -> U
 }
 
 // ---------------------------------------------------------------- calendario e lista
+/** La copertina di una serie incompleta: quanti ne mancano, quanto ne hai e quali stagioni. */
 @Composable
-fun SchermataCalendario(c: Calendario, indietro: () -> Unit, apri: (String) -> Unit) {
-    var passate by rememberSaveable { mutableStateOf(false) }
+private fun CartaMancante(m: Mancante, modifier: Modifier, premi: () -> Unit) {
+    val detto = m.titolo + ", " + stringResource(R.string.missing_spoken, m.n, m.hai, m.usciti)
+    Column(modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = premi).clearAndSetSemantics { contentDescription = detto; role = Role.Button; onClick(action = { premi(); true }) }) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2 / 3f).clip(RoundedCornerShape(12.dp))) {
+            Copertina(m.poster, m.titolo, Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.5f to Color.Transparent, 1f to Color.Black.copy(alpha = .78f))))
+            Etichetta("−${m.n}", Colori.accento, Modifier.align(Alignment.TopEnd).padding(7.dp), Color.Black)
+            if (m.usciti > 0) Column(Modifier.align(Alignment.BottomStart).padding(8.dp), Arrangement.spacedBy(5.dp)) {
+                Text("${m.hai}/${m.usciti}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Barra(m.hai * 100 / m.usciti)
+            }
+        }
+        Text(m.titolo, Modifier.padding(top = 7.dp), color = Colori.testo, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(if (m.stagioni.isEmpty()) stringResource(R.string.episodes_n, m.n) else stringResource(R.string.seasons_missing, m.stagioni), color = Colori.debole, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+fun SchermataCalendario(c: Calendario, indietro: () -> Unit, apri: (String) -> Unit, passateSubito: Boolean = false, consiglia: (Boolean) -> Unit) {
+    var passate by rememberSaveable { mutableStateOf(passateSubito) }
     PaginaElenco(stringResource(R.string.calendar), indietro) {
-        item { Pastiglie { Pastiglia(stringResource(R.string.upcoming), !passate) { passate = false }; Pastiglia(stringResource(R.string.aired_missing), passate) { passate = true } } }
+        item { Pastiglie { Pastiglia(stringResource(R.string.upcoming), !passate) { passate = false }; Pastiglia(stringResource(R.string.aired_missing), passate) { passate = true }
+            if (!passate && c.consigli != null) Pastiglia(stringResource(R.string.recommended_releases), c.consigli) { consiglia(!c.consigli) } } }
+        if (!passate && c.cerca) vuoto(R.string.looking_releases)
         val voci = if (passate) c.recenti else c.arrivo
         voci.groupBy { it.iso }.forEach { (iso, giorno) ->
             item(key = "g$iso") { Text(if (iso.isEmpty()) stringResource(R.string.coming_unknown) else giorno[0].giorno + "  ·  " + giorno[0].quando, Modifier.padding(start = lato, top = 18.dp, bottom = 4.dp).semantics { heading() }, color = Colori.accento, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
-            items(giorno) { u -> RigaTitolo(u.poster, u.serie, sigla(u.st, u.ep) + if (u.titolo.isEmpty()) "" else " · " + u.titolo, { apri("serie/" + u.id) }) }
+            items(giorno) { u ->
+                val codice = if (u.film) stringResource(R.string.kind_movie) else if (u.st > 0 && u.ep > 0) sigla(u.st, u.ep) else stringResource(R.string.new_release)
+                RigaTitolo(u.poster, u.serie, codice + if (u.titolo.isEmpty()) "" else " · " + u.titolo, { apri(u.rif?.let { "titolo/$it" } ?: ("serie/" + u.id)) }) {
+                    if (u.extra != null) Etichetta(stringResource(when (u.extra) { "per_te" -> R.string.rel_for_you; "cinema" -> R.string.rel_cinema; else -> R.string.rel_popular }),
+                        if (u.extra == "per_te") Colori.accento else Colori.vetro, coloreTesto = if (u.extra == "per_te") Color.Black else Color.White)
+                }
+            }
         }
         if (voci.isEmpty()) vuoto(if (passate) R.string.nothing_missing_month else R.string.nothing_upcoming)
         if (passate && c.prima.isNotEmpty()) {
             sezione(R.string.missing_before)
-            items(c.prima) { (id, titolo, n) -> RigaAzione(titolo, stringResource(R.string.episodes_n, n)) { apri("serie/$id") } }
+            items(c.prima.chunked(3)) { fila ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = lato, vertical = 9.dp), Arrangement.spacedBy(12.dp)) {
+                    fila.forEach { m -> CartaMancante(m, Modifier.weight(1f)) { apri("serie/${m.id}") } }
+                    repeat(3 - fila.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
         }
     }
 }

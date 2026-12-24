@@ -165,6 +165,32 @@ class ProvePagine(Base):
             d = self.pagine.p_uscite({})
         self.assertEqual([(x["titolo"], x["n"]) for x in d["mancanti_prima"]], [("Dragon Ball Super", 4)])
         self.assertEqual([x["serie"] for x in d["recenti"]], ["Dark"])
+        self.assertNotIn("arrivo_tutto", d)
+
+    def test_calendario_delle_app_copertine_e_uscite_consigliate(self):
+        oggi = dt.date.today()
+        g = [(oggi + dt.timedelta(days=n)).isoformat() for n in range(4)]
+        vecchi = lambda da, a: [(n, "", dt.date(2016, 1, n)) for n in range(da, a)]   # noqa: E731
+        self.archivio.analisi = [
+            {"nome": "Drago", "info": {"immagine": "https://image.tmdb.org/t/p/w500/a.jpg"}, "stagioni": {
+                0: {"mancano": vecchi(1, 9), "arrivo": [], "hai": [], "totale": 8}, 1: {"mancano": [], "arrivo": [], "hai": [1, 2, 3], "totale": 3},
+                **{n: {"mancano": vecchi(1, 5), "arrivo": [], "hai": [], "totale": 4} for n in (3, 4, 6)}}},
+            {"nome": "Dark", "info": {}, "stagioni": {1: {"mancano": [(1, "", oggi)], "arrivo": [(3, "Tre", oggi + dt.timedelta(days=2))], "hai": [], "totale": 1}}}]
+        consigli = {"attivo": True, "tmdb": True, "pronta": True, "voci": [
+            {"tipo": "film", "tmdb": 7, "titolo": "Nuovo film", "iso": g[2], "motivo": "Al cinema", "poster": None, "voce": {"nome": "Nuovo film"}, "in_lista": True},
+            {"tipo": "serie", "tmdb": 5, "titolo": "Altra", "iso": g[0], "st": 1, "ep": 2, "ep_titolo": "Due", "motivo": "Consigliata per te", "poster": None, "voce": {"nome": "Altra"}, "in_lista": False}]}
+        with patch("core.ui_web_pagine.cartella_media", return_value=str(self.radice)), patch.object(Pagine, "_serie_mini", return_value={}), \
+                patch.object(Pagine, "p_uscite_extra", return_value=consigli):
+            d = self.pagine.p_uscite({"extra": ["1"]})
+            with patch.object(Pagine, "p_uscite_extra", return_value={"attivo": False}):
+                spente = self.pagine.p_uscite({"extra": ["1"]})
+        m = d["mancanti_prima"][0]
+        self.assertEqual([m[k] for k in ("n", "hai", "usciti", "stagioni")], [12, 3, 15, "3-4, 6"])   # specials do not count
+        self.assertTrue(m["poster"])
+        self.assertEqual([(x["serie"], x["iso"], x.get("extra"), x.get("rif")) for x in d["arrivo_tutto"]],
+                         [("Dark", g[0], None, None), ("Altra", g[0], "per_te", "serie-5"), ("Dark", g[2], None, None), ("Nuovo film", g[2], "cinema", "film-7")])
+        self.assertEqual((d["consigli"], d["consigli_in_arrivo"]), (True, False))
+        self.assertEqual(([x["serie"] for x in spente["arrivo_tutto"]], spente["consigli"]), (["Dark", "Dark"], False))
 
     def test_generi_ritrovati_per_i_film_non_piu_sul_pc(self):
         archivio.salva({"serie": {}, "film": {"ironman": {"tipo": "film", "titolo": "Iron Man", "anno": "2008", "tmdb": 1726}},

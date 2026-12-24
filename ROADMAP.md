@@ -11,7 +11,7 @@ Separate roadmaps: [tests](ROADMAP-PROVE.md), [security and personal data S1–S
 | beta.29 | One release with beta.28 (never published): player controls and resume on the PC, native Android app ([notes](docs/APP_ANDROID.md)), Samsung TV app as a test version ([notes](docs/APP_TV.md)) | Complete on the branch (23 Dec), final run and owner check pending |
 | After it, number to confirm | Multiprofile: P1.04–06, device part of P1.07; inactive profiles, account identity, isolated sessions, simultaneous use, revocation, separate backup/restore | Planned |
 | After it, number to confirm | General stabilization: remaining 1.8.0 risks, performance, accessibility, security, updates | Planned |
-| 1.8.0 stable | Independent review, trial period, full gates, legal review, explicit owner approval | Planned |
+| 1.8.0 stable | Multiprofile and final security check (owner, 24 Dec); full gates, explicit owner approval. Licences, name, TMDB agreement and trial period left out for now by the owner: needed again before any sale or promotion | Planned |
 | After stable | Linux, then macOS feasibility; version is an owner decision | Idea |
 
 Physical findings come before new features. Security, authentication, package integrity, data isolation, history, credentials and backup take priority in every lot. No merge, tag or release without the owner.
@@ -50,16 +50,21 @@ P1.01, P1.03, P1.11, P1.12, P1.14–16, P2.07 (history, resume, unwatched marks,
 
 ## Native apps (owner request, 23 Dec)
 Moved out of beta.27 when the owner closed it. One at a time, Android first.
-- **Android** ([assessment and lots](docs/APP_ANDROID.md)): native screens (Home, lists, title page, search, calendar, settings), native player and downloads instead of the web page shown inside the APK. Complete on the branch, to be checked on the owner phone. Later: picture formats and sharpness of the PC player, native views in the statistics.
+- **Android** ([assessment and lots](docs/APP_ANDROID.md)): native screens (Home, lists, title page, search, calendar, settings), native player and downloads instead of the web page shown inside the APK. Complete on the branch, to be checked on the owner phone. Later: native views in the statistics.
 - **Samsung TV (Tizen), first version in beta.29:** used instead of the Jellyfin app on the TV; the Jellyfin server on the PC stays at first. Owner TV: UE50U8090FUXZT, 2025, 4K, HDR10+. Samsung lists no DTS audio on 2025 TVs ([formats](https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2025-tv-video-specifications.html)), so those tracks need conversion; Dolby Vision is not listed. Installation needs developer mode and a Samsung certificate tied to the TV, created by the owner. Assess remote-control navigation and pairing.
 - **MyCinema without Jellyfin (owner, 23 Dec: Jellyfin must become uninstallable; beta.29):** done on the branch, details and owner checks in `docs/SENZA_JELLYFIN.md`. TMDB stays (owner, 23 Dec). **Beta.30 removes Jellyfin completely** (code, pages, setup, texts), after the owner has copied his data with beta.29 and checked PC and TV.
 - **Connected movies in viewing order (owner idea, 23 Dec; beta.30):** universes such as the MCU are not TMDB collections: gather them by TMDB keyword, release order only (owner), each movie watched / on the PC / missing, next one to watch also at the end of a movie.
 - **Sound systems (owner request, 23 Dec; next betas):** choose in the first setup what each device plays through (TV speakers, headphones, soundbar, 5.1, 7.1) and add later purchases in Settings; the mix, and clearer voices, follow the choice.
 - **Italian forced subtitles on by default (owner request, 23 Dec; beta.30):** with Italian audio, on PC, TV and phone, picture ones included; a choice made by hand wins and is remembered.
-- **Away from home without Tailscale (owner request, 23 Dec; beta.31, owner decision 24 Dec):** MyCinema handles the remote connection itself. First check the owner line (public IPv4, IPv6 or carrier NAT). Idea to assess: pairing at home exchanges keys, then a direct encrypted connection (IPv6 or a router port), with a pinned certificate and only paired devices accepted; behind carrier NAT a relay is needed, which costs. The PC would be reachable from the internet: threat model and tests before any release. Tailscale stays until the replacement is proven. Owner line: Iliad fibre, public IPv4 shared by port range (MAP-E), full address on request, IPv6; to verify on the line.
+- **Away from home without Tailscale (owner request, 23 Dec; beta.32, owner decision 24 Dec 18:02):** MyCinema handles the remote connection itself. First check the owner line (public IPv4, IPv6 or carrier NAT). Idea to assess: pairing at home exchanges keys, then a direct encrypted connection (IPv6 or a router port), with a pinned certificate and only paired devices accepted; behind carrier NAT a relay is needed, which costs. The PC would be reachable from the internet: threat model and tests before any release. Tailscale stays until the replacement is proven. Owner line: Iliad fibre, public IPv4 shared by port range (MAP-E), full address on request, IPv6; to verify on the line.
 - **Forced subtitles that follow the shot (owner request, 24 Dec; beta.31, owner decision):** keep a foreign scene subtitle until the shot changes (scene detection only around each cue, once per movie, at most about 5 s); reading the sign itself is out of scope.
 - **Fast SSD folder for heavy movies (owner idea, 24 Dec; parked, no beta: reconsider only if measurements show the disk is the slow part):** the owner adds a small SSD folder with a space limit; MyCinema keeps there a copy of the heaviest movies about to be watched, the original stays in the library, copies no longer needed are removed. To confirm: copy (proposed) or move.
 - **iPhone (owner request, 23 Dec; trial in beta.30, free signature with automatic renewal, see docs/APP_IPHONE.md):** separate native app, IPA built on GitHub macOS runners. A free Apple ID signature lasts 7 days, the paid program (99 USD a year) one year: owner decision when it starts. The system player does not open MKV, so remuxing or conversion on the PC stays necessary. Until then the web app on the Home screen is the iPhone version.
+
+- **Calendar like the PC one in every app (owner request, 24 Dec; beta.31):** posters for the older missing episodes, recommended releases by day.
+
+## Beta.31 (scope confirmed by the owner, 24 Dec 2026, 18:02)
+Calendar in every app, corrections from the beta.30 check, complete removal of Jellyfin (approved after his check), forced subtitles that follow the shot, quality adapted to the network, click on a Windows notification opens its page, resource measurement (CPU, RAM, disk, network, idle and in use).
 
 ## Physical checks still open
 - **PC:** player picture formats, sharpness, audio names, colours of The Incredible Hulk after the opening; backup while watching; "mark as watched" with undo; quarantine restore; phone copy ("Sincronizza ora"); start with Windows; window snapped to half screen; detached picture-in-picture (P2.09); disk measurement during playback.
@@ -70,11 +75,6 @@ Moved out of beta.27 when the owner closed it. One at a time, Android first.
 
 ## Approved but without a version — owner decision
 Found by the audit: these were planned for past betas and never carried over.
-- **Integrated secure remote access** (was beta.24): direct HTTPS to the PC without a VPN app, opt-in, no automatic router changes, Tailscale kept until validated, security audit first. Today remote use needs Tailscale.
-- **Resource efficiency audit** (was beta.24): CPU, RAM, disk and network when idle and active, on SSD and HDD.
-- **Click on a Windows notification** opens the related page (was beta.24); the notification centre is done.
-- **Phone notifications without ntfy** (FCM): needs a Firebase project under the owner account.
-- **Embedded black bars** and automatic target resolution/performance profile in the player. RTX Video Super Resolution inside WebView2 is unverified.
 - **Load limits during playback:** torrents slow while FFmpeg reads. Postponed by the owner; no limiter without the playback measurement.
 - **Optional cloud history:** Google sign-in with Supabase as candidate, compare Firebase and personal Drive; watched/reset events, progress, watchlist and non-secret preferences only, never media or Jellyfin credentials; offline use unchanged.
 - **Advertising/Premium:** stopped by the TMDB non-commercial license, see [compliance](docs/CONFORMITA.md). No ads in playback, no live ads without explicit approval.

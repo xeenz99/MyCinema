@@ -167,3 +167,10 @@ dt { color: var(--debole); }
 .uscita .s { display: block; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 23px; color: var(--tenue); }
 .uscita:focus { background: #fff; color: #111; }
 .uscita:focus .s { color: #333; }
+.uscita .corpo { flex: 1; }
+.uscita em { display: inline-block; margin-bottom: 6px; padding: 3px 12px; border-radius: 99px; background: rgba(255, 255, 255, .16); font-style: normal; font-size: 19px; font-weight: 700; }
+.uscita em.tua { background: var(--accento); color: #111; }
+.uscita:focus em:not(.tua) { background: rgba(0, 0, 0, .14); }
+.uscita .quanti { display: block; margin: 8px 0 6px; font-size: 21px; font-weight: 700; }
+.uscita .avanzamento { position: static; display: block; width: 100%; }
+.uscita:focus .avanzamento { background: rgba(0, 0, 0, .2); }

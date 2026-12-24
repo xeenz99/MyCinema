@@ -29,6 +29,17 @@ MESI = "gen feb mar apr mag giu lug ago set ott nov dic".split()
 
 
 # --------------------------------------------------------------------------- utilità
+def _intervalli(numeri):
+    """[1, 2, 3, 5] → «1-3, 5»."""
+    gruppi = []
+    for n in sorted(numeri):
+        if gruppi and n == gruppi[-1][1] + 1:
+            gruppi[-1][1] = n
+        else:
+            gruppi.append([n, n])
+    return ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in gruppi)
+
+
 def _img(url):
     from core.ui_web import _img as img
     return img(url)
@@ -1045,14 +1056,37 @@ class Pagine:
         limite = oggi - dt.timedelta(days=30)
         prima = []
         for s in a.analisi:
-            n = sum(1 for st, v in s["stagioni"].items() if st for _, _, data in v["mancano"] if not data or data < limite)
+            vere = {st: v for st, v in s["stagioni"].items() if st}
+            per_stagione = {st: sum(1 for _, _, data in v["mancano"] if not data or data < limite) for st, v in vere.items()}
+            n = sum(per_stagione.values())
             if n:
-                prima.append({"id": self.dati._id_serie(s), "titolo": (s.get("info") or {}).get("nome") or s["nome"], "n": n})
-        return {"pronta": True, "mancanti_prima": sorted(prima, key=lambda x: (-x["n"], x["titolo"].lower())),
+                i = s.get("info") or {}
+                usciti = sum(v.get("totale") or 0 for v in vere.values())
+                prima.append({"id": self.dati._id_serie(s), "titolo": i.get("nome") or s["nome"], "n": n,
+                              "poster": _img(i.get("immagine")), "usciti": usciti,
+                              "hai": max(0, usciti - sum(len(v["mancano"]) for v in vere.values())),
+                              "stagioni": _intervalli(st for st, quanti in per_stagione.items() if quanti)})
+        extra = {}
+        if q.get("extra"):   # le app chiedono tutto insieme: le loro uscite e quelle consigliate, giorno per giorno
+            extra = self._uscite_con_consigli([voce(*x) for x in arrivo], [voce(*x) for x in recenti if x[0] == oggi])
+        return {"pronta": True, "mancanti_prima": sorted(prima, key=lambda x: (-x["n"], x["titolo"].lower())), **extra,
                 "recenti": [voce(*x) for x in recenti[:60]], "arrivo": [voce(*x) for x in arrivo],
                 # già tra gli usciti che non hai, ma nel calendario la casella «Oggi» deve mostrarli
                 "oggi": [voce(*x) for x in recenti if x[0] == oggi],
                 "serie_stato": [self._serie_mini(s) for s in a.analisi]}
+
+    def _uscite_con_consigli(self, mie, di_oggi):
+        """Le uscite come nel calendario del PC: nello stesso giorno prima le tue, poi quelle da scoprire."""
+        ex = self.p_uscite_extra({})
+        voci, oggi = list(di_oggi) + list(mie), dt.date.today()
+        for x in ex.get("voci") or []:
+            g = dt.date.fromisoformat(x["iso"])
+            voci.append({"extra": "per_te" if x.get("motivo") == "Consigliata per te" else "cinema" if x["tipo"] == "film" else "popolare",
+                         "rif": f"{x['tipo']}-{x['tmdb']}", "film": x["tipo"] == "film", "serie": x["titolo"], "titolo": x.get("ep_titolo") or "",
+                         "st": x.get("st") or 0, "ep": x.get("ep") or 0, "poster": x["poster"], "iso": x["iso"], "data": data_it(g),
+                         "quando": fra_giorni(g), "giorni": (g - oggi).days, "voce": x["voce"], "in_lista": x["in_lista"]})
+        voci.sort(key=lambda v: (v["iso"] or "9999", bool(v.get("extra"))))   # stabile: dentro resta l'ordine di prima
+        return {"arrivo_tutto": voci, "consigli": bool(ex.get("attivo")), "consigli_in_arrivo": bool(ex.get("attivo") and ex.get("tmdb") and not ex.get("pronta"))}
 
     # ------------------------------------------------------------------ uscite: anche quello che non hai
     def p_uscite_extra(self, q):

@@ -48,19 +48,26 @@ const Schermate = {
   },
   /** Gli episodi per giorno: quelli in arrivo, oppure quelli già usciti che sul PC non ci sono. */
   async calendario(parametro) {
-    const passati = parametro.split("|")[1] === "passati", [c] = await Promise.all([Pc.pagina("uscite"), App.libreria()]);
+    const passati = parametro.split("|")[1] === "passati", [c] = await Promise.all([Pc.pagina("uscite", "&extra=1"), App.libreria()]);
     if (c.pronta === false) return { html: `<div class="messaggio"><div class="ruota"></div><p>${tr("lettura")}</p></div>`, fra: 2500 };
-    const voci = (passati ? c.recenti : c.arrivo) || [], prima = passati ? c.mancanti_prima || [] : [], giorni = new Map();
+    const voci = (passati ? c.recenti : c.arrivo_tutto || c.arrivo) || [], prima = passati ? c.mancanti_prima || [] : [], giorni = new Map();
     voci.forEach((u) => giorni.set(u.iso || "", (giorni.get(u.iso || "") || []).concat(u)));
     const casella = (u, titolo, sotto, poster) => `<button class="f uscita" data-posto="${esc([u.id, u.st, u.ep].join("-"))}" data-vai="${esc("serie/" + u.id)}" aria-label="${esc(titolo + " · " + sotto)}">${poster === undefined ? "" : img(poster, "piccola", "")}<span class="corpo"><span class="t">${esc(titolo)}</span><span class="s">${esc(sotto)}</span></span></button>`;
     const giorno = ([iso, lista]) => {
       const d = iso ? new Date(iso + "T12:00:00") : null, parte = (o) => d.toLocaleDateString(LINGUA, o);
       const data = d ? `<b>${d.getDate()}</b><span>${esc(parte({ month: "long" }))}</span><small>${esc(Regole.quando(lista[0].giorni) || parte({ weekday: "long" }))}</small>` : `<span>${tr("senza_data")}</span>`;
-      return `<section class="giorno ${lista[0].giorni === 0 ? "oggi" : ""}"><h2>${data}</h2><div class="uscite" data-riga>${lista.map((u) => casella(u, u.serie, sigla(u.st, u.ep) + (u.titolo ? " · " + u.titolo : ""), u.poster)).join("")}</div></section>`;
+      return `<section class="giorno ${lista[0].giorni === 0 ? "oggi" : ""}"><h2>${data}</h2><div class="uscite" data-riga>${lista.map((u) => u.extra ? consigliata(u) : casella(u, u.serie, sigla(u.st, u.ep) + (u.titolo ? " · " + u.titolo : ""), u.poster)).join("")}</div></section>`;
     };
+    // Di quello che non hai: OK lo mette in «Da recuperare», o lo toglie.
+    const consigliata = (u) => {
+      const nota = tr({ per_te: "per_te", cinema: "al_cinema" }[u.extra] || "popolare"), sotto = (u.film ? tr("film") : u.st && u.ep ? sigla(u.st, u.ep) : tr("nuova")) + (u.titolo ? " · " + u.titolo : "");
+      return `<button class="f uscita consigliata" data-posto="${esc(u.rif)}" data-lista="${esc(JSON.stringify({ voce: u.voce, si: !u.in_lista }))}" aria-label="${esc([nota, u.serie, sotto, u.in_lista ? tr("in_lista") : tr("ok_lista")].join(" · "))}">${img(u.poster, "piccola", "")}<span class="corpo"><em class="${u.extra === "per_te" ? "tua" : ""}">${nota}</em><span class="t">${esc(u.serie)}</span><span class="s">${esc(u.in_lista ? "✓ " + tr("in_lista") : sotto)}</span></span></button>`;
+    };
+    const mancante = (p) => `<button class="f uscita" data-posto="${esc(p.id + "-x-x")}" data-vai="${esc("serie/" + p.id)}" aria-label="${esc(p.titolo + " · " + tr(p.n === 1 ? "un_episodio" : "n_episodi", p.n))}">${img(p.poster, "piccola", "")}<span class="corpo"><span class="t">${esc(p.titolo)}</span><span class="s">${esc(tr(p.n === 1 ? "un_episodio" : "n_episodi", p.n))}${p.stagioni ? " · " + esc(tr("stagioni_m", p.stagioni)) : ""}</span>${p.usciti ? `<span class="quanti">${p.hai}/${p.usciti}</span>` + barra(100 * p.hai / p.usciti) : ""}</span></button>`;
+    const mostra = !passati && c.consigli !== undefined ? `<button class="f gettone ${c.consigli ? "si" : ""}" aria-pressed="${c.consigli}" data-imposta="uscite_extra" data-valore="${!c.consigli}">${tr("consigliate")}</button>` : "";
     const scelte = [["arrivo", "in_arrivo"], ["passati", "gia_usciti"]].map(([k, nome]) => `<button class="f gettone ${passati === (k === "passati") ? "si" : ""}" aria-pressed="${passati === (k === "passati")}" data-stagione="${k}">${tr(nome)}</button>`).join("");
-    const vecchi = prima.length ? `<section class="giorno"><h2><span>${tr("piu_vecchi")}</span></h2><div class="uscite" data-riga>${prima.map((p) => casella({ id: p.id, st: "x", ep: "x" }, p.titolo, tr(p.n === 1 ? "un_episodio" : "n_episodi", p.n))).join("")}</div></section>` : "";
-    return { html: `<h1 class="titolo">${tr("calendario")}</h1><div class="stagioni" data-riga>${scelte}</div><div class="agenda">${Array.from(giorni).map(giorno).join("") + vecchi || `<p class="vuoto">${tr(passati ? "niente_manca" : "niente_arrivo")}</p>`}</div>`, fuoco: ".uscita" };
+    const vecchi = prima.length ? `<section class="giorno"><h2><span>${tr("piu_vecchi")}</span></h2><div class="uscite" data-riga>${prima.map(mancante).join("")}</div></section>` : "";
+    return { html: `<h1 class="titolo">${tr("calendario")}</h1><div class="stagioni" data-riga>${scelte}${mostra}</div><div class="agenda">${Array.from(giorni).map(giorno).join("") + vecchi || `<p class="vuoto">${tr(passati ? "niente_manca" : "niente_arrivo")}</p>`}</div>`, fuoco: ".uscita", fra: !passati && c.consigli_in_arrivo ? 5000 : 0 };
   },
   async film(id) {
     const [f, h] = await Promise.all([Pc.chiedi("/api/film?id=" + encodeURIComponent(id)), App.libreria()]);

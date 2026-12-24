@@ -272,17 +272,37 @@ struct Uscita: Identifiable {
     let iso, giorno, quando, serie, chi, titolo: String
     let st, ep: Int
     let poster: String?
+    /// Di quello che non hai: «per_te», «popolare» o «cinema»; [rif] è la sua scheda, «serie-123».
+    let extra, rif: String?
+    let film: Bool
+    var pagina: Pagina { rif.map { .online($0) } ?? .serie(chi) }
     init(_ o: J) {
+        extra = o.opz("extra"); rif = o.opz("rif"); film = o.si("film")
         iso = o.testo("iso"); giorno = o.testo("data"); quando = o.testo("quando"); serie = o.testo("serie"); chi = o.testo("id"); titolo = o.testo("titolo")
         st = o.intero("st") ?? 0; ep = o.intero("ep") ?? 0; poster = o.opz("poster")
     }
 }
+/// Una serie con episodi usciti da più di un mese che sul PC non ci sono.
+struct Mancante: Identifiable {
+    let id, titolo, stagioni: String
+    let n, hai, usciti: Int
+    let poster: String?
+    var pct: Int { usciti > 0 ? min(100, hai * 100 / usciti) : 0 }
+    init(_ o: J) {
+        id = o.testo("id"); titolo = o.testo("titolo"); stagioni = o.testo("stagioni"); poster = o.opz("poster")
+        n = o.intero("n") ?? 0; hai = o.intero("hai") ?? 0; usciti = o.intero("usciti") ?? 0
+    }
+}
 struct Calendario {
     let arrivo, recenti: [Uscita]
-    let prima: [(id: String, titolo: String, n: Int)]
+    let prima: [Mancante]
+    /// Le uscite consigliate, come sul PC; nil se il PC è di una versione che non le manda.
+    let consigli: Bool?
+    let cerca: Bool
     init(_ o: J) {
-        arrivo = o.lista("arrivo").map(Uscita.init); recenti = o.lista("recenti").map(Uscita.init)
-        prima = o.lista("mancanti_prima").map { ($0.testo("id"), $0.testo("titolo"), $0.intero("n") ?? 0) }
+        consigli = o.d["consigli"] == nil ? nil : o.si("consigli"); cerca = o.si("consigli_in_arrivo")
+        arrivo = o.lista(o.d["arrivo_tutto"] == nil ? "arrivo" : "arrivo_tutto").map(Uscita.init); recenti = o.lista("recenti").map(Uscita.init)
+        prima = o.lista("mancanti_prima").map(Mancante.init)
     }
     /// Una riga di titolo per ogni giorno, nell'ordine del PC.
     static func giorni(_ l: [Uscita]) -> [(iso: String, voci: [Uscita])] {

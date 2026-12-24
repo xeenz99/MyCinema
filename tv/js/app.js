@@ -61,11 +61,21 @@ const App = {
       try { for (const s of segni) await Pc.chiedi("/api/visto", s); } catch (x) { this.avviso(tr("non_salvato")); }
       return this.riletti();
     }
+    if (d.lista) return this.lista(JSON.parse(d.lista));
+    if (d.imposta) {
+      try { await Pc.chiedi("/api/fai", { azione: "imposta", chiave: d.imposta, valore: d.valore === "true" }); } catch (x) { this.avviso(tr("non_salvato")); }
+      return this.disegna(true);
+    }
     if (d.riprova !== undefined) return this.disegna();
     if (d.scollega !== undefined) { Pc.salva(Pc.indirizzo, ""); return this.collega(tr("scollegata")); }
     if (d.fatto) return this[d.fatto](e);
     if (e.id === "testo") return undefined;
     return undefined;
+  },
+  /** Un titolo che non hai: dentro o fuori da «Da recuperare». */
+  async lista(x) {
+    try { const r = await Pc.chiedi("/api/fai", { azione: x.si ? "lista_aggiungi" : "lista_togli", voci: [x.voce] }); this.avviso(tr(!r.ok ? "non_salvato" : x.si ? "messo_in_lista" : "tolto_da_lista", x.voce.nome)); } catch (e) { this.avviso(tr("non_salvato")); }
+    return this.disegna(true);
   },
   finestra(html) { const f = document.createElement("div"); f.className = "finestra"; f.innerHTML = `<div>${html}</div>`; this.ritorno = Fuoco.attivo(); document.body.appendChild(f); Fuoco.ambito = f; Fuoco.primo(); },
   via() { const f = $(".finestra"); if (!f) return false; f.remove(); Fuoco.ambito = null; Fuoco.metti(this.ritorno) || Fuoco.primo(); return true; },

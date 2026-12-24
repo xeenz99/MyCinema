@@ -216,25 +216,57 @@ struct ContenutoPersona: View {
 
 // ---------------------------------------------------------------- calendario, lista, consigliati
 struct PaginaCalendario: View {
-    var body: some View { Lettura(leggi: { Calendario(try await $0.pagina("uscite")) }) { ContenutoCalendario(c: $0) } }
+    var body: some View { Lettura(leggi: { Calendario(try await $0.pagina("uscite", [URLQueryItem(name: "extra", value: "1")])) }, ancora: { $0.cerca ? 4 : nil }) { ContenutoCalendario(c: $0) } }
+}
+/// La copertina di una serie incompleta: quanti ne mancano, quanto ne hai e quali stagioni.
+struct CartaMancante: View {
+    let m: Mancante
+    var body: some View {
+        NavigationLink(value: Pagina.serie(m.id)) {
+            VStack(alignment: .leading, spacing: 5) {
+                Color.clear.aspectRatio(2 / 3, contentMode: .fit).overlay { Foto(percorso: m.poster, titolo: m.titolo) }
+                    .overlay { LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom) }
+                    .overlay(alignment: .topTrailing) { Text("−\(m.n)").font(.footnote.weight(.heavy)).foregroundColor(.black).padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(Colori.accento)).padding(7) }
+                    .overlay(alignment: .bottom) { if m.usciti > 0 { VStack(alignment: .leading, spacing: 5) { Text("\(m.hai)/\(m.usciti)").font(.caption.weight(.bold)); Barretta(pct: m.pct) }.padding(8) } }
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                Text(m.titolo).font(.footnote.weight(.semibold)).lineLimit(1)
+                Text(m.stagioni.isEmpty ? tr("\(m.n) episodi", "\(m.n) episodes") : tr("Stagioni ", "Seasons ") + m.stagioni).font(.caption).foregroundColor(Colori.debole).lineLimit(1)
+            }.contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityElement(children: .ignore)
+            .accessibilityLabel(m.titolo + ", " + tr("mancano \(m.n) episodi, ne hai \(m.hai) su \(m.usciti)", "\(m.n) episodes missing, you have \(m.hai) of \(m.usciti)")).accessibilityAddTraits(.isButton)
+    }
 }
 struct ContenutoCalendario: View {
+    @EnvironmentObject var stato: Stato
     let c: Calendario
-    @State private var passate = false
+    @State var passate = false
+    static func nome(_ extra: String) -> String {
+        switch extra { case "per_te": return tr("Per te", "For you"); case "cinema": return tr("Al cinema", "In cinemas"); default: return tr("Popolare", "Popular") }
+    }
+    static func sotto(_ u: Uscita) -> String {
+        let codice = u.film ? tr("Film", "Movie") : u.st > 0 && u.ep > 0 ? sigla(u.st, u.ep) : tr("Nuova", "New")
+        return codice + (u.titolo.isEmpty ? "" : " · " + u.titolo)
+    }
     var body: some View {
         let voci = passate ? c.recenti : c.arrivo
         Pagina1(titolo: tr("Calendario", "Calendar")) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack { Pastiglia(testo: tr("In arrivo", "Upcoming"), attiva: !passate) { passate = false }; Pastiglia(testo: tr("Usciti e non li hai", "Aired and missing"), attiva: passate) { passate = true } }.padding(.horizontal, 18)
+                HStack { Pastiglia(testo: tr("In arrivo", "Upcoming"), attiva: !passate) { passate = false }; Pastiglia(testo: tr("Usciti e non li hai", "Aired and missing"), attiva: passate) { passate = true }
+                    if !passate, let si = c.consigli { Pastiglia(testo: tr("Consigliate", "Recommended"), attiva: si) { stato.fai("imposta", ["chiave": "uscite_extra", "valore": !si]) }.accessibilityHint(tr("Mostra anche le uscite che non hai", "Also show releases you do not have")) } }.padding(.horizontal, 18)
             }.padding(.top, 8)
+            if !passate, c.cerca { Vuoto(tr("Cerco le uscite che potrebbero piacerti…", "Looking for releases you might like…")) }
             ForEach(Calendario.giorni(voci), id: \.iso) { g in
                 Text(g.iso.isEmpty ? tr("Data da annunciare", "Date to be announced") : [g.voci[0].giorno, g.voci[0].quando].filter { !$0.isEmpty }.joined(separator: "  ·  ")).font(.subheadline.weight(.bold)).foregroundColor(Colori.accento).padding(.horizontal, 18).padding(.top, 14).accessibilityAddTraits(.isHeader)
-                ForEach(g.voci) { u in Riga(poster: u.poster, titolo: u.serie, sotto: sigla(u.st, u.ep) + (u.titolo.isEmpty ? "" : " · " + u.titolo), pagina: .serie(u.chi)) }
+                ForEach(g.voci) { u in
+                    Riga(poster: u.poster, titolo: u.serie, sotto: ContenutoCalendario.sotto(u), pagina: u.pagina) {
+                        if let e = u.extra { Text(ContenutoCalendario.nome(e)).font(.caption.weight(.bold)).foregroundColor(e == "per_te" ? .black : Colori.testo).padding(.horizontal, 9).padding(.vertical, 5).background(Capsule().fill(e == "per_te" ? Colori.accento : Colori.vetro)) }
+                    }
+                }
             }
             if voci.isEmpty { Vuoto(passate ? tr("Negli ultimi 30 giorni non ti manca niente.", "Nothing missing from the last 30 days.") : tr("Nessuna uscita in programma per le tue serie.", "No scheduled releases for your shows.")) }
             if passate, !c.prima.isEmpty {
                 Sezione(tr("Mancanti da prima", "Missing from before"))
-                ForEach(c.prima, id: \.id) { p in NavigationLink(value: Pagina.serie(p.id)) { HStack { Text(p.titolo); Spacer(); Text(tr("\(p.n) episodi", "\(p.n) episodes")).foregroundColor(Colori.debole) }.frame(minHeight: 44).padding(.horizontal, 18).contentShape(Rectangle()) }.buttonStyle(.plain) }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12)], alignment: .leading, spacing: 18) { ForEach(c.prima) { CartaMancante(m: $0) } }.padding(.horizontal, 18)
             }
         }
     }

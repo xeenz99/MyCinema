@@ -135,6 +135,15 @@
     <string name="nothing_missing_month">Nothing missing from the last 30 days.</string>
     <string name="nothing_upcoming">No scheduled releases for your shows.</string>
     <string name="missing_before">Missing from before</string>
+    <string name="recommended_releases">Recommended</string>
+    <string name="looking_releases">Looking for releases you might like…</string>
+    <string name="kind_movie">Movie</string>
+    <string name="new_release">New</string>
+    <string name="rel_for_you">For you</string>
+    <string name="rel_cinema">In cinemas</string>
+    <string name="rel_popular">Popular</string>
+    <string name="missing_spoken">%1$d episodes missing, you have %2$d of %3$d</string>
+    <string name="seasons_missing">Seasons %1$s</string>
     <string name="list_empty">The list is empty. Add titles from search or from their page.</string>
     <string name="remove_from_list">Remove %1$s from the list</string>
     <string name="computing">MyCinema is working on it: it will appear here shortly.</string>

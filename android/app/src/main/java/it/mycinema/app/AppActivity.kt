@@ -252,7 +252,7 @@ class AppActivity : ComponentActivity() {
                 "serie" -> p.serie(id)
                 "titolo" -> leggiOnline(p.pagina("titolo", "id" to id), id)
                 "persona" -> leggiPersona(p.pagina("persona", "id" to id))
-                "calendario" -> leggiCalendario(p.pagina("uscite"))
+                "calendario" -> leggiCalendario(p.pagina("uscite", "extra" to "1"))
                 "recuperare" -> Elenco(leggiDaRecuperare(p.pagina("da_recuperare")))
                 else -> p.pagina(tipo)
             }
@@ -541,7 +541,7 @@ class AppActivity : ComponentActivity() {
                     SchermataOnline(dati, x.cast, x.trailer, x.dove, segni["lista/$chiave"] ?: dati.inLista, gesti, { dati.voce?.let { v -> lista(v, it, chiave) } }, ::apriUrl)
                 }
                 is SchedaPersona -> SchermataPersona(dati, ::indietro, ::vai)
-                is Calendario -> SchermataCalendario(dati, ::indietro, ::vai)
+                is Calendario -> SchermataCalendario(dati, ::indietro, ::vai) { fai("imposta", JSONObject().put("chiave", "uscite_extra").put("valore", it)) }
                 is Elenco -> SchermataDaRecuperare(dati.voci, ::indietro, ::vai) { v -> fai("lista_togli", JSONObject().put("ids", JSONArray(v.ids))) }
                 is JSONObject -> when (chiave) {
                     "statistiche" -> SchermataStatistiche(dati, ::indietro) { fai("statistiche") }

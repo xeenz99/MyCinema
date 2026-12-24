@@ -135,6 +135,15 @@
     <string name="nothing_missing_month">Negli ultimi 30 giorni non ti manca niente.</string>
     <string name="nothing_upcoming">Nessuna uscita in programma per le tue serie.</string>
     <string name="missing_before">Mancanti da prima</string>
+    <string name="recommended_releases">Consigliate</string>
+    <string name="looking_releases">Cerco le uscite che potrebbero piacerti…</string>
+    <string name="kind_movie">Film</string>
+    <string name="new_release">Nuova</string>
+    <string name="rel_for_you">Per te</string>
+    <string name="rel_cinema">Al cinema</string>
+    <string name="rel_popular">Popolare</string>
+    <string name="missing_spoken">mancano %1$d episodi, ne hai %2$d su %3$d</string>
+    <string name="seasons_missing">Stagioni %1$s</string>
     <string name="list_empty">La lista è vuota. Aggiungi titoli dalla ricerca o dalle schede.</string>
     <string name="remove_from_list">Togli %1$s dalla lista</string>
     <string name="computing">MyCinema sta calcolando: fra poco compare qui.</string>

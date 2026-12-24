@@ -173,7 +173,11 @@ final class RegoleNuoveProve: XCTestCase {
         func pagina<V: View>(_ v: V) -> some View { NavigationStack { v.navigationBarTitleDisplayMode(.inline) }.environmentObject(s) }
         try await foto("7-altro", pagina(Altro()))
         let u: [[String: Any]] = [["iso": "2026-12-28", "data": "lunedì 28 dicembre", "quando": "fra 4 giorni", "serie": "Rotaie", "id": "rotaie", "st": 1, "ep": 7, "titolo": "Il ponte"], ["iso": "2026-12-28", "data": "lunedì 28 dicembre", "quando": "fra 4 giorni", "serie": "Le città di nebbia", "id": "nebbia", "st": 2, "ep": 1, "titolo": ""]]
-        try await foto("8-calendario", pagina(ContenutoCalendario(c: Calendario(J(["arrivo": u])))))
+        let misto = Calendario(J(["arrivo": u, "arrivo_tutto": u + [["iso": "2026-12-29", "data": "martedì 29 dicembre", "quando": "fra 5 giorni", "serie": "Orbita zero", "rif": "film-7", "film": true, "extra": "cinema"], ["iso": "2026-12-29", "data": "martedì 29 dicembre", "quando": "fra 5 giorni", "serie": "Porto vecchio", "rif": "serie-5", "extra": "per_te", "st": 1, "ep": 2, "titolo": "Due"]], "consigli": true, "mancanti_prima": [["id": "morti", "titolo": "I morti che camminano", "n": 142, "hai": 35, "usciti": 177, "stagioni": "3-11", "poster": "/p"], ["id": "drago", "titolo": "Drago", "n": 44, "hai": 87, "usciti": 131, "stagioni": "4-5", "poster": "/p"], ["id": "giganti", "titolo": "Giganti", "n": 40, "hai": 0, "usciti": 40, "poster": "/p"], ["id": "x", "titolo": "Solo il nome", "n": 1]]]))
+        XCTAssertEqual(misto.arrivo.map(\.pagina), [.serie("rotaie"), .serie("nebbia"), .online("film-7"), .online("serie-5")])
+        XCTAssertEqual(misto.prima.map(\.pct), [19, 66, 0, 0]); XCTAssertNil(Calendario(J(["arrivo": u])).consigli)
+        try await foto("8-calendario", pagina(ContenutoCalendario(c: misto)))
+        try await foto("17-mancanti", pagina(ContenutoCalendario(c: misto, passate: true)))
         let consigli: [String: Any] = ["consigli": ["film": Esempi.di("scopri").lista("consigliati").map(\.d), "serie": [["chiave": "s1", "titolo": "Porto vecchio", "tipo": "serie", "tmdb": 5, "anno": "2024", "motivo": "tendenza"]]]]
         try await foto("9-consigliati", pagina(ContenutoConsigliati(o: J(consigli))))
         try await foto("10-raccolta", pagina(ContenutoRaccolta(o: J(["auto": true, "dubbi": [["sorgente": "a", "rel": "Film/x.mkv", "nuovo": "Film\\Orbita zero (2024).mkv", "motivo": "Due titoli possibili", "confermabile": true]]]))))

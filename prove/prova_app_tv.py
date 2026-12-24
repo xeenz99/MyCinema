@@ -459,12 +459,17 @@ class App(Prova):
         self.b.js("""window.VERO_=Pc.chiedi;const h=App.home.dati,s=h.serie[0],p=h.film.concat(h.serie).map(x=>x.poster);
           const g=(n)=>{const d=new Date();d.setDate(d.getDate()+n);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
           const u=(n,serie,ep,i)=>({iso:n===null?null:g(n),giorni:n,serie,id:s.id,st:serie==='First show'?2:3,ep,titolo:'Episode '+ep,poster:p[i%p.length]});
-          Pc.chiedi=function(q,...r){return q==='/api/pagina?nome=uscite'?Promise.resolve({pronta:true,arrivo:[u(0,'First show',1,0),u(1,'Second show',4,1),u(1,'Third show with a very long name that does not fit',2,2),u(1,'Fourth show',9,3),u(1,'Fifth show',3,1),u(6,'First show',2,0),u(13,'First show',3,0),u(null,'Sixth show',1,2)],
-            recenti:[u(-1,'Second show',3,1)],mancanti_prima:[{id:s.id,titolo:'Old show',n:7},{id:s.id+'9',titolo:'Older show',n:1}]}):VERO_.call(Pc,q,...r)};App.disegna()""")
+          Pc.chiedi=function(q,...r){if(q==='/api/fai'){window.FATTO_=r[0];if(r[0].azione==='imposta')window.SPENTE_=!r[0].valore;else window.LISTA_=r[0].azione==='lista_aggiungi';return Promise.resolve({ok:true})} const e={...u(0,'New for you',2,2),extra:'per_te',rif:'serie-5',voce:{nome:'New for you'},in_lista:!!window.LISTA_};return q==='/api/pagina?nome=uscite&extra=1'?Promise.resolve({pronta:true,consigli:!window.SPENTE_,arrivo:[],arrivo_tutto:[u(0,'First show',1,0),...(window.SPENTE_?[]:[e]),u(1,'Second show',4,1),u(1,'Third show with a very long name that does not fit',2,2),u(1,'Fourth show',9,3),u(1,'Fifth show',3,1),u(6,'First show',2,0),u(13,'First show',3,0),u(null,'Sixth show',1,2)],
+            recenti:[u(-1,'Second show',3,1)],mancanti_prima:[{id:s.id,titolo:'Old show',n:7,hai:3,usciti:10,stagioni:'2-3',poster:p[0]},{id:s.id+'9',titolo:'Older show',n:1}]}):VERO_.call(Pc,q,...r)};App.disegna()""")
         self.testo("Today", "Tomorrow", "Date to be set")
         self.attendi("(document.activeElement.getAttribute('aria-label')||'').startsWith('First show · S02E01')", "the first release is chosen")
         time.sleep(.5)
         self.foto("18-calendario")
+        self.premi("destra")
+        self.verifica("For you" in self.fuoco() and "New for you" in self.fuoco(), "a recommended release is next to mine")
+        self.premi("ok")
+        self.attendi("FATTO_.azione==='lista_aggiungi'&&FATTO_.voci[0].nome==='New for you'&&(document.activeElement.getAttribute('aria-label')||'').includes('In To catch up')", "OK puts it in the list and the focus stays")
+        self.premi("sinistra")
         self.premi("giu", "destra")
         self.verifica("Third show" in self.fuoco(), "right stays on the same day")
         self.arriva("First show · S02E03", "giu", 8)
@@ -475,10 +480,15 @@ class App(Prova):
         self.premi("su", volte=9)
         self.arriva("Aired", "destra", 3)
         self.premi("ok")
-        self.testo("Yesterday", "7 episodes", "1 episode")
+        self.testo("Yesterday", "7 episodes · seasons 2-3", "3/10", "1 episode")
         self.verifica("Aired" in self.fuoco(), "the chosen tab keeps the focus")
         time.sleep(.5)
         self.foto("19-calendario-usciti")
+        self.premi("sinistra", "ok")
+        self.attendi("document.querySelector('.consigliata')", "recommended ones again")
+        self.arriva("Recommended", "destra", 3)
+        self.premi("ok")
+        self.attendi("FATTO_.chiave==='uscite_extra'&&FATTO_.valore===false&&!document.querySelector('.consigliata')", "they can be hidden from here")
         self.b.js("Pc.chiedi=VERO_")
 
     def uscita(self):

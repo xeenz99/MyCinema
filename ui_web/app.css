@@ -2055,6 +2055,17 @@ html, body { touch-action: pan-x pan-y; }
 .mini-serie-info b { font-size: 13px; overflow-wrap: anywhere; }
 .mini-serie-info small { font-size: 12px; color: var(--tenue); overflow-wrap: anywhere; }
 .mini-serie-info .barra-vista { width: 100%; }
+.mancanti { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 132px)); gap: 18px 14px; margin-top: 12px; }
+.mancante { display: block; min-width: 0; font-size: 13px; }
+.mancante-foto { display: block; position: relative; aspect-ratio: 2/3; overflow: hidden; border-radius: 12px; background: rgba(255, 255, 255, .05); transition: transform .15s; }
+.mancante:hover .mancante-foto { transform: translateY(-3px); }
+.mancante-foto img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mancante-foto::after { content: ""; position: absolute; inset: 50% 0 0; background: linear-gradient(transparent, rgba(0, 0, 0, .8)); }
+.mancante-foto > b { position: absolute; top: 7px; right: 7px; padding: 2px 8px; border-radius: 99px; background: var(--accento); color: #111; font-size: 12px; }
+.mancante-quanti { position: absolute; z-index: 1; left: 8px; right: 8px; bottom: 8px; display: grid; gap: 5px; font-weight: 700; }
+.mancante-quanti .barra-vista { width: 100%; }
+.mancante-nome { display: block; margin-top: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.mancante small { font-size: 12px; } .mancante > small { color: var(--tenue); }
 @media (max-width: 640px) {
   .righe-uscite-giorno .riga { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 10px; }
   .righe-uscite-giorno .fine { grid-column: 2; justify-content: flex-start; }

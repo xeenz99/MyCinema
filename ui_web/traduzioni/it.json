@@ -11,6 +11,8 @@
   "calendar.in_progress": "In visione",
   "calendar.caught_up": "In pari",
   "calendar.completed": "Completata",
+  "calendar.missing_n": "mancano {count} episodi",
+  "calendar.missing_seasons": "Stagioni {list}",
   "menu.home": "Home",
   "menu.serie_tv": "Serie TV",
   "menu.anime": "Anime",

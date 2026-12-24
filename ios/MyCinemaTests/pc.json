@@ -1,0 +1,1000 @@
+{
+ "home": {
+  "pronta": true,
+  "evidenza": [
+   {
+    "id": "ilfaro",
+    "tipo": "film",
+    "titolo": "Il faro di mezzanotte",
+    "poster": "/img?u=ilfaro",
+    "sfondo": "/img?u=silfaro",
+    "anno": "2021",
+    "voto": 7.8,
+    "generi": [
+     "Avventura",
+     "Mistero"
+    ],
+    "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+    "tmdb": null,
+    "aggiunto": 1.0,
+    "visto": false,
+    "motivo": "Continua a guardare",
+    "azione": {}
+   },
+   {
+    "id": "nebbia",
+    "tipo": "serie",
+    "titolo": "Le città di nebbia",
+    "poster": "/img?u=nebbia",
+    "sfondo": "/img?u=snebbia",
+    "anno": "2023",
+    "voto": 8.4,
+    "generi": [
+     "Dramma",
+     "Fantasy"
+    ],
+    "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+    "tmdb": null,
+    "aggiunto": 1.0,
+    "rete": "",
+    "stato": "",
+    "produzione": "in_corso",
+    "episodi": 8,
+    "totale": 8,
+    "visti": 3,
+    "disponibili_da_vedere": 8,
+    "mancanti": 0,
+    "riconciliazione_incerta": false,
+    "stagioni": 1,
+    "per_stagione": [
+     {
+      "n": 1,
+      "totale": 8,
+      "visti": 0,
+      "hai": 8
+     }
+    ],
+    "da_vedere": {
+     "st": 1,
+     "ep": 1
+    },
+    "in_riproduzione": false,
+    "prossimo": {
+     "st": 2,
+     "ep": 1,
+     "titolo": "",
+     "data": "2027-01-08",
+     "quando": "ven 8 gen"
+    },
+    "motivo": "Continua a guardare",
+    "azione": {
+     "st": 1,
+     "ep": 4
+    }
+   },
+   {
+    "id": "online-film-99",
+    "online": true,
+    "tmdb": 99,
+    "tipo": "film",
+    "titolo": "Vento del nord",
+    "anno": "2026",
+    "voto": 7.5,
+    "generi": [
+     "Thriller"
+    ],
+    "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+    "poster": "/img?u=v",
+    "sfondo": null,
+    "voce": {},
+    "in_lista": false,
+    "motivo": "Titoli del momento"
+   }
+  ],
+  "continua": [
+   {
+    "tipo": "film",
+    "film": "ilfaro",
+    "titolo": "Il faro di mezzanotte",
+    "poster": "/img?u=ilfaro",
+    "sfondo": "/img?u=silfaro",
+    "pct": 43,
+    "resto": 64,
+    "punto_s": 2899,
+    "gruppo": "film",
+    "puoi_guardare": true,
+    "protetto": false
+   },
+   {
+    "tipo": "episodio",
+    "serie": "nebbia",
+    "titolo": "Le città di nebbia",
+    "st": 1,
+    "ep": 4,
+    "ep_titolo": "La diga",
+    "sfondo": "/img?u=snebbia",
+    "poster": "/img?u=nebbia",
+    "pct": 26,
+    "resto": 33,
+    "punto_s": 1017,
+    "gruppo": "serie",
+    "serie_visti": 3,
+    "serie_totale": 8,
+    "successivo": null,
+    "puoi_guardare": true,
+    "protetto": false
+   },
+   {
+    "tipo": "episodio",
+    "serie": "drago",
+    "st_visuale": 2,
+    "ep_visuale": 1,
+    "titolo": "Il drago di carta",
+    "st": 1,
+    "ep": 13,
+    "ep_titolo": "Cenere",
+    "sfondo": "/img?u=sdrago",
+    "poster": "/img?u=drago",
+    "pct": 0,
+    "resto": null,
+    "punto_s": 0,
+    "gruppo": "anime",
+    "serie_visti": 5,
+    "serie_totale": 24,
+    "successivo": null,
+    "puoi_guardare": true,
+    "protetto": false
+   }
+  ],
+  "nuovi": [
+   {
+    "id": "orbita",
+    "tipo": "film",
+    "titolo": "Orbita zero",
+    "poster": "/img?u=orbita",
+    "sfondo": "/img?u=sorbita",
+    "anno": "2024",
+    "voto": 8.1,
+    "generi": [
+     "Fantascienza"
+    ],
+    "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+    "tmdb": null,
+    "aggiunto": 1.0,
+    "visto": false
+   },
+   {
+    "id": "drago",
+    "tipo": "anime",
+    "titolo": "Il drago di carta",
+    "poster": "/img?u=drago",
+    "sfondo": "/img?u=sdrago",
+    "anno": "2025",
+    "voto": 8.8,
+    "generi": [
+     "Azione",
+     "Fantasy"
+    ],
+    "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+    "tmdb": null,
+    "aggiunto": 1.0,
+    "rete": "",
+    "stato": "",
+    "produzione": "in_corso",
+    "episodi": 8,
+    "totale": 24,
+    "visti": 5,
+    "disponibili_da_vedere": 8,
+    "mancanti": 0,
+    "riconciliazione_incerta": false,
+    "stagioni": 1,
+    "per_stagione": [
+     {
+      "n": 1,
+      "totale": 8,
+      "visti": 0,
+      "hai": 8
+     }
+    ],
+    "da_vedere": {
+     "st": 1,
+     "ep": 1
+    },
+    "in_riproduzione": false,
+    "prossimo": null
+   }
+  ],
+  "acquisizioni_pendenti": 0,
+  "uscita": [
+   {
+    "id": "nebbia",
+    "tipo": "serie",
+    "titolo": "Le città di nebbia",
+    "poster": "/img?u=nebbia",
+    "sfondo": "/img?u=snebbia",
+    "anno": "2023",
+    "voto": 8.4,
+    "generi": [
+     "Dramma",
+     "Fantasy"
+    ],
+    "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+    "tmdb": null,
+    "aggiunto": 1.0,
+    "rete": "",
+    "stato": "",
+    "produzione": "in_corso",
+    "episodi": 8,
+    "totale": 8,
+    "visti": 3,
+    "disponibili_da_vedere": 8,
+    "mancanti": 0,
+    "riconciliazione_incerta": false,
+    "stagioni": 1,
+    "per_stagione": [
+     {
+      "n": 1,
+      "totale": 8,
+      "visti": 0,
+      "hai": 8
+     }
+    ],
+    "da_vedere": {
+     "st": 1,
+     "ep": 1
+    },
+    "in_riproduzione": false,
+    "prossimo": {
+     "st": 2,
+     "ep": 1,
+     "titolo": "",
+     "data": "2027-01-08",
+     "quando": "ven 8 gen"
+    }
+   }
+  ],
+  "da_finire": [
+   {
+    "id": "nebbia",
+    "tipo": "serie",
+    "titolo": "Le città di nebbia",
+    "poster": "/img?u=nebbia",
+    "sfondo": "/img?u=snebbia",
+    "anno": "2023",
+    "voto": 8.4,
+    "generi": [
+     "Dramma",
+     "Fantasy"
+    ],
+    "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+    "tmdb": null,
+    "aggiunto": 1.0,
+    "rete": "",
+    "stato": "",
+    "produzione": "in_corso",
+    "episodi": 8,
+    "totale": 8,
+    "visti": 3,
+    "disponibili_da_vedere": 8,
+    "mancanti": 0,
+    "riconciliazione_incerta": false,
+    "stagioni": 1,
+    "per_stagione": [
+     {
+      "n": 1,
+      "totale": 8,
+      "visti": 0,
+      "hai": 8
+     }
+    ],
+    "da_vedere": {
+     "st": 1,
+     "ep": 1
+    },
+    "in_riproduzione": false,
+    "prossimo": {
+     "st": 2,
+     "ep": 1,
+     "titolo": "",
+     "data": "2027-01-08",
+     "quando": "ven 8 gen"
+    }
+   }
+  ],
+  "serie": [
+   {
+    "id": "nebbia",
+    "tipo": "serie",
+    "titolo": "Le città di nebbia",
+    "poster": "/img?u=nebbia",
+    "sfondo": "/img?u=snebbia",
+    "anno": "2023",
+    "voto": 8.4,
+    "generi": [
+     "Dramma",
+     "Fantasy"
+    ],
+    "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+    "tmdb": null,
+    "aggiunto": 1.0,
+    "rete": "",
+    "stato": "",
+    "produzione": "in_corso",
+    "episodi": 8,
+    "totale": 8,
+    "visti": 3,
+    "disponibili_da_vedere": 8,
+    "mancanti": 0,
+    "riconciliazione_incerta": false,
+    "stagioni": 1,
+    "per_stagione": [
+     {
+      "n": 1,
+      "totale": 8,
+      "visti": 0,
+      "hai": 8
+     }
+    ],
+    "da_vedere": {
+     "st": 1,
+     "ep": 1
+    },
+    "in_riproduzione": false,
+    "prossimo": {
+     "st": 2,
+     "ep": 1,
+     "titolo": "",
+     "data": "2027-01-08",
+     "quando": "ven 8 gen"
+    }
+   },
+   {
+    "id": "rotaie",
+    "tipo": "serie",
+    "titolo": "Rotaie",
+    "poster": "/img?u=rotaie",
+    "sfondo": "/img?u=srotaie",
+    "anno": "2020",
+    "voto": 7.2,
+    "generi": [
+     "Giallo"
+    ],
+    "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+    "tmdb": null,
+    "aggiunto": 1.0,
+    "rete": "",
+    "stato": "",
+    "produzione": "in_corso",
+    "episodi": 8,
+    "totale": 8,
+    "visti": 8,
+    "disponibili_da_vedere": 8,
+    "mancanti": 0,
+    "riconciliazione_incerta": false,
+    "stagioni": 1,
+    "per_stagione": [
+     {
+      "n": 1,
+      "totale": 8,
+      "visti": 0,
+      "hai": 8
+     }
+    ],
+    "da_vedere": {
+     "st": 1,
+     "ep": 1
+    },
+    "in_riproduzione": false,
+    "prossimo": null
+   }
+  ],
+  "anime": [
+   {
+    "id": "drago",
+    "tipo": "anime",
+    "titolo": "Il drago di carta",
+    "poster": "/img?u=drago",
+    "sfondo": "/img?u=sdrago",
+    "anno": "2025",
+    "voto": 8.8,
+    "generi": [
+     "Azione",
+     "Fantasy"
+    ],
+    "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+    "tmdb": null,
+    "aggiunto": 1.0,
+    "rete": "",
+    "stato": "",
+    "produzione": "in_corso",
+    "episodi": 8,
+    "totale": 24,
+    "visti": 5,
+    "disponibili_da_vedere": 8,
+    "mancanti": 0,
+    "riconciliazione_incerta": false,
+    "stagioni": 1,
+    "per_stagione": [
+     {
+      "n": 1,
+      "totale": 8,
+      "visti": 0,
+      "hai": 8
+     }
+    ],
+    "da_vedere": {
+     "st": 1,
+     "ep": 1
+    },
+    "in_riproduzione": false,
+    "prossimo": null
+   }
+  ],
+  "film": [
+   {
+    "id": "ilfaro",
+    "tipo": "film",
+    "titolo": "Il faro di mezzanotte",
+    "poster": "/img?u=ilfaro",
+    "sfondo": "/img?u=silfaro",
+    "anno": "2021",
+    "voto": 7.8,
+    "generi": [
+     "Avventura",
+     "Mistero"
+    ],
+    "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+    "tmdb": null,
+    "aggiunto": 1.0,
+    "visto": false
+   },
+   {
+    "id": "laserra",
+    "tipo": "film",
+    "titolo": "La serra d'inverno",
+    "poster": "/img?u=laserra",
+    "sfondo": "/img?u=slaserra",
+    "anno": "2019",
+    "voto": 6.9,
+    "generi": [
+     "Dramma"
+    ],
+    "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+    "tmdb": null,
+    "aggiunto": 1.0,
+    "visto": true
+   },
+   {
+    "id": "orbita",
+    "tipo": "film",
+    "titolo": "Orbita zero",
+    "poster": "/img?u=orbita",
+    "sfondo": "/img?u=sorbita",
+    "anno": "2024",
+    "voto": 8.1,
+    "generi": [
+     "Fantascienza"
+    ],
+    "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+    "tmdb": null,
+    "aggiunto": 1.0,
+    "visto": false
+   }
+  ],
+  "ex": {
+   "serie": [],
+   "anime": [],
+   "film": []
+  },
+  "conteggi": {
+   "serie": 3,
+   "film": 3,
+   "episodi": 40
+  }
+ },
+ "scopri": {
+  "attesa": false,
+  "consigliati": [
+   {
+    "voce": {},
+    "titolo": "Sale e ruggine",
+    "anno": "2022",
+    "voto": 7.7,
+    "stato": "",
+    "perche": [],
+    "perche_generi": false,
+    "generi": [
+     "Dramma"
+    ],
+    "punteggio": 1,
+    "popolarita": 1,
+    "chiave": "film:7",
+    "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+    "poster": "/img?u=c",
+    "sfondo": null,
+    "tmdb": 7,
+    "tipo_tmdb": "movie",
+    "url": null,
+    "in_lista": false,
+    "gruppo": "film"
+   }
+  ],
+  "online": [
+   {
+    "id": "online-film-99",
+    "online": true,
+    "tmdb": 99,
+    "tipo": "film",
+    "titolo": "Vento del nord",
+    "anno": "2026",
+    "voto": 7.5,
+    "generi": [
+     "Thriller"
+    ],
+    "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+    "poster": "/img?u=v",
+    "sfondo": null,
+    "voce": {},
+    "in_lista": false
+   }
+  ],
+  "libreria": [
+   {
+    "id": "orbita",
+    "tipo": "film",
+    "titolo": "Orbita zero",
+    "poster": "/img?u=orbita",
+    "sfondo": "/img?u=sorbita",
+    "anno": "2024",
+    "voto": 8.1,
+    "generi": [
+     "Fantascienza"
+    ],
+    "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+    "tmdb": null,
+    "aggiunto": 1.0,
+    "visto": false
+   },
+   {
+    "id": "nebbia",
+    "tipo": "serie",
+    "titolo": "Le città di nebbia",
+    "poster": "/img?u=nebbia",
+    "sfondo": "/img?u=snebbia",
+    "anno": "2023",
+    "voto": 8.4,
+    "generi": [
+     "Dramma",
+     "Fantasy"
+    ],
+    "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+    "tmdb": null,
+    "aggiunto": 1.0,
+    "rete": "",
+    "stato": "",
+    "produzione": "in_corso",
+    "episodi": 8,
+    "totale": 8,
+    "visti": 3,
+    "disponibili_da_vedere": 8,
+    "mancanti": 0,
+    "riconciliazione_incerta": false,
+    "stagioni": 1,
+    "per_stagione": [
+     {
+      "n": 1,
+      "totale": 8,
+      "visti": 0,
+      "hai": 8
+     }
+    ],
+    "da_vedere": {
+     "st": 1,
+     "ep": 1
+    },
+    "in_riproduzione": false,
+    "prossimo": {
+     "st": 2,
+     "ep": 1,
+     "titolo": "",
+     "data": "2027-01-08",
+     "quando": "ven 8 gen"
+    }
+   }
+  ]
+ },
+ "serie": {
+  "id": "nebbia",
+  "tipo": "serie",
+  "titolo": "Le città di nebbia",
+  "poster": "/img?u=nebbia",
+  "sfondo": "/img?u=snebbia",
+  "anno": "2023",
+  "voto": 8.4,
+  "generi": [
+   "Dramma",
+   "Fantasy"
+  ],
+  "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+  "tmdb": null,
+  "aggiunto": 1.0,
+  "rete": "",
+  "stato": "",
+  "produzione": "in_corso",
+  "episodi": 8,
+  "totale": 8,
+  "visti": 3,
+  "disponibili_da_vedere": 8,
+  "mancanti": 0,
+  "riconciliazione_incerta": false,
+  "stagioni": [
+   {
+    "n": 1,
+    "episodi": [
+     {
+      "n": 1,
+      "titolo": "Bassa marea",
+      "data": "12/03/2023",
+      "durata": 48,
+      "immagine": "/img?u=e1",
+      "hai": true,
+      "visto": true,
+      "data_iso": "2023-03-12",
+      "arrivo": false,
+      "trama": "Lena segue le luci oltre la diga e trova una porta che ieri non c'era."
+     },
+     {
+      "n": 2,
+      "titolo": "Il guardiano",
+      "data": "12/03/2023",
+      "durata": 48,
+      "immagine": "/img?u=e2",
+      "hai": true,
+      "visto": true,
+      "data_iso": "2023-03-12",
+      "arrivo": false,
+      "trama": "Lena segue le luci oltre la diga e trova una porta che ieri non c'era."
+     },
+     {
+      "n": 3,
+      "titolo": "Carta bagnata",
+      "data": "12/03/2023",
+      "durata": 48,
+      "immagine": "/img?u=e3",
+      "hai": true,
+      "visto": true,
+      "data_iso": "2023-03-12",
+      "arrivo": false,
+      "trama": "Lena segue le luci oltre la diga e trova una porta che ieri non c'era."
+     },
+     {
+      "n": 4,
+      "titolo": "La diga",
+      "data": "12/03/2023",
+      "durata": 48,
+      "immagine": "/img?u=e4",
+      "hai": true,
+      "visto": false,
+      "data_iso": "2023-03-12",
+      "arrivo": false,
+      "trama": "Lena segue le luci oltre la diga e trova una porta che ieri non c'era.",
+      "pct": 26,
+      "resto": 33
+     },
+     {
+      "n": 5,
+      "titolo": "Sirene",
+      "data": "12/03/2023",
+      "durata": 48,
+      "immagine": "/img?u=e5",
+      "hai": true,
+      "visto": false,
+      "data_iso": "2023-03-12",
+      "arrivo": false,
+      "trama": "Lena segue le luci oltre la diga e trova una porta che ieri non c'era."
+     },
+     {
+      "n": 6,
+      "titolo": "Senza nord",
+      "data": "12/03/2023",
+      "durata": 48,
+      "immagine": "/img?u=e6",
+      "hai": true,
+      "visto": false,
+      "data_iso": "2023-03-12",
+      "arrivo": false,
+      "trama": "Lena segue le luci oltre la diga e trova una porta che ieri non c'era."
+     },
+     {
+      "n": 7,
+      "titolo": "Il molo vuoto",
+      "data": "12/03/2023",
+      "durata": 48,
+      "immagine": "/img?u=e7",
+      "hai": false,
+      "visto": false,
+      "data_iso": "2023-03-12",
+      "arrivo": false,
+      "trama": "Lena segue le luci oltre la diga e trova una porta che ieri non c'era."
+     },
+     {
+      "n": 8,
+      "titolo": "Alta marea",
+      "data": "12/03/2023",
+      "durata": 48,
+      "immagine": "/img?u=e8",
+      "hai": true,
+      "visto": false,
+      "data_iso": "2023-03-12",
+      "arrivo": false,
+      "trama": "Lena segue le luci oltre la diga e trova una porta che ieri non c'era."
+     }
+    ],
+    "hai": 7,
+    "visti": 3,
+    "totale": 8
+   },
+   {
+    "n": 2,
+    "episodi": [
+     {
+      "n": 1,
+      "titolo": "",
+      "data": "12/03/2023",
+      "durata": 48,
+      "immagine": "/img?u=e1",
+      "hai": false,
+      "visto": false,
+      "data_iso": "2023-03-12",
+      "arrivo": true,
+      "trama": "Lena segue le luci oltre la diga e trova una porta che ieri non c'era."
+     }
+    ],
+    "hai": 0,
+    "visti": 0,
+    "totale": 0
+   }
+  ],
+  "per_stagione": [
+   {
+    "n": 1,
+    "totale": 8,
+    "visti": 0,
+    "hai": 8
+   }
+  ],
+  "da_vedere": {
+   "st": 1,
+   "ep": 1
+  },
+  "in_riproduzione": false,
+  "prossimo": {
+   "st": 2,
+   "ep": 1,
+   "titolo": "",
+   "data": "2027-01-08",
+   "quando": "ven 8 gen"
+  },
+  "prossimo_da_vedere": {
+   "st": 1,
+   "ep": 4,
+   "titolo": "La diga",
+   "a_meta": true
+  },
+  "url": null,
+  "lacune_episodi": []
+ },
+ "serie_divisa": {
+  "id": "drago",
+  "tipo": "anime",
+  "titolo": "Il drago di carta",
+  "poster": "/img?u=drago",
+  "sfondo": "/img?u=sdrago",
+  "anno": "2025",
+  "voto": 8.8,
+  "generi": [
+   "Azione",
+   "Fantasy"
+  ],
+  "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+  "tmdb": null,
+  "aggiunto": 1.0,
+  "rete": "",
+  "stato": "",
+  "produzione": "in_corso",
+  "episodi": 8,
+  "totale": 24,
+  "visti": 5,
+  "disponibili_da_vedere": 8,
+  "mancanti": 0,
+  "riconciliazione_incerta": false,
+  "stagioni": [
+   {
+    "n": 1,
+    "episodi": [
+     {
+      "n": 1,
+      "titolo": "Bassa marea",
+      "data": "12/03/2023",
+      "durata": 48,
+      "immagine": "/img?u=e1",
+      "hai": true,
+      "visto": true,
+      "data_iso": "2023-03-12",
+      "arrivo": false,
+      "trama": "Lena segue le luci oltre la diga e trova una porta che ieri non c'era."
+     },
+     {
+      "n": 2,
+      "titolo": "Il guardiano",
+      "data": "12/03/2023",
+      "durata": 48,
+      "immagine": "/img?u=e2",
+      "hai": true,
+      "visto": false,
+      "data_iso": "2023-03-12",
+      "arrivo": false,
+      "trama": "Lena segue le luci oltre la diga e trova una porta che ieri non c'era."
+     }
+    ],
+    "hai": 2,
+    "visti": 1,
+    "totale": 2
+   }
+  ],
+  "per_stagione": [
+   {
+    "n": 1,
+    "totale": 8,
+    "visti": 0,
+    "hai": 8
+   }
+  ],
+  "da_vedere": {
+   "st": 1,
+   "ep": 1
+  },
+  "in_riproduzione": false,
+  "prossimo": null,
+  "prossimo_da_vedere": {
+   "st": 1,
+   "ep": 2,
+   "titolo": ""
+  },
+  "url": null,
+  "lacune_episodi": [],
+  "visualizzazione_stagioni": {
+   "stagioni": [
+    {
+     "n": 1,
+     "st_canonica": 1,
+     "episodi": [
+      {
+       "n": 1,
+       "titolo": "Bassa marea",
+       "data": "12/03/2023",
+       "durata": 48,
+       "immagine": "/img?u=e1",
+       "hai": true,
+       "visto": true,
+       "data_iso": "2023-03-12",
+       "arrivo": false,
+       "trama": "Lena segue le luci oltre la diga e trova una porta che ieri non c'era.",
+       "st_canonica": 1,
+       "ep_canonico": 1
+      }
+     ],
+     "hai": 1,
+     "visti": 1,
+     "totale": 1
+    },
+    {
+     "n": 2,
+     "st_canonica": 1,
+     "episodi": [
+      {
+       "n": 1,
+       "titolo": "Bassa marea",
+       "data": "12/03/2023",
+       "durata": 48,
+       "immagine": "/img?u=e1",
+       "hai": true,
+       "visto": false,
+       "data_iso": "2023-03-12",
+       "arrivo": false,
+       "trama": "Lena segue le luci oltre la diga e trova una porta che ieri non c'era.",
+       "st_canonica": 1,
+       "ep_canonico": 2
+      }
+     ],
+     "hai": 1,
+     "visti": 0,
+     "totale": 1
+    }
+   ],
+   "prossimo_da_vedere": {
+    "st": 2,
+    "ep": 1,
+    "titolo": "",
+    "st_canonica": 1,
+    "ep_canonico": 2
+   },
+   "prossimo": null,
+   "per_stagione": []
+  }
+ },
+ "film": {
+  "id": "ilfaro",
+  "tipo": "film",
+  "titolo": "Il faro di mezzanotte",
+  "poster": "/img?u=ilfaro",
+  "sfondo": "/img?u=silfaro",
+  "anno": "2021",
+  "voto": 7.8,
+  "generi": [
+   "Avventura",
+   "Mistero"
+  ],
+  "trama": "Una cartografa scopre che la costa disegnata sulle sue mappe cambia ogni notte. Per ritrovare il fratello scomparso deve navigare verso un'isola che nessuno ha mai visto due volte, mentre la guardia del porto comincia a farle domande.",
+  "tmdb": null,
+  "aggiunto": 1.0,
+  "visto": false,
+  "durata": 112,
+  "saga": {
+   "nome": "Il faro - Collezione",
+   "parti": [
+    {
+     "titolo": "Il faro",
+     "anno": "2018",
+     "poster": "/img?u=p1",
+     "hai": true,
+     "questo": false,
+     "visto": true,
+     "voce": {
+      "tipo": "film",
+      "nome": "Il faro",
+      "anno": "2018",
+      "immagine": null,
+      "trama": "",
+      "url": null,
+      "tmdb_id": 1
+     }
+    },
+    {
+     "titolo": "Il faro di mezzanotte",
+     "anno": "2021",
+     "poster": "/img?u=p2",
+     "hai": true,
+     "questo": true,
+     "visto": false,
+     "voce": {
+      "tipo": "film",
+      "nome": "Il faro di mezzanotte",
+      "anno": "2021",
+      "immagine": null,
+      "trama": "",
+      "url": null,
+      "tmdb_id": 2
+     }
+    },
+    {
+     "titolo": "Il faro spento",
+     "anno": "2024",
+     "poster": "/img?u=p3",
+     "hai": false,
+     "questo": false,
+     "visto": false,
+     "voce": {
+      "tipo": "film",
+      "nome": "Il faro spento",
+      "anno": "2024",
+      "immagine": null,
+      "trama": "",
+      "url": null,
+      "tmdb_id": 3
+     }
+    }
+   ]
+  }
+ }
+}

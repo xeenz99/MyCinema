@@ -1,0 +1,364 @@
+import AVKit
+import SwiftUI
+
+/// Il video in corso: prepara con il PC, tiene il punto, salta le sigle, passa all'episodio dopo.
+@MainActor final class Motore: NSObject, ObservableObject {
+    let pc: Pc
+    let player = AVPlayer()
+    @Published var cosa: Cosa
+    @Published var nome: String
+    @Published var video: Video?
+    @Published var pos = 0.0
+    @Published var inPausa = false
+    @Published var attesa = true
+    @Published var errore: String?
+    @Published var salta: Segmento?
+    @Published var offreProssimo = false
+    @Published var conto = 0
+    @Published var velocita: Float = 1
+    @Published var sottotitolo: Int?
+    @Published var audio: Int?
+    @Published var fine = false
+    private var sequenza = 0
+    private var annullato = false
+    private var iniziato = false
+    private var convertito = false
+    private var saltate: Set<Double> = []
+    private var orologioPlayer: Any?
+    private var giro: Task<Void, Never>?
+    private var apertura: Task<Void, Never>?
+    private var osserva: [NSKeyValueObservation] = []
+    private var chiuso = false
+
+    init(_ pc: Pc, _ g: DaGuardare) { self.pc = pc; cosa = g.cosa; nome = g.nome; super.init(); player.allowsExternalPlayback = true }
+
+    var durata: Double {
+        if let d = video?.durata, d > 0 { return d }
+        let d = player.currentItem?.duration.seconds ?? 0
+        return d.isFinite ? d : 0
+    }
+    var haProssimo: Bool { video?.prossimo != nil }
+
+    func avvia(_ da: Double?) {
+        try? AVAudioSession.sharedInstance().setActive(true)
+        orologioPlayer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] t in MainActor.assumeIsolated { self?.tempo(t.seconds) } }
+        osserva = [player.observe(\.timeControlStatus) { [weak self] p, _ in Task { @MainActor in self?.attesa = p.timeControlStatus == .waitingToPlayAtSpecifiedRate; if p.timeControlStatus != .waitingToPlayAtSpecifiedRate { self?.inPausa = p.timeControlStatus == .paused } } }]
+        NotificationCenter.default.addObserver(self, selector: #selector(finito), name: .AVPlayerItemDidPlayToEndTime, object: nil)
+        giro = Task { [weak self] in
+            var n = 0
+            while !Task.isCancelled { try? await Task.sleep(nanoseconds: 1_000_000_000); n += 1; guard let self else { return }; self.battito(n) }
+        }
+        apri(da, nil)
+    }
+
+    private func apri(_ da: Double?, _ traccia: Int?) {
+        apertura?.cancel()
+        lasciaSessione()
+        iniziato = false; attesa = true; errore = nil; salta = nil; offreProssimo = false; conto = 0
+        let c = cosa, prima = audio
+        apertura = Task {
+            do {
+                if pc.biglietto.isEmpty { try await pc.apri() }
+                let largo = Int(max(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height))
+                var v = try await pc.video(c, posizione: da, audio: traccia, converti: convertito || traccia != nil, larghezza: largo)
+                if Task.isCancelled { try? await pc.chiudi(v.sessione, da ?? 0, 1); return }
+                guard let u = pc.media(v.flusso) else { throw Guasto.risposta("flusso") }
+                let item = AVPlayerItem(asset: AVURLAsset(url: u))
+                osserva.append(item.observe(\.status) { [weak self] i, _ in Task { @MainActor in self?.stato(i) } })
+                audio = traccia ?? v.audioScelto ?? prima
+                sottotitolo = v.sottotitoloScelto
+                pos = da ?? v.posizione
+                if v.segmenti.isEmpty { video = v; v.segmenti = (try? await pc.segmenti(c)) ?? [] ; if Task.isCancelled { return } }
+                video = v
+                player.replaceCurrentItem(with: item)
+                if pos > 1 { await player.seek(to: CMTime(seconds: pos, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: CMTime(seconds: 1, preferredTimescale: 600)) }
+                if !Task.isCancelled { player.playImmediately(atRate: velocita) }
+            } catch is CancellationError {} catch Guasto.risposta(let m) { errore = m } catch { errore = tr("Il PC non risponde.", "The PC does not answer.") }
+        }
+    }
+
+    private func stato(_ i: AVPlayerItem) {
+        guard i === player.currentItem else { return }
+        if i.status == .readyToPlay { iniziato = true; Task { await scegliSottotitolo(sottotitolo) } }
+        if i.status == .failed {
+            // Il file com'è non si apre: una volta sola lo si fa preparare dal PC.
+            if !convertito, video?.sessione.isEmpty == true { convertito = true; return apri(pos, nil) }
+            errore = tr("Questo video non parte.", "This video does not start.")
+        }
+    }
+    func riprova() { apri(pos > 0 ? pos : nil, audio) }
+
+    private func tempo(_ s: Double) {
+        guard iniziato, s.isFinite else { return }
+        pos = s
+        let seg = video?.segmenti ?? []
+        salta = Regole.daSaltare(seg, s, ultimo: !haProssimo)
+        if let x = salta, x.tipo != "coda", video?.saltaSigle == true, !saltate.contains(x.inizio) { saltate.insert(x.inizio); salta = nil; return vai(x.fine) }
+        offreProssimo = haProssimo && !annullato && Regole.mostraProssimo(seg, s, durata)
+        if !offreProssimo { conto = 0 }
+    }
+    private func battito(_ n: Int) {
+        guard iniziato, let v = video else { return }
+        let arrivato = durata > 0 && pos >= durata - 0.5
+        if offreProssimo, v.prossimoDopo > 0, !inPausa || arrivato, Regole.contoAllaRovescia(v.segmenti, pos, finito: arrivato) {
+            conto += 1
+            if conto > v.prossimoDopo { return prossimo() }
+        }
+        guard n % 10 == 0 else { return }
+        salva(aperto: true)
+        if !v.sessione.isEmpty {
+            sequenza += 1
+            let q = sequenza, p = pos, f = inPausa
+            Task { if (try? await pc.battito(v.sessione, p, pausa: f, q)) == false, video?.sessione == v.sessione { apri(p, audio) } }
+        }
+    }
+    private func salva(aperto: Bool, fino: Double? = nil) {
+        guard iniziato else { return }
+        let c = cosa, p = fino ?? pos, d = durata, f = aperto && !inPausa
+        Task { await Visioni.qui.annota(c, p, d); await Visioni.qui.sincronizza(pc, inCorso: f, aperto: aperto) }
+    }
+    private func lasciaSessione(fino: Double? = nil) {
+        salva(aperto: false, fino: fino)
+        if let v = video, !v.sessione.isEmpty { sequenza += 1; let q = sequenza, p = fino ?? pos; Task { try? await pc.chiudi(v.sessione, p, q) } }
+        player.replaceCurrentItem(with: nil)
+        video = nil
+    }
+
+    func pausa() { if player.timeControlStatus == .paused { player.playImmediately(atRate: velocita) } else { player.pause() } }
+    func vai(_ s: Double) {
+        let d = min(max(0, s), max(0, durata - 1))
+        pos = d; conto = 0
+        player.seek(to: CMTime(seconds: d, preferredTimescale: 600), toleranceBefore: CMTime(seconds: 0.5, preferredTimescale: 600), toleranceAfter: CMTime(seconds: 0.5, preferredTimescale: 600))
+    }
+    func passo(_ s: Int) { vai(pos + Double(s)) }
+    func cambiaVelocita(_ v: Float) { velocita = v; if !inPausa { player.rate = v } }
+    func saltaOra() {
+        guard let s = salta else { return }
+        salta = nil
+        if Regole.allaFine(s, durata) { chiudi(fino: durata) } else { vai(s.fine) }
+    }
+    func annullaProssimo() { annullato = true; offreProssimo = false }
+    func prossimo() {
+        guard let p = video?.prossimo, case .episodio(let serie, _, _) = cosa else { return }
+        lasciaSessione(fino: durata)   // lasciato ai titoli di coda è finito, anche se mancano minuti
+        iniziato = false
+        nome = nome.replacingOccurrences(of: #"\s*·?\s*S\d+E\d+.*$"#, with: "", options: .regularExpression) + " · " + sigla(p.st, p.ep)
+        cosa = .episodio(serie: serie, st: p.st, ep: p.ep)
+        annullato = false; saltate = []; convertito = false; pos = 0
+        apri(0, nil)
+    }
+    @objc nonisolated private func finito(_ n: Notification) {
+        Task { @MainActor in guard (n.object as? AVPlayerItem) === player.currentItem else { return }; pos = durata; if !haProssimo || annullato { chiudi(fino: durata) } else { offreProssimo = true } }
+    }
+    /// Nel flusso preparato dal PC c'è una sola lingua: per cambiarla il video riparte dallo stesso punto.
+    func scegliAudio(_ t: Traccia) { if t.indice != audio { audio = t.indice; apri(pos, t.indice) } }
+    func scegliSottotitolo(_ indice: Int?) async {
+        sottotitolo = indice
+        guard let i = player.currentItem, let g = try? await i.asset.loadMediaSelectionGroup(for: .legible) else { return }
+        let quale = indice.flatMap { n -> AVMediaSelectionOption? in
+            // Il PC scrive il numero della traccia davanti al nome; in un MP4 vale l'ordine.
+            g.options.first { $0.displayName.hasPrefix("\(n):") } ?? video?.sottotitoli.firstIndex { $0.indice == n }.flatMap { $0 < g.options.count ? g.options[$0] : nil }
+        }
+        i.select(quale, in: g)
+    }
+    func chiudi(fino: Double? = nil) {
+        guard !chiuso else { return }
+        chiuso = true
+        apertura?.cancel(); giro?.cancel()
+        lasciaSessione(fino: fino)
+        if let o = orologioPlayer { player.removeTimeObserver(o) }
+        osserva = []
+        fine = true
+    }
+}
+
+/// Lo strato del video, con il riquadro di sistema.
+struct Strato: UIViewRepresentable {
+    final class Vista: UIView { override class var layerClass: AnyClass { AVPlayerLayer.self }; var strato: AVPlayerLayer { layer as! AVPlayerLayer } }
+    let player: AVPlayer
+    let riempi: AVLayerVideoGravity
+    let pronto: (AVPictureInPictureController?) -> Void
+    func makeUIView(context: Context) -> Vista {
+        let v = Vista(); v.strato.player = player; v.backgroundColor = .black
+        let p = AVPictureInPictureController.isPictureInPictureSupported() ? AVPictureInPictureController(playerLayer: v.strato) : nil
+        p?.canStartPictureInPictureAutomaticallyFromInline = true
+        DispatchQueue.main.async { pronto(p) }
+        return v
+    }
+    func updateUIView(_ v: Vista, context: Context) { v.strato.videoGravity = riempi }
+}
+
+struct SchermoPlayer: View {
+    @EnvironmentObject var stato: Stato
+    @StateObject private var m: Motore
+    let primo: DaGuardare
+    @State private var riquadro: AVPictureInPictureController?
+    @AppStorage("player_formato") private var formato = 0
+    init(pc: Pc, primo: DaGuardare) { self.primo = primo; _m = StateObject(wrappedValue: Motore(pc, primo)) }
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            Strato(player: m.player, riempi: [.resizeAspect, .resizeAspectFill, .resize][min(2, max(0, formato))]) { riquadro = $0 }.ignoresSafeArea()
+            Comandi(m: m, formato: $formato, pip: riquadro.map { p in { p.isPictureInPictureActive ? p.stopPictureInPicture() : p.startPictureInPicture() } })
+        }
+        .statusBarHidden().persistentSystemOverlays(.hidden)
+        .onAppear {
+            Delegato.gira(UserDefaults.standard.object(forKey: "player_orizzontale") as? Bool ?? true ? .landscape : .allButUpsideDown)
+            UIApplication.shared.isIdleTimerDisabled = true
+            m.avvia(primo.da)
+        }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; m.chiudi(); Delegato.gira(UIDevice.current.userInterfaceIdiom == .pad ? .all : .allButUpsideDown); stato.rileggi() }
+        .onChange(of: m.fine) { if $0 { stato.guarda = nil } }
+    }
+}
+
+/// La stessa disposizione delle altre app: tre tasti al centro, la barra sottile e sotto i comandi con il loro nome.
+struct Comandi: View {
+    enum Foglio { case tracce, opzioni }
+    @ObservedObject var m: Motore
+    @Binding var formato: Int
+    let pip: (() -> Void)?
+    @State var visibili = true
+    @State var bloccato = false
+    @State var foglio: Foglio?
+    @State private var trascina: Double?
+    @State private var ultimo = Date()
+
+    var body: some View {
+        GeometryReader { g in
+            let nomi = g.size.width >= 560
+            ZStack {
+                Color.black.opacity(visibili && !bloccato ? 0.3 : 0.001).ignoresSafeArea()
+                    .onTapGesture { if foglio != nil { foglio = nil } else { visibili.toggle(); ultimo = Date() } }
+                    .accessibilityLabel(tr("Video", "Video")).accessibilityAddTraits(.isButton)
+                if bloccato {
+                    if visibili { VStack { Spacer(); Button { bloccato = false; ultimo = Date() } label: { Label(tr("Sblocca", "Unlock"), systemImage: "lock.open").padding(18) }.background(Capsule().fill(.black.opacity(0.6))) }.padding(30) }
+                } else {
+                    if visibili, m.errore == nil { principali(nomi).transition(.opacity) }
+                    if m.attesa, m.errore == nil { ProgressView().controlSize(.large).tint(Colori.accento) }
+                    if m.errore == nil { offerte.padding(.bottom, visibili ? 118 : 28) }
+                    if let f = foglio { pannello(f).frame(width: min(400, g.size.width * 0.9)).frame(maxWidth: .infinity, alignment: .trailing).transition(.move(edge: .trailing)) }
+                    if let e = m.errore {
+                        VStack(spacing: 18) { Text(e).multilineTextAlignment(.center); HStack { Button(tr("Riprova", "Retry")) { m.riprova() }.buttonStyle(Pieno()); Button(tr("Chiudi", "Close")) { m.chiudi() }.buttonStyle(Pieno(principale: false)) }.frame(maxWidth: 360) }
+                            .padding(30).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black.opacity(0.85).ignoresSafeArea())
+                    }
+                }
+            }.animation(.easeOut(duration: 0.2), value: visibili)
+        }
+        .foregroundColor(.white)
+        .task(id: ultimo) { try? await Task.sleep(nanoseconds: 4_000_000_000); if !Task.isCancelled, !m.inPausa, foglio == nil, trascina == nil { visibili = false } }
+    }
+
+    private func tocco(_ f: @escaping () -> Void) -> () -> Void { { ultimo = Date(); f() } }
+
+    private func principali(_ nomi: Bool) -> some View {
+        ZStack {
+            VStack {
+                LinearGradient(colors: [.black.opacity(0.75), .clear], startPoint: .top, endPoint: .bottom).frame(height: 110)
+                Spacer()
+                LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom).frame(height: 190)
+            }.ignoresSafeArea().allowsHitTesting(false)
+            HStack(spacing: 60) {
+                grande("gobackward.\(numero)", 34, tr("Indietro di \(salto) secondi", "Back \(salto) seconds")) { m.passo(-salto) }
+                grande(m.inPausa ? "play.fill" : "pause.fill", 50, m.inPausa ? tr("Riprendi il video", "Resume") : tr("Pausa", "Pause")) { m.pausa() }
+                grande("goforward.\(numero)", 34, tr("Avanti di \(salto) secondi", "Forward \(salto) seconds")) { m.passo(salto) }
+            }
+            VStack(spacing: 0) {
+                HStack(alignment: .top, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(m.nome).font(.headline).lineLimit(1).accessibilityAddTraits(.isHeader)
+                        if m.durata > 0 { Text(tr("Finisce alle ", "Ends at ") + Date(timeIntervalSinceNow: (m.durata - m.pos) / Double(m.velocita)).formatted(date: .omitted, time: .shortened)).font(.footnote).opacity(0.75) }
+                    }.padding(.top, 8)
+                    Spacer()
+                    if let p = pip { comando("pip.enter", tr("Riquadro", "Mini window"), false, p) }
+                    comando("xmark", tr("Chiudi il video", "Close the video"), false) { m.chiudi() }
+                }
+                Spacer()
+                barra
+                HStack {
+                    Spacer(minLength: 0)
+                    comando("lock", tr("Blocca", "Lock"), nomi) { bloccato = true }
+                    Spacer(minLength: 0)
+                    comando("captions.bubble", tr("Audio e sottotitoli", "Audio and subtitles"), nomi) { foglio = foglio == .tracce ? nil : .tracce }
+                    Spacer(minLength: 0)
+                    comando("gearshape", tr("Impostazioni", "Settings"), nomi) { foglio = foglio == .opzioni ? nil : .opzioni }
+                    if m.haProssimo { Spacer(minLength: 0); comando("forward.end.fill", tr("Prossimo episodio", "Next episode"), nomi) { m.prossimo() } }
+                    Spacer(minLength: 0)
+                }
+            }.padding(.horizontal, 22).padding(.vertical, 8)
+        }
+    }
+    private var salto: Int { m.video?.salto ?? 10 }
+    private var numero: Int { [5, 10, 15, 30, 45, 60].contains(salto) ? salto : 10 }
+
+    private func grande(_ icona: String, _ lato: CGFloat, _ nome: String, _ f: @escaping () -> Void) -> some View {
+        Button(action: tocco(f)) { Image(systemName: icona).font(.system(size: lato)).frame(width: 78, height: 78).contentShape(Rectangle()).shadow(radius: 4) }.buttonStyle(.plain).accessibilityLabel(nome)
+    }
+    private func comando(_ icona: String, _ nome: String, _ scritta: Bool, _ f: @escaping () -> Void) -> some View {
+        Button(action: tocco(f)) {
+            HStack(spacing: 9) { Image(systemName: icona).font(.system(size: 19)); if scritta { Text(nome).font(.system(size: 14, weight: .semibold)).lineLimit(1).fixedSize() } }.frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(nome)
+    }
+    private var barra: some View {
+        HStack(spacing: 12) {
+            Text(orologio(trascina ?? m.pos)).font(.footnote.monospacedDigit())
+            GeometryReader { g in
+                let q = m.durata > 0 ? min(1, max(0, (trascina ?? m.pos) / m.durata)) : 0
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.3)).frame(height: 6)
+                    Capsule().fill(Colori.accento).frame(width: g.size.width * q, height: 6)
+                    Capsule().fill(Colori.accento).frame(width: 4, height: 18).offset(x: g.size.width * q - 2)
+                }.frame(maxHeight: .infinity).contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { x in ultimo = Date(); trascina = min(1, max(0, x.location.x / g.size.width)) * m.durata }.onEnded { _ in if let t = trascina { m.vai(t) }; trascina = nil; ultimo = Date() })
+            }.frame(height: 40)
+            Text(orologio(m.durata)).font(.footnote.monospacedDigit()).foregroundColor(Colori.tenue)
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel(tr("Posizione nel video", "Position in the video")).accessibilityValue(orologio(m.pos))
+        .accessibilityAdjustableAction { m.passo($0 == .increment ? salto : -salto) }
+    }
+
+    @ViewBuilder private var offerte: some View {
+        VStack(alignment: .trailing, spacing: 12) {
+            Spacer()
+            if let s = m.salta {
+                Button(action: tocco(m.saltaOra)) { Label(s.tipo == "sigla" ? tr("Salta sigla", "Skip intro") : s.tipo == "coda" ? tr("Salta titoli di coda", "Skip credits") : tr("Salta riassunto", "Skip recap"), systemImage: "forward.end.fill") }.buttonStyle(Pieno()).fixedSize(horizontal: true, vertical: false).frame(minWidth: 170)
+            }
+            if m.offreProssimo, let p = m.video?.prossimo {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(tr("Prossimo episodio ", "Next episode ") + sigla(p.st, p.ep) + (m.conto > 0 ? tr(" · parte fra ", " · starts in ") + "\(max(1, (m.video?.prossimoDopo ?? 10) - m.conto + 1)) s" : "")).font(.subheadline.weight(.semibold))
+                    HStack { Button(tr("Guarda ora", "Watch now")) { m.prossimo() }.buttonStyle(Pieno()); Button(tr("Annulla", "Cancel")) { m.annullaProssimo() }.buttonStyle(Pieno(principale: false)) }
+                }.padding(14).frame(width: 330).background(RoundedRectangle(cornerRadius: 16).fill(Colori.pannello.opacity(0.96)))
+            }
+        }.frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 26)
+    }
+
+    private func pannello(_ f: Foglio) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                if f == .tracce {
+                    titolo(tr("Lingua dell'audio", "Audio language"))
+                    let a = m.video?.audio ?? []
+                    ForEach(a) { t in voce(t.nome, m.audio == t.indice) { m.scegliAudio(t) } }
+                    if a.count < 2 { nota(tr("Questo video ha una sola lingua.", "This video has only one language.")) }
+                    titolo(tr("Sottotitoli", "Subtitles"))
+                    let s = m.video?.sottotitoli ?? []
+                    if s.isEmpty { nota(tr("Questo video non ha sottotitoli.", "This video has no subtitles.")) } else {
+                        voce(tr("Disattivati", "Off"), m.sottotitolo == nil) { Task { await m.scegliSottotitolo(nil) } }
+                        ForEach(s) { t in voce(t.nome + (t.forzati ? tr(" · Forzati", " · Forced") : ""), m.sottotitolo == t.indice) { Task { await m.scegliSottotitolo(t.indice) } } }
+                    }
+                } else {
+                    titolo(tr("Immagine", "Picture"))
+                    ForEach(Array([tr("Originale", "Original"), tr("Riempi, tagliando i bordi", "Fill, cropping the edges"), tr("Allunga a tutto schermo", "Stretch to full screen")].enumerated()), id: \.offset) { n, x in voce(x, formato == n) { formato = n } }
+                    titolo(tr("Velocità", "Speed"))
+                    ForEach([Float(0.75), 1, 1.25, 1.5, 2], id: \.self) { v in voce(v == 1 ? tr("Normale", "Normal") : "\(v.formatted())×", m.velocita == v) { m.cambiaVelocita(v) } }
+                }
+            }.padding(.vertical, 18)
+        }.background(Colori.pannello.opacity(0.97).ignoresSafeArea())
+    }
+    private func titolo(_ t: String) -> some View { Text(t.uppercased()).font(.caption.weight(.bold)).foregroundColor(Colori.accento).padding(.horizontal, 22).padding(.top, 14).accessibilityAddTraits(.isHeader) }
+    private func nota(_ t: String) -> some View { Text(t).font(.subheadline).foregroundColor(Colori.debole).padding(.horizontal, 22).padding(.vertical, 10) }
+    private func voce(_ t: String, _ si: Bool, _ f: @escaping () -> Void) -> some View {
+        Button(action: tocco(f)) { HStack { Text(t).fontWeight(si ? .bold : .regular).foregroundColor(si ? .white : Colori.tenue); Spacer(); if si { Image(systemName: "checkmark").foregroundColor(Colori.accento) } }.frame(minHeight: 48).padding(.horizontal, 22).contentShape(Rectangle()) }
+            .buttonStyle(.plain).accessibilityAddTraits(si ? .isSelected : [])
+    }
+}

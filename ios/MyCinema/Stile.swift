@@ -1,0 +1,86 @@
+import SwiftUI
+
+/// Italiano e inglese. Si sceglie nelle Impostazioni; all'inizio vale la lingua del telefono.
+enum Lingua {
+    static var codice: String {
+        get { UserDefaults.standard.string(forKey: "lingua") ?? (Locale.preferredLanguages.first?.hasPrefix("it") == true ? "it" : "en") }
+        set { UserDefaults.standard.set(newValue, forKey: "lingua") }
+    }
+    static var locale: Locale { Locale(identifier: codice) }
+}
+func tr(_ it: String, _ en: String) -> String { Lingua.codice == "it" ? it : en }
+
+/// Gli stessi colori di ui_web/app.css.
+enum Colori {
+    static func c(_ x: UInt32) -> Color { Color(.sRGB, red: Double(x >> 16 & 255) / 255, green: Double(x >> 8 & 255) / 255, blue: Double(x & 255) / 255) }
+    static let fondo = c(0x07070B), pannello = c(0x15151E), testo = c(0xF4F1EE), tenue = c(0xCDC8D6), debole = c(0xA7A2B5)
+    static let accento = c(0xFF7A3D), accento2 = c(0xFF4D6D), ok = c(0x43D29A), stella = c(0xFFB547)
+    static let vetro = Color.white.opacity(0.1), bordo = Color.white.opacity(0.14)
+}
+
+/// Le immagini arrivano solo dal PC, con il biglietto. Restano in memoria finché l'app è aperta.
+@MainActor final class Immagini {
+    static let qui = Immagini()
+    private let pronte = NSCache<NSString, UIImage>()
+    func gia(_ p: String) -> UIImage? { pronte.object(forKey: p as NSString) }
+    func leggi(_ p: String, _ pc: Pc) async -> UIImage? {
+        if let i = gia(p) { return i }
+        guard let u = pc.media(p), let (d, r) = try? await Pc.rete.data(from: u), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard let i = UIImage(data: d) else { return nil }
+        let pronta = await i.byPreparingForDisplay() ?? i
+        pronte.setObject(pronta, forKey: p as NSString)
+        return pronta
+    }
+}
+
+struct Foto: View {
+    @EnvironmentObject var stato: Stato
+    let percorso: String?
+    var titolo = ""
+    @State private var immagine: UIImage?
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: Foto.tinte(percorso ?? titolo), startPoint: .topLeading, endPoint: .bottomTrailing)
+            if let i = immagine { Image(uiImage: i).resizable().scaledToFill() } else if !titolo.isEmpty { Text(titolo).font(.footnote.weight(.semibold)).foregroundColor(Colori.tenue).multilineTextAlignment(.center).padding(8) }
+        }
+        .task(id: percorso) {
+            guard let p = percorso, let pc = stato.pc else { immagine = nil; return }
+            immagine = await Immagini.qui.leggi(p, pc)
+        }
+        .accessibilityHidden(true)
+    }
+    static func tinte(_ s: String) -> [Color] {
+        let n = s.unicodeScalars.reduce(7) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
+        let h = Double(n % 360) / 360
+        return [Color(hue: h, saturation: 0.45, brightness: 0.34), Color(hue: h, saturation: 0.5, brightness: 0.1)]
+    }
+}
+
+struct Pieno: ButtonStyle {
+    var principale = true
+    func makeBody(configuration c: Configuration) -> some View {
+        c.label.font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity, minHeight: 50)
+            .foregroundColor(principale ? .black : Colori.testo)
+            .background(Capsule().fill(principale ? Color.white : Colori.vetro)).overlay(Capsule().stroke(principale ? .clear : Colori.bordo))
+            .opacity(c.isPressed ? 0.75 : 1)
+    }
+}
+
+struct Pastiglia: View {
+    let testo: String
+    let attiva: Bool
+    let premi: () -> Void
+    var body: some View {
+        Button(action: premi) {
+            Text(testo).font(.subheadline.weight(attiva ? .bold : .regular)).padding(.horizontal, 15).frame(minHeight: 44)
+                .background(Capsule().fill(attiva ? Colori.accento.opacity(0.2) : Colori.vetro)).overlay(Capsule().stroke(attiva ? Colori.accento : Colori.bordo))
+        }.buttonStyle(.plain).foregroundColor(Colori.testo).accessibilityAddTraits(attiva ? .isSelected : [])
+    }
+}
+
+struct Barretta: View {
+    let pct: Int
+    var body: some View {
+        GeometryReader { g in ZStack(alignment: .leading) { Color.white.opacity(0.25); Colori.accento.frame(width: g.size.width * CGFloat(pct) / 100) } }.frame(height: 4).clipShape(Capsule()).accessibilityHidden(true)
+    }
+}

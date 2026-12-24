@@ -66,6 +66,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import org.json.JSONObject
 import java.util.Locale
@@ -386,7 +387,19 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         poi()
     }
 
-    private fun esci() = lascia { finish() }
+    private fun esci() {
+        val film = (cosa as? Cosa.Film)?.id?.takeIf { iniziato && locale == null && RegoleScarichi.finito(posizione(), durata()) }
+        val p = pc
+        lascia { if (film == null || p == null) finish() else ambito.launch { proponi(runCatching { withTimeout(6000) { p.filmDopo(film) } }.getOrNull()) } }
+    }
+
+    /** Il film dopo di una saga o della Marvel: si guarda subito o si chiude. */
+    private fun proponi(dopo: JSONObject?) {
+        if (dopo == null || isFinishing) return finish()
+        AlertDialog.Builder(this).setTitle(R.string.next_to_watch).setMessage(dopo.testo("titolo") + " · " + dopo.testo("anno"))
+            .setPositiveButton(R.string.watch_now) { _, _ -> apriDa("film/" + dopo.testo("film"), dopo.testo("titolo"), null) }
+            .setNegativeButton(R.string.close_video) { _, _ -> finish() }.setOnCancelListener { finish() }.show()
+    }
 
     // ------------------------------------------------------------ ordini da altri dispositivi
     override fun videoOra(): JSONObject? {

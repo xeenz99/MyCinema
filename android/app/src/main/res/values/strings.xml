@@ -223,4 +223,5 @@
     <string name="hold_episode">Tieni premuto un episodio per altre scelte.</string>
     <string name="sleep_back">Torna a %1$s</string>
     <string name="sleep_stay">Continua da qui</string>
+    <string name="next_to_watch">Il prossimo da vedere</string>
 </resources>

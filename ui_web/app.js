@@ -1519,12 +1519,14 @@ async function paginaFilm(id) {
   if (!corrente()) return;
   if (f.errore) return errorePagina(new Error(f.errore));
   sfondoApp(f.poster || f.sfondo);
-  const saga = f.saga && f.saga.parti.length ? `<section class="fila" style="margin-top:28px">
-      <div class="fila-testa"><h2>${esc(f.saga.nome)}</h2><span class="conta conta-saga">${testoSaga(f.saga)}</span>
-        ${f.saga.parti.some((p) => !p.hai && !p.visto && !p.questo) ? `<a href="#" id="b-saga-lista">+ ${tr("web.missing_in_list", "Missing in “To catch up”")}</a>` : ""}</div>
-      <div class="scorri">${f.saga.parti.map((p) => `<${p.questo ? "div" : `a href="${linkTitolo("film", p.voce.tmdb_id)}"`} class="card" style="${p.hai || p.visto || p.questo ? "" : "opacity:.45"}">
-        <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? `<span class="badge nuovo">${tr("web.this_title", "This title")}</span>` : (p.visto ? `<span class="badge visto">${tr("web.visto", "Watched")}</span>` : (p.hai ? "" : `<span class="badge">${tr("web.non_sul_pc", "Not on your PC")}</span>`))}</div>
-        <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}</div></${p.questo ? "div" : "a"}>`).join("")}</div></section>` : "";
+  const filaFilm = (g, extra) => `<section class="fila" style="margin-top:28px">
+      <div class="fila-testa"><h2>${esc(g.nome)}</h2><span class="conta ${extra ? "conta-saga" : ""}">${testoSaga(g)}</span>
+        ${extra || ""}</div>
+      <div class="scorri">${g.parti.map((p) => `<${p.questo ? "div" : `a href="${linkTitolo("film", p.voce.tmdb_id)}"`} class="card" ${p.questo ? "data-questo" : ""} style="${p.hai || p.visto || p.questo ? "" : "opacity:.45"}">
+        <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? `<span class="badge nuovo">${tr("web.this_title", "This title")}</span>` : p.prossimo ? `<span class="badge nuovo">${tr("web.next_to_watch", "Next to watch")}</span>` : (p.visto ? `<span class="badge visto">${tr("web.visto", "Watched")}</span>` : (p.hai ? "" : `<span class="badge">${tr("web.non_sul_pc", "Not on your PC")}</span>`))}</div>
+        <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}</div></${p.questo ? "div" : "a"}>`).join("")}</div></section>`;
+  const saga = (f.saga && f.saga.parti.length ? filaFilm(f.saga, f.saga.parti.some((p) => !p.hai && !p.visto && !p.questo) ? `<a href="#" id="b-saga-lista">+ ${tr("web.missing_in_list", "Missing in “To catch up”")}</a>` : " ") : "")
+    + (f.collegati ? filaFilm(f.collegati) : "");   // Marvel, DC…: in ordine di uscita
   contenuto.innerHTML = `<div class="pagina">
     <div class="scheda-sfondo">
       ${sfondoScheda(f)}
@@ -1563,6 +1565,7 @@ async function paginaFilm(id) {
     etichettaTipo.textContent = `${tr("web.film", "Film")}${f.visto ? " · " + tr("web.watched_lower", "watched") : ""}`;
   };
   const contaSaga = $(".conta-saga");
+  $$(".scorri [data-questo]").forEach((e) => { e.parentElement.scrollLeft = e.offsetLeft - e.parentElement.offsetLeft - 40; });   // un elenco lungo si apre su questo film
   const mostraVisto = (v) => {
     f.visto = v;
     aggiornaStatoVisto();
@@ -3730,6 +3733,15 @@ function esciSchermoIntero() {
     try { PLAYER.video.webkitExitFullscreen(); } catch (e) { /* Safari */ }
   }
 }
+// Finito un film della Marvel (o di una saga): il prossimo da vedere, se è sul PC.
+async function filmDopo(id) {
+  let p;
+  try { p = await api("/api/film_dopo?id=" + encodeURIComponent(id)); } catch (e) { return; }
+  if (!p.film || PLAYER || !$("#modale").hidden) return;
+  apriModale(tr("web.next_to_watch", "Next to watch"), `<div class="film-dopo">${immagine(p.poster, p.titolo)}<div><b>${esc(p.titolo)}</b><p>${esc(p.anno)} · ${esc(p.gruppo)}</p>
+    <button type="button" class="bp primario" id="b-film-dopo">${ICONE.play || ""}${tr("player.watch_now", "Watch now")}</button></div></div>`);
+  $("#b-film-dopo").onclick = () => { chiudiModale(); apriPlayer({ film: p.film }, p.titolo, null); };
+}
 async function chiudiPlayer(aggiornaScheda = true) {
   // la Home si rilegge al prossimo passaggio (e subito, se è aperta) per aggiornare «Continua a guardare»
   HOME_T = 0;
@@ -3744,6 +3756,8 @@ async function chiudiPlayer(aggiornaScheda = true) {
     && REVISIONE_ROTTA === rottaPrima && GENERAZIONE_PLAYER === playerPrima
     && REVISIONE_VISTI === vistiPrima && !SALVATAGGI_VISTI);
   const conferma = aggiornaScheda && (valida() || rotta().pagina === "home");
+  const filmFinito = aggiornaScheda && stato.dati?.film && Number(stato.info?.durata_secondi) > 0 && posizione >= stato.info.durata_secondi * .9 ? stato.dati.film : null;
+  if (filmFinito) setTimeout(() => filmDopo(filmFinito), 1200);
   stato.chiuso = true;
   android("playerAttivo", false);
   stato.sid = null;

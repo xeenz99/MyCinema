@@ -386,6 +386,11 @@ class App(Prova):
         self.testo("Back to Thor")
         self.premi("ok")
         self.attendi("Player.pronto&&SIM.stato==='PLAYING'&&Player.pos>=30&&Player.pos<45&&!Player.chiede", "back to where he was awake", 40)
+        # The end of a movie offers the next one of the same universe; then the page with all of them.
+        self.b.js("window.VERO_=Pc.chiedi;Pc.chiedi=function(p){return p.startsWith('/api/film_dopo')?Promise.resolve({film:'hulk2008',titolo:'Hulk',anno:'2008',gruppo:'Marvel Cinematic Universe'}):VERO_.apply(Pc,arguments)};Player.pos=Player.durata()-1;Player.chiudi()")
+        self.testo("Next to watch", "Hulk · 2008")
+        self.foto("17-film-dopo")
+        self.b.js("App.via();Pc.chiedi=VERO_")
         self.b.js("Ascolto.esegui({ordine:'ferma'})")
         self.attendi("!Player.aperto", "stopped from elsewhere")
 

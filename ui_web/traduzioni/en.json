@@ -1412,5 +1412,6 @@
   "raccolta.tab_copies": "Copies and duplicates",
   "raccolta.show_more": "Show {count} more",
   "raccolta.tabs": "Collection sections",
-  "raccolta.nothing_pending": "Nothing pending: everything is in its place."
+  "raccolta.nothing_pending": "Nothing pending: everything is in its place.",
+  "web.next_to_watch": "Next to watch"
 }

@@ -50,7 +50,7 @@ class CampiDelPc(unittest.TestCase):
         film, serie, divisa = ESEMPI["film"], ESEMPI["serie"], ESEMPI["serie_divisa"]
         self.controlla(film, "film", "_film_breve")
         self.controlla(film["saga"], "film")
-        self.controlla(film["saga"]["parti"][0], "film")
+        self.controlla(film["saga"]["parti"][0], "_parti")
         self.controlla(serie, "serie", "_serie_breve")
         for vista, funzioni in ((serie, ("serie",)), (divisa["visualizzazione_stagioni"], ("serie", "_visualizzazione_stagioni"))):
             self.controlla(vista["prossimo_da_vedere"], *funzioni)

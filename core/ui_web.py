@@ -1066,26 +1066,58 @@ class Dati:
         titolo, anno, percorso = copie[0]
         info_film = getattr(media.analizza_libreria, "film_info", {})
         b = self._film_breve(titolo, anno, percorso, info_film, visti.carica(), copie=copie)
-        det, parti = {}, []
+        det, parti, universo = {}, [], None
         if b.get("tmdb") and tmdb.attivo():
             try:
                 det = tmdb.dettagli_film(b["tmdb"]) or {}
                 if det.get("saga"):
-                    mie = {catalogo.chiave(t) for t, _, _ in self.arc().film or []}
-                    miei_id = {(info_film.get(p) or {}).get("id") for _, _, p in self.arc().film or []}
-                    dv = visti.carica()
-                    for p in tmdb.saga(det["saga"]["id"]):
-                        parti.append({"titolo": p["titolo"], "anno": p["anno"], "poster": _img(p.get("immagine")),
-                                      "hai": p["id"] in miei_id or catalogo.chiave(p["titolo"]) in mie, "questo": p["id"] == b["tmdb"],
-                                      "visto": visti.film_visto(dv, p["titolo"]),
-                                      "voce": {"tipo": "film", "nome": p["titolo"], "anno": p["anno"],
-                                               "immagine": p.get("immagine"), "trama": p.get("trama"),
-                                               "url": p.get("url"), "tmdb_id": p["id"]}})
+                    parti = self._parti(tmdb.saga(det["saga"]["id"]), b["tmdb"])
+                universo = self._collegati(b["tmdb"])
             except Exception:
                 logging.exception("dettagli film")
         return dict(b, sfondo=_img(det.get("sfondo")) or b["sfondo"] or b["poster"], durata=det.get("durata"),
                     generi=_generi.lista_attiva(det["generi"]) if "generi" in det else b["generi"], trama=det.get("trama") or b["trama"],
-                    saga={"nome": det["saga"]["nome"], "parti": parti} if det.get("saga") else None)
+                    saga={"nome": det["saga"]["nome"], "parti": parti} if det.get("saga") else None, collegati=universo)
+
+    def _parti(self, elenco, questo):
+        """I film di una saga o di un universo, con quelli visti e quelli sul PC."""
+        from core import media, visti
+        info_film, dv = getattr(media.analizza_libreria, "film_info", {}), visti.carica()
+        miei, titoli = {}, {}
+        for t, anno, p in self.arc().film or []:
+            miei.setdefault((info_film.get(p) or {}).get("id"), self._id_film(t, anno))
+            titoli.setdefault((catalogo.chiave(t), str(anno or "")), self._id_film(t, anno))
+        miei.pop(None, None)
+        return [{"titolo": p["titolo"], "anno": p["anno"], "poster": _img(p.get("immagine")), "film": mio, "hai": mio is not None, "questo": p["id"] == questo,
+                 "visto": visti.film_visto(dv, p["titolo"]),
+                 "voce": {"tipo": "film", "nome": p["titolo"], "anno": p["anno"], "immagine": p.get("immagine"), "trama": p.get("trama"), "url": p.get("url"), "tmdb_id": p["id"]}}
+                for p in elenco for mio in (miei.get(p["id"]) or titoli.get((catalogo.chiave(p["titolo"]), str(p["anno"] or ""))),)]
+
+    def _collegati(self, id_tmdb):
+        """Marvel, DC…: tutti i film in ordine di uscita. «prossimo» è il primo da vedere dopo questo, None se sono finiti."""
+        from core import tmdb
+        u = tmdb.universo(id_tmdb)
+        if not u:
+            return None
+        parti = self._parti(u["parti"], id_tmdb)
+        for p in parti:
+            p["prossimo"] = False
+        qui = next((i for i, p in enumerate(parti) if p["questo"]), -1)
+        dopo = next((p for p in parti[qui + 1:] if not p["visto"]), None)
+        if dopo:
+            dopo["prossimo"] = True
+        return {"nome": u["nome"], "parti": parti}
+
+    def film_dopo(self, fid):
+        """Finito un film: il prossimo da vedere tra quelli collegati (l'universo, se no la saga), solo se è sul PC."""
+        f = self.film(fid)
+        for gruppo in (f.get("collegati"), f.get("saga")):
+            parti = (gruppo or {}).get("parti") or []
+            qui = next((i for i, p in enumerate(parti) if p["questo"]), None)
+            dopo = None if qui is None else next((p for p in parti[qui + 1:] if p["hai"] and not p["visto"]), None)
+            if dopo:
+                return {"film": dopo["film"], "titolo": dopo["titolo"], "anno": dopo["anno"], "poster": dopo["poster"], "gruppo": gruppo["nome"]}
+        return {}
 
     # ------------------------------------------------------------------ extra (lenti: a parte)
     def extra(self, tipo, tmdb_id):
@@ -2023,6 +2055,8 @@ class Server:
                     return self._manda(200, server.dati.serie(arg("id")))
                 if percorso == "/api/film":
                     return self._manda(200, server.dati.film(arg("id")))
+                if percorso == "/api/film_dopo":
+                    return self._manda(200, server.dati.film_dopo(arg("id")))
                 if percorso == "/api/extra":
                     return self._manda(200, server.dati.extra(arg("tipo"), arg("id")))
                 if percorso == "/api/stato":

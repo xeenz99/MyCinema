@@ -195,7 +195,7 @@ class ProveUnioneFotoWeb(unittest.TestCase):
     def test_rapporto_completo_include_entrambi_i_viewport(self):
         unisci(self.cartella, completa=True)
         rapporto = json.loads((self.cartella / "risposte.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(rapporto["responsive_mobile"]), 60)
+        self.assertEqual(len(rapporto["responsive_mobile"]), 64)
         self.assertEqual(len(rapporto["errori_js"]), 45)
         self.assertEqual(len(rapporto["player_screenshot"]), 2)
 

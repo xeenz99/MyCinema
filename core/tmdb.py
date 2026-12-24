@@ -766,6 +766,30 @@ def saga(id_saga):
     return sorted(parti, key=lambda f: f["anno"] or "9999")
 
 
+# Le parole chiave che raccolgono i film collegati («marvel cinematic universe (mcu)»), non quelle sul tema («parallel universe»).
+_UNIVERSI = re.compile(r"\b(cinematic|extended|conjuring|dc|marvel) universe\b|\bmonsterverse\b|\bwizarding world\b|\((mcu|dceu|dcu)\)", re.I)
+
+
+def universo(id_film):
+    """I film collegati oltre la saga (Marvel, DC…): {nome, parti: [_film(...)] in ordine di uscita}, None se non ce ne sono."""
+    mese = 30 * 86400
+    parole = (chiama(f"/movie/{id_film}/keywords", mese) or {}).get("keywords") or []
+    trovate = [p for p in parole if _UNIVERSI.search(p.get("name") or "")]
+    if not trovate:
+        return None
+    parola = max(trovate, key=lambda p: "cinematic" in p["name"].lower())
+    parti, pagina, pagine = {}, 1, 1
+    while pagina <= min(pagine, 6):
+        d = chiama("/discover/movie", 7 * 86400, with_keywords=parola["id"], sort_by="primary_release_date.asc", without_genres="99", page=pagina,
+                   **{"with_runtime.gte": 60}) or {}
+        parti.update({r["id"]: dict(_film(r), uscita=r["release_date"]) for r in d.get("results") or [] if r.get("release_date")})
+        pagine, pagina = d.get("total_pages") or 1, pagina + 1
+    if len(parti) < 2:
+        return None
+    nome = re.sub(r"\s*\([^)]*\)", "", parola["name"]).strip()
+    return {"nome": " ".join(x.upper() if x.lower() == "dc" else x.capitalize() for x in nome.split()), "parti": sorted(parti.values(), key=lambda f: f["uscita"])}
+
+
 def dove_guardarlo(tipo, id_tmdb, paese="IT"):
     """Su quali servizi si trova in Italia. tipo: "tv" o "movie".
     {"abbonamento": [...], "gratis": [...], "noleggio": [...], "acquisto": [...], "link": url} o None.

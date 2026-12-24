@@ -37,8 +37,8 @@ sealed interface EsitoHome {
 
 data class Scopri(val consigliati: List<Titolo>, val online: List<Titolo>, val libreria: List<Titolo>, val attesa: Boolean)
 
-data class ParteSaga(val titolo: String, val anno: String, val poster: String?, val hai: Boolean, val visto: Boolean, val questo: Boolean, val tmdb: Long?)
-data class SchedaFilm(val base: Titolo, val durata: Int?, val saga: String?, val parti: List<ParteSaga>)
+data class ParteSaga(val titolo: String, val anno: String, val poster: String?, val hai: Boolean, val visto: Boolean, val questo: Boolean, val tmdb: Long?, val prossimo: Boolean = false)
+data class SchedaFilm(val base: Titolo, val durata: Int?, val saga: String?, val parti: List<ParteSaga>, /** Marvel, DC…: tutti i film in ordine di uscita. */ val universo: String? = null, val collegati: List<ParteSaga> = emptyList())
 
 data class Episodio(
     val n: Int, val st: Int, val ep: Int, val titolo: String, val data: String, val durata: Int?, val immagine: String?,
@@ -109,11 +109,12 @@ fun leggiScopri(o: JSONObject): Scopri {
 fun leggiFilm(o: JSONObject): SchedaFilm {
     if (o.has("errore")) throw RispostaInattesa(o.testo("errore"))
     val saga = o.optJSONObject("saga")
-    val parti = saga?.oggetti("parti").orEmpty().map { p ->
+    val universo = o.optJSONObject("collegati")
+    fun parti(gruppo: JSONObject?) = gruppo?.oggetti("parti").orEmpty().map { p ->
         ParteSaga(p.testo("titolo"), p.testo("anno"), p.testoONull("poster"), p.optBoolean("hai"), p.optBoolean("visto"),
-            p.optBoolean("questo"), (p.optJSONObject("voce")?.opt("tmdb_id") as? Number)?.toLong())
+            p.optBoolean("questo"), (p.optJSONObject("voce")?.opt("tmdb_id") as? Number)?.toLong(), p.optBoolean("prossimo"))
     }
-    return SchedaFilm(leggiTitolo(o), o.intero("durata"), saga?.testo("nome"), parti)
+    return SchedaFilm(leggiTitolo(o), o.intero("durata"), saga?.testo("nome"), parti(saga), universo?.testo("nome"), parti(universo))
 }
 
 fun leggiSerie(o: JSONObject): SchedaSerie {

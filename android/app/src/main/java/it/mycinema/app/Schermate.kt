@@ -298,30 +298,36 @@ fun SchermataFilm(f: SchedaFilm, visto: Boolean, punto: Int, gesti: Gesti, extra
             }
         }
         item { Dove(extra.dove) }
-        if (f.parti.isNotEmpty()) item {
-            Column {
-                Fila(f.saga.orEmpty()) {
-                    items(f.parti) { p ->
-                        Column(Modifier.width(124.dp).clip(RoundedCornerShape(12.dp)).then(
-                            if (p.questo || p.tmdb == null) Modifier else Modifier.clickable(role = Role.Button) { gesti.vai("titolo/film-${p.tmdb}") })) {
-                            Box(Modifier.fillMaxWidth().aspectRatio(2 / 3f).clip(RoundedCornerShape(12.dp))) {
-                                Copertina(p.poster, p.titolo, Modifier.fillMaxSize())
-                                val spento = !p.hai && !p.visto && !p.questo
-                                if (spento) Box(Modifier.fillMaxSize().background(Colori.fondo.copy(alpha = .55f)))
-                                val m = Modifier.align(Alignment.TopStart).padding(6.dp)
-                                if (p.questo) Etichetta(stringResource(R.string.this_title), Colori.accento, m, Color.Black)
-                                else if (p.visto) Etichetta(stringResource(R.string.watched), Colori.ok, m, Color.Black)
-                                else if (!p.hai) Etichetta(stringResource(R.string.not_on_pc), modifier = m)
-                            }
-                            Text(p.titolo, Modifier.padding(top = 7.dp), color = Colori.testo, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(p.anno, color = Colori.debole, fontSize = 12.sp)
-                        }
+        if (f.parti.isNotEmpty()) item { FilaFilm(f.saga.orEmpty(), f.parti, gesti) }
+        if (f.collegati.isNotEmpty()) item { FilaFilm(f.universo.orEmpty(), f.collegati, gesti) }
+        if (extra.cast.isNotEmpty()) { sezione(R.string.cast); item { FilaPersone(extra.cast, gesti.vai) } }
+    }
+}
+
+/** I film di una saga o di un universo, in ordine di uscita. */
+@Composable
+private fun FilaFilm(nome: String, parti: List<ParteSaga>, gesti: Gesti) {
+    Column {
+        Fila(nome) {
+            items(parti) { p ->
+                Column(Modifier.width(124.dp).clip(RoundedCornerShape(12.dp)).then(
+                    if (p.questo || p.tmdb == null) Modifier else Modifier.clickable(role = Role.Button) { gesti.vai("titolo/film-${p.tmdb}") })) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(2 / 3f).clip(RoundedCornerShape(12.dp))) {
+                        Copertina(p.poster, p.titolo, Modifier.fillMaxSize())
+                        val spento = !p.hai && !p.visto && !p.questo
+                        if (spento) Box(Modifier.fillMaxSize().background(Colori.fondo.copy(alpha = .55f)))
+                        val m = Modifier.align(Alignment.TopStart).padding(6.dp)
+                        if (p.questo) Etichetta(stringResource(R.string.this_title), Colori.accento, m, Color.Black)
+                        else if (p.prossimo) Etichetta(stringResource(R.string.next_to_watch), Colori.accento, m, Color.Black)
+                        else if (p.visto) Etichetta(stringResource(R.string.watched), Colori.ok, m, Color.Black)
+                        else if (!p.hai) Etichetta(stringResource(R.string.not_on_pc), modifier = m)
                     }
+                    Text(p.titolo, Modifier.padding(top = 7.dp), color = Colori.testo, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(p.anno, color = Colori.debole, fontSize = 12.sp)
                 }
-                Text(stringResource(R.string.saga_of, f.parti.count { it.hai || it.questo }, f.parti.size), Modifier.padding(horizontal = bordoPagina, vertical = 8.dp), color = Colori.debole, fontSize = 13.sp)
             }
         }
-        if (extra.cast.isNotEmpty()) { sezione(R.string.cast); item { FilaPersone(extra.cast, gesti.vai) } }
+        Text(stringResource(R.string.saga_of, parti.count { it.hai || it.questo }, parti.size), Modifier.padding(horizontal = bordoPagina, vertical = 8.dp), color = Colori.debole, fontSize = 13.sp)
     }
 }
 

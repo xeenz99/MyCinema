@@ -82,6 +82,9 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
         chiedi("/api/arrivato", JSONObject().put("serie", cosa.serie).put("st", cosa.st).put("ep", cosa.ep)).let { if (it.optBoolean("ok")) it.testo("annulla") else null }
     suspend fun annullaArrivato(serie: String, codice: String): Boolean = chiedi("/api/arrivato", JSONObject().put("serie", serie).put("annulla", codice)).optBoolean("ok")
 
+    /** Finito un film: il prossimo da vedere tra quelli collegati, se è sul PC. */
+    suspend fun filmDopo(id: String): JSONObject? = chiedi("/api/film_dopo?id=" + Uri.encode(id)).takeIf { it.testo("film").isNotEmpty() }
+
     /** null se il PIN è giusto, altrimenti il messaggio del PC. */
     suspend fun accedi(pin: String): String? {
         val r = chiedi("/api/accedi", JSONObject().put("pin", pin))

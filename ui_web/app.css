@@ -2387,3 +2387,7 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
   .impostazioni-pannello .opzione:has(.segmenti, .scelta-minuti, select) > .testo-op { flex-basis: 100%; }
   .impostazioni-pannello .opzione > select { flex: 1; }
 }
+.film-dopo { display: flex; gap: 18px; align-items: center; }
+.film-dopo img { width: 110px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; flex: none; }
+.film-dopo b { font-size: 18px; }
+.film-dopo p { margin: 4px 0 14px; color: var(--tenue); }

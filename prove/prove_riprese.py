@@ -208,6 +208,45 @@ class ProveCompatibilita(unittest.TestCase):
         self.assertFalse(self.prova({"trasferimento": "smpte2084", "codec": "hevc"}, ("aac", "ita"), dispositivo=leggi_dispositivo("h264,hevc,aac")))
 
 
+class FilmCollegati(Preparazione):
+    """Marvel and similar: every movie by release date, seen, on the PC or missing."""
+    def setUp(self):
+        super().setUp()
+        from core import tmdb
+        percorsi = {n: str(self.film_dir / f"{n}.mkv") for n in ("Iron Man", "Thor", "Avengers")}
+        self.archivio.film = [("Iron Man", 2008, percorsi["Iron Man"]), ("Thor", 2011, percorsi["Thor"]), ("Avengers", 2012, percorsi["Avengers"])]
+        self.applica(patch.object(media.analizza_libreria, "film_info", {percorsi["Iron Man"]: {"id": 1}, percorsi["Thor"]: {"id": 3}, percorsi["Avengers"]: {"id": 4}}, create=True))
+        self.parole = [{"id": 7, "name": "parallel universe"}, {"id": 9, "name": "marvel cinematic universe (mcu)"}]
+        def film(n, titolo, data):
+            return {"id": n, "title": titolo, "release_date": data}
+        def chiama(percorso, *a, **k):
+            if percorso.endswith("/keywords"):
+                return {"keywords": self.parole}
+            if percorso == "/discover/movie":
+                self.assertEqual(k["with_keywords"], 9)
+                return {"total_pages": 2, "results": [film(4, "Avengers", "2012-04-25"), film(1, "Iron Man", "2008-04-30")] if k["page"] == 1 else
+                        [film(3, "Thor", "2011-04-21"), film(2, "Hulk", "2008-06-13"), film(5, "Secret", "")]}
+            return {}
+        self.applica(patch.object(tmdb, "chiama", chiama))
+        self.applica(patch.object(tmdb, "attivo", lambda: True))
+
+    def test_in_ordine_di_uscita_e_il_prossimo(self):
+        visti.segna_film("Iron Man", True, 2008)
+        iron = self.dati._id_film("Iron Man", 2008)
+        g = self.dati.film(iron)["collegati"]
+        self.assertEqual(g["nome"], "Marvel Cinematic Universe")
+        self.assertEqual([(p["titolo"], p["hai"], p["visto"], p["questo"], p["prossimo"]) for p in g["parti"]],
+                         [("Iron Man", True, True, True, False), ("Hulk", False, False, False, True), ("Thor", True, False, False, False), ("Avengers", True, False, False, False)])
+        self.assertEqual(self.dati.film_dopo(iron)["film"], self.dati._id_film("Thor", 2011))   # only what is on the PC
+        visti.segna_film("Avengers", True, 2012)
+        self.assertEqual(self.dati.film_dopo(self.dati._id_film("Thor", 2011)), {})
+        self.assertEqual(self.dati.film_dopo("sconosciuto"), {})
+
+    def test_un_tema_non_e_un_universo(self):
+        self.parole = [{"id": 7, "name": "parallel universe"}, {"id": 8, "name": "shared universe"}]
+        self.assertIsNone(self.dati.film(self.dati._id_film("Thor", 2011))["collegati"])
+
+
 class SceltaTracce(unittest.TestCase):
     """Guardians of the Galaxy started in English, and foreign scenes had no subtitles."""
     def info(self, *audio, sub=()):

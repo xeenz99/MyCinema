@@ -282,6 +282,7 @@ const Player = {
   },
   async chiudi() {
     if (!this.aperto) return;
+    const finito = this.cosa.film && this.pronto && Regole.finito(this.pos, this.durata()) ? this.cosa.film : "";
     const fatto = this.termina();
     this.giro++; this.aperto = false; this.chiede = null;
     Ascolto.novita();
@@ -292,6 +293,7 @@ const Player = {
     if (this.ritorno && this.ritorno.isConnected) Fuoco.metti(this.ritorno);
     await fatto;
     App.riletti();
+    if (finito) App.filmDopo(finito);
   },
 
   // ---------------------------------------------------------------- «Sei sveglio?»

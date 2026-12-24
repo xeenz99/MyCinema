@@ -88,6 +88,15 @@ const App = {
     try { await Pc.chiedi("/api/visto", Object.assign({ visto: !x.visto }, x.c)); } catch (e) { this.avviso(tr("non_salvato")); }
     this.riletti();
   },
+  /** Finito un film della Marvel (o di una saga): il prossimo da vedere, se è sul PC. */
+  async filmDopo(film) {
+    let p = {};
+    try { p = await Pc.chiedi("/api/film_dopo?id=" + encodeURIComponent(film)); } catch (e) { return; }
+    if (!p.film || Player.aperto || $(".finestra")) return;
+    this.dopo = p;
+    this.finestra(`<h2>${tr("prossimo_vedere")}</h2><p>${esc(p.titolo)} · ${esc(p.anno)}</p><p class="nota">${esc(p.gruppo)}</p><div class="azioni" data-riga>${pulsante(segno("play") + tr("guarda"), 'data-fatto="guardaDopo"', "pieno")}${pulsante(tr("chiudi"), 'data-fatto="via"')}</div>`);
+  },
+  guardaDopo() { const p = this.dopo; this.via(); Player.apri({ film: p.film }, p.titolo); },
   esci() { try { tizen.application.getCurrentApplication().exit(); } catch (e) { this.via(); } },
 
   // ---------------------------------------------------------------- collegamento

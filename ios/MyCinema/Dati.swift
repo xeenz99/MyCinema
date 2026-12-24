@@ -190,6 +190,8 @@ struct Video {
     let prossimo: (st: Int, ep: Int)?
     let salto, prossimoDopo: Int
     let saltaSigle: Bool
+    /// Mbit/s a cui il PC lo prepara perché la rete non regge il file com'è; 0 se non serve.
+    let banda: Double
 
     init(_ o: J) throws {
         let f = o.opz("flusso_completo") ?? o.testo("flusso")   // con i sottotitoli dentro al flusso
@@ -207,13 +209,13 @@ struct Video {
         segmenti = Video.segmenti(o)
         prossimo = o.ogg("prossimo").flatMap { p in p.intero("st").flatMap { st in p.intero("ep").map { (st, $0) } } }
         let c = o.ogg("comandi")
-        salto = c?.intero("salto") ?? 10; prossimoDopo = c?.intero("prossimo_dopo") ?? 10; saltaSigle = c?.si("salta_sigle") ?? false
+        salto = c?.intero("salto") ?? 10; prossimoDopo = c?.intero("prossimo_dopo") ?? 10; saltaSigle = c?.si("salta_sigle") ?? false; banda = o.num("banda")
     }
     /// Un video che sta sul telefono: nessuna sessione con il PC.
     @MainActor init(_ s: Scaricato) {
         flusso = ""; sessione = ""; durata = s.durata; posizione = s.visto ? 0 : s.posizione; audio = s.audio; sottotitoli = s.sottotitoli
         audioScelto = (s.audio.first { $0.lingua.hasPrefix(Lingua.codice) } ?? s.audio.first)?.indice; sottotitoloScelto = nil
-        segmenti = s.segmenti; prossimo = Scarichi.qui.dopo(s).map { ($0.st, $0.ep) }; salto = 10; prossimoDopo = 10; saltaSigle = false
+        segmenti = s.segmenti; prossimo = Scarichi.qui.dopo(s).map { ($0.st, $0.ep) }; salto = 10; prossimoDopo = 10; saltaSigle = false; banda = 0
     }
     static func traccia(_ x: J) -> Traccia {
         Traccia(indice: x.intero("indice") ?? -1, nome: Regole.nomeTraccia(x.testo("titolo"), x.testo("lingua")), lingua: x.testo("lingua"), forzati: x.si("forzati"))

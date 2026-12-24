@@ -2347,6 +2347,8 @@ function posizioneAvvioPlayer(posizione, info) {
   return Number.isFinite(posizione) && posizione >= 0 ? posizione : (Number(info.posizione_secondi) || 0);
 }
 // Lato lungo dello schermo in punti veri: oltre questa misura il PC non deve convertire.
+// «auto», «originale» o i Mbit/s scelti a mano in questo browser: la scelta a mano vince sempre.
+function qualitaVideo() { try { const q = localStorage.getItem("mycinema-player-qualita"); return ["originale", "12", "5", "2"].includes(q) ? q : "auto"; } catch (e) { return "auto"; } }
 function larghezzaSchermo() {
   return Math.round(Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1)) || 0;
 }
@@ -2512,6 +2514,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       <p class="player-niente" data-player-niente="audio">${tr("player.one_audio", "This video has only one language.")}</p>
       <p class="player-niente" data-player-niente="sottotitoli">${tr("player.no_subtitles", "This video has no subtitles.")}</p>
       <label class="player-traccia player-interruttore"><input type="checkbox" data-player-salta-auto> ${tr("player.auto_skip", "Skip intros automatically")}</label>
+      <label class="player-traccia">${tr("player.quality", "Quality")} <select data-player-qualita><option value="auto">${tr("player.quality_auto", "Automatic")}</option><option value="originale">${tr("player.quality_original", "Always original")}</option><option value="12">${tr("player.quality_high", "High (1080p)")}</option><option value="5">${tr("player.quality_medium", "Medium (720p)")}</option><option value="2">${tr("player.quality_low", "Low (480p)")}</option></select></label>
       <label class="player-traccia">${tr("player.speed", "Speed")} <select data-player-velocita aria-label="${tr("player.speed_label", "Playback speed")}"><option value="0.75">0.75×</option><option value="1" selected>${tr("player.speed_normal", "Normal")}</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>
       <label class="player-traccia">${tr("player.picture", "Picture format")} <select data-player-formato><option value="originale">${tr("player.picture_original", "Original")}</option><option value="riempi">${tr("player.picture_fill", "Fill, cropping the edges")}</option><option value="allunga">${tr("player.picture_stretch", "Stretch to fill")}</option><option value="graduale">${tr("player.picture_gradual", "Stretch the edges only")}</option><option value="zoom">${tr("player.picture_zoom", "Manual zoom")}</option></select></label>
       <label class="player-traccia" data-player-zoom-wrap hidden><span>${tr("player.picture_zoom", "Manual zoom")} <b data-player-zoom-valore></b></span> <input type="range" min="100" max="200" step="5" value="115" data-player-zoom></label>
@@ -2812,6 +2815,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (Number.isFinite(posizione) && posizione >= 0) q.set("posizione", String(posizione));
     q.set("larghezza", String(larghezzaSchermo()));
     if (stato.disegna) q.set("sottotitolo", stato.disegna);
+    q.set("qualita", qualitaVideo());
+    if (stato.ridotta) q.set("rete", String(stato.ridotta));
     return "/api/video/info?" + q.toString();
   };
   const avviaFlusso = async (posizione, riproduci = true) => {
@@ -2964,6 +2969,30 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     salvaTracce({ sottotitoli: stato.sottotitolo === null ? "off"
       : descrivi((stato.tracceInfo?.sottotitoli || []).find((t) => String(t.indice) === stato.sottotitolo)) });
     applicaSottotitoli();
+  });
+  const qualitaSelect = $("[data-player-qualita]", root);
+  qualitaSelect.value = qualitaVideo();
+  const daQui = () => riavviaFlusso(posizioneFinalePlayer(stato) ?? stato.posizioneInAttesa ?? null, !video.paused || !stato.riproduzioneIniziata && (stato.riproduciInAttesa ?? true));
+  qualitaSelect.addEventListener("change", async () => {
+    try { localStorage.setItem("mycinema-player-qualita", qualitaSelect.value); } catch (e) { /* vale per questo video */ }
+    stato.ridotta = 0;
+    if (!stato.cambioEpisodio && !stato.riprovaInCorso) await daQui();
+  });
+  // La scorta è finita mentre si guardava (non dopo l'avvio o un salto): se la rete non regge si continua più leggeri, dallo stesso punto.
+  let mosso = Date.now(), scattato = 0;
+  video.addEventListener("seeking", () => { mosso = Date.now(); });
+  video.addEventListener("loadedmetadata", () => { mosso = Date.now(); });
+  video.addEventListener("waiting", async () => {
+    const ora = Date.now(), sid = stato.sid;
+    if (!sid || video.paused || video.seeking || stato.chiuso || ora - mosso < 8000 || ora - scattato < 5000) return;
+    scattato = ora;
+    try {
+      const r = await api("/api/scatto", Object.assign({ pos: posizioneFinalePlayer(stato) ?? 0, dispositivo: "web", banda: stato.tracceInfo?.banda || 0 }, dati.film ? { film: dati.film } : { serie: dati.serie, st: dati.st, ep: dati.ep }));
+      if (!r.riduci || stato.sid !== sid || stato.chiuso || stato.riprovaInCorso || stato.cambioEpisodio || qualitaVideo() !== "auto") return;
+      stato.ridotta = r.riduci;
+      avviso(tr("player.quality_reduced", "The network is slow: going on with a lighter quality."));
+      await daQui();
+    } catch (e) { /* si aspetta e basta */ }
   });
   // velocità: vale per tutto il video (anche dopo un cambio audio, che ricarica il flusso)
   const velocitaSelect = $("[data-player-velocita]", root);

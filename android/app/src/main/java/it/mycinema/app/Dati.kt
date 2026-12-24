@@ -159,6 +159,7 @@ data class ProssimoVideo(val st: Int, val ep: Int)
 data class Video(
     val sessione: String, val flusso: String, val diretto: Boolean, val durata: Double, val posizione: Double, val audio: List<Traccia>,
     val audioScelto: Int?, val sottotitoli: List<Traccia>, val segmenti: List<Segmento>, val prossimo: ProssimoVideo?, val copertina: String?,
+    /** Mbit/s a cui il PC lo prepara perché la rete non regge il file com'è; 0 se non serve. */ val banda: Double = 0.0,
     /** I sottotitoli delle sole scene in lingua straniera: quale, e quanti ce ne sono nel flusso. */
     val forzato: Pair<Int, Int>? = null,
     /** Secondi in più a schermo per ogni sottotitolo. Quelli preparati dal PC li hanno già. */
@@ -182,7 +183,7 @@ fun leggiVideo(o: JSONObject): Video {
     val forzato = tutti.indexOfFirst { it.optBoolean("predefinito") }.takeIf { it >= 0 }?.let { it to tutti.size }
     return Video(
         esterni = esterni.mapIndexed { i, x -> Traccia(1000 + i, listOf(x.testo("titolo"), if (x.optBoolean("forzati")) "Forced" else "").filter { it.isNotEmpty() }.joinToString(" "), x.testo("lingua"), x.testoONull("url")) }.filter { it.url?.startsWith("/api/sottotitolo?") == true },
-        forzato = forzato, extraSottotitoli = o.intero("sottotitoli_extra") ?: 0,
+        banda = o.optDouble("banda", 0.0).takeIf { it > 0 } ?: 0.0, forzato = forzato, extraSottotitoli = o.intero("sottotitoli_extra") ?: 0,
         salto = o.optJSONObject("comandi")?.intero("salto") ?: 10, prossimoDopo = o.optJSONObject("comandi")?.intero("prossimo_dopo") ?: 10, saltaSigle = o.optJSONObject("comandi")?.optBoolean("salta_sigle") ?: false,
         sessione = o.testo("sessione"), flusso = flusso, diretto = o.testo("modalita") == "diretta", durata = o.optDouble("durata_secondi", 0.0),
         posizione = o.optDouble("posizione_secondi", 0.0), audio = tracce("audio"), audioScelto = o.intero("audio_selezionato"),

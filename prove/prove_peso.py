@@ -91,6 +91,57 @@ class Pesi(Base):
             self.rete(v)
         self.assertEqual(peso.rete("tv"), 100.0)                         # one bad evening does not count
 
+    def test_qualita_secondo_la_rete(self):
+        """The file as it is whenever the network takes it; lighter when it does not; a choice made by hand always wins."""
+        for d in (peso._pezzi, peso._adesso, peso._reti_ora):
+            self.applica(patch.dict(d, clear=True))
+        p = str(self.film)
+        self.ricorda(30, 60)
+        self.assertIsNone(peso.limite(p, "tel"))                          # never measured: the original
+        self.rete(100, "tel")
+        self.assertIsNone(peso.limite(p, "tel"))
+        self.rete(20, "tel")
+        self.assertEqual(peso.limite(p, "tel"), 14.0)
+        self.assertEqual((peso.limite(p, "tel", scelta="originale"), peso.limite(p, "casa", scelta="5"), peso.limite(p, "casa", ridotta=9)), (None, 5.0, 9))
+        for _ in range(3):
+            peso.pezzo("tel", 5_000_000, .4)                              # the light version arrives at 100 Mbit/s: back to the original
+        self.assertIsNone(peso.limite(p, "tel"))
+        peso._pezzi.clear()
+        peso._reti_ora["tel"] = (20, peso.time.monotonic() - peso.FRESCA - 1)
+        self.assertIsNone(peso.limite(p, "tel"))                          # an old measure decides nothing
+        self.ricorda_di_nuovo(1, 2)
+        self.assertIsNone(peso.limite(p, "tel", scelta="5"))              # already lighter than the choice
+
+    def test_ferma_a_meta_continua_piu_leggero(self):
+        for d in (peso._pezzi, peso._adesso, peso._reti_ora):
+            self.applica(patch.dict(d, clear=True))
+        self.applica(patch.object(peso, "_affanno", -1e9))
+        p = str(self.film)
+        self.ricorda(30, 60)
+        self.assertIsNone(peso.riduci(p, "tel"))                          # nothing known: wait
+        peso._adesso["tel"] = (12, peso.time.monotonic())
+        self.assertEqual(peso.riduci(p, "tel"), 8.4)
+        self.assertIsNone(peso.riduci(p, "tel", attuale=5))               # already light: only a hiccup
+        with patch.object(peso, "in_affanno", return_value=True):
+            self.assertIsNone(peso.riduci(p, "tel"))                      # the disk was late, not the network
+        peso._adesso["tel"] = (45, peso.time.monotonic())
+        self.assertIsNone(peso.riduci(p, "tel"))
+        peso.scatto(p, "tel", 100), peso.scatto(p, "tel", 200)
+        self.assertEqual(peso.riduci(p, "tel"), 21.0)                     # twice in five minutes: the heavy stretches do not fit
+
+    @unittest.skipUnless(FFMPEG, "needs ffmpeg")
+    def test_il_video_preparato_sta_nella_rete(self):
+        from core import controllo_file, conversione
+        f = self.film_dir / "Vero.mkv"
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=2560x1440:r=24:d=5", "-f", "lavfi", "-i", "sine=440:d=5", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", str(f)], check=True)
+        info = controllo_file.leggi(str(f))
+        for banda, largo in ((12, 1920), (5, 1280), (2, 854)):
+            c = conversione.Conversione(str(f), info, {"video": ["h264"], "audio": ["aac"], "hdr": False}, None, 3840, banda=banda)
+            self.addCleanup(c.chiudi)
+            c.modi = ["libx264"]
+            self.assertEqual(controllo_file.leggi(c.pezzo(0))["video"]["larghezza"], largo)
+            self.assertLess(os.path.getsize(c.pezzo(0)) * 8 / c.tagli[1] / 1e6, banda * 1.6)
+
     def test_lettura_anticipata(self):
         dati = os.urandom(5_000_000)
         for meccanico in (True, False):

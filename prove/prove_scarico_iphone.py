@@ -67,7 +67,7 @@ class Preparazione(unittest.TestCase):
     def test_adattato_allo_schermo(self):
         """HEVC 10 bit at the size of the phone screen, HDR kept, and only when it is worth the work."""
         file = os.path.join(self.dove, "Grande.mkv")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=2560x1080:r=24:d=2", "-f", "lavfi", "-i", "sine=440:d=2", "-pix_fmt", "yuv420p10le", "-c:v", "libx265", "-preset", "ultrafast",
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=2560x1080:r=24:d=2,format=yuv420p10le,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc", "-f", "lavfi", "-i", "sine=440:d=2", "-pix_fmt", "yuv420p10le", "-c:v", "libx265", "-preset", "ultrafast",
                         "-x265-params", "log-level=error:qp=4", "-color_primaries", "bt2020", "-color_trc", "smpte2084", "-colorspace", "bt2020nc", "-c:a", "ac3", file], check=True)
         info = controllo_file.leggi(file)
         with patch.object(scarico_iphone, "codificatori", return_value=["libx265"]):
@@ -95,6 +95,7 @@ class Preparazione(unittest.TestCase):
         for modo, colori in (("cuda", "scale_cuda=3120:-2:format=p010le"), ("hevc_nvenc", "format=p010le"), ("hevc_qsv", "format=p010le"), ("hevc_amf", "format=p010le"), ("libx265", "format=yuv420p10le")):
             c = scarico_iphone._argomenti("ffmpeg", "f.mkv", info, modo, {}, [], "u.mp4", a)
             self.assertIn(colori, c[c.index("-vf") + 1])
+            self.assertIn("color_trc=smpte2084", c[c.index("-vf") + 1])
             self.assertEqual((c[c.index("-profile:v") + 1], c[c.index("-color_trc") + 1], c[c.index("-tag:v") + 1]), ("main10", "smpte2084", "hvc1"))
             self.assertNotIn("copy", c)
 

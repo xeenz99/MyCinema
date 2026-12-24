@@ -211,7 +211,9 @@ class Misura:
         self.totale += n
         passati = self.orologio() - self.inizio
         if passati >= self.TRATTO:
-            self.migliore = max(self.migliore, self.byte * 8 / passati / 1e6)
+            adesso = self.byte * 8 / passati / 1e6
+            self.migliore = max(self.migliore, adesso)
+            _adesso[self.dispositivo] = (adesso, time.monotonic())
             self.inizio, self.byte = self.orologio(), 0
 
     def fine(self):
@@ -220,8 +222,71 @@ class Misura:
         with _blocco:
             d = _registro()
             prima = d["reti"].get(self.dispositivo)
+            _reti_ora[self.dispositivo] = (self.migliore, time.monotonic())
             d["reti"][self.dispositivo] = ([*(prima if isinstance(prima, list) else []), round(self.migliore, 1)])[-7:]
             _salva()
+
+
+_adesso = {}          # dispositivo -> (Mbit/s dell'ultimo tratto, quando): quando la scorta è vuota è la velocità vera
+_pezzi = {}           # dispositivo -> ultime velocità dei pezzi di un video preparato, già pronti sul disco
+FRESCA = 30 * 60      # una misura più vecchia non decide più: si riprova con l'originale
+QUALITA = ("auto", "originale", "12", "5", "2")   # scelta a mano: Mbit/s, circa 1080p, 720p e 480p
+
+
+def pezzo(dispositivo, byte, secondi):
+    """Un pezzo già pronto è arrivato al dispositivo: va veloce quanto la rete."""
+    if byte >= 1_000_000 and secondi > .02:
+        with _blocco:
+            _pezzi.setdefault(str(dispositivo), collections.deque(maxlen=5)).append((byte * 8 / secondi / 1e6, time.monotonic()))
+
+
+def velocita(dispositivo, eta=FRESCA):
+    """Mbit/s misurati da poco, None se non si sa: allora si parte con l'originale."""
+    ora = time.monotonic()
+    with _blocco:
+        v = sorted(x for x, quando in _pezzi.get(str(dispositivo), ()) if ora - quando < eta)
+        a = _adesso.get(str(dispositivo))
+        migliore = _reti_ora.get(str(dispositivo))
+    if v:
+        return v[len(v) // 2]
+    if eta >= FRESCA:
+        return migliore[0] if migliore and ora - migliore[1] < eta else None   # «adesso» può essere basso solo perché la scorta è piena
+    return a[0] if a and ora - a[1] < eta else None
+
+
+_reti_ora = {}
+
+
+def _medio(percorso, durata):
+    try:
+        return (noto(percorso) or {}).get("medio") or (os.path.getsize(percorso) * 8 / durata / 1e6 if durata else 0)
+    except OSError:
+        return 0
+
+
+def limite(percorso, dispositivo, durata=0, scelta="auto", ridotta=0):
+    """A quanti Mbit/s preparare il video; None: il file com'è. La scelta a mano vince sempre; [ridotta]: l'ha appena chiesta chi guardava."""
+    medio = _medio(percorso, durata)
+    if scelta == "originale" or not medio:
+        return None
+    if scelta != "auto":
+        return float(scelta) if medio > float(scelta) else None
+    v = velocita(dispositivo)
+    tetto = min(x for x in (ridotta or 1e9, v * .7 if v and v < medio * 1.1 else 1e9))
+    return round(max(1.5, tetto), 1) if tetto < medio * .9 else None
+
+
+def riduci(percorso, dispositivo, durata=0, attuale=0):
+    """Il video si è fermato: a quanti Mbit/s continuare perché non succeda più. None se la colpa non è della rete, o se basta la scorta."""
+    v, ora = velocita(dispositivo, 20), attuale or _medio(percorso, durata)
+    if not v or not ora or in_affanno(20):   # ha aspettato il disco: una qualità più bassa non cambierebbe niente
+        return None
+    with _blocco:
+        fermate = [x for x in _registro()["scatti"].get(_chiave(percorso)) or [] if time.time() - (x.get("quando") or 0) < 300]
+    if v < ora * 1.05 or len(fermate) >= 2 and v < ora * 2:
+        nuovo = round(max(1.5, min(v, ora) * .7), 1)
+        return nuovo if nuovo < ora * .9 else None
+    return None
 
 
 def rete(dispositivo):

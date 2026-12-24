@@ -144,13 +144,20 @@ final class Pc {
     }
     var gettone: String? { sessione.leggi(origine) }
 
-    func video(_ cosa: Cosa, posizione: Double?, audio: Int?, converti: Bool, larghezza: Int, hdr: Bool = false, lingua: String? = nil) async throws -> Video {
+    func video(_ cosa: Cosa, posizione: Double?, audio: Int?, converti: Bool, larghezza: Int, hdr: Bool = false, lingua: String? = nil, qualita: String = "auto", ridotta: Double = 0) async throws -> Video {
         var q = cosa.domanda + [URLQueryItem(name: "dispositivo", value: Regole.dispositivo + (hdr ? ",hdr" : "")), URLQueryItem(name: "larghezza", value: "\(larghezza)")]
         if let p = posizione { q.append(URLQueryItem(name: "posizione", value: String(format: "%.1f", p))) }
         if let a = audio { q.append(URLQueryItem(name: "audio", value: "\(a)")) }
         if converti { q.append(URLQueryItem(name: "converti", value: "1")) }
         if audio == nil, let l = lingua { q.append(URLQueryItem(name: "lingua", value: l)) }
+        q.append(URLQueryItem(name: "qualita", value: qualita))
+        if ridotta > 0 { q.append(URLQueryItem(name: "rete", value: String(format: "%.1f", ridotta))) }
         return try Video(try await chiedi("/api/riproduci", q, attesa: 90))   // il primo avvio di FFmpeg può essere lento
+    }
+    /// Il video si è fermato a caricare. Ritorna a quanti Mbit/s continuare, se la rete non regge; nil se basta aspettare.
+    func scatto(_ cosa: Cosa, _ pos: Double, _ banda: Double) async -> Double? {
+        guard let r = try? await chiedi("/api/scatto", corpo: cosa.corpo.merging(["pos": pos, "dispositivo": "iPhone", "banda": banda]) { a, _ in a }) else { return nil }
+        let n = r.num("riduci"); return n > 0 ? n : nil
     }
     func segmenti(_ cosa: Cosa) async throws -> [Segmento] { Video.segmenti(try await chiedi("/api/segmenti", corpo: cosa.corpo)) }
     /// Tiene viva la preparazione del video. false: è scaduta e va riaperto.

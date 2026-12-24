@@ -273,7 +273,9 @@ def modi(p, cap):
 
 
 def _banda(p):
-    """Mbit/s massimi per la misura di uscita."""
+    """Mbit/s massimi per la misura di uscita, o quelli che regge la rete."""
+    if p.get("banda"):
+        return max(2, int(p["banda"]))
     larghezza = p["larghezza"] or p["larghezza_video"]
     return 40 if larghezza > 2600 else 16 if larghezza > 1400 else 8
 
@@ -426,7 +428,7 @@ class Conversione:
     """Un film aperto da un dispositivo."""
     TESTA_VTT = f"WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:{int(SCARTO * 90000)},LOCAL:00:00:00.000\n\n"
 
-    def __init__(self, percorso, info, dispositivo=None, audio=None, larghezza=None, taglio=None, incidi=None, voci=False):
+    def __init__(self, percorso, info, dispositivo=None, audio=None, larghezza=None, taglio=None, incidi=None, voci=False, banda=None):
         self.ffmpeg = controllo_file._strumento("ffmpeg")
         if not self.ffmpeg:
             raise ErroreConversione("FFmpeg non trovato")
@@ -437,6 +439,9 @@ class Conversione:
         self.piano = piano(info, dispositivo, audio, larghezza)
         if voci and self.piano["audio"]:   # per le casse della TV: due canali, voci in primo piano; il video non cambia
             self.piano.update(voci=True, copia_audio=False, codec_audio="aac", canali=2)
+        if banda and not taglio:   # la rete non regge il file com'è: si rifà più leggero, e più piccolo quando i punti in più si vedrebbero sgranati
+            largo = 1920 if banda >= 8 else 1280 if banda >= 3.5 else 854
+            self.piano.update(copia_video=False, banda=banda, larghezza=min(self.piano["larghezza"] or largo, largo) if (self.piano["larghezza_video"] or 0) > largo else self.piano["larghezza"])
         if incidi not in (None, ""):
             voce = next((s for s in info.get("sottotitoli") or [] if str(s["indice"]) == str(incidi) and s["codec"] in controllo_file.SUB_GRAFICI), None)
             if voce is None or taglio:

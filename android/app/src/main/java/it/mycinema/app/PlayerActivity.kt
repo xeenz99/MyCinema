@@ -222,12 +222,14 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     private val ascolto = object : Player.Listener {
         override fun onPlaybackStateChanged(s: Int) {
             aggiorna()
+            if (s == Player.STATE_BUFFERING) scatto()
             if (s == Player.STATE_READY && !iniziato) {
                 val v = video
                 scarto = if (v == null) 0.0 else Regole.scarto(v.diretto, v.posizione, player.duration.coerceAtLeast(0) / 1000.0, v.durata)
                 // Il flusso parte già dal punto di ripresa: la posizione chiesta era in tempi del titolo intero.
                 if (scarto > 0) player.seekTo(0)
                 iniziato = true
+                mosso = android.os.SystemClock.elapsedRealtime()
                 riprovato = false
                 manda()
             }
@@ -242,6 +244,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
             aggiornaRiquadro()
         }
         override fun onPositionDiscontinuity(vecchia: Player.PositionInfo, nuova: Player.PositionInfo, motivo: Int) {
+            if (motivo == Player.DISCONTINUITY_REASON_SEEK) mosso = android.os.SystemClock.elapsedRealtime()
             if (motivo == Player.DISCONTINUITY_REASON_SEEK && iniziato) { conto = 0; manda() }
         }
         override fun onVideoSizeChanged(m: androidx.media3.common.VideoSize) {
@@ -266,6 +269,30 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     private var audioScelto: Int? = null
     /** Scelta a mano: vale finché guardi questo video. Il prossimo riparte sempre nella lingua dell'app. */
     private var linguaAudio: String? = null
+
+    /** «auto», «originale» o i Mbit/s scelti a mano: la scelta a mano vince sempre. */
+    private fun qualita() = prefs.getString("player_qualita", "auto") ?: "auto"
+    private var ridotta = 0.0
+    private var mosso = 0L
+    private var scattato = 0L
+    private fun cambiaQualita(q: String) { prefs.edit().putString("player_qualita", q).apply(); ridotta = 0.0; val qui = posizione(); lascia(tieni = qui) { apri(qui, audioScelto) } }
+
+    /** La scorta è finita mentre si guardava (non dopo l'avvio o un salto): se la rete non regge si continua più leggeri, dallo stesso punto. */
+    private fun scatto() {
+        val ora = android.os.SystemClock.elapsedRealtime()
+        val p = pc ?: return; val c = cosa ?: return
+        if (!iniziato || locale != null || !player.playWhenReady || ora - mosso < 8000 || ora - scattato < 5000) return
+        scattato = ora
+        val banda = video?.banda ?: 0.0
+        ambito.launch {
+            val meno = try { p.scatto(c, posizione(), banda) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } ?: return@launch
+            if (c != cosa || qualita() != "auto" || !iniziato) return@launch
+            ridotta = meno
+            android.widget.Toast.makeText(this@PlayerActivity, R.string.quality_reduced, android.widget.Toast.LENGTH_LONG).show()
+            val qui = posizione()
+            lascia(tieni = qui) { apri(qui, audioScelto) }
+        }
+    }
 
     private fun apri(da: Double?, audio: Int?) {
         val c = cosa ?: return
@@ -292,7 +319,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         apertura = ambito.launch {
             try {
                 val dispositivo = if (soloConversione) "h264,aac" else dispositivo()
-                val v = p.video(c, dispositivo, lato(), da, audio, soloConversione, linguaAudio)
+                val v = p.video(c, dispositivo, lato(), da, audio, soloConversione, linguaAudio, qualita(), ridotta)
                 video = v
                 // Le scelte del PC valgono anche per i video scaricati. Le sigle: qui può essere stato deciso altro.
                 prefs.edit().putInt("pc_salto", v.salto).putInt("pc_prossimo_dopo", v.prossimoDopo).putBoolean("pc_salta_sigle", v.saltaSigle).apply()
@@ -360,7 +387,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         val attesa = player.playbackState == Player.STATE_BUFFERING || (!iniziato && stato.errore == null)
         stato = stato.copy(inPausa = !player.playWhenReady, caricamento = attesa, posizione = pos, durata = durata(),
             salta = salta?.let { getString(when (it.tipo) { "sigla" -> R.string.skip_intro; "coda" -> R.string.skip_credits; else -> R.string.skip_recap }) },
-            haProssimo = prossimo() != null, finisce = finisce(pos), diretto = if (locale != null) null else video?.diretto)
+            haProssimo = prossimo() != null, finisce = finisce(pos), diretto = if (locale != null) null else video?.diretto, qualita = if (locale != null) null else qualita(), banda = video?.banda ?: 0.0)
         val comandi = comandiRiquadro().joinToString()
         if (comandi != riquadroCon) { riquadroCon = comandi; aggiornaRiquadro() }
     }
@@ -667,6 +694,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         pip = ::entraRiquadro, orizzontale = { prefs.edit().putBoolean("player_orizzontale", it).apply(); stato = stato.copy(orizzontale = it); orientamento() },
         salta = { Regole.daSaltare(segmenti(), posizione(), prossimo() == null)?.let { if (Regole.allaFine(it, durata())) finisci() else vai(it.fine) } }, prossimo = { vaiAlProssimo() }, annullaProssimo = { annullatoProssimo = true; stato = stato.copy(prossimo = null) },
         riprova = { val da = stato.posizione.takeIf { it > 0 }; riprovato = false; lascia(tieni = da) { apri(da, audioScelto) } },
+        qualita = ::cambiaQualita,
         velocita = { player.setPlaybackSpeed(it); stato = stato.copy(velocita = it) },
         formato = { prefs.edit().putInt("player_formato", it).apply(); stato = stato.copy(formato = it); applicaFormato() },
         foroFuori = { prefs.edit().putBoolean("player_foro_fuori", it).apply(); foroFuori = it },

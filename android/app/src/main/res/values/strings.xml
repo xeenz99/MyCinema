@@ -215,6 +215,14 @@
     <string name="no_space">Sul telefono non c’è abbastanza spazio.</string>
     <string name="offline_home">Intanto puoi guardare i video scaricati.</string>
     <string name="notifications">Notifiche</string>
+    <string name="quality">Qualità</string>
+    <string name="quality_auto">Automatica</string>
+    <string name="quality_original">Sempre originale</string>
+    <string name="quality_high">Alta (1080p)</string>
+    <string name="quality_medium">Media (720p)</string>
+    <string name="quality_low">Bassa (480p)</string>
+    <string name="quality_now">Adesso %1$s Mbit/s, quelli che regge la rete.</string>
+    <string name="quality_reduced">La rete è lenta: continuo con una qualità più leggera.</string>
     <string name="size_fit">Adatto a questo telefono</string>
     <string name="size_max">Massima dello schermo</string>
     <string name="size_original">Originale</string>

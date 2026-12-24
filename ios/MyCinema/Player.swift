@@ -10,7 +10,7 @@ import SwiftUI
     @Published var video: Video?
     @Published var pos = 0.0
     @Published var inPausa = false
-    @Published var attesa = true { didSet { if attesa != oldValue { tendina() } } }
+    @Published var attesa = true { didSet { if attesa != oldValue { tendina(); if attesa { scatto() } } } }
     @Published var errore: String?
     @Published var salta: Segmento?
     @Published var offreProssimo = false { didSet { if offreProssimo != oldValue { tendina() } } }
@@ -92,7 +92,7 @@ import SwiftUI
                     locale = false
                     if pc.biglietto.isEmpty { try await pc.apri() }
                     let largo = Int(max(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height))
-                    v = try await pc.video(c, posizione: da, audio: traccia, converti: convertito || traccia != nil, larghezza: largo, hdr: AVPlayer.eligibleForHDRPlayback && !senzaHdr, lingua: linguaAudio ?? Lingua.codice)
+                    v = try await pc.video(c, posizione: da, audio: traccia, converti: convertito || traccia != nil, larghezza: largo, hdr: AVPlayer.eligibleForHDRPlayback && !senzaHdr, lingua: linguaAudio ?? Lingua.codice, qualita: qualita, ridotta: ridotta)
                     if Task.isCancelled { try? await pc.chiudi(v.sessione, da ?? 0, 1); return }
                     guard let x = pc.media(v.flusso) else { throw Guasto.risposta("flusso") }
                     u = x
@@ -114,13 +114,32 @@ import SwiftUI
 
     private func stato(_ i: AVPlayerItem) {
         guard i === player.currentItem else { return }
-        if i.status == .readyToPlay { iniziato = true; fermoDa = 0; tentativi = 0; tendina(); Task { if locale { await suona(audio) }; await mostraSottotitolo(sottotitolo) } }
+        if i.status == .readyToPlay { iniziato = true; mossoAlle = Date(); fermoDa = 0; tentativi = 0; tendina(); Task { if locale { await suona(audio) }; await mostraSottotitolo(sottotitolo) } }
         if i.status == .failed {
             // Il file com'è non si apre: una volta sola lo si fa preparare dal PC.
             if !convertito, !locale, video?.sessione.isEmpty == true { convertito = true; return apri(pos, nil) }
             // L'HDR passa com'è agli schermi che lo mostrano; se qui non si apre, il PC lo prepara con i colori normali.
             if !senzaHdr, !locale, AVPlayer.eligibleForHDRPlayback { senzaHdr = true; return apri(pos, audio) }
             errore = tr("Questo video non parte.", "This video does not start.")
+        }
+    }
+    /// «auto», «originale» o i Mbit/s scelti a mano: la scelta a mano vince sempre.
+    @AppStorage("player_qualita") var qualita = "auto"
+    private var ridotta = 0.0, mossoAlle = Date.distantPast, scattato = Date.distantPast
+    @Published var annuncio: String?
+    func cambiaQualita(_ q: String) { qualita = q; ridotta = 0; apri(pos, linguaAudio == nil ? nil : audio) }
+    /// La scorta è finita mentre si guardava (non dopo l'avvio o un salto): se la rete non regge si continua più leggeri, dallo stesso punto.
+    private func scatto() {
+        guard iniziato, !locale, !inPausa, !chiuso, Date().timeIntervalSince(mossoAlle) > 8, Date().timeIntervalSince(scattato) > 5 else { return }
+        scattato = Date()
+        let c = cosa, b = video?.banda ?? 0
+        Task {
+            guard let meno = await pc.scatto(c, pos, b), c == cosa, qualita == "auto", iniziato, !chiuso else { return }
+            ridotta = meno
+            annuncio = tr("La rete è lenta: continuo con una qualità più leggera.", "The network is slow: going on with a lighter quality.")
+            apri(pos, linguaAudio == nil ? nil : audio)
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            annuncio = nil
         }
     }
     func riprova() { tentativi = 0; fermoDa = 0; apri(pos > 0 ? pos : nil, audio) }
@@ -178,7 +197,7 @@ import SwiftUI
     func pausa() { if player.timeControlStatus == .paused { player.playImmediately(atRate: velocita) } else { player.pause() } }
     func vai(_ s: Double) {
         let d = min(max(0, s), max(0, durata - 1))
-        pos = d; conto = 0
+        pos = d; conto = 0; mossoAlle = Date()
         tendina()
         player.seek(to: CMTime(seconds: d, preferredTimescale: 600), toleranceBefore: CMTime(seconds: 0.5, preferredTimescale: 600), toleranceAfter: CMTime(seconds: 0.5, preferredTimescale: 600))
         if !inPausa { player.playImmediately(atRate: velocita) }   // riparte con il primo pezzo, senza aspettarne altri
@@ -202,7 +221,7 @@ import SwiftUI
         if !annota { iniziato = false }
         lasciaSessione(fino: fino)
         iniziato = false; domanda = nil; dorme = nil; chiesto = false
-        nome = n; cosa = c; annullato = false; saltate = []; convertito = false; senzaHdr = false; pos = 0; audio = nil; linguaAudio = nil; tentativi = 0; fermoDa = 0
+        nome = n; cosa = c; annullato = false; saltate = []; convertito = false; senzaHdr = false; pos = 0; audio = nil; linguaAudio = nil; ridotta = 0; tentativi = 0; fermoDa = 0
         apri(da, nil)
     }
     @objc nonisolated private func finito(_ n: Notification) {
@@ -346,6 +365,10 @@ struct SchermoPlayer: View {
         ZStack {
             Color.black.ignoresSafeArea()
             Strato(player: m.player, riempi: [.resizeAspect, .resizeAspectFill, .resize][min(2, max(0, formato))]) { p in riquadro = p; m.inRiquadro = { [weak p] in p?.isPictureInPictureActive == true } }.ignoresSafeArea()
+            if let a = m.annuncio {
+                Text(a).font(.subheadline.weight(.semibold)).padding(.horizontal, 18).padding(.vertical, 12).background(Capsule().fill(.black.opacity(0.75))).foregroundColor(.white)
+                    .frame(maxHeight: .infinity, alignment: .top).padding(.top, 60).allowsHitTesting(false)
+            }
             if !m.scritta.isEmpty {
                 Text(m.scritta).font(.system(size: 21, weight: .semibold)).multilineTextAlignment(.center).foregroundColor(.white).shadow(color: .black, radius: 2).shadow(color: .black, radius: 3)
                     .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 26).padding(.horizontal, 60).allowsHitTesting(false)
@@ -509,6 +532,11 @@ struct Comandi: View {
                 } else {
                     titolo(tr("Immagine", "Picture"))
                     ForEach(Array([tr("Originale", "Original"), tr("Riempi, tagliando i bordi", "Fill, cropping the edges"), tr("Allunga a tutto schermo", "Stretch to full screen")].enumerated()), id: \.offset) { n, x in voce(x, formato == n) { formato = n } }
+                    if !m.locale {
+                        titolo(tr("Qualità", "Quality"))
+                        ForEach([("auto", tr("Automatica", "Automatic")), ("originale", tr("Sempre originale", "Always original")), ("12", tr("Alta (1080p)", "High (1080p)")), ("5", tr("Media (720p)", "Medium (720p)")), ("2", tr("Bassa (480p)", "Low (480p)"))], id: \.0) { v, n in voce(n, m.qualita == v) { m.cambiaQualita(v) } }
+                        if let b = m.video?.banda, b > 0 { nota(tr("Adesso \(b.formatted()) Mbit/s, quelli che regge la rete.", "Now \(b.formatted()) Mbit/s, what the network can take.")) }
+                    }
                     titolo(tr("Velocità", "Speed"))
                     ForEach([Float(0.75), 1, 1.25, 1.5, 2], id: \.self) { v in voce(v == 1 ? tr("Normale", "Normal") : "\(v.formatted())×", m.velocita == v) { m.cambiaVelocita(v) } }
                 }

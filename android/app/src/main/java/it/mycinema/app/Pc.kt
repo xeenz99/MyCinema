@@ -92,8 +92,12 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
     }
 
     /** Prepara un video. [dispositivo] dice cosa sa leggere il telefono: il resto lo converte il PC. */
-    suspend fun video(cosa: Cosa, dispositivo: String, larghezza: Int, posizione: Double?, audio: Int?, converti: Boolean, lingua: String? = null): Video = leggiVideo(chiedi(
-        "/api/riproduci?" + chi(cosa) + (if (converti) "&converti=1" else "") + "&dispositivo=$dispositivo&larghezza=$larghezza" + (posizione?.let { "&posizione=" + secondi(it) } ?: "") + (audio?.let { "&audio=$it" } ?: "") + (lingua?.takeIf { audio == null && it.matches(Regex("[a-z]{2,3}")) }?.let { "&lingua=$it" } ?: "")))
+    suspend fun video(cosa: Cosa, dispositivo: String, larghezza: Int, posizione: Double?, audio: Int?, converti: Boolean, lingua: String? = null, qualita: String = "auto", ridotta: Double = 0.0): Video = leggiVideo(chiedi(
+        "/api/riproduci?" + chi(cosa) + (if (converti) "&converti=1" else "") + "&dispositivo=$dispositivo&larghezza=$larghezza" + (posizione?.let { "&posizione=" + secondi(it) } ?: "") + (audio?.let { "&audio=$it" } ?: "") + (lingua?.takeIf { audio == null && it.matches(Regex("[a-z]{2,3}")) }?.let { "&lingua=$it" } ?: "") + "&qualita=$qualita" + if (ridotta > 0) "&rete=" + secondi(ridotta) else ""))
+
+    /** Il video si è fermato a caricare. Ritorna a quanti Mbit/s continuare, se la rete non regge; null se basta aspettare. */
+    suspend fun scatto(cosa: Cosa, pos: Double, banda: Double): Double? =
+        chiedi("/api/scatto", corpo(cosa).put("pos", pos).put("dispositivo", android.os.Build.MODEL).put("banda", banda)).optDouble("riduci", 0.0).takeIf { it > 0 }
 
     /** false: la sessione non c'è più (telefono rimasto fermo a lungo) e il video va riaperto. */
     suspend fun avanzamento(sessione: String, posizione: Double, pausa: Boolean, sequenza: Long): Boolean = try {

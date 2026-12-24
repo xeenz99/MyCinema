@@ -65,6 +65,8 @@ def _video_adatto(info, a, modo):
         filtri = f"scale_cuda={a['larghezza']}:-2:format=p010le"
     else:
         filtri = ("yadif," if v.get("interlacciato") else "") + f"scale={a['larghezza']}:-2:flags=lanczos,format=" + ("yuv420p10le" if modo == "libx265" else "p010le")
+    if v.get("trasferimento") in HDR:   # nelle versioni nuove di FFmpeg conta quello che dichiara l'immagine, non l'opzione del codificatore
+        filtri += f",setparams=color_primaries=bt2020:color_trc={v['trasferimento']}:colorspace=bt2020nc"
     nome = "hevc_nvenc" if modo == "cuda" else modo
     come = {"hevc_nvenc": ["-preset", "p5", "-tune", "hq", "-rc", "vbr", "-spatial-aq", "1"], "hevc_qsv": ["-preset", "medium"], "hevc_amf": ["-quality", "quality"],
             "libx265": ["-preset", "fast", "-x265-params", "log-level=error"]}[nome]

@@ -124,12 +124,13 @@ data class StatoPlayer(
     val audio: List<Scelta> = emptyList(), val sottotitoli: List<Scelta> = emptyList(), val velocita: Float = 1f, val formato: Int = 0,
     val saltaDaSolo: Boolean = false, val salto: Int = 10, val orizzontale: Boolean = true, val pip: Boolean = true, /** Vuoto se lo schermo non ha il foro della fotocamera. */ val foroFuori: Boolean? = null, val bloccato: Boolean = false, val comandi: Boolean = true, val pannello: Pannello? = null,
     val indicatore: Pair<Boolean, Float>? = null, /** «Finisce alle 23:45». */ val finisce: String? = null,
+    /** La scelta (null per un video sul telefono) e i Mbit/s di adesso, se la rete non regge l'originale. */ val qualita: String? = null, val banda: Double = 0.0,
 )
 
 class GestiPlayer(
     val pausa: () -> Unit = {}, val vai: (Double) -> Unit = {}, val passo: (Int) -> Unit = {}, val chiudi: () -> Unit = {}, val comandi: () -> Unit = {},
     val pannello: (Pannello?) -> Unit = {}, val blocca: (Boolean) -> Unit = {}, val pip: () -> Unit = {}, val orizzontale: (Boolean) -> Unit = {}, val salta: () -> Unit = {},
-    val prossimo: () -> Unit = {}, val annullaProssimo: () -> Unit = {}, val riprova: () -> Unit = {}, val velocita: (Float) -> Unit = {}, val formato: (Int) -> Unit = {},
+    val prossimo: () -> Unit = {}, val annullaProssimo: () -> Unit = {}, val riprova: () -> Unit = {}, val velocita: (Float) -> Unit = {}, val qualita: (String) -> Unit = {}, val formato: (Int) -> Unit = {},
     val foroFuori: (Boolean) -> Unit = {}, val saltaDaSolo: (Boolean) -> Unit = {}, /** Luminosità (true) o volume: variazione da -1 a 1 dell'altezza dello schermo. */
     val regola: (Boolean, Float) -> Unit = { _, _ -> }, val fineRegola: () -> Unit = {},
 )
@@ -308,6 +309,11 @@ private fun PannelloPlayer(quale: Pannello, s: StatoPlayer, g: GestiPlayer) = Co
     titolo(R.string.picture)
     listOf(R.string.picture_original, R.string.picture_fill, R.string.picture_stretch).forEachIndexed { i, n -> voce(Scelta(stringResource(n), s.formato == i) { g.formato(i) }) }
     s.foroFuori?.let { interruttore(R.string.avoid_camera, it, g.foroFuori) }
+    s.qualita?.let { q ->
+        titolo(R.string.quality)
+        listOf("auto" to R.string.quality_auto, "originale" to R.string.quality_original, "12" to R.string.quality_high, "5" to R.string.quality_medium, "2" to R.string.quality_low).forEach { (v, n) -> voce(Scelta(stringResource(n), q == v) { g.qualita(v) }) }
+        if (s.banda > 0) Text(stringResource(R.string.quality_now, s.banda.toString().removeSuffix(".0")), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = Colori.debole, fontSize = 13.sp)
+    }
     titolo(R.string.speed)
     listOf(.75f, 1f, 1.25f, 1.5f, 2f).forEach { v -> voce(Scelta(if (v == 1f) stringResource(R.string.normal_speed) else "$v×", s.velocita == v) { g.velocita(v) }) }
     interruttore(R.string.keep_landscape, s.orizzontale, g.orizzontale)

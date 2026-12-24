@@ -1623,8 +1623,9 @@ class Server:
 
             def _riproduci(self, q, arg):
                 """App native: il file com'è se il dispositivo lo legge, altrimenti preparato da MyCinema."""
+                from core import peso
                 from core.player import leggi_dispositivo
-                if set(q) - {"film", "serie", "st", "ep", "dispositivo", "larghezza", "posizione", "audio", "converti", "taglio", "sottotitolo", "voci", "lingua", "t", "_remoto"} or arg("taglio") not in ("", "bande", "riempi") or not re.fullmatch(r"[a-z]{0,3}", arg("lingua")):
+                if set(q) - {"film", "serie", "st", "ep", "dispositivo", "larghezza", "posizione", "audio", "converti", "taglio", "sottotitolo", "voci", "lingua", "qualita", "rete", "t", "_remoto"} or arg("qualita") not in ("", *peso.QUALITA) or not re.fullmatch(r"(\d{1,3}(\.\d)?)?", arg("rete")) or arg("taglio") not in ("", "bande", "riempi") or not re.fullmatch(r"[a-z]{0,3}", arg("lingua")):
                     return self._manda(400, {"errore": "parametri non validi"})
                 dispositivo = leggi_dispositivo(arg("dispositivo"))
                 numeri = [arg(k) for k in ("st", "ep")]
@@ -1633,13 +1634,21 @@ class Server:
                     return self._manda(400, {"errore": "parametri non validi"})
                 corpo = {"film": arg("film")} if arg("film") else {"serie": arg("serie"), "st": int(numeri[0]), "ep": int(numeri[1])}
                 voci = server.dati.voci_chiare(corpo, arg("voci"), arg("audio"), arg("lingua"))
-                if arg("taglio") or arg("sottotitolo") or voci:
-                    return self._con_mycinema(corpo, dispositivo, arg, voci)
+                banda = None if arg("taglio") else self._banda(corpo, arg)
+                if arg("taglio") or arg("sottotitolo") or voci or banda:
+                    return self._con_mycinema(corpo, dispositivo, arg, voci, banda)
                 pronto = None if arg("converti") else server.dati.riproduci(corpo, dispositivo, arg("lingua"), self.client_address[0])
                 if pronto:
                     pronto["esterni"] = self._esterni(corpo, arg("lingua"))
                     return self._manda(200, dict(pronto, comandi=impostazioni.comandi_player()))
                 return self._con_mycinema(corpo, dispositivo, arg)
+
+            def _banda(self, corpo, arg):
+                """Quanto può pesare questo video per chi lo guarda; None: il file com'è."""
+                from core import diretto, peso
+                p = server.dati.percorso(corpo)
+                info = diretto.tracce(p) if p and os.path.isfile(p) else None
+                return peso.limite(p, self.client_address[0], float(info.get("durata") or 0) * 60, arg("qualita") or "auto", float(arg("rete") or 0)) if info else None
 
             def _esterni(self, corpo, lingua=""):
                 from core import diretto, esterni
@@ -1650,7 +1659,7 @@ class Server:
                     logging.exception("sottotitoli accanto al video")
                     return []
 
-            def _con_mycinema(self, corpo, dispositivo, arg, voci=False):
+            def _con_mycinema(self, corpo, dispositivo, arg, voci=False, banda=None):
                 """Il video preparato da MyCinema (core/conversione.py)."""
                 from core import diretto
                 from core.player import ErrorePlayer
@@ -1662,7 +1671,8 @@ class Server:
                 try:
                     posizione = float(arg("posizione") or server.dati.punto_avvio(corpo) or 0)
                     pronto = server._gestore_player().info_propria(server.dati, corpo, percorso, info, dispositivo, audio, max(0, posizione),
-                                                                   arg("larghezza"), arg("taglio"), self._suffisso(), arg("sottotitolo"), voci)
+                                                                   arg("larghezza"), arg("taglio"), self._suffisso(), arg("sottotitolo"), voci, banda)
+                    pronto["banda"] = banda
                 except ValueError:
                     return self._manda(400, {"errore": "parametri non validi"})
                 except ErrorePlayer as exc:
@@ -1782,10 +1792,15 @@ class Server:
                 try:
                     if corpo is not None: self.wfile.write(corpo)
                     elif risposta is not None:
+                        inizio, byte = time.monotonic(), 0
                         while True:
                             blocco = risposta.read(64 * 1024)
                             if not blocco: break
                             self.wfile.write(blocco)
+                            byte += len(blocco)
+                        if intestazioni.get("Content-Length") is not None:   # era già tutto pronto: il tempo è solo della rete
+                            from core import peso
+                            peso.pezzo(self.client_address[0], byte, time.monotonic() - inizio)
                 except OSError: pass
                 finally:
                     if risposta is not None: risposta.close()
@@ -2011,7 +2026,7 @@ class Server:
                         # Un film fermo in pausa sulla TV non è uso: chi si addormenta non deve trovare il PC acceso al mattino.
                         if not (u.path == "/api/posizioni" and corpo.get("aperto") is True and corpo.get("in_corso") is False):
                             server.ultimo_telefono = time.monotonic()
-                    return self._manda(200, server.azione(u.path, corpo))
+                    return self._manda(200, server.azione(u.path, corpo, self.client_address[0]))
                 except Exception as exc:
                     logging.exception("ui web POST %s", u.path)
                     return self._manda(500, {"errore": "Operazione non riuscita" if self.remoto else str(exc)})
@@ -2045,7 +2060,7 @@ class Server:
                         return self._manda(403, {"errore": "origine"})
                     from core.player import ErrorePlayer, leggi_dispositivo
                     parametri = {
-                        "/api/video/info": {"id", "tipo", "st", "ep", "bitrate", "audio", "posizione", "larghezza", "dispositivo", "sottotitolo", "t", "_remoto"},
+                        "/api/video/info": {"id", "tipo", "st", "ep", "bitrate", "audio", "posizione", "larghezza", "dispositivo", "sottotitolo", "qualita", "rete", "t", "_remoto"},
                         "/api/video/flusso": {"sid", "t", "_remoto"},
                         "/api/video/risorsa": {"sid", "r", "t", "_remoto"},
                     }
@@ -2057,11 +2072,14 @@ class Server:
                     try:
                         player = server._gestore_player()
                         if percorso == "/api/video/info":
+                            from core import peso
                             corpo = {"film": arg("id")} if arg("tipo") == "film" else {
                                 "serie": arg("id"), **{k: int(arg(k)) for k in ("st", "ep") if arg(k).isdigit()}}
                             if not arg("id") or arg("tipo") != "film" and len(corpo) != 3:
                                 return self._manda(400, {"errore": "parametri non validi"})
-                            return self._con_mycinema(corpo, leggi_dispositivo(arg("dispositivo")), arg)
+                            if arg("qualita") not in ("", *peso.QUALITA) or not re.fullmatch(r"(\d{1,3}(\.\d)?)?", arg("rete")):
+                                return self._manda(400, {"errore": "parametri non validi"})
+                            return self._con_mycinema(corpo, leggi_dispositivo(arg("dispositivo")), arg, False, self._banda(corpo, arg))
                         if percorso == "/api/video/flusso":
                             return self._manda_video(
                                 player.apri(arg("sid"))
@@ -2178,15 +2196,16 @@ class Server:
             return False
 
     # ------------------------------------------------------------------ azioni (cambiano qualcosa)
-    def azione(self, percorso, corpo):
+    def azione(self, percorso, corpo, chi=""):
+        """[chi]: l'indirizzo di chi chiede, per la velocità della sua rete."""
         from core import ciclo_vita
         stop = getattr(self.app, "_chiusura", None)
         if stop is None:
-            return self._azione(percorso, corpo)
+            return self._azione(percorso, corpo, chi)
         with ciclo_vita.lavoro_corrente(self.app, stop) as ammesso:
             if not ammesso:
                 return {"ok": False, "errore": "MyCinema si sta chiudendo."}
-            return self._azione(percorso, corpo)
+            return self._azione(percorso, corpo, chi)
 
     def _segmenti(self, corpo):
         """Sigla e titoli di coda: quelli già trovati da MyCinema, altrimenti i capitoli del file."""
@@ -2253,7 +2272,7 @@ class Server:
         except ValueError as exc:
             return {"ok": False, "errore": str(exc), "ordini": []}
 
-    def _azione(self, percorso, corpo):
+    def _azione(self, percorso, corpo, chi=""):
         from core import visti
         app, d = self.app, self.dati
         if percorso == "/api/visto":
@@ -2303,8 +2322,11 @@ class Server:
             if not p:
                 return {"ok": False}
             peso.scatto(p, corpo.get("dispositivo") or "", pos)
-            logging.info("scatto: scorta finita a %d s", pos)
-            return {"ok": True}
+            from core import diretto
+            attuale = _numero(corpo.get("banda")) if corpo.get("banda") else 0
+            meno = peso.riduci(p, chi, float((diretto.tracce(p) or {}).get("durata") or 0) * 60, max(0, attuale))
+            logging.info("scatto: scorta finita a %d s%s", pos, f", meglio {meno} Mbit/s" if meno else "")
+            return {"ok": True, "riduci": meno}
         if percorso == "/api/segmenti":
             return {"segmenti": self._segmenti(corpo)}
         if percorso == "/api/guarda":

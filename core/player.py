@@ -94,12 +94,12 @@ class GestorePlayer:
             sessione["last"] = time.monotonic()
             return dict(sessione)
 
-    def info_propria(self, dati, corpo, percorso, info, dispositivo=None, audio=None, posizione=0, larghezza=None, taglio=None, access_suffix="", incidi=None, voci=False):
+    def info_propria(self, dati, corpo, percorso, info, dispositivo=None, audio=None, posizione=0, larghezza=None, taglio=None, access_suffix="", incidi=None, voci=False, banda=None):
         """Il video preparato da MyCinema (core/conversione.py)."""
         from core import conversione, diretto
         inizio = time.monotonic()
         try:
-            lavoro = conversione.Conversione(percorso, info, dispositivo, audio, larghezza, taglio, incidi, voci)
+            lavoro = conversione.Conversione(percorso, info, dispositivo, audio, larghezza, taglio, incidi, voci, banda)
         except (conversione.ErroreConversione, OSError) as exc:
             raise ErrorePlayer(str(exc), 503) from exc
         lavoro.partenza = max(0, sum(t <= posizione for t in lavoro.tagli[:-1]) - 1)

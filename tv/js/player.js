@@ -152,8 +152,8 @@ const Player = {
     this.pos = s;
     if (this.finito && !this.pos) this.pos = this.durata();
     const segmenti = (this.video && this.video.segmenti) || [], p = this.haProssimo();
-    this.salta = Regole.daSaltare(segmenti, s);
-    if (this.salta && this.scelte().salta_sigle && !this.saltate.includes(this.salta.inizio)) { const x = this.salta; this.saltate.push(x.inizio); this.salta = null; return this.vai(x.fine); }
+    this.salta = Regole.daSaltare(segmenti, s, !p);
+    if (this.salta && this.salta.tipo !== "coda" && this.scelte().salta_sigle && !this.saltate.includes(this.salta.inizio)) { const x = this.salta; this.saltate.push(x.inizio); this.salta = null; return this.vai(x.fine); }
     if (this.vtt) { const r = this.vtt.find((x) => s >= x.da && s < x.a); this.testoSub = r ? r.testo : ""; }
     this.offriProssimo = Boolean(p) && !this.annullato && Regole.mostraProssimo(segmenti, s, this.durata());
     this.aggiorna();
@@ -390,7 +390,7 @@ const Player = {
     const cosa = this.offriProssimo ? "prossimo" : this.salta ? this.salta.tipo : "";
     if (cosa !== this.offertaMostrata) {
       this.offertaMostrata = cosa;
-      offerta.innerHTML = cosa === "prossimo" ? `<p id="p-conto"></p><div class="azioni">${pulsante(tr("guarda_ora"), 'data-p="vai-prossimo"')}${pulsante(tr("annulla"), 'data-p="annulla-prossimo"')}</div>` : cosa ? pulsante(tr(cosa === "sigla" ? "salta_sigla" : "salta_riassunto"), 'data-p="salta"') : "";
+      offerta.innerHTML = cosa === "prossimo" ? `<p id="p-conto"></p><div class="azioni">${pulsante(tr("guarda_ora"), 'data-p="vai-prossimo"')}${pulsante(tr("annulla"), 'data-p="annulla-prossimo"')}</div>` : cosa ? pulsante(tr("salta_" + cosa), 'data-p="salta"') : "";
       if (cosa && !this.pannello) Fuoco.primo('[data-p="vai-prossimo"], [data-p="salta"]');
       else if (!cosa && !this.pannello && this.comandi && !Fuoco.attivo()) Fuoco.primo('[data-p="pausa"], [data-p="play"]');
     }
@@ -409,7 +409,12 @@ const Player = {
     if (/^f-/.test(chiave || "")) { this.formato(chiave.slice(2)); return this.disegna(); }
     if (chiave === "prossimo" || chiave === "vai-prossimo") return this.prossimo();
     if (chiave === "annulla-prossimo") { this.annullato = true; this.offriProssimo = false; this.conto = 0; if (this.finito) return this.chiudi(); return this.aggiorna(); }
-    if (chiave === "salta") { const s = this.salta; if (s) { this.salta = null; this.vai(s.fine); } return undefined; }
+    if (chiave === "salta") {
+      const s = this.salta;
+      this.salta = null;
+      if (s && Regole.allaFine(s, this.durata())) { this.finito = true; this.pos = this.durata(); return this.chiudi(); }
+      return s ? this.vai(s.fine) : undefined;
+    }
     if (chiave === "voci") return this.cambiaVoci();
     if (chiave === "sveglio") return this.risposto();
     if (chiave === "torna") {   // dov'era l'ultima volta che ha fatto qualcosa: il PC l'ha già rimesso da riprendere

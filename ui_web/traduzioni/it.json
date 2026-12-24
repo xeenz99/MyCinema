@@ -590,6 +590,7 @@
   "player.next_episode_prefix": "Prossimo episodio: ",
   "player.starts_in": "parte tra {seconds} s",
   "player.skip_intro": "Salta sigla",
+  "player.skip_credits": "Salta titoli di coda",
   "player.skip_recap": "Salta riassunto",
   "player.tap_return_fullscreen": "Tocca per tornare a schermo intero",
   "player.rotation_free_aria": "Rotazione libera: tocca per bloccare in orizzontale",

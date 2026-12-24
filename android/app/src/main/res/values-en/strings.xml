@@ -263,4 +263,5 @@
     <string name="app_alerts_ntfy">They now arrive with ntfy: turn it off below to get them from this app.</string>
     <string name="delete_all">Delete all</string>
     <string name="delete_notification">Delete “%1$s”</string>
+    <string name="skip_credits">Skip credits</string>
 </resources>

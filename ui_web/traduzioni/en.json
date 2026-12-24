@@ -590,6 +590,7 @@
   "player.next_episode_prefix": "Next episode: ",
   "player.starts_in": "starts in {seconds}s",
   "player.skip_intro": "Skip intro",
+  "player.skip_credits": "Skip credits",
   "player.skip_recap": "Skip recap",
   "player.tap_return_fullscreen": "Tap to return to full screen",
   "player.rotation_free_aria": "Rotation unlocked: tap to lock to landscape",

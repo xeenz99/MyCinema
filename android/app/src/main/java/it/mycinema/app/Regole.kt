@@ -30,8 +30,16 @@ object Regole {
         if (extra <= 0) 0 else maxOf(extra * 1000L, lettere * 1000L / 15 - mostratoMs).coerceAtMost(4000)
 
     /** Sigla o riassunto in corso; nell'ultimo secondo non si offre più di saltare. */
-    fun daSaltare(segmenti: List<Segmento>, pos: Double) =
-        segmenti.firstOrNull { (it.tipo == "sigla" || it.tipo == "riassunto") && pos >= it.inizio && pos < it.fine - 1 }
+    /** [ultimo]: niente da vedere dopo (un film, l'ultimo episodio), quindi si offre di saltare anche i titoli di coda. */
+    fun daSaltare(segmenti: List<Segmento>, pos: Double, ultimo: Boolean = false) =
+        segmenti.firstOrNull { (it.tipo == "sigla" || it.tipo == "riassunto" || ultimo && it.tipo == "coda") && pos >= it.inizio && pos < it.fine - 1 }
+
+    /** Dopo i titoli non c'è più niente: saltarli vuol dire aver finito. */
+    fun allaFine(s: Segmento, durata: Double) = s.tipo == "coda" && durata > 0 && durata - s.fine < 15
+
+    /** I tre comandi del riquadro: il terzo diventa «Salta» o «Prossimo episodio» quando serve. */
+    fun comandiRiquadro(inPausa: Boolean, salta: Boolean, prossimo: Boolean): List<String> =
+        listOf("indietro", if (inPausa) "play" else "pausa", if (salta) "salta" else if (prossimo) "prossimo" else "avanti")
 
     /** La carta del prossimo episodio: ai titoli di coda, se il PC li conosce, altrimenti negli ultimi 30 secondi. */
     fun mostraProssimo(segmenti: List<Segmento>, pos: Double, durata: Double): Boolean {

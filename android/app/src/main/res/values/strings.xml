@@ -263,4 +263,5 @@
     <string name="app_alerts_ntfy">Ora arrivano con ntfy: spegnilo qui sotto per riceverli da quest’app.</string>
     <string name="delete_all">Cancella tutte</string>
     <string name="delete_notification">Cancella «%1$s»</string>
+    <string name="skip_credits">Salta titoli di coda</string>
 </resources>

@@ -523,15 +523,16 @@ def avvia_raccolta_automatica(app, primo_s=90):
 def avvia_sigle(app, primo=6 * 60_000, ogni=10 * 60_000):
     """Sigle e titoli di coda degli episodi nuovi, una stagione alla volta e mai mentre si guarda qualcosa.
 
-    Finché si usa Jellyfin le trova lui; da soli ci pensa MyCinema (core/segmenti.py)."""
+    Finché si usa Jellyfin quelle delle serie le trova lui; ai film pensa sempre MyCinema (core/segmenti.py)."""
     from core import coordinatore, segmenti, streaming
 
     def lavora():
         try:
             a = archivio(app)
-            if app._chiusura.is_set() or streaming.token_disponibile() or a.in_corso or not a.analisi or in_visione_ovunque(app):
+            if app._chiusura.is_set() or a.in_corso or in_visione_ovunque(app):
                 return
-            if not segmenti.da_fare(a.analisi):
+            serie = a.analisi if a.analisi and not streaming.token_disponibile() else []
+            if not segmenti.da_fare(serie) and not segmenti.film_da_fare(a.film):
                 return
             fermo = threading.Event()
 
@@ -543,7 +544,8 @@ def avvia_sigle(app, primo=6 * 60_000, ogni=10 * 60_000):
             try:
                 from core import attivita
                 with coordinatore.lavoro("Cerco sigle e titoli di coda", app, app._chiusura) as lav:
-                    segmenti.lavora(a.analisi, fermo, lambda nome, st: attivita.dettaglio(lav, f"{nome} S{int(st):02d}"), massimo=3)
+                    segmenti.lavora(serie, fermo, lambda nome, st: attivita.dettaglio(lav, f"{nome} S{int(st):02d}"), massimo=3)
+                    segmenti.lavora_film(a.film, fermo, lambda nome: attivita.dettaglio(lav, nome), massimo=5)
                     segmenti.togli_persi()
             finally:
                 fermo.set()

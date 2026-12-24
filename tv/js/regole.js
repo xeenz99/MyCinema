@@ -3,7 +3,10 @@
 const Regole = {
   /** Cosa legge la TV senza conversione: Samsung 2025, niente DTS né TrueHD. */
   DISPOSITIVO: "h264,hevc,av1,vp9,vp8,mpeg4,aac,ac3,eac3,mp3,opus,vorbis,pcm_s16le,pcm_s24le,hdr",
-  daSaltare: (segmenti, pos) => segmenti.find((s) => (s.tipo === "sigla" || s.tipo === "riassunto") && pos >= s.inizio && pos < s.fine - 1) || null,
+  /** [ultimo]: niente da vedere dopo (un film, l'ultimo episodio), quindi si offre di saltare anche i titoli di coda. */
+  daSaltare: (segmenti, pos, ultimo = false) => segmenti.find((s) => (s.tipo === "sigla" || s.tipo === "riassunto" || (ultimo && s.tipo === "coda")) && pos >= s.inizio && pos < s.fine - 1) || null,
+  /** Dopo i titoli non c'è più niente: saltarli vuol dire aver finito. */
+  allaFine: (s, durata) => s.tipo === "coda" && durata > 0 && durata - s.fine < 15,
   mostraProssimo(segmenti, pos, durata) {
     if (!(durata > 0) || pos >= durata) return durata > 0;
     const coda = segmenti.find((s) => s.tipo === "coda");

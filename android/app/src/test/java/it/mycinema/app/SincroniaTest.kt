@@ -160,6 +160,16 @@ class SincroniaTest {
         assertFalse(scarichi.pieno)
     }
 
+    @Test fun titoliDiCodaERiquadro() {
+        val coda = listOf(Segmento("coda", 6000.0, 6300.0), Segmento("coda", 6360.0, 6600.0))
+        assertNull(Regole.daSaltare(coda, 6100.0))                                  // un episodio dopo c'è: lo offre la sua carta
+        assertEquals(6300.0, Regole.daSaltare(coda, 6100.0, true)!!.fine, 0.0)      // la scena in mezzo non si perde
+        assertFalse(Regole.allaFine(coda[0], 6600.0)); assertTrue(Regole.allaFine(coda[1], 6600.0))
+        assertEquals(listOf("indietro", "pausa", "salta"), Regole.comandiRiquadro(false, true, true))
+        assertEquals(listOf("indietro", "play", "prossimo"), Regole.comandiRiquadro(true, false, true))
+        assertEquals("avanti", Regole.comandiRiquadro(false, false, false).last())
+    }
+
     @Test fun elencoRovinatoNonFermaLApp() {
         File(contesto.filesDir, "scaricati.json").writeText("{")
         File(contesto.filesDir, "visioni.json").writeText("[{\"film\":\"\"},3]")

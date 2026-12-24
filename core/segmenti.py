@@ -2,7 +2,8 @@
 
 Tre fonti, dalla più sicura: i capitoli scritti nel file, quelli già trovati da Jellyfin (copiati una volta sola) e il confronto
 dell'audio: in una stagione la sigla è lo stesso suono in punti vicini di episodi diversi. FFmpeg calcola un'impronta
-dell'audio (Chromaprint), qui si cerca il tratto uguale più lungo."""
+dell'audio (Chromaprint), qui si cerca il tratto uguale più lungo.
+Un film non ha altri episodi con cui confrontarlo: i suoi titoli di coda si riconoscono dalle immagini, scritte su fondo nero."""
 import json
 import logging
 import os
@@ -52,7 +53,7 @@ def _chiave(percorso):
 
 def ricorda(percorso, segmenti, fonte):
     """[fonte]: «capitoli», «jellyfin» o «audio»; una meno sicura non copre una più sicura."""
-    peso = {"capitoli": 3, "jellyfin": 2, "audio": 1}
+    peso = {"capitoli": 3, "jellyfin": 2, "audio": 1, "immagini": 1}
     k = _chiave(percorso)
     if k is None:
         return False
@@ -279,3 +280,100 @@ def lavora(analisi, stop=None, avanzamento=None, massimo=None):
                     ricorda(p, esito.get(p, []), "audio")
         fatte += 1
     return fatte
+
+
+# --------------------------------------------------------------------------- titoli di coda dei film
+OGNI = 2                        # secondi tra un'immagine guardata e l'altra
+LATO = (64, 36)
+FILA = 45                       # scritte su nero più brevi di così non sono titoli di coda
+
+
+def _immagini(percorso, da, stop=None):
+    """Una piccola immagine in grigio ogni [OGNI] secondi, senza le bande nere sopra e sotto. Legge solo i fotogrammi chiave: è leggero."""
+    import numpy as np
+    ffmpeg = controllo_file._strumento("ffmpeg")
+    if not ffmpeg:
+        return None
+    largo, alto = LATO
+    try:
+        p = subprocess.Popen([ffmpeg, "-v", "error", "-nostdin", "-threads", "2", "-skip_frame", "nokey", "-ss", f"{da:.2f}", "-i", percorso, "-map", "0:v:0", "-an", "-sn",
+                              "-vf", f"fps=1/{OGNI}:round=down,crop=iw:ih*0.7,scale={largo}:{alto}:flags=area,format=gray", "-f", "rawvideo", "-"],
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=controllo_file.NO_WINDOW | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
+    except OSError:
+        return None
+    sorveglia = threading.Timer(600, p.kill)
+    sorveglia.start()
+    try:
+        dati = b""
+        while pezzo := p.stdout.read(largo * alto * 8):
+            dati += pezzo
+            if stop is not None and stop.is_set():
+                p.kill()
+                return None
+        if p.wait(10):
+            return None
+        n = len(dati) // (largo * alto)
+        return np.frombuffer(dati[:n * largo * alto], dtype=np.uint8).reshape(n, alto, largo)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    finally:
+        sorveglia.cancel()
+        p.stdout.close()
+
+
+def titoli_su_nero(immagini, da, durata):
+    """I tratti con scritte su un fondo nero e uguale dappertutto. Una scena di notte ha sfumature, e non inganna.
+
+    Se tra due tratti c'è una scena restano due segmenti: saltando il primo si arriva alla scena, che non si perde."""
+    import numpy as np
+    if immagini is None or not len(immagini):
+        return []
+    x = immagini.astype(np.int16)
+    fondo = np.median(x, axis=(1, 2))
+    diversi = (np.abs(x - fondo[:, None, None]) > 5).mean(axis=(1, 2))
+    nero = (fondo <= 40) & (diversi <= .4)
+    scritte = nero & (diversi >= .004)
+    fuori, i, buchi = [], 0, max(1, 8 // OGNI)
+    while i < len(nero):
+        if not scritte[i]:
+            i += 1
+            continue
+        ultimo = j = i
+        while j < len(nero) and j - ultimo <= buchi:
+            if nero[j]:
+                ultimo = j
+            j += 1
+        if (ultimo + 1 - i) * OGNI >= FILA and scritte[i:ultimo + 1].mean() >= .5:
+            inizio, fine = da + i * OGNI, da + (ultimo + 1) * OGNI
+            fuori.append({"tipo": "coda", "inizio": round(inizio, 2), "fine": round(durata if durata - fine < 20 else fine, 2)})
+        i = ultimo + 1
+    return fuori
+
+
+def film_da_fare(film):
+    """[(titolo, anno, percorso)]: i film mai guardati, i più nuovi per primi."""
+    file = [p for p in {f[2] for f in film or []} if isinstance(p, str) and os.path.isfile(p) and noti(p) is None]
+    return sorted(file, key=os.path.getmtime, reverse=True)
+
+
+def lavora_film(film, stop=None, avanzamento=None, massimo=None):
+    """Cerca i titoli di coda dei film nuovi, uno alla volta. Ritorna quanti ne ha guardati."""
+    fatti = 0
+    for p in film_da_fare(film)[:massimo]:
+        if stop is not None and stop.is_set():
+            break
+        if avanzamento:
+            avanzamento(os.path.splitext(os.path.basename(p))[0])
+        trovati, durata = _guarda(p)
+        fonte = "capitoli"
+        if not any(s["tipo"] == "coda" for s in trovati):
+            fonte = "immagini"
+            if durata >= 20 * 60:
+                da = durata - min(25 * 60, durata * .25)
+                immagini = _immagini(p, da, stop)
+                if stop is not None and stop.is_set():
+                    break
+                trovati = trovati + titoli_su_nero(immagini, da, durata)
+        ricorda(p, trovati, fonte)
+        fatti += 1
+    return fatti

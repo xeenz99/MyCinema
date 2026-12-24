@@ -7,11 +7,15 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.PictureInPictureParams
+import android.app.RemoteAction
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.drawable.Icon
 import android.hardware.display.DisplayManager
 import android.media.AudioManager
 import android.media.MediaCodecList
@@ -42,6 +46,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -125,6 +130,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         foroFuori = prefs.getBoolean("player_foro_fuori", true)
         creaPlayer()
         Ascolto.player(this)
+        ContextCompat.registerReceiver(this, dalRiquadro, IntentFilter(RIQUADRO), ContextCompat.RECEIVER_NOT_EXPORTED)
         setContent {
             Tema {
                 BackHandler { if (stato.pannello != null) stato = stato.copy(pannello = null) else if (stato.bloccato) mostraComandi() else esci() }
@@ -343,12 +349,14 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
 
     private fun aggiorna() {
         val pos = if (iniziato) posizione() else stato.posizione
-        val salta = if (iniziato) Regole.daSaltare(segmenti(), pos) else null
-        if (salta != null && stato.saltaDaSolo && sigleSaltate.add(salta.inizio)) return vai(salta.fine)
+        val salta = if (iniziato) Regole.daSaltare(segmenti(), pos, prossimo() == null) else null
+        if (salta != null && salta.tipo != "coda" && stato.saltaDaSolo && sigleSaltate.add(salta.inizio)) return vai(salta.fine)
         val attesa = player.playbackState == Player.STATE_BUFFERING || (!iniziato && stato.errore == null)
         stato = stato.copy(inPausa = !player.playWhenReady, caricamento = attesa, posizione = pos, durata = durata(),
-            salta = salta?.let { getString(if (it.tipo == "sigla") R.string.skip_intro else R.string.skip_recap) },
+            salta = salta?.let { getString(when (it.tipo) { "sigla" -> R.string.skip_intro; "coda" -> R.string.skip_credits; else -> R.string.skip_recap }) },
             haProssimo = prossimo() != null, finisce = finisce(pos), diretto = if (locale != null) null else video?.diretto)
+        val comandi = comandiRiquadro().joinToString()
+        if (comandi != riquadroCon) { riquadroCon = comandi; aggiornaRiquadro() }
     }
 
     /** A che ora finisce, contando pausa, salti e velocità. */
@@ -382,9 +390,9 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     }
 
     /** Annota dove siamo sul telefono e lo dice a MyCinema, che lo passa agli altri dispositivi. Senza PC partirà dopo. */
-    private fun manda(aperto: Boolean = true) {
+    private fun manda(aperto: Boolean = true, fino: Double? = null) {
         val c = cosa ?: return
-        val pos = posizione()
+        val pos = fino ?: posizione()
         // Fermi sullo stesso punto non è una visione nuova: chi intanto è andato avanti altrove ha ragione lui.
         if (!dorme && annotato?.let { (chi, dove) -> chi == c.chiave && kotlin.math.abs(dove - pos) < .5 } != true) {
             visioni.annota(c, pos, durata())
@@ -409,7 +417,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     /** Chiude il video in corso e poi continua. La posizione parte prima di toccare il player. */
     private fun lascia(tieni: Double? = null, poi: () -> Unit) {
         val v = video; val p = pc; val pos = if (iniziato) tieni ?: posizione() else null
-        if (iniziato) manda(aperto = false)
+        if (iniziato) manda(aperto = false, fino = tieni)
         battito?.cancel()
         apertura?.cancel()
         video = null
@@ -422,15 +430,18 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         poi()
     }
 
-    private fun esci() {
-        val film = (cosa as? Cosa.Film)?.id?.takeIf { iniziato && locale == null && RegoleScarichi.finito(posizione(), durata()) }
+    /** Saltati i titoli di coda e dopo non c'è niente: il video è finito, e così lo si segna. */
+    private fun finisci() = esci(durata())
+
+    private fun esci(fino: Double? = null) {
+        val film = (cosa as? Cosa.Film)?.id?.takeIf { iniziato && locale == null && RegoleScarichi.finito(fino ?: posizione(), durata()) }
         val p = pc
-        lascia { if (film == null || p == null) finish() else ambito.launch { proponi(runCatching { withTimeout(6000) { p.filmDopo(film) } }.getOrNull()) } }
+        lascia(tieni = fino) { if (film == null || p == null) finish() else ambito.launch { proponi(runCatching { withTimeout(6000) { p.filmDopo(film) } }.getOrNull()) } }
     }
 
     /** Il film dopo di una saga o della Marvel: si guarda subito o si chiude. */
     private fun proponi(dopo: JSONObject?) {
-        if (dopo == null || isFinishing) return finish()
+        if (dopo == null || isFinishing || inRiquadro) return finish()   // nel riquadro una domanda non si legge
         AlertDialog.Builder(this).setTitle(R.string.next_to_watch).setMessage(dopo.testo("titolo") + " · " + dopo.testo("anno"))
             .setPositiveButton(R.string.watch_now) { _, _ -> apriDa("film/" + dopo.testo("film"), dopo.testo("titolo"), null) }
             .setNegativeButton(R.string.close_video) { _, _ -> finish() }.setOnCancelListener { finish() }.show()
@@ -630,7 +641,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         comandi = { if (stato.comandi) { orologioComandi?.cancel(); stato = stato.copy(comandi = false) } else mostraComandi() },
         pannello = { stato = stato.copy(pannello = it); if (it != null) aggiornaTracce(); mostraComandi() }, blocca = { stato = stato.copy(bloccato = it, pannello = null); mostraComandi() },
         pip = ::entraRiquadro, orizzontale = { prefs.edit().putBoolean("player_orizzontale", it).apply(); stato = stato.copy(orizzontale = it); orientamento() },
-        salta = { Regole.daSaltare(segmenti(), posizione())?.let { vai(it.fine) } }, prossimo = ::vaiAlProssimo, annullaProssimo = { annullatoProssimo = true; stato = stato.copy(prossimo = null) },
+        salta = { Regole.daSaltare(segmenti(), posizione(), prossimo() == null)?.let { if (Regole.allaFine(it, durata())) finisci() else vai(it.fine) } }, prossimo = ::vaiAlProssimo, annullaProssimo = { annullatoProssimo = true; stato = stato.copy(prossimo = null) },
         riprova = { val da = stato.posizione.takeIf { it > 0 }; riprovato = false; lascia(tieni = da) { apri(da, audioScelto) } },
         velocita = { player.setPlaybackSpeed(it); stato = stato.copy(velocita = it) },
         formato = { prefs.edit().putInt("player_formato", it).apply(); stato = stato.copy(formato = it); applicaFormato() },
@@ -647,7 +658,37 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         val forma = if (m.width > 0 && m.height > 0) Rational(m.width, m.height) else Rational(16, 9)
         // Android rifiuta riquadri troppo stretti o troppo larghi.
         val valida = if (forma.toFloat() in .42f..2.39f) forma else if (forma.toFloat() > 1) Rational(239, 100) else Rational(42, 100)
-        return PictureInPictureParams.Builder().setAspectRatio(valida).apply { if (Build.VERSION.SDK_INT >= 31) setAutoEnterEnabled(player.isPlaying) }.build()
+        return PictureInPictureParams.Builder().setAspectRatio(valida).setActions(azioniRiquadro()).apply { if (Build.VERSION.SDK_INT >= 31) setAutoEnterEnabled(player.isPlaying) }.build()
+    }
+
+    private fun comandiRiquadro() = Regole.comandiRiquadro(!player.playWhenReady, stato.salta != null, stato.prossimo != null)
+    private var riquadroCon = ""
+
+    /** Nel riquadro ci sono solo i pulsanti di Android: gli si danno i nostri, così si salta la sigla anche lì. */
+    private fun azioniRiquadro(): List<RemoteAction> = comandiRiquadro().take(maxNumPictureInPictureActions).mapIndexed { n, c ->
+        val (icona, nome) = when (c) {
+            "indietro" -> R.drawable.ic_meno10 to getString(R.string.back_n, stato.salto)
+            "avanti" -> R.drawable.ic_piu10 to getString(R.string.forward_n, stato.salto)
+            "play" -> R.drawable.ic_play to getString(R.string.play)
+            "pausa" -> R.drawable.ic_pausa to getString(R.string.pause)
+            "salta" -> R.drawable.ic_prossimo to stato.salta.orEmpty()
+            else -> R.drawable.ic_prossimo to getString(R.string.next_episode)
+        }
+        val tocco = PendingIntent.getBroadcast(this, n, Intent(RIQUADRO).setPackage(packageName).putExtra(COMANDO, c), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        RemoteAction(Icon.createWithResource(this, icona), nome, nome, tocco)
+    }
+
+    private val dalRiquadro = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            if (!iniziato) return
+            when (i.getStringExtra(COMANDO)) {
+                "indietro" -> gesti.passo(-stato.salto)
+                "avanti" -> gesti.passo(stato.salto)
+                "play", "pausa" -> gesti.pausa()
+                "salta" -> gesti.salta()
+                "prossimo" -> gesti.prossimo()
+            }
+        }
     }
     private fun aggiornaRiquadro() { if (pipDisponibile()) runCatching { setPictureInPictureParams(parametriRiquadro()) } }
     private fun entraRiquadro() { if (pipDisponibile()) runCatching { enterPictureInPictureMode(parametriRiquadro()) } }
@@ -680,6 +721,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     override fun onDestroy() {
         domanda?.dismiss()
         Ascolto.senzaPlayer(this)
+        runCatching { unregisterReceiver(dalRiquadro) }
         if (video != null || locale != null) lascia {}
         notifica?.setPlayer(null)
         sessioneMedia?.release()
@@ -694,6 +736,8 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         private const val POSIZIONE = "posizione"
         private const val CANALE = "mycinema_video"
         private const val NOTIFICA = 47674
+        private const val RIQUADRO = "it.mycinema.app.RIQUADRO"
+        private const val COMANDO = "comando"
         /** Sopravvive alla schermata: l'ultima posizione deve arrivare al PC. */
         private val CHIUSURE = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 

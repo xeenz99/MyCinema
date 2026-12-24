@@ -3168,6 +3168,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   pulsanteSalta.addEventListener("click", () => {
     const s = segmenti().find((x) => x.tipo === pulsanteSalta.dataset.tipo && x.inizio === Number(pulsanteSalta.dataset.inizio));
     pulsanteSalta.hidden = true;
+    const tutto = Number(stato.info?.durata_secondi) || 0;
+    if (s && s.tipo === "coda" && tutto && tutto - s.fine < 15) { stato.finitoPrima = tutto; chiudiPlayer(); return; }
     if (s) vaiAlSecondo(Math.min(s.fine, (Number(stato.info?.durata_secondi) || Infinity) - 1));
   });
   // «Salta la sigla da sola» (scelta ricordata su questo dispositivo): appena parte la sigla si salta, con «Annulla»
@@ -3201,9 +3203,10 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   video.addEventListener("timeupdate", () => {
     if (root.classList.contains("in-errore") || !video.currentSrc) return;
     const pos = stato.offset + video.currentTime;
-    const s = segmenti().find((x) => (x.tipo === "sigla" || x.tipo === "riassunto") && pos >= x.inizio && pos < x.fine - 1);
+    // Senza un episodio dopo (film, fine della serie) si saltano anche i titoli di coda; una scena che viene dopo resta.
+    const s = segmenti().find((x) => (x.tipo === "sigla" || x.tipo === "riassunto" || (x.tipo === "coda" && !stato.prossimo)) && pos >= x.inizio && pos < x.fine - 1);
     if (s) {
-      pulsanteSalta.textContent = s.tipo === "sigla" ? tr("player.skip_intro", "Skip intro") + " ⏭" : tr("player.skip_recap", "Skip recap") + " ⏭";
+      pulsanteSalta.textContent = (s.tipo === "sigla" ? tr("player.skip_intro", "Skip intro") : s.tipo === "coda" ? tr("player.skip_credits", "Skip credits") : tr("player.skip_recap", "Skip recap")) + " ⏭";
       pulsanteSalta.dataset.tipo = s.tipo; pulsanteSalta.dataset.inizio = String(s.inizio);
     }
     pulsanteSalta.hidden = !s;
@@ -3770,7 +3773,7 @@ async function chiudiPlayer(aggiornaScheda = true) {
   const stato = PLAYER;
   if (!stato || stato.chiuso) return;
   // Uscendo subito dopo un salto vale il punto scelto, anche se il video non ci è ancora arrivato.
-  const posizione = stato.destinazioneSeekInCorso ?? posizioneFinalePlayer(stato), sid = stato.sid;
+  const posizione = stato.finitoPrima ?? stato.destinazioneSeekInCorso ?? posizioneFinalePlayer(stato), sid = stato.sid;
   const id = stato.dati?.serie, rottaPrima = REVISIONE_ROTTA;
   const vistiPrima = REVISIONE_VISTI, playerPrima = GENERAZIONE_PLAYER;
   const valida = () => Boolean(id && rotta().pagina === "serie" && rotta().arg === id

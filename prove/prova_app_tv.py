@@ -347,6 +347,16 @@ class App(Prova):
           return JSON.stringify([fatto,Regole.passo(1,5),Regole.passo(5,5),Regole.passo(13,5)])"""))
         self.verifica(r == [[30, -30, 150], 5, 15, 30], f"choices respected: {r}")
 
+    def titoli_del_film(self):
+        """A film has no next episode: its credits can be skipped, up to a scene in the middle or to the end."""
+        r = json.loads(self.b.js("""const fatto=[],p=Object.create(Player),coda=(inizio,fine)=>({tipo:'coda',inizio,fine});
+          Object.assign(p,{pronto:true,cerca:null,saltate:[],annullato:false,video:{comandi:{salto:10,prossimo_dopo:10,salta_sigle:true},durata_secondi:1000,segmenti:[coda(800,880),coda(910,1000)]},
+            vai:(x)=>fatto.push(x),mostra(){},aggiorna(){},haProssimo:()=>null,chiudi(){fatto.push(['fine',this.pos])}});
+          p.tempo(810);fatto.push(p.salta.tipo);p.premi('salta');p.tempo(890);fatto.push(p.salta);p.tempo(920);p.premi('salta');
+          p.haProssimo=()=>({st:1,ep:2});p.tempo(810);fatto.push(p.salta);
+          return JSON.stringify(fatto)"""))
+        self.verifica(r == ["coda", 880, None, ["fine", 1000], None], f"credits of a film: {r}")
+
     def non_leggibile(self):
         """The TV refuses the file it had declared: MyCinema prepares it, without Jellyfin; if that fails too, a clear message."""
         self.b.js("SIM.rotto=1")
@@ -497,7 +507,7 @@ class App(Prova):
         try:
             for nome, passo in (("PC found, code refused and then allowed", self.collegamento), ("second start without a code", self.riavvio), ("PC restarted with the app open", self.pc_riavviato), ("a movie from the PC", self.film),
                                 ("jumps, audio and subtitles", self.comandi), ("resume point and end of the movie", self.ripresa), ("black bars inside the video", self.bande), ("episodes one after the other", self.serie),
-                                ("choices made on the PC", self.scelte_del_pc), ("file the TV cannot read", self.non_leggibile), ("orders from another device", self.ordini), ("search", self.ricerca), ("calendar", self.calendario), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
+                                ("choices made on the PC", self.scelte_del_pc), ("credits of a film", self.titoli_del_film), ("file the TV cannot read", self.non_leggibile), ("orders from another device", self.ordini), ("search", self.ricerca), ("calendar", self.calendario), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
                 passo()
                 self.verifica(not self.b.errori, f"errors of the page: {self.b.errori[:3]}")
                 print("OK", nome, flush=True)

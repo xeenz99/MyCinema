@@ -97,13 +97,18 @@ def _():
 @prova("sottofondo: icona vicino all'orologio")
 def _():
     from core import sfondo
+    aperte = []
     ic = sfondo.Icona(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mycinema.ico"),
-                      lambda f: None, None, None)
+                      lambda f: f(), aperte.append, None)
     attiva = ic.attiva
     time.sleep(1)
-    notificata = ic.notifica("Prova", "Notifica di prova")
+    notificata = ic.notifica("Prova", "Notifica di prova", "uscite")
+    # il messaggio che manda Windows quando si clicca la notifica
+    import ctypes
+    from pystray._util import win32
+    ctypes.windll.user32.SendMessageW(ctypes.c_void_p(ic.icona._hwnd), win32.WM_NOTIFY, ctypes.c_void_p(0), ctypes.c_void_p(0x0405))
     ic.chiudi()
-    assert attiva
+    assert attiva and aperte == ["uscite"], aperte
     return {"icona": attiva, "notifica": notificata}
 
 

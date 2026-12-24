@@ -124,5 +124,55 @@ class ProveNotificheRecenti(unittest.TestCase):
         self.assertEqual(nr.dopo(prima)["voci"], [])
 
 
+class ClicSuNotifica(unittest.TestCase):
+    """A click on a Windows notification opens its page, in the window already open or in a new one."""
+    def test_il_clic_porta_alla_pagina_dell_ultima(self):
+        from core import sfondo
+        aperte, icona = [], []
+
+        class Finta:
+            def __init__(self, *a):
+                self._message_handlers = {5: self._on_notify, 6: print}
+                icona.append(self)
+
+            def _on_notify(self, w, comando):
+                aperte.append(("icon", comando))
+
+            def run_detached(self):
+                pass
+
+            def notify(self, testo, titolo):
+                pass
+        pystray = SimpleNamespace(Icon=Finta, MenuItem=lambda *a, **k: None, Menu=type("Menu", (), {"SEPARATOR": None, "__init__": lambda self, *a: None}))
+        with patch.dict(sys.modules, pystray=pystray):
+            i = sfondo.Icona(None, lambda f: f(), aperte.append, None)
+        i.notifica("Nuovi episodi usciti", "x", nr.pagina_di("Nuovi episodi usciti"))
+        icona[0]._message_handlers[5](0, 0x0405)
+        icona[0]._message_handlers[5](0, 0x0202)   # a click on the icon keeps working
+        i.notifica("Altro", "x")
+        icona[0]._message_handlers[5](0, 0x0405)
+        self.assertEqual(aperte, ["uscite", ("icon", 0x0202), ""])
+
+    def test_finestra_aperta_o_nuova(self):
+        from core import dispositivi, ui_web
+        dispositivi._aperti.clear()
+        self.addCleanup(dispositivi._aperti.clear)
+        for ident, app, nome in (("finestra1", "MyCinema", "PC"), ("telefono1", "MyCinema web", "Android (browser)")):
+            dispositivi.ascolta(ident, nome, app, None, 0)
+        s = object.__new__(ui_web.Server)
+        s.porta, s.chiave = 1, "k"
+        s.finestra = type("P", (), {"poll": lambda self: None, "pid": 1})()
+        with patch.object(ui_web, "porta_davanti") as davanti:
+            self.assertTrue(s.apri_finestra("raccolta"))
+        davanti.assert_called_once()
+        self.assertEqual(dispositivi.ascolta("finestra1", "PC", "MyCinema", None, 0), [{"ordine": "pagina", "pagina": "raccolta"}])
+        self.assertEqual(dispositivi.ascolta("telefono1", "x", "MyCinema web", None, 0), [])
+        s.finestra = None
+        with patch.object(ui_web.subprocess, "Popen") as avvia:
+            s.apri_finestra("uscite")
+            s.apri_finestra()
+        self.assertTrue(avvia.call_args_list[0].args[0][-1].endswith("/?t=k#/uscite"))
+
+
 if __name__ == "__main__":
     unittest.main()

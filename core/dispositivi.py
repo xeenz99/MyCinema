@@ -102,6 +102,15 @@ def ordina(ident, ordine):
         _cambio.notify_all()
 
 
+def apri_pagina(pagina):
+    """Una pagina da aprire nella finestra del PC. Se è ridotta a icona non ascolta: la trova appena torna davanti."""
+    with _cambio:
+        for d in _aperti.values():
+            if d.get("app") == "MyCinema" and d.get("nome") == "PC":
+                d["coda"].append({"ordine": "pagina", "pagina": pagina})
+        _cambio.notify_all()
+
+
 def guarda(ident, corpo, posizione=None, nome=""):
     video = _titolo(corpo)
     if video is None:

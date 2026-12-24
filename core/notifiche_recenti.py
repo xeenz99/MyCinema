@@ -26,7 +26,7 @@ def _file():
     return percorsi_profili.percorso_personale("notifiche.json")
 
 
-def _pagina(titolo):
+def pagina_di(titolo):
     from core import lingua
     if titolo in {lingua.t("desktop.update_title"), lingua.t("desktop.updated_title")}:
         return "impostazioni/backup"
@@ -65,7 +65,7 @@ def registra(titolo, testo, *, pagina=None):
             return False
         ident = max([int(ora * 1000)] + [v["id"] + 1 for v in voci])
         _salva([{"id": ident, "quando": ora, "titolo": titolo, "testo": testo,
-                 "pagina": _pagina(titolo) if pagina is None else pagina, "letta": False}] + voci)
+                 "pagina": pagina_di(titolo) if pagina is None else pagina, "letta": False}] + voci)
         return True
 
 

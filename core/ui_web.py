@@ -2271,15 +2271,19 @@ class Server:
         return {"ok": False, "errore": lingua.t("server.azione_sconosciuta")}
 
     # ------------------------------------------------------------------ la finestra
-    def apri_finestra(self):
-        """Apre la finestra della nuova grafica (o la porta davanti se è già aperta)."""
+    def apri_finestra(self, pagina=""):
+        """Apre la finestra della nuova grafica (o la porta davanti se è già aperta), su una pagina se indicata."""
         if self.finestra and self.finestra.poll() is None:
+            if pagina:
+                from core import dispositivi
+                dispositivi.apri_pagina(pagina)
             porta_davanti(TITOLO_FINESTRA, self.finestra.pid)
             return True
+        indirizzo = self.indirizzo + ("#/" + pagina if pagina else "")
         if getattr(sys, "frozen", False):
-            cmd = [sys.executable, "--finestra", self.indirizzo]
+            cmd = [sys.executable, "--finestra", indirizzo]
         else:
-            cmd = [sys.executable, os.path.abspath(sys.argv[0]), "--finestra", self.indirizzo]
+            cmd = [sys.executable, os.path.abspath(sys.argv[0]), "--finestra", indirizzo]
         try:
             self.finestra = subprocess.Popen(cmd)
             return True

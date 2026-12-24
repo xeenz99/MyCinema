@@ -151,7 +151,7 @@ class App(tk.Tk):
                 notifiche_recenti.annota(titolo, testo, pagina="home")   # anche con le notifiche di Windows spente
                 if not impostazioni.carica().get("notifiche", True):
                     return True  # disabled channel is not a failed delivery
-                return bool(self.icona and self.icona.attiva and self.icona.notifica(titolo, testo))
+                return bool(self.icona and self.icona.attiva and self.icona.notifica(titolo, testo, "home"))
 
         def invia_telefono(titolo, testo):
             return notifiche_tel.invia_raccolta(titolo, testo, profilo_notifiche, self._chiusura)
@@ -277,14 +277,14 @@ class App(tk.Tk):
         notifiche_recenti.annota(titolo, testo)
         notifiche_tel.invia(titolo, testo, stop=self._chiusura, app=self, **({"click": click} if click else {}))   # anche sul telefono, se attive
         if impostazioni.carica().get("notifiche", True) and self.icona and self.icona.attiva:
-            self.icona.notifica(titolo, testo)
+            self.icona.notifica(titolo, testo, notifiche_recenti.pagina_di(titolo))
 
-    def mostra(self):
+    def mostra(self, pagina=""):
         """Apre la finestra di MyCinema o la porta davanti; se non parte, la stessa grafica nel browser."""
         if self.ui is None:
             messagebox.showerror(APP, "MyCinema non è riuscito ad avviarsi del tutto. Chiudilo dall'icona vicino "
                                       "all'orologio e riaprilo.")
-        elif not self.ui.apri_finestra():
+        elif not self.ui.apri_finestra(pagina):
             import webbrowser
             webbrowser.open(self.ui.indirizzo)
 

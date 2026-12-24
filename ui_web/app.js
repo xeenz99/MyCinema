@@ -3890,6 +3890,10 @@ const Ascolto = {
       if (PLAYER) await chiudiPlayer();
       chiudiModale();
       await apriPlayer(o.film ? { film: o.film } : { serie: o.serie, st: o.st, ep: o.ep }, o.nome || "", o.posizione ?? 0);
+    } else if (o.ordine === "pagina") {   // un clic su una notifica di Windows; chi sta guardando non viene interrotto
+      if (PLAYER || !/^[a-z_]+(\/[a-z_]+)?$/.test(o.pagina || "")) return;
+      chiudiModale();
+      location.hash = "#/" + o.pagina;
     } else if (o.ordine === "ferma") { if (PLAYER) await chiudiPlayer(); } else if (PLAYER && o.ordine === "pausa") PLAYER.video.pause();
     else if (PLAYER && o.ordine === "riprendi") PLAYER.video.play().catch(() => {});
   },

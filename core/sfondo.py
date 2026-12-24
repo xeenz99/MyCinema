@@ -104,8 +104,11 @@ def avviato_in_sfondo():
 class Icona:
     """Icona nell'area di notifica. Le voci di menu richiamano funzioni nel thread della finestra (via esegui)."""
 
+    CLIC_NOTIFICA = 0x0405   # NIN_BALLOONUSERCLICK
+
     def __init__(self, percorso_icona, esegui, apri, esci):
-        self.icona = None
+        self.icona, self.pagina = None, ""
+        self._clic = lambda: esegui(lambda pagina=self.pagina: apri(pagina))
         try:
             import pystray
             from PIL import Image
@@ -120,6 +123,7 @@ class Icona:
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem("Esci", lambda: esegui(esci)))
             self.icona = pystray.Icon("MyCinema", img, "MyCinema", menu)
+            self._ascolta_clic()
             self.icona.run_detached()
         except Exception:
             logging.exception("icona area di notifica")
@@ -129,9 +133,26 @@ class Icona:
     def attiva(self):
         return self.icona is not None
 
-    def notifica(self, titolo, testo):
+    def _ascolta_clic(self):
+        """pystray conosce solo i clic sull'icona: quello sulla notifica arriva con lo stesso messaggio e un altro codice."""
+        gestori = getattr(self.icona, "_message_handlers", None)
+        codice = next((k for k, g in (gestori or {}).items() if getattr(g, "__name__", "") == "_on_notify"), None)
+        if codice is None:
+            return
+        prima = gestori[codice]
+
+        def ricevi(wparam, lparam):
+            if lparam & 0xFFFF == self.CLIC_NOTIFICA:
+                self._clic()
+                return 0
+            return prima(wparam, lparam)
+        gestori[codice] = ricevi
+
+    def notifica(self, titolo, testo, pagina=""):
+        """Un clic porta alla pagina dell'ultima notifica: è l'unica che si vede."""
         if not self.icona:
             return False
+        self.pagina = pagina
         try:
             self.icona.notify(testo, titolo)
             return True

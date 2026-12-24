@@ -33,7 +33,7 @@ class ProvePuliziaRimandata(unittest.TestCase):
         self.enterContext(patch.object(identificazioni, "spostamento_in_corso", return_value=None))
         self.enterContext(patch.object(identificazioni, "percorsi_protetti", return_value=set()))
         self.preferenze = {"auto_cancella": True, "cancella_finiti": "domani"}
-        spazio = {"impostazioni": SimpleNamespace(carica=lambda: dict(self.preferenze)),
+        spazio = {"cura_quarantena": lambda *_: None, "impostazioni": SimpleNamespace(carica=lambda: dict(self.preferenze)),
                   "logging": logging, "cartella_media": lambda: "F:/Film"}
         attive = [funzione("cancella_in_automatico"), funzione("_cancella_in_automatico")]
         exec(compile(ast.Module(body=attive, type_ignores=[]), "compiti", "exec"), spazio)

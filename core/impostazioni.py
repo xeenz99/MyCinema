@@ -28,6 +28,7 @@ PREDEFINITE = {
     "auto_cancella_dopo": 1,      # episodi successivi già visti prima di eliminare il precedente
     "auto_cancella": True,
     "pulizia_cestino": True,
+    "quarantena_giorni": 7,       # dopo quanti giorni un video in quarantena si elimina da solo: 1, 3, 7, 14 o 30
     "sonno_attivo": True,
     "sonno_film": True,
     "notte": "Sospendi",          # che cosa fa il PC di notte quando nessuno lo usa: "Sospendi", "Spegni" o "Come di giorno"
@@ -69,7 +70,7 @@ CHIAVI_PERSONALI = frozenset({
 })
 
 
-SCELTE = {"salto_s": (5, 10, 15, 30), "prossimo_dopo": (0, 5, 10, 15, 30), "sonno_attesa_s": (45, 75, 120, 180), "auto_cancella_dopo": (1, 2, 3, 5)}
+SCELTE = {"salto_s": (5, 10, 15, 30), "prossimo_dopo": (0, 5, 10, 15, 30), "sonno_attesa_s": (45, 75, 120, 180), "auto_cancella_dopo": (1, 2, 3, 5), "quarantena_giorni": (1, 3, 7, 14, 30)}
 PAGINE_BARRA = ("", "da_recuperare", "consigliati", "streaming", "raccolta", "controllo", "statistiche", "attivita")
 
 

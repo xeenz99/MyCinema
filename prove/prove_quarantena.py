@@ -125,6 +125,37 @@ class Quarantena(unittest.TestCase):
         with self.assertRaises(OSError):
             p.recupera_quarantena_windows(str(q.parent))
 
+    def test_si_svuota_da_sola_dopo_i_giorni_scelti(self):
+        """Owner's rule: it always empties itself, after a number of days he chooses. Older folders count from when they are gathered."""
+        import time
+        from types import SimpleNamespace
+        from core import compiti, impostazioni
+        giorno, ora = 86400, time.time()
+        imp = {"quarantena_giorni": 3}
+        self.enterContext(patch.object(impostazioni, "carica", lambda: dict(imp)))
+        for nome, da in (("vecchio", 3.1), ("recente", 2.9), ("futuro", -5)):
+            with patch.object(p.time, "time", return_value=ora - da * giorno):
+                self.isola(self.file(f"Film/{nome}.mkv"))
+        self.vecchia(self.file("Film/prima.mkv"), "aaaaaaaa")
+        rotto = self.isola(self.file("Film/rotto.mkv")).parent / "manifesto.json"
+        rotto.write_text(json.dumps(dict(json.loads(rotto.read_text()), quando="ieri")))
+        self.assertEqual({Path(v["origine"]).stem: p.giorni_rimasti(v, 3) for v in self.voci()}, {"vecchio": 0, "recente": 1, "futuro": None, "prima": None, "rotto": None})
+        for fermo in ({"guardando": True}, {"gioco": True}):
+            compiti.cura_quarantena(SimpleNamespace(**fermo))
+        self.assertEqual(len(self.voci()), 5)   # not while watching or playing
+        compiti.cura_quarantena(SimpleNamespace())
+        self.assertEqual({Path(v["origine"]).stem: p.giorni_rimasti(v, 3) for v in self.voci()}, {"recente": 1, "futuro": None, "prima": 3, "rotto": None})
+        self.assertFalse((self.unica / "vecchio").exists())
+        for valore, giorni in ((30, 30), (0, 7), (None, 7), ("1", 7)):
+            imp["quarantena_giorni"] = valore
+            self.assertEqual(p.giorni_quarantena(), giorni, valore)
+
+    def test_copia_di_prima_ancora_li(self):
+        q = self.isola(self.file("f.mkv"))
+        self.assertTrue(qualita.in_quarantena(str(q.parent)))
+        p.svuota_voce_quarantena_windows(str(q.parent), conferma=True)
+        self.assertFalse(qualita.in_quarantena(str(q.parent)) or qualita.in_quarantena(None))
+
     def test_svuota_tutto_solo_quello_mostrato(self):
         from core.ui_web_pagine import Pagine
         pag = object.__new__(Pagine)

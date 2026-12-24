@@ -1714,6 +1714,8 @@ def annulla(operazione, stop=None, app=None):
         if operazione not in s["storico"]:
             raise OSError("Operazione non presente nello storico")
         da, a = operazione["a"], operazione["da"]
+        if operazione.get("sostituito") and not qualita.in_quarantena(operazione["sostituito"].get("cartella")):
+            raise OSError("La copia di prima non è più in quarantena: annullando resteresti senza il film")
         if operazione.get("gia_presente"):
             # Never delete a destination that existed before acquisition.
             if operazione["modo"] == "sposta":

@@ -33,8 +33,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -141,7 +141,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
                 var schermo by remember { mutableStateOf(IntSize.Zero) }
                 Box(Modifier.fillMaxSize().background(Color.Black).onSizeChanged { schermo = it }) {
                     val fuori = foroFuori && !inRiquadro && coperta(stato.formato, aspetto, schermo.width, schermo.height, bordi)
-                    AndroidView({ vista }, Modifier.fillMaxSize().then(if (fuori) Modifier.windowInsetsPadding(foro) else Modifier))
+                    AndroidView({ vista }, Modifier.fillMaxSize().then(if (fuori) with(densita) { bordi.pari().let { Modifier.padding(it.sinistra.toDp(), it.alto.toDp(), it.destra.toDp(), it.basso.toDp()) } } else Modifier))
                     if (inRiquadro) chiesta?.let { DomandaRiquadro(it) }
                     if (!inRiquadro) ComandiPlayer(stato.copy(foroFuori = foroFuori.takeIf { bordi != Bordi() }), gesti)
                 }

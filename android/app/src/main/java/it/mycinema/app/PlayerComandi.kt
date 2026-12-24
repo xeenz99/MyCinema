@@ -97,7 +97,10 @@ fun DomandaRiquadro(d: Domanda) = if (d.inCorso) Box(Modifier.fillMaxSize(), Ali
 }
 
 /** Quanto spazio prende la fotocamera su ogni lato dello schermo, in pixel. */
-data class Bordi(val sinistra: Int = 0, val alto: Int = 0, val destra: Int = 0, val basso: Int = 0)
+data class Bordi(val sinistra: Int = 0, val alto: Int = 0, val destra: Int = 0, val basso: Int = 0) {
+    /** Lo stesso spazio anche dal lato opposto: il video resta al centro dello schermo. */
+    fun pari(): Bordi { val (x, y) = maxOf(sinistra, destra) to maxOf(alto, basso); return Bordi(x, y, x, y) }
+}
 
 /** La fotocamera finisce sopra l'immagine? Se sta già nella fascia nera il video resta al centro. */
 fun coperta(formato: Int, aspetto: Float, larghezza: Int, altezza: Int, foro: Bordi): Boolean {

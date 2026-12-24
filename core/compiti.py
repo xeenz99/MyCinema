@@ -222,11 +222,28 @@ def cancella_in_automatico(app, stop=None):
         if identificazioni.spostamento_in_corso():
             app._pulizia_in_attesa = True
         else:
+            cura_quarantena(app, stop)
             _cancella_in_automatico(app, stop)
     except (OSError, ValueError):
         logging.warning("Pulizia automatica sospesa: registro delle identificazioni non leggibile")
     finally:
         rinomina_identificazione.BLOCCO.release()
+
+
+def cura_quarantena(app, stop=None):
+    """Una cartella sola, e via da soli i video rimasti lì per i giorni scelti. Non mentre guardi o giochi."""
+    from core import pulizia_visti
+    cartella = cartella_media()
+    if not cartella or getattr(app, "guardando", False) or getattr(app, "gioco", False) or (stop is not None and stop.is_set()):
+        return
+    try:
+        pulizia_visti.raccogli_quarantena(cartella)
+        quanti, liberati = pulizia_visti.svuota_scadute(cartella, pulizia_visti.giorni_quarantena(), stop=stop)
+    except (OSError, ValueError):
+        logging.exception("quarantena non controllata")
+        return
+    if quanti:
+        logging.info("quarantena: %s video scaduti eliminati, %s liberati", quanti, nome_libero(liberati))
 
 
 def _cancella_in_automatico(app, stop=None):
@@ -248,8 +265,6 @@ def _cancella_in_automatico(app, stop=None):
         app._pulizia_in_attesa = True
         return
     app._pulizia_in_attesa = False
-    if cartella_media():
-        pulizia_visti.raccogli_quarantena(cartella_media())
     try:
         contesto = profili.contesto_attivo()
         storico = visti.carica(rigorosa=True)

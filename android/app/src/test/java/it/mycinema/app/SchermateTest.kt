@@ -266,6 +266,7 @@ class ComandiPlayerTest {
 
     @Test fun fotocameraNonSopraLImmagine() {
         val foro = Bordi(sinistra = 100)
+        assertEquals(listOf(Bordi(100, 0, 100, 0), Bordi(100, 0, 100, 0), Bordi(0, 80, 0, 80)), listOf(foro.pari(), Bordi(destra = 100).pari(), Bordi(alto = 80).pari()))
         // S24 Ultra: 16:9 leaves 210 px of black on each side, a 2.39 film and the filled formats do not.
         assertEquals(listOf(false, true, true, true, true), listOf(coperta(0, 16 / 9f, 2340, 1080, foro), coperta(0, 2.39f, 2340, 1080, foro), coperta(1, 16 / 9f, 2340, 1080, foro), coperta(2, 16 / 9f, 2340, 1080, foro), coperta(0, 0f, 2340, 1080, foro)))
         assertEquals(false, coperta(2, 16 / 9f, 2340, 1080, Bordi()))

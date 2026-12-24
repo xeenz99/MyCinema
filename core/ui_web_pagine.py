@@ -3231,13 +3231,18 @@ class Pagine:
         return {"ok": True}
 
     @staticmethod
-    def _quarantena_web(voce):
+    def _giorni_rimasti(voce):
+        from core import pulizia_visti
+        return pulizia_visti.giorni_rimasti(voce, pulizia_visti.giorni_quarantena())
+
+    def _quarantena_web(self, voce):
         """Voce mostrata: identità come testo, perché JavaScript arrotonda gli interi oltre 2^53."""
         verificata = voce.get("verificata") is True
         return {"cartella": voce["cartella"], "verificata": verificata,
                 "origine": voce["origine"] if verificata else "",
                 "peso": gb(voce["dimensione"]) if verificata else "",
-                "identita": [str(x) for x in voce["identita"]] if verificata else []}
+                "identita": [str(x) for x in voce["identita"]] if verificata else [],
+                "giorni": self._giorni_rimasti(voce)}
 
     def a_quarantena_elenco(self, c):
         """Solo dal PC: contiene percorsi locali e precede operazioni distruttive."""

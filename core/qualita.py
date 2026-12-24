@@ -251,6 +251,15 @@ def metti_da_parte(percorso, identita):
     return os.path.dirname(pulizia_visti._isola_windows(percorso, tuple(identita)))
 
 
+def in_quarantena(cartella):
+    """La copia messa da parte c'è ancora? Dopo i giorni scelti si elimina da sola."""
+    from core import pulizia_visti
+    try:
+        return bool(cartella) and os.path.isfile(pulizia_visti._manifesto(pulizia_visti._trova_voce(cartella))["destinazione"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def rimetti(cartella):
     """Riporta il file al suo posto e toglie la cartella di quarantena rimasta vuota."""
     from core import pulizia_visti

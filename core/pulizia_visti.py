@@ -12,6 +12,7 @@ Non cancello mai niente da solo: chiedo sempre. Di base i file vanno nel Cestino
 import ctypes
 import json
 import logging
+import math
 import os
 import re
 import threading
@@ -440,7 +441,7 @@ def _crea_voce(base, origine, identita, **altro):
     try:
         _scrivi_sicuro(os.path.join(cartella, ".ignore"))
         _scrivi_sicuro(os.path.join(cartella, "manifesto.json"),
-                       json.dumps(dict(altro, origine=origine, destinazione=destinazione, identita=list(identita)), ensure_ascii=False))
+                       json.dumps(dict(altro, quando=time.time(), origine=origine, destinazione=destinazione, identita=list(identita)), ensure_ascii=False))
     except BaseException:
         _pulisci_voce(cartella)
         raise
@@ -595,11 +596,45 @@ def inventario_quarantena_windows(libreria):
         voce = {"cartella": cartella, "verificata": False}
         try:
             origine, _, attuale = _verifica_quarantena_windows(cartella)
-            voce.update(origine=origine, dimensione=attuale[2], identita=attuale, verificata=True)
+            voce.update(origine=origine, dimensione=attuale[2], identita=attuale, quando=_manifesto(cartella).get("quando"), verificata=True)
         except (OSError, ValueError, TypeError, KeyError):
             pass
         out.append(voce)
     return sorted(out, key=lambda v: (v["verificata"], v.get("origine", v["cartella"]).casefold()))
+
+
+GIORNI_QUARANTENA = 7
+
+
+def giorni_quarantena():
+    from core import impostazioni
+    giorni = impostazioni.carica().get("quarantena_giorni")
+    return giorni if giorni in impostazioni.SCELTE["quarantena_giorni"] else GIORNI_QUARANTENA
+
+
+def giorni_rimasti(voce, giorni, adesso=None):
+    """Fra quanti giorni si elimina da sola; None se non si sa da quando è lì (le cartelle di prima contano da quando sono state raccolte)."""
+    quando = voce.get("quando")
+    if voce.get("verificata") is not True or type(quando) not in (int, float):
+        return None
+    passati = ((time.time() if adesso is None else adesso) - quando) / 86400
+    return None if passati < 0 else max(0, math.ceil(giorni - passati))
+
+
+def svuota_scadute(libreria, giorni, *, stop=None, adesso=None):
+    """Elimina i video rimasti in quarantena per i giorni scelti nelle Impostazioni. Ritorna (quanti, byte liberati)."""
+    quanti = liberati = 0
+    for voce in inventario_quarantena_windows(libreria):
+        if stop is not None and stop.is_set():
+            break
+        if giorni_rimasti(voce, giorni, adesso) != 0:
+            continue
+        try:
+            liberati += svuota_voce_quarantena_windows(voce["cartella"], conferma=True, attesa=(voce["origine"], voce["identita"]))
+            quanti += 1
+        except (OSError, ValueError, KeyError, TypeError):
+            logging.exception("quarantena: un video scaduto non è stato eliminato")
+    return quanti, liberati
 
 
 def raccogli_quarantena(libreria):

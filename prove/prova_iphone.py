@@ -16,6 +16,12 @@ class Casa(Prova):
     def __init__(self):   # noqa: the parent would look for a phone
         self.casa, self.pc = tempfile.mkdtemp(), None
 
+    def video_veri(self):
+        super().video_veri()
+        # What most good copies are today: HEVC and surround sound. It must reach the phone without encoding again.
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=24:d=60", "-f", "lavfi", "-i", "sine=440:d=60", "-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=error",
+                        "-pix_fmt", "yuv420p10le", "-c:a", "ac3", "-ac", "6", str(Path(self.casa, "libreria", "Film", "Blade Runner 2049 (2017).mkv"))], check=True)
+
 
 def simulatore():
     """The newest iPhone among those installed."""

@@ -225,9 +225,11 @@ def prova_elenco_azioni_dal_telefono():
     p._impostazioni = lambda q: {"tmdb_chiave": "segreto", "cartella_dati": "C:/dati",
                                   "cartella_media": "D:/film", "backup_cartella": "E:/backup",
                                   "backup_errore": "errore in C:/dati", "ntfy_nome": "topic-privato",
-                                  "backup_tentativo": "15/12/2026", "versione": "1.7.14"}
+                                  "backup_tentativo": "15/12/2026", "versione": "1.7.14",
+                                  "riposo": {"sonno": "notte", "azione": "spegni", "da": "23:00"}}
     remoto = Pagine.p_impostazioni(p, {"_remoto": True})
-    assert remoto == {"backup_tentativo": "15/12/2026", "versione": "1.7.14"}
+    # when the PC sleeps is decided on the PC: the phone only gets the "are you awake" choice
+    assert remoto == {"backup_tentativo": "15/12/2026", "versione": "1.7.14", "riposo": {"sonno": "notte"}}
     for nome in ("backup_ripristina", "backup_ora", "esci", "installa_aggiornamento", "profilo_usa", "telefono_pin",
                  "profilo_attiva", "profilo_crea", "profilo_migra", "backup_ripristina_profilo",
                  "raccolta_destinazione", "raccolta_annulla", "raccolta_modo"):

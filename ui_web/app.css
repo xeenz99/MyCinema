@@ -2417,6 +2417,8 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
 .impostazioni-pannello label.opzione > .testo-op { font-weight: 650; }
 .impostazioni-pannello .testo-op small { font-weight: 400; }
 .di-piu { padding: 2px 4px; border: 0; background: none; color: var(--accento); font: inherit; font-weight: 600; cursor: pointer; }
+/* Telefono: area da toccare di 44 px senza allontanare le righe. */
+@media (max-width: 760px) { .di-piu { min-width: 44px; min-height: 44px; margin: -11px 0; } }
 [data-racc] .riga[hidden] { display: none; }
 .schede button.attivo .etic.warn { background: #b45309; border-color: transparent; color: #fff; }
 .raccolta-ok { display: flex; align-items: center; gap: 9px; margin: 4px 0 16px; color: var(--ok); font-size: 14px; }

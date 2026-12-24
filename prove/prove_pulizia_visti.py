@@ -16,11 +16,11 @@ def prepara():
         with open(p, "wb") as f:
             f.write(b"x")
         percorsi[ep] = p
-    pulizia_visti.stato = lambda: {"tieni": []}
+    pulizia_visti.stato = lambda rigorosa=False: {"tieni": []}
     pulizia_visti.media.libreria = lambda _: ({"Serie": {1: {1: percorsi[1], 2: percorsi[2], 3: percorsi[3]}}}, [])
     pulizia_visti.visti.carica = lambda *, rigorosa: {"film": {}}
     import core.sonno
-    core.sonno.titoli_recenti = lambda: set()
+    core.sonno.titoli_recenti = lambda rigorosa=False: set()
     return cartella, percorsi
 
 def prova_soglia_predefinita_un_episodio():
@@ -46,7 +46,7 @@ def prova_soglia_personalizzata():
 def prova_rispetta_file_da_tenere():
     cartella, percorsi = prepara()
     pulizia_visti.visti.episodi_visti = lambda dati, nome: {(1, 1), (1, 2)}
-    pulizia_visti.stato = lambda: {"tieni": [percorsi[1]]}
+    pulizia_visti.stato = lambda rigorosa=False: {"tieni": [percorsi[1]]}
     trovati = pulizia_visti.da_cancellare_in_automatico(cartella)
     assert not trovati, trovati
     return "non propone i file contrassegnati da tenere"
@@ -55,7 +55,7 @@ def prova_rispetta_episodio_andato_avanti_durante_il_sonno():
     cartella, _ = prepara()
     pulizia_visti.visti.episodi_visti = lambda dati, nome: {(1, 1), (1, 2)}
     import core.sonno
-    core.sonno.titoli_recenti = lambda: {"Serie S01E01"}
+    core.sonno.titoli_recenti = lambda rigorosa=False: {"Serie S01E01"}
     trovati = pulizia_visti.da_cancellare_in_automatico(cartella)
     assert not trovati, trovati
     return "non propone episodi andati avanti mentre l'utente dormiva"
@@ -65,7 +65,7 @@ def prova_cancellazione_non_inizia_se_stop_attivo():
         percorso = os.path.join(cartella, "episodio.mkv")
         with open(percorso, "wb") as f:
             f.write(b"contenuto")
-        pulizia_visti.stato = lambda: {"liberati": 0}
+        pulizia_visti.stato = lambda rigorosa=False: {"liberati": 0}
         pulizia_visti.salva = lambda s: None
         stop = threading.Event()
         stop.set()
@@ -84,7 +84,7 @@ def prova_cancellazione_si_ferma_tra_file():
             with open(percorso, "wb") as f:
                 f.write(b"contenuto")
             percorsi.append(percorso)
-        pulizia_visti.stato = lambda: {"liberati": 0}
+        pulizia_visti.stato = lambda rigorosa=False: {"liberati": 0}
         pulizia_visti.salva = lambda s: None
         stop = threading.Event()
         remove_originale = os.remove
@@ -132,10 +132,10 @@ def prova_serie_finita_rispetta_tieni_e_sonno():
     import core.sonno
     cartella, percorsi = prepara()
     pulizia_visti.visti.episodi_visti = lambda dati, nome: {(1, 1), (1, 2), (1, 3)}
-    pulizia_visti.stato = lambda: {"tieni": [percorsi[3]]}
+    pulizia_visti.stato = lambda rigorosa=False: {"tieni": [percorsi[3]]}
     assert [v["episodio"] for v in pulizia_visti.da_cancellare_in_automatico(cartella)] == [1, 2]
-    pulizia_visti.stato = lambda: {"tieni": []}
-    core.sonno.titoli_recenti = lambda: {"Serie S01E03"}
+    pulizia_visti.stato = lambda rigorosa=False: {"tieni": []}
+    core.sonno.titoli_recenti = lambda rigorosa=False: {"Serie S01E03"}
     assert [v["episodio"] for v in pulizia_visti.da_cancellare_in_automatico(cartella)] == [1, 2]
     return "serie finita: rispetta «tieni» e «ti eri addormentato»"
 
@@ -441,7 +441,7 @@ def prova_ripristino_protegge_prima_e_annulla_se_fallisce():
     p = importlib.util.module_from_spec(vero)
     vero.loader.exec_module(p)
     archivio = {"tieni": []}
-    p.stato = lambda: {"tieni": list(archivio["tieni"])}
+    p.stato = lambda rigorosa=False: {"tieni": list(archivio["tieni"])}
     p.salva = lambda s: archivio.update(tieni=list(s["tieni"]))
     voce = {"cartella": "q", "origine": os.path.abspath("film.mkv"), "identita": (1, 2)}
     momenti = []

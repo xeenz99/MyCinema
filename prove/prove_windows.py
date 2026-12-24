@@ -98,7 +98,7 @@ def _():
 def _():
     from core import sfondo
     ic = sfondo.Icona(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mycinema.ico"),
-                      lambda f: None, None, None, None)
+                      lambda f: None, None, None)
     attiva = ic.attiva
     time.sleep(1)
     notificata = ic.notifica("Prova", "Notifica di prova")
@@ -686,9 +686,10 @@ def _():
     impostazioni.imposta("ntfy_argomento", "mycinema-prova-" + secrets.token_hex(6))
     impostazioni.imposta("ntfy_attivo", True)
     impostazioni.imposta("ntfy_ultima_risposta", None)
-    n = visti_telefono.chiedi([("Serie TV/Prova Ntfy/Stagione 01/Prova Ntfy - S01E03 - T.mkv", r"C:\x\t.mkv")])
-    assert n == 1, n
-    token = list(visti_telefono._attesa())[-1]   # archivio delle conferme del profilo
+    # a question sent by a version before beta.30: MyCinema no longer sends them, but the answer still counts
+    token = secrets.token_hex(4)
+    visti_telefono._salva_attesa({token: {"tipo": "episodio", "serie": "Prova Ntfy", "stagione": 1, "episodio": 3,
+                                          "percorso": r"C:\x\t.mkv"}})
     # come se avessi toccato il pulsante sul telefono
     req = urllib.request.Request(f"{notifiche_tel.SERVER}/{notifiche_tel.argomento_risposte()}",
                                  data=f"visto:{token}".encode(), method="POST", headers={"User-Agent": "MyCinema"})
@@ -702,25 +703,14 @@ def _():
     return {"segnati": fatti}
 
 
-@prova("Notifiche raggruppate (3 pulsanti) e riepilogo della settimana")
+@prova("Riepilogo della settimana")
 def _():
     import datetime as dt
-    from core import impostazioni, notifiche_tel, riepilogo, visti, visti_telefono
-    impostazioni.imposta("ntfy_attivo", True)
-    inviate = []
-    vecchia = notifiche_tel.invia_con_pulsanti
-    notifiche_tel.invia_con_pulsanti = lambda *a, **k: inviate.append(a) or True
-    try:
-        S = "Serie TV/Gruppo/Stagione 01/Gruppo - S01E0%d - T.mkv"
-        assert visti_telefono.chiedi([(S % i, "x") for i in (1, 2, 3, 4)]) == 4
-    finally:
-        notifiche_tel.invia_con_pulsanti = vecchia
-        impostazioni.imposta("ntfy_attivo", False)
-    assert [len(x[2]) for x in inviate] == [3, 1], inviate
+    from core import riepilogo, visti
     visti.segna("Riepilogo Prova", 1, 1, data=dt.date.today().isoformat())
     titolo, testo = riepilogo.componi([])
     assert "Riepilogo Prova" in testo, testo
-    return {"notifiche": [x[1] for x in inviate], "riepilogo": testo}
+    return {"riepilogo": testo}
 
 if SIMULATI:
     SIMULATI.__exit__()

@@ -244,6 +244,23 @@ struct Lettura<D, C: View>: View {
     }
 }
 
+/// La freccia accanto a un episodio: scarica, mostra a che punto è, poi dice che è sul telefono.
+struct FrecciaEpisodio: View {
+    let s: Scaricato?
+    let premi: () -> Void
+    var body: some View {
+        Group {
+            switch s?.fase {
+            case .pronto?: Image(systemName: "arrow.down.circle.fill").foregroundColor(Colori.ok).accessibilityLabel(tr("Sul telefono", "On this phone"))
+            case .corso?, .preparo?, .coda?:
+                ZStack { Circle().stroke(Colori.vetro, lineWidth: 3); Circle().trim(from: 0, to: max(0.03, CGFloat(s?.pct ?? 0) / 100)).stroke(Colori.accento, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90)) }
+                    .frame(width: 22, height: 22).accessibilityElement(children: .ignore).accessibilityLabel(s.map(PaginaScaricati.stato) ?? "")
+            default: Button(action: premi) { Image(systemName: "arrow.down.circle").foregroundColor(Colori.testo).frame(width: 40, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel(tr("Scarica", "Download"))
+            }
+        }.font(.title2).frame(width: 40, height: 44)
+    }
+}
+
 /// La freccia di un film o di un episodio: scarica, o porta a ciò che c'è già.
 struct BottoneScarico: View {
     @ObservedObject var s = Scarichi.qui
@@ -360,6 +377,7 @@ struct ContenutoSerie: View {
             Button { guarda(e.st, e.ep, sigla(st, e.n)) } label: {
                 HStack(spacing: 12) {
                     Foto(percorso: e.immagine).frame(width: 132, height: 74).clipShape(RoundedRectangle(cornerRadius: 10)).overlay { if e.hai { Image(systemName: "play.fill").shadow(radius: 5) } }.overlay(alignment: .bottom) { if e.pct > 0, !e.visto { Barretta(pct: e.pct).padding(6) } }
+                        .overlay(alignment: .topTrailing) { if e.visto { Image(systemName: "checkmark.circle.fill").foregroundStyle(.black, Colori.ok).padding(5).accessibilityLabel(tr("Visto", "Watched")) } }
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(e.n). " + (e.titolo.isEmpty ? tr("Episodio", "Episode") : e.titolo)).font(.subheadline.weight(.semibold)).lineLimit(2)
                         Text(sotto).font(.footnote).foregroundColor(Colori.debole)
@@ -367,10 +385,9 @@ struct ContenutoSerie: View {
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(!e.hai).opacity(e.hai ? 1 : 0.55)
             if e.hai {
-                Button { stato.segna([cosa(e)], !e.visto) } label: { Image(systemName: e.visto ? "checkmark.circle.fill" : "circle").font(.title2).foregroundColor(e.visto ? Colori.ok : Colori.debole).frame(width: 44, height: 44) }
-                    .buttonStyle(.plain).accessibilityLabel(e.visto ? tr("Visto", "Watched") : tr("Segna visto", "Mark watched"))
+                FrecciaEpisodio(s: qui) { scarico = ScaricoDi(stagione: stagione, episodio: e) }
                 Menu {
-                    Button { scarico = ScaricoDi(stagione: stagione, episodio: e) } label: { Label(tr("Scarica", "Download"), systemImage: "arrow.down") }
+                    Button { stato.segna([cosa(e)], !e.visto) } label: { Label(e.visto ? tr("Segna non visto", "Mark unwatched") : tr("Segna visto", "Mark watched"), systemImage: e.visto ? "arrow.uturn.backward" : "checkmark") }
                     Button { stato.guardaSu = cosa(e) } label: { Label(tr("Guarda sulla TV", "Watch on TV"), systemImage: "tv") }
                     Section(tr("Quelli prima diventano visti, questo e i successivi no.", "The ones before become watched, this one and the next ones do not.")) {
                         Button { stato.arrivato(cosa(e), sigla(st, e.n)) } label: { Label(tr("Sono arrivato qui", "I am here"), systemImage: "bookmark") }

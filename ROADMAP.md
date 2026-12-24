@@ -5,7 +5,7 @@ Separate documents: [tests](ROADMAP-PROVE.md), [security S1–S10](ROADMAP-SICUR
 | Version | Scope |
 |---|---|
 | beta.31 | The list below, in progress |
-| Then | Audit of the whole application and correction of what it finds |
+| Then | Audit of the whole application; correction of what it finds and of any bug reported later |
 | beta.32 | Away from home without Tailscale |
 | 1.8.0 stable | Several profiles at the same time, final security check, explicit owner approval |
 

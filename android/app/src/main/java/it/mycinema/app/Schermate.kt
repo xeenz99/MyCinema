@@ -555,7 +555,7 @@ fun MenuBasso(attiva: Scheda, scegli: (Scheda) -> Unit) = Row(Modifier.fillMaxWi
 
 val VOCI_ALTRO = listOf(Triple(R.string.downloads, R.drawable.ic_scarica, "scaricati"), Triple(R.string.calendar, R.drawable.ic_calendario, "calendario"), Triple(R.string.catch_up, R.drawable.ic_lista, "recuperare"),
     Triple(R.string.for_you, R.drawable.ic_stella, "consigliati"), Triple(R.string.statistics, R.drawable.ic_grafico, "statistiche"), Triple(R.string.collection, R.drawable.ic_raccolta, "raccolta"),
-    Triple(R.string.activity, R.drawable.ic_attivita, "attivita"), Triple(R.string.notifications, R.drawable.ic_campana, "notifiche"), Triple(R.string.settings, R.drawable.ic_ingranaggio, "impostazioni"))
+    Triple(R.string.activity, R.drawable.ic_attivita, "attivita"), Triple(R.string.notifications, R.drawable.ic_campana, "notifiche"), Triple(R.string.settings, R.drawable.ic_impostazioni, "impostazioni"))
 
 @Composable
 fun SchermataAltro(vai: (String) -> Unit) = PaginaElenco(stringResource(R.string.more), null) {

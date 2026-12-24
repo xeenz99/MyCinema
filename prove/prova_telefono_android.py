@@ -321,7 +321,7 @@ class Prova:
         t.in_riproduzione(5)
         t.tasto("KEYCODE_MEDIA_PAUSE")
         prima = t.fermo()
-        t.tocca(TESTI["forward_10"], esatto=True)
+        t.tocca(TESTI["forward_n"].replace("%1$d", "10"), esatto=True)
         time.sleep(1.5)
         dopo = t.fermo()
         if not 8 <= dopo - prima <= 12:

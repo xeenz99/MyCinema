@@ -214,6 +214,8 @@ st_r["da_controllare"][dubbio] = {"sorgente": dubbio, "rel": "the.last.of.us.s02
 st_r["storico"] = [{"da": os.path.join(scaricati, "x.mkv"), "a": os.path.join(cart, "x.mkv"), "modo": "sposta",
                     "nuovo": f"Serie TV/Dark/Stagione 01/Dark - S01E0{i}.mkv", "quando": f"2026-12-1{i} 21:0{i}"}
                    for i in range(1, 4)]
+# a long history: the page shows the last ones, the others on request
+st_r["storico"] = [dict(st_r["storico"][0], nuovo=f"The Last of Us/Stagione 02/The Last of Us - S02E{n:02d}.mkv", quando=f"{n:02d}/12 21:{n:02d}") for n in range(1, 19)] + st_r["storico"]
 raccolta.salva_stato(st_r)
 da_vedere.aggiungi({"tipo": "episodio", "nome": "Chernobyl", "stagione": 1, "episodio": 6, "titolo": ""},
                    {"tipo": "film", "nome": "Blade Runner 2049", "anno": "2017", "trama": "Trent'anni dopo, un nuovo "
@@ -627,7 +629,7 @@ def verifica_impostazioni_dom():
         assert verifica and verifica.get("menu"), f"Menu impostazioni assente: {verifica}"
         assert verifica.get("storicoVisibile"), f"Verifica storico assente: {verifica}"
         assert verifica.get("backupVisibile"), f"Pannello backup non visibile: {verifica}"
-        assert verifica.get("altriNascosti") and verifica.get("pannelli") == 7, f"Visibilità sezioni errata: {verifica}"
+        assert verifica.get("altriNascosti") and verifica.get("pannelli") == 9, f"Visibilità sezioni errata: {verifica}"
         assert verifica.get("pulsantePresente") and verifica.get("pulsanteVisibile"), f"#b-bk-ora assente/nascosto: {verifica}"
         storico_interazione = cdp_eval(ws, 201, """(async () => {
           const paginaPrima=pagina, faiPrima=fai, confermaPrima=conferma;
@@ -1033,7 +1035,7 @@ def verifica_impostazioni_dom():
         print("Q25.05 keyboard traversal:", json.dumps(percorso_focus))
         esiti["q25_tastiera"] = percorso_focus
         assert {f["sezione"] for f in percorso_focus} >= {
-            "generale", "visione", "pulizia", "notifiche", "telefono", "profili", "backup"
+            "generale", "visione", "riposo", "pulizia", "notifiche", "telefono", "profili", "backup", "avanzate"
         }, percorso_focus
         # End the keyboard fixture in the document, not in browser chrome.
         cdp_comando(ws, 73, "Page.bringToFront")
@@ -1129,7 +1131,8 @@ def verifica_impostazioni_dom():
         # This is not a substitute for switching the real translation catalog.
         bilingue = cdp_eval(ws, 83, """(() => {
           const labels={generale:'General',visione:'Playback',pulizia:'Cleanup and space',
-            notifiche:'Notifications',telefono:'Phone',profili:'Profiles',backup:'Backup and versions'};
+            notifiche:'Notifications',telefono:'Phone',profili:'Profiles',backup:'Backup and versions',
+            riposo:'Sleep and night',avanzate:'Advanced'};
           const tabs=[...document.querySelectorAll('.impostazioni-menu [data-sezione]')];
           const results=[];
           for(const tab of tabs) {
@@ -1145,7 +1148,7 @@ def verifica_impostazioni_dom():
           }
           return results;
         })()""")
-        assert bilingue and len(bilingue)==7 and not any(x["clipped"] for x in bilingue), bilingue
+        assert bilingue and len(bilingue)==9 and not any(x["clipped"] for x in bilingue), bilingue
         print("Q25.05 English geometry fixture:", json.dumps(bilingue))
         esiti["q25_inglese_fixture"] = bilingue
         # Exercise the actual language loader and renderer with real catalog files,
@@ -1181,7 +1184,7 @@ def verifica_impostazioni_dom():
           return results;
         })()""")
         assert cambio and len(cambio)==2, cambio
-        assert all(x["lang"]==x["expected"] and len(x["tabs"])==7
+        assert all(x["lang"]==x["expected"] and len(x["tabs"])==9
                    and not any(t["clipped"] for t in x["tabs"]) for x in cambio), cambio
         assert cambio[0]["tabs"] != cambio[1]["tabs"], cambio
         print("Q25.05 actual catalog rendering:", json.dumps(cambio))
@@ -1499,12 +1502,18 @@ def verifica_impostazioni_dom():
             await premi("[data-sostituisci]", false);
             await premi("[data-sostituisci]", true);
             await premi('[data-copia="1"]', true);
+            // only the last arrivals, ten more on request; the other sections behind their tab
+            const visti = () => $$('[data-racc="arrivi"] .righe:has([data-annulla]) > .riga').filter(e => e.getClientRects().length).length;
+            const arrivi = [visti()]; $("#b-altri-arrivi").click(); arrivi.push(visti());
+            const sezioni = $$("[data-racc]").filter(e => e.getClientRects().length).map(e => e.dataset.racc);
+            $('[data-racc-scheda="copie"]').click(); sezioni.push(...$$("[data-racc]").filter(e => e.getClientRects().length).map(e => e.dataset.racc));
             const larga = [...document.querySelectorAll("#copia-migliore, #acquisizioni-pendenti")].some(e => e.scrollWidth > e.clientWidth + 1);
-            return {spento, annullato, larga, inviate, sostituisci:$$("[data-sostituisci]").length, accetta:$$("[data-ok]").length,
+            return {arrivi, sezioni, spento, annullato, larga, inviate, sostituisci:$$("[data-sostituisci]").length, accetta:$$("[data-ok]").length,
               copie:$$("[data-doppione]").length, tasti:[...$$("#copia-migliore button, #acquisizioni-pendenti button")].map(b => b.textContent.trim())};
           } finally { pagina = vera; window.fai = fai = veraFai; history.replaceState(history.state, "", hash); }
         })()""")
         assert esito_q["spento"] and esito_q["annullato"] and not esito_q["larga"], esito_q
+        assert esito_q["arrivi"] == [6, 16] and esito_q["sezioni"] == ["arrivi", "copie"], esito_q
         assert (esito_q["sostituisci"], esito_q["accetta"], esito_q["copie"]) == (1, 1, 2), esito_q
         assert [x[0] for x in esito_q["inviate"]] == ["imposta", "raccolta_sostituisci", "doppione_togli"], esito_q
         assert esito_q["inviate"][0][1] == {"chiave": "raccolta_migliora", "valore": True}, esito_q
@@ -1721,11 +1730,13 @@ pagine = [("01_home", "#/home"), ("02_home_scorri", "#/home"), ("03_serie", f"#/
           ("19_telefono", "#/telefono"), ("20_anteprima", "#/anteprima"), ("21_attivita", "#/attivita"),
           ("22_impostazioni_generale", "#/impostazioni/generale"),
           ("23_impostazioni_visione", "#/impostazioni/visione"),
+          ("23b_impostazioni_riposo", "#/impostazioni/riposo"),
           ("24_impostazioni_pulizia", "#/impostazioni/pulizia"),
           ("25_impostazioni_notifiche", "#/impostazioni/notifiche"),
           ("26_impostazioni_telefono", "#/impostazioni/telefono"),
           ("27_impostazioni_profili", "#/impostazioni/profili"),
           ("28_impostazioni_backup", "#/impostazioni/backup"),
+          ("28b_impostazioni_avanzate", "#/impostazioni/avanzate"),
           ("29_genere_dramma", "#/genere/Dramma")]
 schede_tv = {"15_tv_ora": "Ora", "16_tv_configurazione": "Configurazione", "17_tv_comodita": "Comodità",
              "18_tv_fuori_casa": "Fuori casa"}
@@ -1737,7 +1748,7 @@ if FOTO or GRUPPI:
             impostazioni.imposta("streaming_scheda", schede_tv[nome])
         dest = os.path.join(USCITA, f"{nome}.png")
         altezza = 2400 if nome in ("02_home_scorri", "12_statistiche", "13_raccolta", "17_tv_comodita",
-                                   "22_impostazioni_generale", "23_impostazioni_visione", "24_impostazioni_pulizia", "25_impostazioni_notifiche", "26_impostazioni_telefono", "27_impostazioni_profili", "28_impostazioni_backup", "19_telefono", "29_genere_dramma") else 900
+                                   "22_impostazioni_generale", "23_impostazioni_visione", "23b_impostazioni_riposo", "24_impostazioni_pulizia", "25_impostazioni_notifiche", "26_impostazioni_telefono", "27_impostazioni_profili", "28_impostazioni_backup", "28b_impostazioni_avanzate", "19_telefono", "29_genere_dramma") else 900
         cmd = [edge, "--headless=new", "--no-sandbox", "--force-prefers-reduced-motion", "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}",
                f"--window-size=1440,{altezza}", "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
         r = subprocess.run(cmd, timeout=120, capture_output=True, text=True)
@@ -1783,11 +1794,13 @@ if FOTO or GRUPPI:
     pagine_mobile_impostazioni = [
         ("mobile_impostazioni_generale", "#/impostazioni/generale"),
         ("mobile_impostazioni_visione", "#/impostazioni/visione"),
+        ("mobile_impostazioni_riposo", "#/impostazioni/riposo"),
         ("mobile_impostazioni_pulizia", "#/impostazioni/pulizia"),
         ("mobile_impostazioni_notifiche", "#/impostazioni/notifiche"),
         ("mobile_impostazioni_telefono", "#/impostazioni/telefono"),
         ("mobile_impostazioni_profili", "#/impostazioni/profili"),
         ("mobile_impostazioni_backup", "#/impostazioni/backup"),
+        ("mobile_impostazioni_avanzate", "#/impostazioni/avanzate"),
     ]
     for nome, hash_ in pagine_mobile_impostazioni:
         if not foto_gruppo(nome):

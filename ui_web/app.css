@@ -2376,10 +2376,14 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
 .impostazioni-pannello label.opzione > .testo-op { font-weight: 650; }
 .impostazioni-pannello .testo-op small { font-weight: 400; }
 .di-piu { padding: 2px 4px; border: 0; background: none; color: var(--accento); font: inherit; font-weight: 600; cursor: pointer; }
+[data-racc] .riga[hidden] { display: none; }
+.schede button.attivo .etic.warn { background: #b45309; border-color: transparent; color: #fff; }
 .raccolta-ok { display: flex; align-items: center; gap: 9px; margin: 4px 0 16px; color: var(--ok); font-size: 14px; }
 .raccolta-ok svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 640px) {
   .impostazioni-menu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; overflow: visible; padding: 0; }
   .impostazioni-tab { flex-direction: column; justify-content: center; gap: 6px; min-height: 84px; padding: 8px 4px; white-space: normal; text-align: center; font-size: 12px; line-height: 1.2; background: var(--vetro); }
-  .impostazioni-pannello .opzione:has(.segmenti, .scelta-minuti) { flex-wrap: wrap; }
+  .impostazioni-pannello .opzione:has(.segmenti, .scelta-minuti, select) { flex-wrap: wrap; }
+  .impostazioni-pannello .opzione:has(.segmenti, .scelta-minuti, select) > .testo-op { flex-basis: 100%; }
+  .impostazioni-pannello .opzione > select { flex: 1; }
 }

@@ -121,7 +121,7 @@ def prova_chiavi_e_pannelli_dentro_pagina_impostazioni():
     )
     mancanti = [k for k in chiavi if k not in blocco]
     assert not mancanti, f"Chiavi non presenti in P.impostazioni: {mancanti}"
-    for sezione in ("generale", "visione", "pulizia", "notifiche", "telefono", "profili", "backup"):
+    for sezione in ("generale", "visione", "riposo", "pulizia", "notifiche", "telefono", "profili", "backup", "avanzate"):
         assert f'sezione("{sezione}"' in blocco, f"Sezione non costruita in P.impostazioni: {sezione}"
     for comando in ('id="b-cart"', 'id="b-tmdb"', 'id="b-ntfy-prova"',
                     'id="b-bk-ora"', 'id="b-bk-ripr"', 'id="b-agg"',

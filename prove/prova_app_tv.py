@@ -220,7 +220,7 @@ class App(Prova):
         self.premi("ok")
         self.testo("Stretch a little")
         self.premi("giu", "ok")
-        self.verifica(self.b.js("return SIM.rect.join()+SIM.modo") == "0,69,1920,942PLAYER_DISPLAY_MODE_FULL_SCREEN", "half of the bars gone")
+        self.verifica(self.b.js("return SIM.rect.join()+SIM.modo") == "0,90,1920,900PLAYER_DISPLAY_MODE_FULL_SCREEN", "a third of the bars gone")
         self.foto("8b-formato")
         self.premi("giu", "ok")
         self.verifica(self.b.js("return SIM.rect.join()") == "0,0,1920,1080", "no bars")

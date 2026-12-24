@@ -39,21 +39,25 @@ class ProveUnioneFotoWeb(unittest.TestCase):
             "21_attivita",
             "22_impostazioni_generale",
             "23_impostazioni_visione",
+            "23b_impostazioni_riposo",
             "24_impostazioni_pulizia",
             "25_impostazioni_notifiche",
             "26_impostazioni_telefono",
             "27_impostazioni_profili",
             "28_impostazioni_backup",
+            "28b_impostazioni_avanzate",
             "29_genere_dramma",
         ]
         self.nomi_extra = [
             "mobile_impostazioni_generale",
             "mobile_impostazioni_visione",
+            "mobile_impostazioni_riposo",
             "mobile_impostazioni_pulizia",
             "mobile_impostazioni_notifiche",
             "mobile_impostazioni_telefono",
             "mobile_impostazioni_profili",
             "mobile_impostazioni_backup",
+            "mobile_impostazioni_avanzate",
             "mobile_home",
             "mobile_serie",
             "mobile_film",
@@ -109,7 +113,7 @@ class ProveUnioneFotoWeb(unittest.TestCase):
 
     def test_responsive_groups_preserve_both_widths(self):
         names = [n for group in GRUPPI_RESPONSIVE.values() for n in group]
-        self.assertEqual(len(names), 30)
+        self.assertEqual(len(names), 32)
         self.assertEqual(set(names), set(self.nomi_mobile + ["30_serie_lunga"]))
         for group, names in GRUPPI_RESPONSIVE.items():
             measures = {f"{n}@{w}": {"viewport": {"larghezza": w},
@@ -161,7 +165,7 @@ class ProveUnioneFotoWeb(unittest.TestCase):
 
     def test_gruppi_coprono_inventario_senza_duplicati(self):
         nomi = [n for gruppo in GRUPPI_SCHERMATE.values() for n in gruppo]
-        self.assertEqual(len(nomi), 41)
+        self.assertEqual(len(nomi), 45)
         self.assertEqual(set(nomi), set(self.nomi_mobile + self.nomi_extra))
 
     def test_gruppi_rifiutano_omissioni_sostituzioni_errori(self):
@@ -192,15 +196,15 @@ class ProveUnioneFotoWeb(unittest.TestCase):
         unisci(self.cartella, completa=True)
         rapporto = json.loads((self.cartella / "risposte.json").read_text(encoding="utf-8"))
         self.assertEqual(len(rapporto["responsive_mobile"]), 60)
-        self.assertEqual(len(rapporto["errori_js"]), 41)
+        self.assertEqual(len(rapporto["errori_js"]), 45)
         self.assertEqual(len(rapporto["player_screenshot"]), 2)
 
     def test_rapporto_ordinario_valido_senza_412(self):
         (self.cartella / "risposte-412.json").unlink()
         unisci(self.cartella, completa=False)
         rapporto = json.loads((self.cartella / "risposte.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(rapporto["responsive_mobile"]), 30)
-        self.assertEqual(len(rapporto["errori_js"]), 41)
+        self.assertEqual(len(rapporto["responsive_mobile"]), 32)
+        self.assertEqual(len(rapporto["errori_js"]), 45)
         self.assertEqual(len(rapporto["player_screenshot"]), 2)
 
     def test_diagnostica_js_indica_pagine_fallite_e_numero_controlli(self):
@@ -208,7 +212,7 @@ class ProveUnioneFotoWeb(unittest.TestCase):
         dati["errori_js"]["01_home"] = ["errore simulato"]
         dati["errori_js"].pop("mobile_home")
         self.scrivi("schermate", dati)
-        with self.assertRaisesRegex(ValueError, r"40/41 controlli; pagine fallite: 01_home"):
+        with self.assertRaisesRegex(ValueError, r"44/45 controlli; pagine fallite: 01_home"):
             unisci(self.cartella, completa=True)
         self.assertFalse((self.cartella / "risposte.json").exists())
 
@@ -265,13 +269,13 @@ class ProveUnioneFotoWeb(unittest.TestCase):
         (self.cartella / f"{attesa}.png").rename(self.cartella / f"{sostituta}.png")
         dati = self.leggi("schermate")
         dati["errori_js"][sostituta] = dati["errori_js"].pop(attesa)
-        self.assertEqual(len(dati["errori_js"]), 41)
+        self.assertEqual(len(dati["errori_js"]), 45)
         self.scrivi("schermate", dati)
         for larghezza in (390, 412):
             dati = self.leggi(str(larghezza))
             misure = dati["responsive_mobile"]
             misure[f"{sostituta}@{larghezza}"] = misure.pop(f"{attesa}@{larghezza}")
-            self.assertEqual(len(misure), 30)
+            self.assertEqual(len(misure), 32)
             self.scrivi(str(larghezza), dati)
         for completa in (False, True):
             with self.subTest(completa=completa):
@@ -283,7 +287,7 @@ class ProveUnioneFotoWeb(unittest.TestCase):
         dati = self.leggi("schermate")
         dati["errori_js"]["mobile_sostituta"] = dati["errori_js"].pop("mobile_home")
         (self.cartella / "mobile_home.png").rename(self.cartella / "mobile_sostituta.png")
-        self.assertEqual(len(dati["errori_js"]), 41)
+        self.assertEqual(len(dati["errori_js"]), 45)
         self.scrivi("schermate", dati)
         with self.assertRaisesRegex(ValueError, "mancanti: mobile_home; inattese: mobile_sostituta"):
             unisci(self.cartella, completa=True)
@@ -320,7 +324,7 @@ class ProveUnioneFotoWeb(unittest.TestCase):
                 dati = self.misure(larghezza)
                 misure = dati["responsive_mobile"]
                 misure[f"30_sostituta@{larghezza}"] = misure.pop(f"30_serie_lunga@{larghezza}")
-                self.assertEqual(len(misure), 30)
+                self.assertEqual(len(misure), 32)
                 self.scrivi(str(larghezza), dati)
                 with self.assertRaisesRegex(ValueError, "Misure responsive incomplete"):
                     unisci(self.cartella, completa=completa)
@@ -331,7 +335,7 @@ class ProveUnioneFotoWeb(unittest.TestCase):
 class ProveControlliImpostazioni(unittest.TestCase):
     def test_schede(self):
         from prove.unisci_foto_web import errori_controlli_impostazioni
-        tabs = [{"altezza": 40, "larghezza": 80, "utilizzabile": True, "raggiungibile": True, "puntiHit": [True] * 5} for _ in range(7)]
+        tabs = [{"altezza": 40, "larghezza": 80, "utilizzabile": True, "raggiungibile": True, "puntiHit": [True] * 5} for _ in range(9)]
         def errors(items):
             return errori_controlli_impostazioni({"misurePixel": {".impostazioni-tab": items}})
         self.assertFalse(errors(tabs))

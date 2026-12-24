@@ -55,7 +55,7 @@ const Regole = {
   riquadro(formato, larghezza, altezza) {
     if (!(larghezza > 0 && altezza > 0) || !this.FORMATI.includes(formato)) formato = "originale";
     if (formato === "originale" || formato === "riempi") return { modo: "PLAYER_DISPLAY_MODE_LETTER_BOX", rect: [0, 0, 1920, 1080] };
-    const s = Math.min(1920 / larghezza, 1080 / altezza), quanto = formato === "meta" ? .5 : 1;
+    const s = Math.min(1920 / larghezza, 1080 / altezza), quanto = formato === "meta" ? .35 : 1;
     const [l, a] = [[larghezza * s, 1920], [altezza * s, 1080]].map(([m, tutto]) => 2 * Math.round((m + (tutto - m) * quanto) / 2));
     return { modo: "PLAYER_DISPLAY_MODE_FULL_SCREEN", rect: [(1920 - l) / 2, (1080 - a) / 2, l, a] };
   },

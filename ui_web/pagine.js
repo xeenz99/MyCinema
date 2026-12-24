@@ -950,7 +950,7 @@ P.raccolta = () => apri(async () => {
           <details><summary>${tr("raccolta.group_details", "Show files")}</summary><div class="righe">${g.voci.map(rigaPendente).join("")}</div></details></div>`).join("") || `<div class="mini-vuoto">${tr("raccolta.no_pending", "Nessuna acquisizione pendente")}</div>`}</div></section>
     <section class="riquadro"><h3>${tr("raccolta.recent", "Recent additions")}</h3>
       <div class="righe" style="margin-top:12px">${d.storico.length ? d.storico.map((o, n) => `<div class="riga" ${n < ARRIVI_VISTI ? "" : "hidden"}><span class="ic-riga">${o.modo === "copia" ? IC.copia : IC.giu}</span>
-        <div class="corpo"><div class="t">${esc(o.nuovo)}</div><div class="s">${esc(o.quando)} · ${o.modo === "copia" ? tr("raccolta.copied", "copied") : tr("raccolta.moved", "moved")}</div></div>
+        <div class="corpo"><div class="t" title="${esc(o.nuovo)}">${esc(String(o.nuovo).split(/[\\/]/).pop().replace(/\.[a-z0-9]{2,4}$/i, ""))}</div><div class="s">${esc(o.quando)} · ${o.modo === "copia" ? tr("raccolta.copied", "copied") : tr("raccolta.moved", "moved")}</div></div>
         <div class="fine">${bp(IC.annulla + tr("raccolta.undo", "Undo"), `data-annulla="${o.i}"`, "fantasma piccolo")}</div></div>`).join("")
          : `<div class="mini-vuoto">${tr("raccolta.empty", "Nothing yet. Add a folder and select “Collect now”.")}</div>`}</div>${d.storico.length > ARRIVI_VISTI ? `<div class="azioni" style="margin-top:12px">${bp("", 'id="b-altri-arrivi"', "piccolo")}</div>` : ""}</section></div>
     <div data-racc="cartelle" hidden>
@@ -1553,8 +1553,8 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     sezione("notifiche", `<h2 class="impostazioni-titolo">${tr("impostazioni.notifiche","Notifiche")}</h2>${notificheWindows}${notificheTelefono}`),
     sezione("telefono", `<h2 class="impostazioni-titolo">${tr("impostazioni.telefono","Telefono")}</h2>${telefono}`),
     sezione("profili", `<h2 class="impostazioni-titolo">${tr("impostazioni.profili","Profili")}</h2>${profili}`),
-    sezione("backup", `<h2 class="impostazioni-titolo">${tr("impostazioni.backup","Backup e versioni")}</h2>${aggiornamenti}${backup}`),
-    sezione("avanzate", `<h2 class="impostazioni-titolo">${tr("impostazioni.avanzate","Avanzate")}</h2>${jellyfinTema}${verificaStorico}${dati}${fonti}`)
+    sezione("backup", `<h2 class="impostazioni-titolo">${tr("impostazioni.backup","Backup e versioni")}</h2>${aggiornamenti}${backup}${verificaStorico}`),
+    sezione("avanzate", `<h2 class="impostazioni-titolo">${tr("impostazioni.avanzate","Avanzate")}</h2>${jellyfinTema}${dati}${fonti}`)
   ].join("");
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("impostazioni.titolo","Impostazioni"), `MyCinema ${esc(d.versione)}`, "", tr("settings.sistema","Sistema"))}
     <div class="impostazioni-strumenti">

@@ -368,6 +368,14 @@ struct ContenutoSerie: View {
     }
     private func cosa(_ e: Episodio) -> Cosa { .episodio(serie: s.base.id, st: e.st, ep: e.ep) }
     private func guarda(_ st: Int, _ ep: Int, _ nome: String) { stato.guarda = DaGuardare(cosa: .episodio(serie: s.base.id, st: st, ep: ep), nome: s.base.titolo + " · " + nome, da: nil) }
+    private func immagine(_ e: Episodio) -> some View {
+        Foto(percorso: e.immagine).frame(width: 132, height: 74).clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay { if e.hai { Image(systemName: "play.fill").shadow(radius: 5) } }
+            .overlay { if e.pct > 0 && !e.visto { Arrivato(pct: e.pct) } }
+            .overlay(alignment: .topTrailing) {
+                if e.visto { Image(systemName: "checkmark.circle.fill").foregroundStyle(.black, Colori.ok).padding(5).accessibilityLabel(tr("Visto", "Watched")) }
+            }
+    }
     private func riga(_ e: Episodio, _ stagione: Stagione) -> some View {
         let st = stagione.n, qui = scarichi.di(cosa(e))
         var sotto: String = e.arrivo ? e.data : tr("Non sul PC", "Not on the PC")
@@ -377,8 +385,7 @@ struct ContenutoSerie: View {
         return HStack(spacing: 12) {
             Button { guarda(e.st, e.ep, sigla(st, e.n)) } label: {
                 HStack(spacing: 12) {
-                    Foto(percorso: e.immagine).frame(width: 132, height: 74).clipShape(RoundedRectangle(cornerRadius: 10)).overlay { if e.hai { Image(systemName: "play.fill").shadow(radius: 5) } }.overlay { if e.pct > 0, !e.visto { Arrivato(pct: e.pct) } }
-                        .overlay(alignment: .topTrailing) { if e.visto { Image(systemName: "checkmark.circle.fill").foregroundStyle(.black, Colori.ok).padding(5).accessibilityLabel(tr("Visto", "Watched")) } }
+                    immagine(e)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(e.n). " + (e.titolo.isEmpty ? tr("Episodio", "Episode") : e.titolo)).font(.subheadline.weight(.semibold)).lineLimit(2)
                         Text(sotto).font(.footnote).foregroundColor(Colori.debole)

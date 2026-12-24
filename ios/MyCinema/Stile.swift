@@ -92,7 +92,7 @@ struct Pastiglia: View {
 }
 
 /// Dove sei arrivato in un episodio: il contorno della copertina si riempie dal centro in alto, in senso orario.
-struct Contorno: Shape {
+struct GiroCopertina: Shape {
     let raggio: CGFloat
     func path(in r: CGRect) -> Path {
         var p = Path()
@@ -109,8 +109,8 @@ struct Arrivato: View {
     let pct: Int
     var body: some View {
         ZStack {
-            Contorno(raggio: 8.5).stroke(Color.white.opacity(0.22), lineWidth: 3)
-            Contorno(raggio: 8.5).trim(from: 0, to: CGFloat(min(100, max(3, pct))) / 100).stroke(Colori.accento, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            GiroCopertina(raggio: 8.5).stroke(Color.white.opacity(0.22), lineWidth: 3)
+            GiroCopertina(raggio: 8.5).trim(from: 0, to: CGFloat(min(100, max(3, pct))) / 100).stroke(Colori.accento, style: StrokeStyle(lineWidth: 3, lineCap: .round))
         }.padding(1.5).accessibilityElement(children: .ignore).accessibilityLabel(tr("Visto al \(pct) per cento", "\(pct) percent watched"))
     }
 }

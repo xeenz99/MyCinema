@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -177,7 +178,9 @@ class SchermateTest {
         foto("13-impostazioni")
         pagina.onNodeWithText("Scarica solo con il Wi-Fi").performClick()
         pagina.onNodeWithText("Episodi appena usciti in Da recuperare").performClick()
-        assertEquals(listOf("wifi false", "recupera_nuovi false"), fatti)
+        pagina.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Solo se lo scelgo"))
+        pagina.onNodeWithText("Solo se lo scelgo").performClick()
+        assertEquals(listOf("wifi false", "recupera_nuovi false", "prossimo_dopo 0"), fatti)
     }
 }
 

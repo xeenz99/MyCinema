@@ -224,4 +224,15 @@
     <string name="sleep_back">Torna a %1$s</string>
     <string name="sleep_stay">Continua da qui</string>
     <string name="next_to_watch">Il prossimo da vedere</string>
+    <string name="set_controls">Player e consigli</string>
+    <string name="set_jump">Tasti avanti e indietro</string>
+    <string name="set_seconds">%1$d s</string>
+    <string name="set_next">L\'episodio dopo parte dopo</string>
+    <string name="set_next_manual">Solo se lo scelgo</string>
+    <string name="set_awake">Tempo per rispondere a «Sei sveglio?»</string>
+    <string name="set_other_recs">Consigli di tendenza e più votati</string>
+    <string name="set_other_recs_help">Uno ogni tre, oltre a quelli legati a ciò che hai visto.</string>
+    <string name="rec_trending">Molto seguito questa settimana</string>
+    <string name="rec_top">Tra i più votati</string>
+    <string name="rec_because">Perché hai visto %1$s</string>
 </resources>

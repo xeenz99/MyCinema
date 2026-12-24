@@ -56,7 +56,7 @@ internal fun JSONObject.testoONull(k: String) = testo(k).ifEmpty { null }
 internal fun JSONObject.intero(k: String): Int? = if (isNull(k)) null else (opt(k) as? Number)?.toInt()
 internal fun JSONObject.oggetti(k: String): List<JSONObject> = optJSONArray(k).oggetti()
 internal fun JSONArray?.oggetti(): List<JSONObject> = this?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
-private fun JSONObject.testi(k: String): List<String> =
+internal fun JSONObject.testi(k: String): List<String> =
     optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() } }.orEmpty()
 private fun JSONObject.percentuale(k: String) = (intero(k) ?: 0).coerceIn(0, 100)
 

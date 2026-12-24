@@ -224,4 +224,15 @@
     <string name="sleep_back">Back to %1$s</string>
     <string name="sleep_stay">Continue from here</string>
     <string name="next_to_watch">Next to watch</string>
+    <string name="set_controls">Player and suggestions</string>
+    <string name="set_jump">Back and forward keys</string>
+    <string name="set_seconds">%1$d s</string>
+    <string name="set_next">The next episode starts after</string>
+    <string name="set_next_manual">Only when I choose it</string>
+    <string name="set_awake">Time to answer “Are you awake?”</string>
+    <string name="set_other_recs">Popular and top rated suggestions</string>
+    <string name="set_other_recs_help">One in three, besides those linked to what you watched.</string>
+    <string name="rec_trending">Popular this week</string>
+    <string name="rec_top">Among the top rated</string>
+    <string name="rec_because">Because you watched %1$s</string>
 </resources>

@@ -523,7 +523,7 @@ class AppActivity : ComponentActivity() {
         val dati = (pagine[chiave] as? Lettura.Pronto)?.dati as? JSONObject
         val lingua = resources.configuration.locales[0].language
         preferenze   // rilegge gli interruttori dopo ogni cambio
-        SchermataImpostazioni(versioneApp(), p.indirizzo, scarichi.soloWifi, prefs.getBoolean("player_salta_sigle", false), if (lingua == "it") "it" else "en", dati, ::indietro, GestiImpostazioni(
+        SchermataImpostazioni(versioneApp(), p.indirizzo, scarichi.soloWifi, prefs.getBoolean("player_salta_sigle", dati?.optBoolean("salta_sigle") ?: false), if (lingua == "it") "it" else "en", dati, ::indietro, GestiImpostazioni(
             lingua = { l ->
                 prefs.edit().putString("lingua_interfaccia", l).apply()
                 SCRITTURE.launch { runCatching { p.fai("imposta", JSONObject().put("chiave", "lingua").put("valore", l)) } }

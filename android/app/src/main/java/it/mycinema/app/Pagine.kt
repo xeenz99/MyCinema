@@ -314,7 +314,10 @@ fun SchermataConsigliati(o: JSONObject, indietro: () -> Unit, apri: (String) -> 
         sezione(nome)
         items(voci) { v ->
             val x = leggiVoce(v)
-            RigaTitolo(x.poster, x.titolo, listOf(x.anno, v.testo("trama")).filter { it.isNotEmpty() }.joinToString(" · "), { x.chiave?.let(apri) }) {
+            val visti = v.testi("perche")
+            val motivo = when { v.testo("motivo") == "tendenza" -> stringResource(R.string.rec_trending); v.testo("motivo").isNotEmpty() -> stringResource(R.string.rec_top)
+                visti.isNotEmpty() -> stringResource(R.string.rec_because, visti.take(2).joinToString(", ")); else -> "" }
+            RigaTitolo(x.poster, x.titolo, listOf(x.anno, motivo, v.testo("trama")).filter { it.isNotEmpty() }.joinToString(" · "), { x.chiave?.let(apri) }) {
                 PulsanteIcona(R.drawable.ic_chiudi, stringResource(R.string.not_interested, x.titolo)) { scarta(v.testo("chiave")) }
             }
         }
@@ -445,7 +448,7 @@ fun SchermataNotifiche(o: JSONObject, indietro: () -> Unit) = PaginaElenco(strin
     }
 }
 
-class GestiImpostazioni(val lingua: (String) -> Unit = {}, val soloWifi: (Boolean) -> Unit = {}, val saltaSigle: (Boolean) -> Unit = {}, val indirizzo: () -> Unit = {}, val sveglia: (() -> Unit)? = null, val esci: () -> Unit = {}, val pc: (String, Boolean) -> Unit = { _, _ -> })
+class GestiImpostazioni(val lingua: (String) -> Unit = {}, val soloWifi: (Boolean) -> Unit = {}, val saltaSigle: (Boolean) -> Unit = {}, val indirizzo: () -> Unit = {}, val sveglia: (() -> Unit)? = null, val esci: () -> Unit = {}, val pc: (String, Any) -> Unit = { _, _ -> })
 
 @Composable
 fun SchermataImpostazioni(app: String, indirizzo: String, soloWifi: Boolean, saltaSigle: Boolean, lingua: String, pc: JSONObject?, indietro: () -> Unit, g: GestiImpostazioni) = PaginaElenco(stringResource(R.string.settings), indietro) {
@@ -462,9 +465,21 @@ fun SchermataImpostazioni(app: String, indirizzo: String, soloWifi: Boolean, sal
         item { Interruttore(stringResource(R.string.set_new_episodes), stringResource(R.string.set_new_episodes_help), pc.optBoolean("recupera_nuovi")) { g.pc("recupera_nuovi", it) } }
         item { Interruttore(stringResource(R.string.set_phone_notifications), stringResource(R.string.set_phone_notifications_help), pc.optBoolean("ntfy_attivo")) { g.pc("ntfy_attivo", it) } }
         item { Interruttore(stringResource(R.string.set_weekly), stringResource(R.string.set_weekly_help), pc.optBoolean("riepilogo_settimana")) { g.pc("riepilogo_settimana", it) } }
+        sezione(R.string.set_controls)
+        item { Scelta(stringResource(R.string.set_jump), listOf(5, 10, 15, 30), pc.intero("salto_s") ?: 10, { stringResource(R.string.set_seconds, it) }) { g.pc("salto_s", it) } }
+        item { Scelta(stringResource(R.string.set_next), listOf(0, 5, 10, 15, 30), pc.intero("prossimo_dopo") ?: 10, { if (it == 0) stringResource(R.string.set_next_manual) else stringResource(R.string.set_seconds, it) }) { g.pc("prossimo_dopo", it) } }
+        item { Scelta(stringResource(R.string.set_awake), listOf(45, 75, 120, 180), pc.intero("sonno_attesa_s") ?: 75, { stringResource(R.string.set_seconds, it) }) { g.pc("sonno_attesa_s", it) } }
+        item { Interruttore(stringResource(R.string.set_other_recs), stringResource(R.string.set_other_recs_help), pc.optBoolean("consigli_altro", true)) { g.pc("consigli_altro", it) } }
         item { Text(stringResource(R.string.on_pc_only), Modifier.padding(horizontal = lato, vertical = 12.dp), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp) }
     }
     item { Text(stringResource(R.string.versions, app, pc?.testo("versione")?.ifEmpty { null } ?: "—"), Modifier.padding(lato), color = Colori.debole, fontSize = 13.sp) }
+}
+
+/** Un numero fra pochi: vale su PC, TV e telefono. */
+@Composable
+private fun Scelta(nome: String, valori: List<Int>, valore: Int, testo: @Composable (Int) -> String, scegli: (Int) -> Unit) = Column(Modifier.padding(top = 10.dp)) {
+    Text(nome, Modifier.padding(horizontal = lato), color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    Pastiglie { valori.forEach { v -> Pastiglia(testo(v), v == valore) { scegli(v) } } }
 }
 
 @Composable

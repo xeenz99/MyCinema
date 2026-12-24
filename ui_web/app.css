@@ -2387,7 +2387,7 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
   /* La barra di Android: sottile, con il segno in verticale al centro esatto. */
   .player-comandi [data-azione="barra"] { order: 2; flex: 1 1 0; min-width: 0; height: 36px; margin: 0; appearance: none; background: none; --x: calc(2px + var(--p, 0) * (100% - 4px)); }
   .player-comandi [data-azione="barra"]::-webkit-slider-runnable-track { height: 34px; background:
-    linear-gradient(to right, var(--accento) calc(var(--x) - 3px), transparent calc(var(--x) - 3px) calc(var(--x) + 3px), rgba(255,255,255,.3) calc(var(--x) + 3px)) center / 100% 6px no-repeat; clip-path: inset(14px 0 round 3px); }
+    linear-gradient(to right, var(--accento) calc(var(--x) - 3px), transparent calc(var(--x) - 3px) calc(var(--x) + 3px), rgba(255,255,255,.3) calc(var(--x) + 3px)) center / 100% 6px no-repeat; }
   .player-comandi [data-azione="barra"]::-webkit-slider-thumb { appearance: none; width: 4px; height: 18px; margin-top: 8px; border: 0; border-radius: 2px; background: var(--accento); }
   .player-comandi [data-azione="barra"]:focus-visible { outline: none; }
   .player-comandi [data-azione="barra"]:is(:focus-visible, :hover)::-webkit-slider-thumb { background: #fff; }

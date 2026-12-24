@@ -30,7 +30,9 @@ enum Colori {
     func tieni(_ p: String, _ pc: Pc) async { if let d = await dati(p, pc) { try? d.write(to: Immagini.sulTelefono(p)) } }
     static func nome(_ p: String) -> String { "loc_" + String(p.utf8.reduce(14_695_981_039_346_656_037 as UInt64) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }, radix: 16) }
     private static func sulTelefono(_ p: String) -> URL { Scarichi.qui.cartella.appendingPathComponent(nome(p)) }
-    func gia(_ p: String) -> UIImage? { pronte.object(forKey: p as NSString) }
+    /// Al posto di tutte le immagini, nelle prove: senza PC resterebbero solo sfondi colorati, che non hanno misure proprie.
+    var prova: UIImage?
+    func gia(_ p: String) -> UIImage? { prova ?? pronte.object(forKey: p as NSString) }
     func leggi(_ p: String, _ pc: Pc) async -> UIImage? {
         if let i = gia(p) { return i }
         guard let d = await dati(p, pc) ?? (try? Data(contentsOf: Immagini.sulTelefono(p))), let i = UIImage(data: d) else { return nil }
@@ -46,10 +48,12 @@ struct Foto: View {
     var titolo = ""
     @State private var immagine: UIImage?
     var body: some View {
-        ZStack {
-            LinearGradient(colors: Foto.tinte(percorso ?? titolo), startPoint: .topLeading, endPoint: .bottomTrailing)
-            if let i = immagine { Image(uiImage: i).resizable().scaledToFill() } else if !titolo.isEmpty { Text(titolo).font(.footnote.weight(.semibold)).foregroundColor(Colori.tenue).multilineTextAlignment(.center).padding(8) }
+        // Le misure le decide lo sfondo, che prende solo lo spazio dato: un'immagine che riempie sarebbe più larga dello schermo e allargherebbe la pagina.
+        LinearGradient(colors: Foto.tinte(percorso ?? titolo), startPoint: .topLeading, endPoint: .bottomTrailing)
+        .overlay {
+            if let i = immagine ?? percorso.flatMap({ Immagini.qui.gia($0) }) { Image(uiImage: i).resizable().scaledToFill() } else if !titolo.isEmpty { Text(titolo).font(.footnote.weight(.semibold)).foregroundColor(Colori.tenue).multilineTextAlignment(.center).padding(8) }
         }
+        .clipped()
         .task(id: percorso) {
             guard let p = percorso, let pc = stato.pc else { immagine = nil; return }
             immagine = await Immagini.qui.leggi(p, pc)

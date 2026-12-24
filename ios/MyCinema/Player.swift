@@ -385,7 +385,7 @@ struct Comandi: View {
                 if let d = m.domanda, m.errore == nil {
                     VStack(spacing: 14) {
                         Text(d.titolo).font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
-                        Text(d.testo).multilineTextAlignment(.center).foregroundColor(Colori.tenue)
+                        Text(d.testo).multilineTextAlignment(.center).foregroundColor(Colori.tenue).fixedSize(horizontal: false, vertical: true)
                         Button(d.si, action: tocco { m.domanda = nil; d.fai() }).buttonStyle(Pieno())
                         if let n = d.no { Button(n, action: tocco { m.domanda = nil; d.altro() }).buttonStyle(Pieno(principale: false)) }
                     }.padding(24).frame(maxWidth: 400).background(RoundedRectangle(cornerRadius: 22).fill(Colori.pannello)).padding(20)

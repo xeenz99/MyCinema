@@ -137,9 +137,32 @@ final class RegoleNuoveProve: XCTestCase {
         if let dove = ProcessInfo.processInfo.environment["MYCINEMA_FOTO"] { try d.write(to: URL(fileURLWithPath: dove).appendingPathComponent(nome + ".jpg")) }
     }
     private var stato: Stato { let s = Stato(nil); s.home = .pronta(Esempi.home); return s }
+    private func disegno(_ largo: CGFloat, _ alto: CGFloat) -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: largo, height: alto)).image { c in
+            for n in 0..<8 { UIColor(hue: CGFloat(n) / 8, saturation: 0.6, brightness: 0.7, alpha: 1).setFill(); c.fill(CGRect(x: largo * CGFloat(n) / 8, y: 0, width: largo / 8, height: alto)) }
+        }
+    }
+
+    /// A real picture has its own shape: it must never make the page wider than the phone (seen on a real iPhone, 24 Dec 2026).
+    func testLeImmaginiNonAllarganoLaPagina() throws {
+        defer { Immagini.qui.prova = nil }
+        let s = stato
+        let t = Titolo(J(["id": "x", "tipo": "film", "titolo": "Un titolo abbastanza lungo da andare a capo", "poster": "/p", "sfondo": "/s"]))
+        for (forma, i) in [("wide", disegno(1280, 720)), ("tall", disegno(400, 600)), ("very wide", disegno(2000, 300))] {
+            Immagini.qui.prova = i
+            for largo in [320, 390, 844] as [CGFloat] {
+                func misura<V: View>(_ v: V) -> CGFloat { UIHostingController(rootView: v.environmentObject(s)).sizeThatFits(in: CGSize(width: largo, height: 3000)).width }
+                XCTAssertLessThanOrEqual(misura(Evidenza(t: t, ripresa: nil)), largo, "home, \(forma)")
+                XCTAssertLessThanOrEqual(misura(Testata(t: t)), largo, "title page, \(forma)")
+                XCTAssertEqual(misura(Foto(percorso: "/p").frame(width: 108, height: 162)), 108, "poster, \(forma)")
+            }
+        }
+    }
 
     func testSchermate() async throws {
         Lingua.codice = "it"
+        Immagini.qui.prova = disegno(1280, 720)
+        defer { Immagini.qui.prova = nil }
         let s = stato
         try await foto("1-collegamento", Collegamento().environmentObject(s))
         try await foto("2-home", Schede().environmentObject(s))

@@ -51,6 +51,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -92,6 +93,7 @@ class AppActivity : ComponentActivity() {
     private val extra = mutableStateMapOf<String, Extra>()
     /** Segni messi qui e non ancora confermati dal PC. */
     private val segni = mutableStateMapOf<String, Boolean>()
+    private val daConfermare = LinkedHashSet<String>()   // finiti nel player: visti da subito, finché lo dice anche il PC
     private var notificheNuove by mutableIntStateOf(0)
     private var sveglio by mutableStateOf(false)
     private var ritorni by mutableIntStateOf(0)
@@ -134,6 +136,7 @@ class AppActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         visibile = true
+        segnaFinite()
         val indirizzo = prefs.getString(Preferenze.INDIRIZZO, null)
         if (indirizzo != pc?.indirizzo) collega(indirizzo) else if (pc != null) rileggi()
         if (fermataDa > 0 && System.currentTimeMillis() - fermataDa > 5 * 60_000) sveglia()
@@ -171,13 +174,17 @@ class AppActivity : ComponentActivity() {
     private suspend fun <T> leggi(prima: Lettura<T>, fai: suspend () -> T): Lettura<T> =
         try { Lettura.Pronto(fai()) } catch (e: CancellationException) { throw e } catch (e: Exception) { dopoErrore(prima, e) }
 
+    private fun segnaFinite() = visioni.prendiFinite().forEach { segni[it] = true; daConfermare.add(it) }
+
     private fun rileggi() {
         val p = pc ?: return
         ambito.launch {
-            visioni.sincronizza(p)   // prima i punti visti qui, così la Home torna già giusta
-            leggiHome(p)
+            val finite = daConfermare.toList()
+            val detto = visioni.sincronizza(p)   // prima i punti visti qui, così le pagine tornano già giuste
+            launch { leggiHome(p) }
+            pila.lastOrNull()?.let { leggiPagina(p, it) }
+            if (detto && p === pc) finite.forEach { segni.remove(it); daConfermare.remove(it) }
         }
-        pila.lastOrNull()?.let { ambito.launch { leggiPagina(p, it) } }
     }
 
     private suspend fun leggiHome(p: Pc) {
@@ -426,6 +433,8 @@ class AppActivity : ComponentActivity() {
                 }
             }
         }
+        // Dal riquadro il player si chiude senza passare da qui.
+        LaunchedEffect(Unit) { PlayerActivity.chiusure.drop(1).collect { if (visibile) { segnaFinite(); rileggi() } } }
         LaunchedEffect(ritorni) { if (ritorni > 1) { delay(2500); rileggi() } }   // l'ultimo punto del video arriva un attimo dopo la chiusura
         LaunchedEffect(p) {
             // Un altro dispositivo ha guardato o segnato qualcosa: la Home si aggiorna da sola.

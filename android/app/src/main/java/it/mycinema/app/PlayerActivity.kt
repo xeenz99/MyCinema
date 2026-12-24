@@ -98,7 +98,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     private lateinit var vista: PlayerView
     private var sessioneMedia: MediaSession? = null
     private var notifica: PlayerNotificationManager? = null
-    private val comandiSistema = ComandiSistema({ if (iniziato) vai(posizione() + it) }, { if (iniziato) vaiAlProssimo() })
+    private val comandiSistema = ComandiSistema({ if (iniziato) vai(posizione() + it) }, { if (iniziato) vaiAlProssimo(finito = stato.prossimo != null || RegoleScarichi.finito(posizione(), durata())) })
     private var pc: Pc? = null
 
     private var cosa: Cosa? = null
@@ -513,13 +513,17 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         }
     }
 
-    private fun vaiAlProssimo() {
+    /** [finito] falso: scelto a metà episodio, che resta da riprendere. */
+    private fun vaiAlProssimo(finito: Boolean = true) {
         val p = prossimo() ?: return
         val c = cosa as? Cosa.Episodio ?: return
         val base = nome.replace(Regex("\\s*·?\\s*S\\d+E\\d+.*$"), "")
         // Un episodio lasciato ai titoli di coda è finito, anche se mancano minuti.
-        visioni.annota(c, durata(), durata(), finito = true)
-        iniziato = false
+        if (finito) {
+            visioni.annota(c, durata(), durata(), finito = true)
+            pc?.let { p -> CHIUSURE.launch { visioni.sincronizza(p) } }
+            iniziato = false
+        }
         lascia { apriDa(Cosa.Episodio(c.serie, p.st, p.ep).chiave, "$base · " + sigla(p.st, p.ep), if (locale == null) 0.0 else null) }
     }
 
@@ -661,7 +665,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         comandi = { if (stato.comandi) { orologioComandi?.cancel(); stato = stato.copy(comandi = false) } else mostraComandi() },
         pannello = { stato = stato.copy(pannello = it); if (it != null) aggiornaTracce(); mostraComandi() }, blocca = { stato = stato.copy(bloccato = it, pannello = null); mostraComandi() },
         pip = ::entraRiquadro, orizzontale = { prefs.edit().putBoolean("player_orizzontale", it).apply(); stato = stato.copy(orizzontale = it); orientamento() },
-        salta = { Regole.daSaltare(segmenti(), posizione(), prossimo() == null)?.let { if (Regole.allaFine(it, durata())) finisci() else vai(it.fine) } }, prossimo = ::vaiAlProssimo, annullaProssimo = { annullatoProssimo = true; stato = stato.copy(prossimo = null) },
+        salta = { Regole.daSaltare(segmenti(), posizione(), prossimo() == null)?.let { if (Regole.allaFine(it, durata())) finisci() else vai(it.fine) } }, prossimo = { vaiAlProssimo() }, annullaProssimo = { annullatoProssimo = true; stato = stato.copy(prossimo = null) },
         riprova = { val da = stato.posizione.takeIf { it > 0 }; riprovato = false; lascia(tieni = da) { apri(da, audioScelto) } },
         velocita = { player.setPlaybackSpeed(it); stato = stato.copy(velocita = it) },
         formato = { prefs.edit().putInt("player_formato", it).apply(); stato = stato.copy(formato = it); applicaFormato() },
@@ -754,9 +758,12 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         player.release()
         ambito.cancel()
         super.onDestroy()
+        chiusure.value++
     }
 
     companion object {
+        /** Sale ogni volta che un player si chiude. */
+        val chiusure = kotlinx.coroutines.flow.MutableStateFlow(0)
         const val COSA = "cosa"
         const val NOME = "nome"
         private const val POSIZIONE = "posizione"

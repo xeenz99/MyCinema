@@ -202,7 +202,7 @@ const Player = {
     if (s < this.scarto) return this.apri(this.cosa, this.nome, Object.assign({ da: s, converti: this.convertito }, this.disegnati()));   // prima dell'inizio del flusso convertito
     try { webapis.avplay.seekTo(Math.round((s - this.scarto) * 1000), fatto, () => { this.cerca = null; }); } catch (e) { this.cerca = null; }
   },
-  prossimo() { const p = this.haProssimo(); if (!p) return; const c = { serie: this.cosa.serie, st: p.st, ep: p.ep }, nome = this.nome.replace(/ · S\d+E\d+.*$/, "") + " · " + sigla(p.st, p.ep); this.termina(); this.apri(c, nome); },
+  prossimo() { const p = this.haProssimo(); if (!p) return; const c = { serie: this.cosa.serie, st: p.st, ep: p.ep }, nome = this.nome.replace(/ · S\d+E\d+.*$/, "") + " · " + sigla(p.st, p.ep); if (this.offriProssimo) this.pos = this.durata();   /* lasciato ai titoli di coda è finito */ this.termina(); this.apri(c, nome); },
 
   /** Dopo un cambio di formato: la stessa traccia audio e gli stessi sottotitoli di prima. */
   ritrova() {

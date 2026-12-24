@@ -35,16 +35,21 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
     private val registro = File(contesto.filesDir, "visioni.json")
     private val coda = LinkedHashMap<String, Visione>()
     private val invio = Mutex()
+    private val finite = LinkedHashSet<String>()
 
     init { runCatching { JSONArray(registro.readText()).oggetti().mapNotNull(Visione::da).forEach { coda[it.chiave] = it } } }
 
     @Synchronized fun inAttesa(): List<Visione> = coda.values.toList()
     @Synchronized fun di(cosa: Cosa): Visione? = coda[cosa.chiave]
 
+    /** I titoli finiti qui da quando lo si è chiesto l'ultima volta: le pagine li segnano subito, senza aspettare il PC. */
+    @Synchronized fun prendiFinite(): List<String> = finite.toList().also { finite.clear() }
+
     /** Annota: vale anche se il telefono si spegne subito dopo. */
     @Synchronized fun annota(cosa: Cosa, pos: Double, durata: Double, finito: Boolean = RegoleScarichi.finito(pos, durata), adesso: Double = ora()) {
         val v = Visione(cosa.chiave, pos, durata, adesso, finito)
         coda[v.chiave] = v
+        if (finito) finite.add(v.chiave) else finite.remove(v.chiave)
         salva()
         scarichi.ricorda(cosa) { it.copy(posizione = pos, durata = if (durata > 0) durata else it.durata, quando = adesso, visto = finito) }
     }

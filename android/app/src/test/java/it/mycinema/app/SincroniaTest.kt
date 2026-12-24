@@ -46,6 +46,18 @@ class SincroniaTest {
     private fun rispondi(riprese: String = "[]", scarto: Double = 0.0) = server.enqueue(MockResponse().setBody("""{"ok":true,"adesso":${Visioni.ora() - scarto},"riprese":$riprese}"""))
     private fun inviato() = JSONObject(server.takeRequest().body.readUtf8()).getJSONArray("voci")
 
+    /** Beta 30: finito un episodio e passati al dopo, uscendo il primo non risultava ancora visto. */
+    @Test fun quelCheFinisceQuiSiSaSubito() {
+        val ep = Cosa.Episodio("dandadan", 1, 6)
+        visioni.annota(ep, 1480.0, 1483.0, finito = true)
+        visioni.annota(Cosa.Episodio("dandadan", 1, 7), 20.0, 1480.0)
+        assertEquals(listOf("serie/dandadan/1/6"), visioni.prendiFinite())
+        assertEquals(emptyList<String>(), visioni.prendiFinite())   // una volta sola
+        visioni.annota(ep, 1480.0, 1483.0, finito = true)
+        visioni.annota(ep, 300.0, 1483.0)   // ripreso da capo prima di uscire
+        assertEquals(emptyList<String>(), visioni.prendiFinite())
+    }
+
     @Test fun senzaPcRestaDaMandareAncheDopoUnRiavvio() = runBlocking {
         visioni.annota(film, 600.0, 6000.0)
         server.enqueue(MockResponse().setResponseCode(500))

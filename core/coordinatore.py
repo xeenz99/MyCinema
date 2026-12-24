@@ -238,6 +238,13 @@ class RitmoRaccolta:
         return True
 
     def prima(self):
+        from core import peso
+        attivita.sfondo(bool(getattr(self.app, "gioco", False)))
+        for _ in range(20):   # il video ha aspettato il disco: prima lui, noi fino a 5 secondi dopo
+            if not getattr(self.app, "guardando", False) or not peso.in_affanno():
+                break
+            if not self._attendi(0.25):
+                return False
         while self.stop is None or not self.stop.is_set():
             if not getattr(self.app, "guardando", False):
                 self._prossima_preferenza = 0

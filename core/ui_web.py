@@ -1147,18 +1147,23 @@ class Dati:
 
     def _parti(self, elenco, questo):
         """I film di una saga o di un universo, con quelli visti e quelli sul PC."""
-        from core import media, visti
+        from core import da_vedere, media, visti
         info_film, dv = getattr(media.analizza_libreria, "film_info", {}), visti.carica()
         miei, titoli = {}, {}
         for t, anno, p in self.arc().film or []:
             miei.setdefault((info_film.get(p) or {}).get("id"), self._id_film(t, anno))
             titoli.setdefault((catalogo.chiave(t), str(anno or "")), self._id_film(t, anno))
         miei.pop(None, None)
-        return [self._parte_serie(p, dv) if p.get("tipo") == "serie" else
+        parti = [self._parte_serie(p, dv) if p.get("tipo") == "serie" else
                 {"tipo": "film", "titolo": p["titolo"], "anno": p["anno"], "poster": _img(p.get("immagine")), "film": mio, "hai": mio is not None, "questo": p["id"] == questo,
                  "visto": visti.film_visto(dv, p["titolo"]),
                  "voce": {"tipo": "film", "nome": p["titolo"], "anno": p["anno"], "immagine": p.get("immagine"), "trama": p.get("trama"), "url": p.get("url"), "tmdb_id": p["id"]}}
                 for p in elenco for mio in ((miei.get(p["id"]) or titoli.get((catalogo.chiave(p["titolo"]), str(p["anno"] or "")))) if p.get("tipo") != "serie" else None,)]
+        in_lista = {da_vedere.chiave_voce(v) for v in da_vedere.elenco()}
+        for p in parti:   # quelli che mancano si mettono in «Da recuperare» dalla copertina
+            p["id_lista"] = da_vedere.chiave_voce(p["voce"])
+            p["in_lista"] = p["id_lista"] in in_lista
+        return parti
 
     def _parte_serie(self, p, dv):
         """Una serie tra i film collegati. Vista: niente da vedere sul PC e niente che manca, oppure già vista e cancellata."""
@@ -1169,7 +1174,8 @@ class Dati:
         b = self._serie_breve(mia) if mia else None
         visto = b["visti"] > 0 and not b["disponibili_da_vedere"] and not b["mancanti"] if b else bool(visti.episodi_visti(dv, p["nome"]))
         return {"tipo": "serie", "titolo": p["nome"], "anno": p["anno"], "poster": _img(p.get("immagine")), "serie": b["id"] if b else None,
-                "hai": bool(b and b["episodi"]), "questo": False, "visto": visto, "tmdb": p["id"]}
+                "hai": bool(b and b["episodi"]), "questo": False, "visto": visto, "tmdb": p["id"],
+                "voce": {"tipo": "serie", "nome": p["nome"], "anno": p["anno"], "immagine": p.get("immagine"), "trama": p.get("trama") or "", "url": p.get("url"), "tmdb_id": p["id"]}}
 
     def _collegati(self, id_tmdb):
         """Marvel, DC…: film e serie in ordine di uscita. «prossimo» è il primo da vedere dopo questo, None se sono finiti. A parte, le serie della stessa casa che raccontano altro."""

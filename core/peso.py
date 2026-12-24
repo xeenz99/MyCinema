@@ -310,6 +310,14 @@ def scorta(percorso, dispositivo, durata=0, scelta="auto"):
 
 
 # --------------------------------------------------------------------------- lettura anticipata
+_affanno = -1e9
+
+
+def in_affanno(secondi=3):
+    """Un video ha appena dovuto aspettare il disco: chi copia file deve lasciargli il passo."""
+    return time.monotonic() - _affanno < secondi
+
+
 def in_anticipo(fh, resta, meccanico=True, pezzo=262_144, dopo=8_000_000, grande=2_097_152):
     """I pezzi di un file aperto. Dopo i primi MB (non una richiesta di pochi byte) un filo legge avanti
     (96 MB con un disco meccanico, 24 con un SSD): un disco lento non ferma il film."""
@@ -349,9 +357,13 @@ def in_anticipo(fh, resta, meccanico=True, pezzo=262_144, dopo=8_000_000, grande
             metti(exc)
     filo = threading.Thread(target=leggi, daemon=True, name="lettura-anticipata")
     filo.start()
+    global _affanno
     try:
         while True:
+            chiesto = time.monotonic()
             x = pronti.get()
+            if time.monotonic() - chiesto > .3:
+                _affanno = time.monotonic()
             if x is None:
                 return
             if isinstance(x, Exception):

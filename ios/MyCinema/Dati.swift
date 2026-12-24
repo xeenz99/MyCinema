@@ -108,6 +108,8 @@ struct ParteSaga: Identifiable {
     var prossimo = false
     /// Una serie tra i film collegati: [id] se è in libreria.
     var serie = false, idSerie: String?
+    /// Come si mette in «Da recuperare», e se c'è già.
+    var voce: [String: Any]?, inLista = false
     var pagina: Pagina? { idSerie.map(Pagina.serie) ?? tmdb.map { .online((serie ? "serie-" : "film-") + String($0)) } }
 }
 
@@ -122,7 +124,7 @@ struct SchedaFilm {
             guard let g = o.ogg(k) else { return nil }
             let p = g.lista("parti").map { x -> ParteSaga in
                 let serie = x.testo("tipo") == "serie"
-                return ParteSaga(titolo: x.testo("titolo"), anno: x.testo("anno"), tmdb: serie ? x.intero("tmdb") : x.ogg("voce")?.intero("tmdb_id"), poster: x.opz("poster"), hai: x.si("hai"), visto: x.si("visto"), questo: x.si("questo"), prossimo: x.si("prossimo"), serie: serie, idSerie: x.opz("serie"))
+                return ParteSaga(titolo: x.testo("titolo"), anno: x.testo("anno"), tmdb: serie ? x.intero("tmdb") : x.ogg("voce")?.intero("tmdb_id"), poster: x.opz("poster"), hai: x.si("hai"), visto: x.si("visto"), questo: x.si("questo"), prossimo: x.si("prossimo"), serie: serie, idSerie: x.opz("serie"), voce: x.ogg("voce")?.d, inLista: x.si("in_lista"))
             }
             return p.isEmpty ? nil : (g.testo("nome"), p)
         }

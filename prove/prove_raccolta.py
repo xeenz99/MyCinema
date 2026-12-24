@@ -95,7 +95,7 @@ def prova_file_completo_rilevato_durante_altro_download():
         oss = osserva.Osservatore(lambda: [sorg], lambda: None)
         oss.prossimo_completo = inizio + 7200
         with patch.object(raccolta, "cartelle", return_value=[{"percorso": sorg, "modo": "sposta"}]):
-            for secondi in range(0, 181, 20):
+            for secondi in range(0, 221, 20):
                 ora = inizio + secondi
                 # Il secondo download continua a generare notifiche e a scrivere.
                 with open(secondo, "ab") as f:
@@ -105,12 +105,12 @@ def prova_file_completo_rilevato_durante_altro_download():
                 if oss._da_fare(ora):
                     nuovi = raccolta.nuovi(dest, {"fatti": {}, "ignorati": []}, adesso=ora)
                     rilevati.append((secondi, sorted(nuovi.get(sorg, {}))))
-        assert rilevati == [(180, ["episodio1.mkv"])], rilevati
+        assert rilevati == [(60, []), (140, []), (220, ["episodio1.mkv"])], rilevati
 
-        # Un nuovo gruppo di notifiche non deve rinviare la verifica già pianificata.
-        oss._cambiato(inizio + 190)
-        assert oss._da_fare(inizio + 250)
-        assert oss.ricontrolla_alle == inizio + 180 + osserva.DI_NUOVO_S
+        # The next check is counted from the last news: an earlier one would find the file still fresh.
+        oss._cambiato(inizio + 230)
+        assert oss._da_fare(inizio + 290)
+        assert oss.ricontrolla_alle == inizio + 290 + osserva.DI_NUOVO_S
 
 
 def prova_ricontrollo_stabilita_prima_del_trasferimento():

@@ -505,6 +505,12 @@ def _():
     finally:
         osserva.CALMA_S = vecchia_calma
     assert chiamate and oss.avvisi >= 1, (chiamate, oss.avvisi)
+    # Windows says whether a program keeps the file open, without opening it
+    from core import in_uso
+    video = os.path.join(cartella, "nuovo.mkv")
+    assert in_uso.aperto(video) is False
+    with open(video, "ab"):
+        assert in_uso.aperto(video) is True
     # 2. archivio SQLite: scrive solo il cambiato, rilegge dopo la riapertura
     a = archivio_db.archivio("prova_eff")
     a["x"] = {"t": 1, "d": [1, 2]}

@@ -311,6 +311,7 @@ class AppActivity : ComponentActivity() {
         scarica = { cosa, titolo, sotto, poster -> scarica(cosa, titolo, sotto, poster) }, scaricati = { vai("scaricati") }, scaricaSerie = { s, e, st -> sceltaScarico = SceltaScarico(s, e, st) },
         segui = { serie, quanti -> scarichi.segui(serie, quanti); pc?.let { p -> ambito.launch { preparaEpisodi(p) } } },
         arrivato = ::arrivato,
+        lista = { x, si -> x.voce?.let { lista(it, si, x.chiave ?: x.titolo) } }, inLista = { segni["lista/" + (it.chiave ?: it.titolo)] ?: it.inLista },
         guardaSu = { cosa -> guardaSu = cosa; dispositivi = null; pc?.let { p -> ambito.launch { dispositivi = runCatching { p.dispositivi() }.getOrDefault(emptyList()) } } },
     )
 

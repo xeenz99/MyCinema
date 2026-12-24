@@ -13,8 +13,8 @@ import sys
 import threading
 import time
 
-CALMA_S = 60            # dopo l'ultimo cambiamento aspetto un minuto di calma
-MAX_ATTESA_S = 3 * 60   # anche mentre altri download scrivono, controllo i file già fermi da 3 minuti
+CALMA_S = 15            # dopo l'ultimo cambiamento aspetto un po' di calma
+MAX_ATTESA_S = 60       # anche mentre altri download scrivono, controllo i file già finiti
 DI_NUOVO_S = 4 * 60     # e ricontrollo 4 minuti dopo (i file devono essere fermi da 3 minuti per essere spostati)
 
 
@@ -29,6 +29,7 @@ class Osservatore(threading.Thread):
         self.primo_evento = None     # primo cambiamento non ancora gestito
         self.ultimo_evento = None    # ultimo cambiamento
         self.ricontrolla_alle = None
+        self.completo = False        # il prossimo giro guarda tutto, non solo i file nuovi
         self.ferma = threading.Event()
         self.avvisi = 0
 
@@ -53,16 +54,15 @@ class Osservatore(threading.Thread):
         if self.primo_evento is not None and (ora - self.ultimo_evento >= CALMA_S
                                               or ora - self.primo_evento >= MAX_ATTESA_S):
             self.primo_evento = self.ultimo_evento = None
-            prossimo = ora + DI_NUOVO_S
-            if self.ricontrolla_alle is not None and self.ricontrolla_alle > ora:
-                prossimo = min(prossimo, self.ricontrolla_alle)
-            self.ricontrolla_alle = prossimo
+            # Sempre contato dall'ultimo avviso: un ricontrollo troppo vicino troverebbe il file ancora «fresco» e poi nessuno lo guarderebbe più.
+            self.ricontrolla_alle = ora + DI_NUOVO_S
             return True
         if self.ricontrolla_alle and ora >= self.ricontrolla_alle:
             self.ricontrolla_alle = None
             return True
         if ora >= self.prossimo_completo:
             self.prossimo_completo = ora + self.completo_s
+            self.completo = True
             return True
         return False
 

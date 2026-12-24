@@ -339,6 +339,11 @@ class FilmCollegati(Preparazione):
         iron = self.dati._id_film("Iron Man", 2008)
         g = self.dati.film(iron)["collegati"]
         self.assertEqual(g["nome"], "Marvel Cinematic Universe")
+        from core import da_vedere
+        hulk = next(p for p in g["parti"] if p["titolo"] == "Hulk")
+        self.assertFalse(hulk["in_lista"])
+        da_vedere.aggiungi(hulk["voce"])
+        self.assertEqual([p["titolo"] for p in self.dati.film(iron)["collegati"]["parti"] if p["in_lista"]], ["Hulk"])
         self.assertEqual([(p["titolo"], p["hai"], p["visto"], p["questo"], p["prossimo"]) for p in g["parti"]],
                          [("Iron Man", True, True, True, False), ("Hulk", False, False, False, True), ("Thor", True, False, False, False), ("Avengers", True, False, False, False)])
         self.assertEqual(self.dati.film_dopo(iron)["film"], self.dati._id_film("Thor", 2011))   # only what is on the PC

@@ -667,10 +667,12 @@ def verifica_impostazioni_dom():
           const apiPrima=api, esito={}, attendi=async (f)=>{ for(let i=0;i<160 && !f();i++) await new Promise(ok=>setTimeout(ok,50)); };
           let cambia=false, rotella=false;
           const collegati={nome:'Marvel Cinematic Universe',parti:[{tipo:'film',titolo:'A',anno:'2014',questo:true,hai:true,voce:{tmdb_id:1}},
-            {tipo:'serie',titolo:'B',anno:'2015',serie:'dark',hai:true,prossimo:true},{tipo:'serie',titolo:'C',anno:'2016',tmdb:9,hai:false},{tipo:'film',titolo:'D',anno:'2017',hai:false,voce:{tmdb_id:5}}]};
+            {tipo:'serie',titolo:'B',anno:'2015',serie:'dark',hai:true,prossimo:true},{tipo:'serie',titolo:'C',anno:'2016',tmdb:9,hai:false},{tipo:'film',titolo:'D',anno:'2017',hai:false,in_lista:false,id_lista:'film|d|2017',voce:{tipo:'film',nome:'D',tmdb_id:5}}]};
+          const mandati=[];
           const occhio=new MutationObserver(()=>{ if($('.rotella',contenuto)) rotella=true; });
           try {
-            api=async (p,...a)=>{ const d=await apiPrima(p,...a); return p.startsWith('/api/film?') ? {...d,collegati,visto:cambia} : d; };
+            api=async (p,...a)=>{ if(p==='/api/fai' && /^lista_/.test(a[0]?.azione)){ mandati.push(a[0].azione+':'+a[0].voci[0].nome); return {ok:true}; }
+              const d=await apiPrima(p,...a); return p.startsWith('/api/film?') ? {...d,collegati,visto:cambia} : d; };
             location.hash='#/film/FILM'; await attendi(()=>$('.scheda-poster') && $('.card[data-questo]'));
             const prima=$('.scheda-poster');
             contenuto.scrollTop=300; const y=contenuto.scrollTop;
@@ -680,15 +682,20 @@ def verifica_impostazioni_dom():
             esito.aggiornata=$('.scheda-poster')!==prima && $('#b-visto-film').getAttribute('aria-pressed')==='true' && contenuto.scrollTop===y;
             esito.senzaRotella=!rotella;
             const carte=$$('.card').filter(x=>x.parentElement.querySelector('[data-questo]'));
-            esito.link=carte.slice(1).map(x=>x.getAttribute('href')).join()==='#/serie/dark,#/titolo/serie-9,#/titolo/film-5';
+            esito.link=carte.slice(1).map(x=>x.querySelector('a').getAttribute('href')).join()==='#/serie/dark,#/titolo/serie-9,#/titolo/film-5';
             const b=$('.badge.nuovo',carte[1]).getBoundingClientRect(), q=$('.badge.nuovo',carte[0]).getBoundingClientRect();
             esito.unaRiga=Math.abs(b.height-q.height)<1 && b.right<=carte[1].getBoundingClientRect().right-8;
+            // Only what is missing has the button on its poster; it does not open the page.
+            const tasto=$('.tondo-lista',carte[3]), dove=location.hash, t=tasto.getBoundingClientRect(), im=$('.imm',carte[3]).getBoundingClientRect();
+            tasto.click(); await attendi(()=>tasto.getAttribute('aria-pressed')==='true' && !tasto.disabled); const nome=tasto.getAttribute('aria-label');
+            tasto.click(); await attendi(()=>tasto.getAttribute('aria-pressed')==='false');
+            esito.lista=$$('.tondo-lista').length===1 && mandati.join()==='lista_aggiungi:D,lista_togli:D' && location.hash===dove && nome.endsWith(': D') && t.right<=im.right && t.bottom<=im.bottom && t.top>im.top+im.height/2;
             const c=$('#campana').getBoundingClientRect(), g=$('#vai-impostazioni').getBoundingClientRect();
             esito.ordine=!g.width || c.right<=g.left+1;
             return esito;
           } catch(e) { return {errore:String(e),esito}; } finally { occhio.disconnect(); api=apiPrima; location.hash='#/impostazioni/backup'; await attendi(()=>$('#b-bk-ora')); }
         })()""".replace("FILM", fid))
-        assert len(ritorno_film or {}) == 6 and all(ritorno_film.values()), ritorno_film
+        assert len(ritorno_film or {}) == 7 and all(ritorno_film.values()), ritorno_film
         # 24.07: online results by type, each list button bound to its own title; 24.13: genre filter across navigation.
         ricerca = cdp_eval(ws, 206, """(async () => {
           const attendi=async (f,nome)=>{ for(let i=0;i<160;i++){ const v=f(); if(v) return v; await new Promise(ok=>setTimeout(ok,50)); } throw new Error("attesa scaduta: "+nome); };

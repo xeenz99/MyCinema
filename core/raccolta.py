@@ -19,12 +19,15 @@ import stat
 import threading
 import time
 
-from core import (attivita, analisi_video, catalogo, identificazioni, impostazioni, media, percorsi_profili,
+from core import (attivita, analisi_video, catalogo, identificazioni, impostazioni, in_uso, media, percorsi_profili,
                   pulizia_visti, qualita, tmdb)
 
 # file ancora in scaricamento (qBittorrent, browser, uTorrent, Transmission…)
 IN_CORSO = (".part", ".!qb", ".crdownload", ".tmp", ".download", ".!ut", ".partial", ".opdownload", ".dd_parziale")
 ATTESA_S = 180            # un file deve essere fermo da almeno 3 minuti (finito di scaricare)
+ATTESA_CHIUSO_S = 30      # ma ne basta mezzo se nessun programma lo tiene più aperto
+ATTESA_FINITO_S = 5       # e niente se ha appena perso il nome provvisorio (.!qB, .crdownload…)
+_provvisori = set()       # come si chiameranno, da finiti, i file visti in scaricamento
 MIN_SCONOSCIUTI = 100 * 1024 * 1024   # i video non riconosciuti li mostro solo se sono grandi (no clip e anteprime)
 _blocco = threading.RLock()
 
@@ -186,6 +189,18 @@ def suggerite():
 
 
 # --------------------------------------------------------------------------- cosa c'è di nuovo
+def _manca(percorso, st, adesso=None):
+    """Fra quanti secondi il file si può considerare finito di scaricare; 0 se lo è già."""
+    fermo = (adesso or time.time()) - st.st_mtime
+    if fermo >= ATTESA_S:
+        return 0
+    if os.path.normcase(percorso) in _provvisori:
+        return max(0, ATTESA_FINITO_S - fermo)
+    if in_uso.aperto(percorso) is False:
+        return max(0, ATTESA_CHIUSO_S - fermo)
+    return ATTESA_S - fermo
+
+
 def _pronto(percorso, adesso=None):
     """Il file ha finito di scaricarsi? (niente estensioni temporanee, non cambia da qualche minuto)."""
     nome = percorso.lower()
@@ -195,9 +210,7 @@ def _pronto(percorso, adesso=None):
         st = os.stat(percorso)
     except OSError:
         return False
-    if (adesso or time.time()) - st.st_mtime < ATTESA_S:
-        return False
-    if st.st_size == 0:
+    if st.st_size == 0 or _manca(percorso, st, adesso) > 0:
         return False
     try:   # su Windows un file ancora in scrittura esclusiva non si apre
         with open(percorso, "rb"):
@@ -216,8 +229,9 @@ def _dentro(percorso, cartella):
         return False
 
 
-def nuovi(destinazione, s=None, adesso=None):
-    """{cartella sorgente: {rel: (dimensione, percorso)}} dei file pronti, non ancora raccolti né ignorati."""
+def nuovi(destinazione, s=None, adesso=None, attese=None):
+    """[attese]: riceve fra quanti secondi saranno pronti i file non ancora finiti.
+    {cartella sorgente: {rel: (dimensione, percorso)}} dei file pronti, non ancora raccolti né ignorati."""
     s = s or stato()
     out = {}
     for c in cartelle():
@@ -229,6 +243,8 @@ def nuovi(destinazione, s=None, adesso=None):
             dirs[:] = [d for d in dirs if not d.startswith(".")]
             for n in nomi:
                 est = os.path.splitext(n)[1].lower()
+                if est in IN_CORSO:
+                    _provvisori.add(os.path.normcase(os.path.join(radice, n[:-len(est)])))
                 if est not in catalogo.VIDEO and est not in catalogo.SOTTOTITOLI:
                     continue
                 p = os.path.join(radice, n)
@@ -242,11 +258,24 @@ def nuovi(destinazione, s=None, adesso=None):
                 if fatto and fatto.get("dimensione") == dim:
                     continue
                 if not _pronto(p, adesso):
+                    if attese is not None:
+                        try:
+                            attese.append(max(_manca(p, os.stat(p), adesso), 5))
+                        except OSError:
+                            pass
                     continue
                 trovati[os.path.relpath(p, sorg).replace(os.sep, "/")] = (dim, p)
         if trovati:
             out[sorg] = trovati
     return out
+
+
+def da_fare(destinazione):
+    """(c'è un file nuovo da portare in libreria, fra quanti secondi guardare di nuovo o None). Legge solo le cartelle dei download."""
+    s, attese = stato(), []
+    chiesti = {k: v.get("dimensione") for k, v in s["da_controllare"].items()}   # aspettano una risposta, non noi
+    c_e = any(chiesti.get(p) != dim for file in nuovi(destinazione, s, attese=attese).values() for dim, p in file.values())
+    return c_e, min(attese) + 1 if attese else None
 
 
 # --------------------------------------------------------------------------- riconoscimento

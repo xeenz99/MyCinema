@@ -61,11 +61,11 @@ class ProveCoordinatore(Base):
                 with (patch.object(ctypes, "windll", SimpleNamespace(kernel32=k), create=True),
                       patch.object(os, "name", "nt"),
                       patch.object(attivita, "_locale", threading.local())):
-                    with attivita.lavoro("Raccolta: failed begin"):
+                    with attivita.lavoro("Telefono: failed begin"):
                         self.assertEqual(getattr(attivita._locale, "livello", 0), 0)
-                    with attivita.lavoro("Raccolta: retry"):
+                    with attivita.lavoro("Telefono: retry"):
                         self.assertEqual(attivita._locale.livello, 1)
-                        with attivita.lavoro("Raccolta: nested transfer"):
+                        with attivita.lavoro("Telefono: nested transfer"):
                             self.assertEqual(attivita._locale.livello, 2)
                         self.assertEqual(attivita._locale.livello, 1)
                     self.assertEqual(attivita._locale.livello, 0)
@@ -74,6 +74,32 @@ class ProveCoordinatore(Base):
                         call(123, attivita._SFONDO_INIZIO),
                         call(123, attivita._SFONDO_FINE),
                     ])
+
+    def test_raccolta_in_sfondo_solo_mentre_giochi(self):
+        """It paces itself block by block: only a game puts it at the lowest priority, and only while it lasts."""
+        import ctypes
+        from unittest.mock import Mock
+        from core import attivita, peso
+        k = Mock()
+        k.SetThreadPriority.return_value = True
+        app = SimpleNamespace(guardando=False, gioco=False)
+        modi = lambda: [c.args[1] for c in k.SetThreadPriority.call_args_list]   # noqa: E731
+        with patch.object(ctypes, "windll", SimpleNamespace(kernel32=k), create=True), patch.object(attivita, "_locale", threading.local()), \
+                patch.object(coordinatore, "_disco_windows", return_value=None):
+            r = coordinatore.RitmoRaccolta("a", "b", app)
+            with patch.object(os, "name", "nt"), attivita.lavoro("Raccolta: prova"):
+                self.assertTrue(r.prima())
+                self.assertEqual(modi(), [])
+                app.gioco = True
+                self.assertTrue(r.prima() and r.prima())
+                self.assertEqual(modi(), [attivita._SFONDO_INIZIO])
+            self.assertEqual(modi(), [attivita._SFONDO_INIZIO, attivita._SFONDO_FINE])   # never left behind
+        # The video had to wait for the disk: the copy steps aside, then goes on.
+        app.gioco, app.guardando, attese = False, True, []
+        r.dormi = attese.append
+        with patch.object(peso, "in_affanno", side_effect=[True, True, False]):
+            self.assertTrue(r.prima())
+        self.assertEqual(len(attese), 2)
 
     def test_limite_telefono(self):
         self.assertEqual(coordinatore.limite_telefono(SimpleNamespace(guardando=True)), coordinatore.VELOCITA_TELEFONO)

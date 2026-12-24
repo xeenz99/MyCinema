@@ -389,7 +389,7 @@ def dopo_raccolta(app, fatti, avvisa=True):
 
 def avvia_raccolta_automatica(app, primo_s=90):
     """La Raccolta parte quando nelle cartelle arriva o finisce un file (avvisi di Windows, senza rileggere le
-    cartelle di continuo), più un controllo completo ogni 2 ore. Mentre guardi qualcosa aspetta."""
+    cartelle di continuo), più un controllo completo ogni 2 ore. Mentre guardi va avanti con quello che al video non serve."""
     from core import coordinatore, osserva, raccolta
 
     def quali():
@@ -404,15 +404,21 @@ def avvia_raccolta_automatica(app, primo_s=90):
         if not (impostazioni.carica().get("raccolta_auto", True) and raccolta.cartelle() and dest
                 and os.path.isdir(dest)):
             return
+        completo, oss.completo = oss.completo, False
+        c_e, fra = raccolta.da_fare(dest)
+        if fra is not None:
+            oss.ricontrolla_alle = time.time() + fra   # il momento giusto per il primo file che finisce
+        if not c_e and not completo:
+            return
         if raccolta.in_corso() or coordinatore.occupato(app, ignora="Raccolta"):
-            oss.ricontrolla_alle = time.time() + 5 * 60   # ci riprovo fra 5 minuti
+            oss.ricontrolla_alle, oss.completo = time.time() + 30, completo   # appena si libera
             return
         try:
             prima = len(raccolta.stato()["da_controllare"])
             fatti, dubbi = raccolta.raccogli(dest, logging.info, stop=app._chiusura, app=app,
                                              dopo=lambda fatti: accoda_home_raccolta(app, fatti))
         except coordinatore.Occupato:
-            oss.ricontrolla_alle = time.time() + 5 * 60
+            oss.ricontrolla_alle, oss.completo = time.time() + 30, completo
             return
         except InterruptedError:
             if app._chiusura.is_set():

@@ -103,7 +103,8 @@ PESANTI = ("Raccolta", "Telefono", "Backup")
 # a priorità «molto bassa» le scritture sul disco dei film, mentre MyCinema lo legge per lo streaming, potevano
 # restare ferme per ore (backup «in corso da 2 h»). Il backup pesa pochi MB: quello automatico non parte mentre guardi, quello chiesto
 # da te limita la propria velocità (coordinatore.limite_backup).
-IN_SFONDO = ("Raccolta", "Telefono")
+# La Raccolta nemmeno: si regola da sola blocco per blocco (coordinatore.RitmoRaccolta) e va in sfondo solo durante un gioco.
+IN_SFONDO = ("Telefono",)
 _SFONDO_INIZIO, _SFONDO_FINE = 0x00010000, 0x00020000   # THREAD_MODE_BACKGROUND_BEGIN / END
 
 
@@ -139,11 +140,17 @@ def _modalita_sfondo(attiva):
     return riuscita
 
 
+def sfondo(attivo):
+    """Il lavoro di questo thread passa a priorità minima, o torna normale, mentre è in corso."""
+    if attivo != getattr(_locale, "scelto", False) and (_modalita_sfondo(attivo) or not attivo):
+        _locale.scelto = attivo
+
+
 @contextlib.contextmanager
 def lavoro(testo):
     i = inizia(testo)
     esito, ripetuto = "ok", False
-    sfondo = str(testo).startswith(IN_SFONDO) and _modalita_sfondo(True)
+    minimo = str(testo).startswith(IN_SFONDO) and _modalita_sfondo(True)
     try:
         with dentro(i):
             yield i
@@ -151,8 +158,10 @@ def lavoro(testo):
         esito, ripetuto = f"errore: {exc}", gia_segnalato(exc)
         raise
     finally:
-        if sfondo:
+        if minimo:
             _modalita_sfondo(False)
+        if len(_pila()) == 0:
+            sfondo(False)
         finisci(i, esito, ripetuto)
 
 

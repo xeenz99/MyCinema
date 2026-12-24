@@ -99,6 +99,9 @@ class Gesti(
     /** Quanti episodi di una serie tenere pronti sul telefono; 0 per smettere. */
     val segui: (serie: String, quanti: Int) -> Unit = { _, _ -> },
     val guardaSu: (Cosa) -> Unit = {},
+    /** Dalla copertina di un film collegato: in «Da recuperare», o via da lì. */
+    val lista: (ParteSaga, Boolean) -> Unit = { _, _ -> },
+    val inLista: (ParteSaga) -> Boolean = { it.inLista },
     val arrivato: (Cosa.Episodio, sigla: String) -> Unit = { _, _ -> },
     val url: (String) -> Unit = {},
 )
@@ -328,6 +331,15 @@ private fun FilaFilm(nome: String, parti: List<ParteSaga>, gesti: Gesti) {
                         else if (p.prossimo) Etichetta(stringResource(R.string.up_next), Colori.accento, m, Color.Black)
                         else if (p.visto) Etichetta(stringResource(R.string.watched), Colori.ok, m, Color.Black)
                         else if (!p.hai) Etichetta(stringResource(R.string.not_on_pc), modifier = m)
+                        if (spento && p.voce != null) {
+                            val c_e = gesti.inLista(p)
+                            val azione = stringResource(if (c_e) R.string.in_list_remove else R.string.add_to_list) + ", " + p.titolo
+                            Box(Modifier.align(Alignment.BottomEnd).size(48.dp).clickable(role = Role.Checkbox) { gesti.lista(p, !c_e) }.semantics { contentDescription = azione }, Alignment.Center) {
+                                Box(Modifier.size(32.dp).clip(CircleShape).background(if (c_e) Colori.ok else Color.Black.copy(alpha = .65f)).border(1.dp, Color.White.copy(alpha = .28f), CircleShape), Alignment.Center) {
+                                    Icon(painterResource(if (c_e) R.drawable.ic_spunta else R.drawable.ic_piu), null, Modifier.size(17.dp), tint = if (c_e) Color.Black else Color.White)
+                                }
+                            }
+                        }
                     }
                     Text(p.titolo, Modifier.padding(top = 7.dp), color = Colori.testo, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(p.anno + if (p.serie) " · " + stringResource(R.string.series) else "", color = Colori.debole, fontSize = 12.sp)

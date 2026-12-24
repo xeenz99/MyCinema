@@ -307,7 +307,10 @@ struct ContenutoFilm: View {
                                 Text(p.anno + (p.serie ? tr(" · Serie", " · Series") : "") + (p.visto ? " · ✓" : "")).font(.caption).foregroundColor(Colori.debole)
                                 Text(p.prossimo ? tr("Prossimo", "Up next") : p.hai || p.visto || p.questo ? " " : tr("Non sul PC", "Not on the PC")).font(.caption2.weight(.semibold)).foregroundColor(p.prossimo ? Colori.accento : Colori.debole).lineLimit(1)
                             }.accessibilityElement(children: .ignore).accessibilityLabel(p.titolo + " " + p.anno + (p.prossimo ? " · " + tr("Prossimo", "Up next") : ""))
-                            if let dove = p.pagina, !p.questo { NavigationLink(value: dove) { carta }.buttonStyle(.plain) } else { carta }
+                            ZStack(alignment: .topTrailing) {
+                                if let dove = p.pagina, !p.questo { NavigationLink(value: dove) { carta }.buttonStyle(.plain) } else { carta }
+                                if !p.hai, !p.visto, !p.questo, p.voce != nil { TastoLista(p: p).padding(.top, 112) }   // nell'angolo in basso della copertina
+                            }
                         }
                     }
                 }
@@ -316,6 +319,26 @@ struct ContenutoFilm: View {
         }.ignoresSafeArea(edges: .top)
     }
     private func punto(_ c: Cosa) -> Int { if case .pronta(let h) = stato.home { return h.continua.first { $0.cosa == c }?.punto ?? 0 }; return 0 }
+}
+
+/// Dalla copertina di un film collegato: in «Da recuperare», o via da lì.
+struct TastoLista: View {
+    @EnvironmentObject var stato: Stato
+    let p: ParteSaga
+    @State private var segno: Bool?
+    var body: some View {
+        let dentro = segno ?? p.inLista
+        Button {
+            guard let v = p.voce else { return }
+            segno = !dentro
+            stato.fai(dentro ? "lista_togli" : "lista_aggiungi", ["voci": [v]], riuscita: dentro ? nil : tr("Aggiunto a Da recuperare", "Added to To catch up"))
+        } label: {
+            Image(systemName: dentro ? "checkmark" : "plus").font(.footnote.weight(.bold)).foregroundColor(dentro ? .black : .white)
+                .frame(width: 30, height: 30).background(Circle().fill(dentro ? Colori.ok : Color.black.opacity(0.65))).overlay(Circle().stroke(Color.white.opacity(0.28)))
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+            .accessibilityLabel((dentro ? tr("Togli da Da recuperare: ", "Remove from To catch up: ") : tr("Aggiungi a Da recuperare: ", "Add to To catch up: ")) + p.titolo)
+    }
 }
 
 struct PaginaSerie: View {

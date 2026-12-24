@@ -130,7 +130,7 @@ class ProveDaSola(Dal):
         with patch.object(coordinatore, "occupato", return_value=True):
             self.oss.quando_cambia()
         self.assertEqual(self.libreria(), [])
-        self.assertGreater(self.oss.ricontrolla_alle, time.time() + 200)
+        self.assertAlmostEqual(self.oss.ricontrolla_alle, time.time() + 30, delta=5)
         impostazioni.imposta("raccolta_auto", False)
         self.oss.quando_cambia()
         self.assertEqual((self.libreria(), self.oss.cartelle()), ([], []))
@@ -140,17 +140,61 @@ class ProveDaSola(Dal):
         self.assertEqual(self.libreria(), [])
 
 
+    def test_un_file_appena_finito_non_resta_dimenticato(self):
+        """The case of 24 December: a check too close to the end of the download found the file still fresh, and nobody looked again for two hours."""
+        f = self.arriva("Dark.S01E01.mkv")
+        ora = time.time()
+        os.utime(f, (ora - 20, ora - 20))
+        self.oss._cambiato(ora - 100)
+        self.oss.ricontrolla_alle = ora + 5   # planned by an earlier download
+        self.assertTrue(self.oss._da_fare(ora))
+        self.oss.quando_cambia()
+        self.assertEqual(self.libreria(), [])
+        self.assertAlmostEqual(self.oss.ricontrolla_alle, ora + 161, delta=5)
+        os.utime(f, (ora - 200, ora - 200))
+        self.app.guardando = True   # somebody is watching: it goes anyway
+        self.oss.quando_cambia()
+        self.assertEqual(len(self.libreria()), 1)
+
+    def test_perso_il_nome_provvisorio_e_subito_pronto(self):
+        f = self.arriva("Dark.S01E01.mkv")
+        os.rename(f, str(f) + ".!qB")
+        self.assertEqual(raccolta.da_fare(raccolta.destinazione()), (False, None))
+        os.rename(str(f) + ".!qB", f)
+        os.utime(f, (time.time() - 6,) * 2)
+        self.assertEqual(raccolta.da_fare(raccolta.destinazione()), (True, None))
+
+    def test_nessuno_lo_tiene_aperto(self):
+        f = self.arriva("Dark.S01E01.mkv")
+        os.utime(f, (time.time() - 40,) * 2)
+        with patch.object(raccolta.in_uso, "aperto", return_value=True):
+            self.assertFalse(raccolta.da_fare(raccolta.destinazione())[0])
+        with patch.object(raccolta.in_uso, "aperto", return_value=False):
+            self.assertTrue(raccolta.da_fare(raccolta.destinazione())[0])
+
+    def test_chi_aspetta_una_risposta_non_fa_ripartire_il_giro(self):
+        self.arriva("Boh.S01E02.mkv")
+        self.oss.quando_cambia()
+        with patch.object(raccolta, "raccogli") as giro:
+            self.oss.quando_cambia()
+            giro.assert_not_called()
+            self.oss.completo = True
+            giro.return_value = ([], [])
+            self.oss.quando_cambia()
+            giro.assert_called_once()
+
+
 class ProveOsservatore(unittest.TestCase):
     def test_calma_scritture_continue_e_ricontrollo(self):
         o = osserva.Osservatore(lambda: [], lambda: None, completo_s=7200, primo_s=90)
         o.prossimo_completo = 10_000
         o._cambiato(1000)
-        self.assertFalse(o._da_fare(1030))
-        self.assertTrue(o._da_fare(1061))   # a minute of quiet
+        self.assertFalse(o._da_fare(1010))
+        self.assertTrue(o._da_fare(1061))   # quiet
         self.assertFalse(o._da_fare(1100))
         self.assertTrue(o._da_fare(1061 + osserva.DI_NUOVO_S))
         self.assertFalse(o._da_fare(1400))
-        for t in range(2000, 2000 + osserva.MAX_ATTESA_S, 30):
+        for t in range(2000, 2000 + osserva.MAX_ATTESA_S, 10):
             o._cambiato(t)
             self.assertFalse(o._da_fare(t))
         self.assertTrue(o._da_fare(2000 + osserva.MAX_ATTESA_S))   # another download never stops: look anyway

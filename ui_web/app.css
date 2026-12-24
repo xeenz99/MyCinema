@@ -200,6 +200,19 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 }
 .card .imm img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s; }
 .card:hover { transform: translateY(-8px); }
+/* Un titolo che non hai: più spento, con il tasto per metterlo in «Da recuperare» nell'angolo della copertina. */
+.card.assente .imm img, .card.assente .segnaposto { opacity: .5; }
+.card.assente .titolo, .card.assente .sotto { opacity: .65; }
+.card .sopra-copertina { position: absolute; inset: 0 0 auto; aspect-ratio: 2/3; pointer-events: none; }
+.tondo-lista {
+  position: absolute; right: 8px; bottom: 8px; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; pointer-events: auto; cursor: pointer;
+  border-radius: 50%; border: 1px solid rgba(255, 255, 255, .28); background: rgba(0, 0, 0, .65); color: #fff; backdrop-filter: blur(8px); transition: background .2s, transform .2s;
+}
+.tondo-lista::after { content: ""; position: absolute; inset: -6px; }   /* più facile da toccare */
+.tondo-lista svg { width: 18px; height: 18px; }
+.tondo-lista:hover { transform: scale(1.1); background: linear-gradient(135deg, var(--accento), var(--accento-2)); }
+.tondo-lista[aria-pressed="true"] { background: rgba(67, 210, 154, .95); color: #06231a; }
+.tondo-lista:disabled { opacity: .6; }
 .card:hover .imm { box-shadow: 0 26px 50px -16px rgba(0, 0, 0, .95), 0 0 0 2px rgba(255, 122, 61, .75), 0 0 40px -6px rgba(255, 122, 61, .45); }
 .card:hover .imm img { transform: scale(1.06); }
 .card .titolo { margin-top: 10px; font-weight: 650; font-size: 14px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

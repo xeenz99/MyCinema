@@ -45,7 +45,7 @@ class SchermateTest {
     private val fatti = mutableListOf<String>()
     private val gesti = Gesti(apri = { fatti += "apri ${it.id}" }, vai = { fatti += "vai $it" }, guardaFilm = { id, _ -> fatti += "film $id" },
         guardaEpisodio = { s, st, ep, _ -> fatti += "episodio $s $st $ep" }, indietro = { fatti += "indietro" }, scarica = { c, _, _, _ -> fatti += "scarica ${c.chiave}" },
-        scaricaSerie = { s, e, st -> fatti += "scegli ${s.base.id} ${st.n} ${e?.ep}" }, segui = { s, n -> fatti += "segui $s $n" }, guardaSu = { fatti += "tv ${it.chiave}" })
+        scaricaSerie = { s, e, st -> fatti += "scegli ${s.base.id} ${st.n} ${e?.ep}" }, segui = { s, n -> fatti += "segui $s $n" }, guardaSu = { fatti += "tv ${it.chiave}" }, lista = { p, si -> fatti += "lista ${p.titolo} $si" })
     private val cast = listOf(Persona(5, "Lena Marini", "Ada", null), Persona(6, "Ugo Testa", "Il guardiano", null))
 
     private fun mostra(contenuto: @Composable () -> Unit) =
@@ -78,6 +78,9 @@ class SchermateTest {
         pagina.onNodeWithContentDescription("Scarica").performClick()
         pagina.onNodeWithContentDescription("Guarda su un altro dispositivo").performClick()
         pagina.onNodeWithContentDescription("Indietro").performClick()
+        pagina.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasContentDescription("Aggiungi a Da recuperare, Il faro spento"))
+        pagina.onNodeWithContentDescription("Aggiungi a Da recuperare, Il faro spento").performClick()
+        assertEquals("lista Il faro spento true", fatti.removeLast())
         assertEquals(listOf("film ilfaro", "scarica film/ilfaro", "tv film/ilfaro", "indietro"), fatti)
         assertEquals(listOf(true), segnati)
     }

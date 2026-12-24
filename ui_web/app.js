@@ -1527,12 +1527,21 @@ async function paginaFilm(id, { silenziosa = false } = {}) {
   FILM_MOSTRATO = letto;
   if (silenziosa) requestAnimationFrame(() => { if (corrente()) contenuto.scrollTo({ top: y, behavior: "instant" }); });
   sfondoApp(f.poster || f.sfondo);
+  const manca = (p) => !p.hai && !p.visto && !p.questo;
+  // Il tasto sta accanto al collegamento, non dentro: sono due cose diverse da premere.
+  const cartaParte = (p) => {
+    const vai = p.questo ? "" : p.serie ? "#/serie/" + encodeURIComponent(p.serie) : p.tipo === "serie" ? linkTitolo("tv", p.tmdb) : linkTitolo("film", p.voce.tmdb_id);
+    const segno = p.questo ? `<span class="badge nuovo">${tr("web.this_title", "This title")}</span>` : p.prossimo ? `<span class="badge nuovo">${tr("web.up_next", "Up next")}</span>`
+      : p.visto ? `<span class="badge visto">${tr("web.visto", "Watched")}</span>` : p.hai ? "" : `<span class="badge">${tr("web.non_sul_pc", "Not on your PC")}</span>`;
+    const dentro = `<div class="imm">${immagine(p.poster, p.titolo)}${segno}</div>
+        <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}${p.tipo === "serie" ? " · " + tr("home.series", "Series") : ""}</div>`;
+    return `<div class="card ${manca(p) ? "assente" : ""}" ${p.questo ? "data-questo" : ""}>${vai ? `<a href="${vai}" class="card-link">${dentro}</a>` : dentro}${manca(p) && p.voce
+      ? `<span class="sopra-copertina"><button type="button" class="tondo-lista" data-parte-lista="${esc(p.id_lista)}"></button></span>` : ""}</div>`;
+  };
   const filaFilm = (g, extra) => `<section class="fila" style="margin-top:28px">
       <div class="fila-testa"><h2>${esc(g.nome)}</h2><span class="conta ${extra ? "conta-saga" : ""}">${testoSaga(g)}</span>
         ${extra || ""}</div>
-      <div class="scorri">${g.parti.map((p) => `<${p.questo ? "div" : `a href="${p.serie ? "#/serie/" + encodeURIComponent(p.serie) : p.tipo === "serie" ? linkTitolo("tv", p.tmdb) : linkTitolo("film", p.voce.tmdb_id)}"`} class="card" ${p.questo ? "data-questo" : ""} style="${p.hai || p.visto || p.questo ? "" : "opacity:.45"}">
-        <div class="imm">${immagine(p.poster, p.titolo)}${p.questo ? `<span class="badge nuovo">${tr("web.this_title", "This title")}</span>` : p.prossimo ? `<span class="badge nuovo">${tr("web.up_next", "Up next")}</span>` : (p.visto ? `<span class="badge visto">${tr("web.visto", "Watched")}</span>` : (p.hai ? "" : `<span class="badge">${tr("web.non_sul_pc", "Not on your PC")}</span>`))}</div>
-        <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}${p.tipo === "serie" ? " · " + tr("home.series", "Series") : ""}</div></${p.questo ? "div" : "a"}>`).join("")}</div></section>`;
+      <div class="scorri">${g.parti.map(cartaParte).join("")}</div></section>`;
   const saga = (f.saga && f.saga.parti.length ? filaFilm(f.saga, f.saga.parti.some((p) => !p.hai && !p.visto && !p.questo) ? `<a href="#" id="b-saga-lista">+ ${tr("web.missing_in_list", "Missing in “To catch up”")}</a>` : " ") : "")
     + [f.collegati, f.altre].map((g) => g ? filaFilm(g) : "").join("");   // Marvel, DC…: in ordine di uscita; poi le serie che raccontano altro
   contenuto.innerHTML = `<div class="pagina">
@@ -1617,11 +1626,19 @@ async function paginaFilm(id, { silenziosa = false } = {}) {
   puntoDaRiprendere((c) => c.tipo === "film" && c.film === f.id);
   extra("movie", f.tmdb);
   mostraCast("movie", f.tmdb);
+  const mancanti = [f.saga, f.collegati, f.altre].flatMap((g) => g ? g.parti : []).filter(manca);
+  $$("[data-parte-lista]").forEach((b) => {
+    const p = mancanti.find((x) => x.id_lista === b.dataset.parteLista);
+    collegaBottoneLista(p, b);
+    statoBottoneLista(p, b, !!p.in_lista);
+    b.addEventListener("click", () => alternaListaTitolo(p, b));
+  });
   const bs = $("#b-saga-lista");
   if (bs) bs.addEventListener("click", async (ev) => {
     ev.preventDefault();
     const voci = f.saga.parti.filter((p) => !p.hai && !p.visto && !p.questo).map((p) => p.voce);
     const r = await api("/api/fai", { azione: "lista_aggiungi", voci });
+    aggiornaBottoniLista();
     avviso(r.n ? tr("web.film_aggiunti_lista", "{n} movies added to “To catch up”").replace("{n}", r.n) : tr("web.gia_lista", "They were already in the list"));
   });
 }
@@ -1969,7 +1986,11 @@ function collegaBottoneLista(t, b) {
 }
 function statoBottoneLista(t, b, inLista) {
   t.in_lista = inLista;
-  b.innerHTML = testoListaTitolo(t);
+  if (b.classList.contains("tondo-lista")) {   // sulla copertina c'è posto solo per il segno
+    b.innerHTML = inLista ? ICONE.spunta : IC.piu;
+    b.title = inLista ? tr("web.removed_from_list_action", "Rimuovi dalla lista") : tr("home.add_to_catch_up", "Add to To Catch Up");
+    b.setAttribute("aria-label", b.title + ": " + t.titolo);
+  } else b.innerHTML = testoListaTitolo(t);
   b.setAttribute("aria-pressed", String(inLista));
 }
 async function aggiornaBottoniLista() {

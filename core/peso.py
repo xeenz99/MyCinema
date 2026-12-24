@@ -40,7 +40,7 @@ def _registro():
         except (OSError, ValueError):
             logging.exception("peso: registro non leggibile, si rifà")
         d = d if isinstance(d, dict) else {}
-        _letti = (_file(), {k: d[k] if isinstance(d.get(k), dict) else {} for k in ("video", "reti", "scatti")})
+        _letti = (_file(), {k: d[k] if isinstance(d.get(k), dict) else {} for k in ("video", "reti", "scatti", "cartelli")})
     return _letti[1]
 
 
@@ -190,6 +190,7 @@ def togli_persi():
         for k in persi:
             d["video"].pop(k, None)
             d["scatti"].pop(k, None)
+            d["cartelli"].pop(k, None)
         if persi:
             _salva()
 

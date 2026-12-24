@@ -29,6 +29,10 @@ object Regole {
     fun tieniSottotitolo(mostratoMs: Long, lettere: Int, extra: Int): Long =
         if (extra <= 0) 0 else maxOf(extra * 1000L, lettere * 1000L / 15 - mostratoMs).coerceAtMost(4000)
 
+    /** Una riga che sparisce adesso, ma la scena che traduce è ancora quella: quanto manca al cambio di inquadratura (ms). */
+    fun finoAlCambio(cartelli: List<Triple<Double, Double, Double>>, pos: Double): Long =
+        cartelli.firstOrNull { pos > it.first && kotlin.math.abs(pos - it.second) < 1 }?.let { ((it.third - pos) * 1000).toLong().coerceIn(0L, 7000L) } ?: 0L
+
     /** Sigla o riassunto in corso; nell'ultimo secondo non si offre più di saltare. */
     /** [ultimo]: niente da vedere dopo (un film, l'ultimo episodio), quindi si offre di saltare anche i titoli di coda. */
     fun daSaltare(segmenti: List<Segmento>, pos: Double, ultimo: Boolean = false) =

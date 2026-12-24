@@ -471,7 +471,7 @@ class Dati:
 
     def riproduci(self, corpo, dispositivo, lingua="", chi=""):
         """Video letto direttamente dal file; None se va convertito (core/conversione.py)."""
-        from core import diretto, peso
+        from core import cartelli, diretto, peso
         percorso = self.percorso(corpo)
         if not percorso or not os.path.isfile(percorso):
             return None
@@ -485,7 +485,7 @@ class Dati:
         return {"sessione": "", "modalita": "diretta", "flusso": "/api/scarica?" + urllib.parse.urlencode(q),
                 "durata_secondi": round((info.get("durata") or 0) * 60, 1), "posizione_secondi": self._ripresa_di(voce) if voce else 0,
                 "scorta": peso.scorta(percorso, chi, (info.get("durata") or 0) * 60, impostazioni.carica().get("scorta") or "auto"),
-                "sottotitoli_extra": impostazioni.carica().get("sottotitoli_extra", 1), "audio": [], "sottotitoli": [], "segmenti": [], "tracce": diretto.nomi(info, lingua), "copertina": self.copertina(tipo, ident),
+                "sottotitoli_extra": impostazioni.carica().get("sottotitoli_extra", 1), "audio": [], "sottotitoli": [], "segmenti": [], "cartelli": cartelli.noti(percorso), "tracce": diretto.nomi(info, lingua), "copertina": self.copertina(tipo, ident),
                 "prossimo": GestorePlayer._next(self, ident, corpo["st"], corpo["ep"]) if tipo == "serie" else None}
 
     def voci_chiare(self, corpo, scelta, audio, lingua_audio):
@@ -2101,12 +2101,12 @@ class Server:
                 if percorso == "/api/riprese":
                     return self._manda(200, {"adesso": time.time(), "riprese": server.dati.riprese()})
                 if percorso == "/api/sottotitolo":
-                    from core import esterni
+                    from core import cartelli, esterni
                     p = server.dati.percorso({k: arg(k) for k in ("film", "serie", "st", "ep") if arg(k)})
                     x = next((x for x in esterni.elenco(p) if str(x["n"]) == arg("n")), None) if p else None
                     if x is None:
                         return self._manda(404, {"errore": "non trovato"})
-                    return self._manda(200, esterni.vtt(x["percorso"], arg("calma") == "1"), "text/vtt; charset=utf-8")
+                    return self._manda(200, esterni.vtt(x["percorso"], arg("calma") == "1", cartelli.noti(p, f"e{x['n']}")), "text/vtt; charset=utf-8")
                 if percorso == "/api/scarica":
                     return self._scarica(q, arg)
                 if percorso == "/api/scarica_stato":

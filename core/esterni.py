@@ -95,11 +95,14 @@ def battute(percorso):
     return sorted((x for x in out if x[1] > x[0]), key=lambda x: x[0])
 
 
-def vtt(percorso, con_calma=False):
+def vtt(percorso, con_calma=False, lunghe=()):
     from core import conversione
     voci = battute(percorso)
     if con_calma:
         voci = conversione.Conversione._con_calma(voci)
+    if lunghe:
+        from core import cartelli
+        voci = cartelli.allunga(voci, lunghe)
 
     def scritto(s):
         ms = round(s * 1000)

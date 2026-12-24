@@ -241,6 +241,11 @@ class RegoleTest {
         assertFalse(Regole.contoAllaRovescia(emptyList(), 2890.0, 2900.0, false)); assertTrue(Regole.contoAllaRovescia(emptyList(), 2900.0, 2900.0, true))
     }
 
+    @Test fun iCartelliRestanoFinoAlCambio() {
+        val c = listOf(Triple(60.0, 62.0, 65.0))
+        assertEquals(2900L, Regole.finoAlCambio(c, 62.1)); assertEquals(0L, Regole.finoAlCambio(c, 80.0)); assertEquals(0L, Regole.finoAlCambio(emptyList(), 62.1))
+    }
+
     @Test fun tempiDelFlusso() {
         assertEquals(0.0, Regole.scarto(false, 2281.0, 6723.0, 6723.0), 0.0)
         assertEquals(2281.0, Regole.scarto(false, 2281.0, 4442.0, 6723.0), 0.0)

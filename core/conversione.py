@@ -698,6 +698,7 @@ class Conversione:
 
     def sottotitoli(self, indice):
         """Le battute lette finora di una traccia: arrivano insieme al video, chi le mostra le richiede ogni tanto."""
+        from core import cartelli
         battute = {}
         for nome in os.listdir(self.cartella):
             if re.fullmatch(rf"s{int(indice)}_\d+\.vtt", nome):
@@ -712,7 +713,7 @@ class Conversione:
         def scritto(s):
             return f"{int(s // 3600):02d}:{int(s // 60 % 60):02d}:{s % 60:06.3f}"
         ordine = sorted((secondi(q.split(" ")[0]), secondi(q.split("--> ")[1].split()[0]), t) for q, t in battute.items())
-        return "WEBVTT\n\n" + "".join(f"{scritto(da)} --> {scritto(a)}\n{t}\n\n" for da, a, t in self._con_calma(ordine))
+        return "WEBVTT\n\n" + "".join(f"{scritto(da)} --> {scritto(a)}\n{t}\n\n" for da, a, t in cartelli.allunga(self._con_calma(ordine), cartelli.noti(self.percorso, indice)))
 
     def in_lavoro(self):
         with self.blocco:

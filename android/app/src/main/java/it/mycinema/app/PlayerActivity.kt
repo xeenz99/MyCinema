@@ -578,7 +578,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         override fun onCues(g: CueGroup) {
             val v = vista.subtitleView ?: return
             if (g.cues.isNotEmpty()) { v.removeCallbacks(via); ultimi = g.cues; da = SystemClock.elapsedRealtime(); return }
-            val ancora = Regole.tieniSottotitolo(SystemClock.elapsedRealtime() - da, ultimi.sumOf { it.text?.length ?: 0 }, prefs.getInt("sottotitoli_extra", 1))
+            val ancora = Regole.tieniSottotitolo(SystemClock.elapsedRealtime() - da, ultimi.sumOf { it.text?.length ?: 0 }, prefs.getInt("sottotitoli_extra", 1)).let { solito -> maxOf(solito, Regole.finoAlCambio(video?.cartelli.orEmpty(), posizione())) }
             if (ultimi.isEmpty() || ancora <= 0 || video?.diretto == false) return
             v.setCues(ultimi)
             v.removeCallbacks(via)

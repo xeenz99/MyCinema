@@ -522,7 +522,7 @@ DIFETTI = {"vuoto": "non contiene video", "incompleto": "finisce prima della fin
 
 def avvia_pesi(app, primo=8 * 60_000, ogni=5 * 60_000):
     """Quanto pesa ogni video e se è integro, appena arriva in libreria. Mai mentre si guarda o si gioca; il PC può andare a dormire."""
-    from core import coordinatore, peso
+    from core import cartelli, coordinatore, peso
 
     def lavora():
         fermo = threading.Event()
@@ -533,8 +533,9 @@ def avvia_pesi(app, primo=8 * 60_000, ogni=5 * 60_000):
                 return not (app._chiusura.is_set() or in_visione_ovunque(app) or getattr(app, "gioco", False))
             if a.in_corso or not (a.film or a.analisi) or not libero() or sta_per_riposare():
                 return
-            da_fare = peso.da_fare(file_da_pesare(app))
-            if not da_fare:
+            tutti = file_da_pesare(app)
+            da_fare = peso.da_fare(tutti)
+            if not da_fare and not cartelli.da_fare(tutti):
                 return
 
             def sorveglia():
@@ -547,6 +548,8 @@ def avvia_pesi(app, primo=8 * 60_000, ogni=5 * 60_000):
                 fine = time.monotonic() + 5 * 60   # poi lascia il posto agli altri lavori e riprende al prossimo giro
                 guasti = peso.lavora(da_fare, fermo, lambda: time.monotonic() < fine and not sta_per_riposare(),
                                      lambda p: attivita.dettaglio(lav, os.path.basename(p)))
+                cartelli.lavora(tutti, fermo, lambda: time.monotonic() < fine and not sta_per_riposare(),
+                                lambda p: attivita.dettaglio(lav, os.path.basename(p)))
                 peso.togli_persi()
             for p, difetto in guasti[:3]:
                 testo = f"{os.path.splitext(os.path.basename(p))[0]}: {DIFETTI[difetto]}. Meglio scaricarlo di nuovo prima di guardarlo."

@@ -164,6 +164,7 @@ data class Video(
     val forzato: Pair<Int, Int>? = null,
     /** Secondi in più a schermo per ogni sottotitolo. Quelli preparati dal PC li hanno già. */
     val extraSottotitoli: Int = 0,
+    /** Scene in lingua straniera: inizio e fine della riga, e quando cambia l'inquadratura. */ val cartelli: List<Triple<Double, Double, Double>> = emptyList(),
     /** Le scelte fatte sul PC: secondi dei tasti, secondi prima dell'episodio dopo (0 = solo se lo si sceglie), sigle saltate da sole. */
     val salto: Int = 10, val prossimoDopo: Int = 10, val saltaSigle: Boolean = false,
     /** I sottotitoli in un file accanto al video, letti dal PC. */
@@ -183,6 +184,7 @@ fun leggiVideo(o: JSONObject): Video {
     val forzato = tutti.indexOfFirst { it.optBoolean("predefinito") }.takeIf { it >= 0 }?.let { it to tutti.size }
     return Video(
         esterni = esterni.mapIndexed { i, x -> Traccia(1000 + i, listOf(x.testo("titolo"), if (x.optBoolean("forzati")) "Forced" else "").filter { it.isNotEmpty() }.joinToString(" "), x.testo("lingua"), x.testoONull("url")) }.filter { it.url?.startsWith("/api/sottotitolo?") == true },
+        cartelli = o.optJSONArray("cartelli")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONArray(it)?.takeIf { x -> x.length() == 3 }?.let { x -> Triple(x.optDouble(0), x.optDouble(1), x.optDouble(2)) } } }.orEmpty(),
         banda = o.optDouble("banda", 0.0).takeIf { it > 0 } ?: 0.0, forzato = forzato, extraSottotitoli = o.intero("sottotitoli_extra") ?: 0,
         salto = o.optJSONObject("comandi")?.intero("salto") ?: 10, prossimoDopo = o.optJSONObject("comandi")?.intero("prossimo_dopo") ?: 10, saltaSigle = o.optJSONObject("comandi")?.optBoolean("salta_sigle") ?: false,
         sessione = o.testo("sessione"), flusso = flusso, diretto = o.testo("modalita") == "diretta", durata = o.optDouble("durata_secondi", 0.0),

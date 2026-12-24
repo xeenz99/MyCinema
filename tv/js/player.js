@@ -296,10 +296,12 @@ const Player = {
   sottotitolo(testo, durata) {
     if (this.sub < 0 || this.vtt || this.disegnati().disegna !== undefined) return;
     const pulito = String(testo || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/\{\\[^}]*\}/g, "").trim();
-    if (!pulito && this.testoSub && this.video.sottotitoli_extra) return;   // la TV dice che è finito: lo toglie il suo tempo, un po' dopo
+    if (!pulito && this.testoSub && (this.video.sottotitoli_extra || (this.video.cartelli || []).length)) return;   // la TV dice che è finito: lo toglie il suo tempo, un po' dopo
     this.testoSub = pulito;
     clearTimeout(this.viaSub);
-    if (durata > 0) this.viaSub = setTimeout(() => { this.testoSub = ""; this.aggiorna(); }, Regole.durataSottotitolo(durata, pulito, this.video.sottotitoli_extra || 0));
+    // Il cartello di una scena straniera resta finché resta l'inquadratura.
+    const c = pulito && (this.video.cartelli || []).find(([da, a]) => this.pos > da - .6 && this.pos < a);
+    if (durata > 0) this.viaSub = setTimeout(() => { this.testoSub = ""; this.aggiorna(); }, Math.max(Regole.durataSottotitolo(durata, pulito, this.video.sottotitoli_extra || 0), c ? (c[2] - this.pos) * 1000 : 0));
     this.aggiorna();
   },
 

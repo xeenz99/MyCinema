@@ -162,7 +162,7 @@ def piano(info, dispositivo=None, audio=None, larghezza=None):
     if not v:
         raise ErroreConversione("Il file non contiene un video leggibile")
     hdr = v.get("trasferimento") in LENTI
-    copia = (v["codec"] in d["video"] and v["codec"] in NEL_TS and not (hdr and not d["hdr"])
+    copia = (v["codec"] in d["video"] and v["codec"] in (("h264",) if d.get("apple") else NEL_TS) and not (hdr and not d["hdr"])
              and not (v["codec"] == "h264" and "10" in (v.get("profilo") or ""))
              and not (v.get("dolby_vision") and v.get("dv_profilo") == 5) and not v.get("interlacciato"))
     voce = scegli_audio(info, audio)

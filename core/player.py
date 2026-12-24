@@ -87,7 +87,8 @@ def leggi_dispositivo(testo):
     voci = set(testo.split(","))
     video, audio = [c for c in CODEC_VIDEO if c in voci], [c for c in CODEC_AUDIO if c in voci]
     # Ogni telefono Android legge H.264 e AAC: senza, la dichiarazione non è credibile.
-    return {"video": video, "audio": audio, "hdr": "hdr" in voci} if "h264" in video and "aac" in audio else None
+    # «apple»: il lettore dell'iPhone apre solo contenitori suoi, e HLS a pezzi MPEG-TS soltanto con H.264.
+    return {"video": video, "audio": audio, "hdr": "hdr" in voci, **({"apple": True} if "apple" in voci else {})} if "h264" in video and "aac" in audio else None
 
 
 def _profilo_nativo(d):

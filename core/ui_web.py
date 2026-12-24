@@ -446,7 +446,7 @@ class Dati:
         if not percorso or not os.path.isfile(percorso):
             return None
         info = diretto.tracce(percorso)
-        if info is None or not diretto.leggibile(info, dispositivo, lingua):
+        if info is None or not diretto.leggibile(info, dispositivo, lingua) or dispositivo.get("apple") and not percorso.lower().endswith((".mp4", ".m4v", ".mov")):
             return None
         voce = self._voce_ripresa(corpo)
         tipo, ident = ("film", corpo["film"]) if corpo.get("film") else ("serie", corpo["serie"])
@@ -1260,7 +1260,7 @@ def descrivi_dispositivo(ua, modo=""):
         return "App MyCinema · " + ua[:40]
     if not ua.strip() or ua.strip() == "Telefono":
         return "Dispositivo"
-    if "MyCinemaAndroid" in ua or "; wv)" in ua:
+    if "MyCinemaAndroid" in ua or "MyCinemaiOS" in ua or "; wv)" in ua:
         app = "App MyCinema"
     elif "SamsungBrowser" in ua:
         app = "Samsung Internet"
@@ -1662,7 +1662,7 @@ class Server:
                 if pronto:
                     pronto["esterni"] = self._esterni(corpo, arg("lingua"))
                     return self._manda(200, dict(pronto, comandi=impostazioni.comandi_player()))
-                if server.motore_mycinema():
+                if dispositivo.get("apple") or server.motore_mycinema():   # l'app iPhone è nata senza Jellyfin
                     return self._con_mycinema(corpo, dispositivo, arg)
                 tipo, ident = ("film", arg("film")) if arg("film") else ("serie", arg("serie"))
                 # Il punto di MyCinema può essere più recente di quello di Jellyfin.

@@ -1,0 +1,47 @@
+name: App iPhone
+# A new workflow cannot be started by hand until it is on the default branch: here a push of the app starts it.
+on:
+  workflow_dispatch:
+  push:
+    branches: [chatgpt/beta31]
+    paths: ["ios/**", ".github/workflows/ios.yml", "prove/prova_iphone.py"]
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Versione
+        run: |
+          V=$(python -c "import re;print(re.search(r'VERSIONE = \"([^\"]+)\"', open('core/versione.py', encoding='utf-8').read()).group(1))")
+          echo "VERSIONE=$V" >> "$GITHUB_ENV"
+          xcodebuild -version
+      - name: IPA da firmare con il proprio Apple ID
+        run: |
+          xcodebuild build -project ios/MyCinema.xcodeproj -scheme MyCinema -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath ios/ipa -quiet CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="${VERSIONE%%-*}" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" MYCINEMA_VERSIONE="$VERSIONE"
+          mkdir -p uscita/Payload && cp -R ios/ipa/Build/Products/Release-iphoneos/MyCinema.app uscita/Payload/
+          (cd uscita && zip -qry "MyCinema-iPhone-$VERSIONE.ipa" Payload && rm -r Payload && ls -l)
+      - uses: actions/upload-artifact@v6
+        with:
+          name: MyCinema-iPhone
+          path: uscita/*.ipa
+          if-no-files-found: error
+      - name: Dipendenze del server e FFmpeg
+        run: |
+          python -m pip install -q -r requisiti.txt
+          brew install --quiet ffmpeg > /dev/null
+      - name: L'app nel simulatore, dal PIN al punto di ripresa
+        run: python prove/prova_iphone.py "$RUNNER_TEMP/schermate"
+      - name: Schermate nel registro
+        if: always()
+        run: |
+          for f in "$RUNNER_TEMP"/schermate/*.jpg; do [ -e "$f" ] && echo "IMMAGINE $(basename "$f") $(base64 -i "$f")"; done; true

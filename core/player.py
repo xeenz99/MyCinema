@@ -647,6 +647,7 @@ class GestorePlayer:
             lavoro = conversione.Conversione(percorso, info, dispositivo, audio, larghezza, taglio, incidi, voci)
         except (conversione.ErroreConversione, OSError) as exc:
             raise ErrorePlayer(str(exc), 503) from exc
+        lavoro.partenza = max(0, sum(t <= posizione for t in lavoro.tagli[:-1]) - 1)
         sid, film = uuid.uuid4().hex, bool(corpo.get("film"))
         try:
             self._registra_sessione(sid, {
@@ -677,7 +678,8 @@ class GestorePlayer:
             return {"status": 200, "headers": {"Content-Type": tipo}, "body": contenuto.encode("utf-8"), "response": None}
         try:
             if resource is None:
-                return testo("application/vnd.apple.mpegurl", lavoro.elenco(lambda n: f"/api/video/risorsa?sid={sid}&r=p{n}{sessione['access_suffix']}"))
+                return testo("application/vnd.apple.mpegurl", lavoro.elenco(lambda n: f"/api/video/risorsa?sid={sid}&r=p{n}{sessione['access_suffix']}",
+                                                                              f"/api/video/risorsa?sid={sid}&r=i{sessione['access_suffix']}" if lavoro.mp4 else ""))
             def altra(r):
                 return f"/api/video/risorsa?sid={sid}&r={r}{sessione['access_suffix']}" if r else f"/api/video/flusso.m3u8?sid={sid}{sessione['access_suffix']}"
             if resource == "m":
@@ -693,6 +695,8 @@ class GestorePlayer:
                 return testo("text/vtt; charset=utf-8", lavoro.testo_del_pezzo(m[1], int(m[2])))
             if m and m[2] is None:
                 return testo("text/vtt; charset=utf-8", lavoro.sottotitoli(m[1]))
+            if lavoro.mp4 and (m := re.fullmatch(r"i|p(\d{1,6})", resource)):
+                return {"status": 200, "headers": {"Content-Type": "video/mp4"}, "body": lavoro.pezzo_mp4(int(m[1]) if m[1] else None), "response": None}
             if m := re.fullmatch(r"p(\d{1,6})", resource):
                 pezzo = open(lavoro.pezzo(int(m[1])), "rb")
                 return {"status": 200, "headers": {"Content-Type": conversione.TIPO, "Content-Length": os.fstat(pezzo.fileno()).st_size}, "body": None, "response": pezzo}

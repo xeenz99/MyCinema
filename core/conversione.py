@@ -162,7 +162,7 @@ def piano(info, dispositivo=None, audio=None, larghezza=None):
     if not v:
         raise ErroreConversione("Il file non contiene un video leggibile")
     hdr = v.get("trasferimento") in LENTI
-    copia = (v["codec"] in d["video"] and v["codec"] in (("h264",) if d.get("apple") else NEL_TS) and not (hdr and not d["hdr"])
+    copia = (v["codec"] in d["video"] and v["codec"] in (("h264", "hevc") if d.get("apple") else NEL_TS) and not (hdr and not d["hdr"])
              and not (v["codec"] == "h264" and "10" in (v.get("profilo") or ""))
              and not (v.get("dolby_vision") and v.get("dv_profilo") == 5) and not v.get("interlacciato"))
     voce = scegli_audio(info, audio)
@@ -176,7 +176,7 @@ def piano(info, dispositivo=None, audio=None, larghezza=None):
     except (TypeError, ValueError):
         schermo = 1920
     largo = v.get("larghezza") or 0
-    return {"copia_video": copia, "audio": voce, "copia_audio": copia_audio, "codec_audio": codec,
+    return {"copia_video": copia, "mp4": copia and bool(d.get("apple")) and v["codec"] == "hevc", "audio": voce, "copia_audio": copia_audio, "codec_audio": codec,
             "canali": min(canali, 6) if codec != "aac" or dispositivo else min(canali, 2),
             "hdr": hdr, "interlacciato": bool(v.get("interlacciato")), "larghezza": schermo if largo > schermo else None,
             "altezza_video": v.get("altezza") or 0, "larghezza_video": largo}
@@ -407,6 +407,8 @@ class Conversione:
         if not self.modi:
             raise ErroreConversione("FFmpeg non sa preparare questo video")
         self.tagli = tagli(self.durata, chiave)
+        self.mp4 = bool(self.piano["mp4"] and self.piano["copia_video"])   # l'iPhone apre l'HEVC solo in pezzi MP4
+        self.testa, self.partenza = None, 0
         togli_avanzi()
         self.cartella = tempfile.mkdtemp(prefix="mycinema-video-")
         # Ogni giro di FFmpeg scrive in una cartella sua: su Windows un pezzo vecchio può non cancellarsi subito (l'antivirus lo
@@ -427,10 +429,12 @@ class Conversione:
     def modalita(self):
         return self.modi[0]
 
-    def elenco(self, indirizzo):
-        """La lista HLS del film intero; [indirizzo](n) dà quello del pezzo."""
+    def elenco(self, indirizzo, testa=""):
+        """La lista HLS del film intero; [indirizzo](n) dà quello del pezzo, [testa] quello dell'inizio comune dei pezzi MP4."""
         durate = [b - a for a, b in zip(self.tagli, self.tagli[1:])]
-        righe = ["#EXTM3U", "#EXT-X-VERSION:3", f"#EXT-X-TARGETDURATION:{math.ceil(max(durate))}", "#EXT-X-MEDIA-SEQUENCE:0", "#EXT-X-PLAYLIST-TYPE:VOD"]
+        righe = ["#EXTM3U", f"#EXT-X-VERSION:{7 if testa else 3}", f"#EXT-X-TARGETDURATION:{math.ceil(max(durate))}", "#EXT-X-MEDIA-SEQUENCE:0", "#EXT-X-PLAYLIST-TYPE:VOD"]
+        if testa:
+            righe.append(f'#EXT-X-MAP:URI="{testa}"')
         for n, d in enumerate(durate):
             righe += [f"#EXTINF:{d:.3f},", indirizzo(n)]
         return "\n".join([*righe, "#EXT-X-ENDLIST", ""])
@@ -531,6 +535,23 @@ class Conversione:
                 raise ErroreConversione("Il video non è pronto in tempo")
             time.sleep(.04)
 
+    def pezzo_mp4(self, n):
+        """Lo stesso pezzo in un altro contenitore, senza toccare video e audio. None: solo l'inizio comune a tutti.
+
+        Ogni pezzo nasce da solo, quindi porta i suoi tempi assoluti (frag_discont)."""
+        if n is None and self.testa:
+            return self.testa
+        r = subprocess.run([self.ffmpeg, "-v", "error", "-nostdin", "-copyts", "-i", self.pezzo(self.partenza if n is None else n), "-map", "0", "-c", "copy", "-tag:v", "hvc1",
+                            "-movflags", "+frag_keyframe+empty_moov+default_base_moof+frag_discont+delay_moov", "-use_editlist", "0", "-avoid_negative_ts", "disabled", "-f", "mp4", "pipe:1"],
+                           stdin=subprocess.DEVNULL, capture_output=True, timeout=ATTESA, creationflags=controllo_file.NO_WINDOW)
+        dati, i = r.stdout, 0
+        while i + 8 <= len(dati) and dati[i + 4:i + 8] != b"moof":
+            i += max(8, struct.unpack(">I", dati[i:i + 4])[0])
+        if r.returncode or i + 8 > len(dati):
+            raise ErroreConversione("Pezzo non riuscito")
+        self.testa = self.testa or dati[:i]
+        return self.testa if n is None else dati[i:]
+
     def _arrivato(self):
         n = self.primo
         while n < self.ultimo and os.path.exists(self._file(n + 1)):
@@ -561,7 +582,8 @@ class Conversione:
                 lingua = f',LANGUAGE="{pulito(s["lingua"])}"' if s.get("lingua") else ""
                 righe.append(f'#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="{s["indice"]}: {nome}"{lingua},DEFAULT=NO,AUTOSELECT=NO,FORCED=NO,URI="{indirizzo("t%d" % s["indice"])}"')
         gruppo = ',SUBTITLES="s"' if len(righe) > 2 else ""
-        return "\n".join([*righe, f"#EXT-X-STREAM-INF:BANDWIDTH=40000000{gruppo}", indirizzo(None), ""])
+        gamma = f",VIDEO-RANGE={'PQ' if self.info['video'].get('trasferimento') == 'smpte2084' else 'HLG'}" if self.mp4 and self.piano["hdr"] else ""
+        return "\n".join([*righe, f"#EXT-X-STREAM-INF:BANDWIDTH=40000000{gruppo}{gamma}", indirizzo(None), ""])
 
     def testo_del_pezzo(self, indice, n):
         """Le battute di un pezzo, quando il video è arrivato fin lì. Non sposta mai FFmpeg: decide solo chi chiede il video."""

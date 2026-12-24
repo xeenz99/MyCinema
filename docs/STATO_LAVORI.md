@@ -1,4 +1,4 @@
-# Active checkpoint — beta.31 authorized, release in progress
+# Active checkpoint — beta.31 published, owner acceptance pending
 Superseded checkpoint with full session 0 history: https://github.com/xeenz99/MyCinema/blob/0b723c18e6a9450238b56ea02f8ddd3df07ad98f/docs/STATO_LAVORI.md
 
 
@@ -7,6 +7,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Owner acceptance of beta.30 done on 24 Dec: everything works with Jellyfin closed, except the resume point of a download watched offline, corrected here. The 12 skipped checks are repeated in the beta.31 acceptance list.
 - Jellyfin removed: beta.30 is the last version that copies its data.
 - `pubblica-beta.yml`: only the new version added to the allowed list, gates unchanged. Merge, complete run and release authorized by the owner on 24 Dec 2026 (21:57), once the Android run is green. The owner pushes the tag.
+- Published 24 Dec 2026: tag `v1.8.0-beta.31` at `9cd6f4d`; complete run [51666468622](https://github.com/xeenz99/MyCinema/actions/runs/51666468622), push run 51666451733 (web 390 green at the second attempt: the Collection page gave no measure at the first), release run [51672006545](https://github.com/xeenz99/MyCinema/actions/runs/51672006545). Downloaded files match the SHA-256 listed by GitHub. iPhone IPA from run 51670522730.
 
 ## Beta.30 (24 Dec 2026)
 - Branches `chatgpt/beta30` and `chatgpt/beta31` (iPhone app) joined in one release. Merge to main and release as `v1.8.0-beta.30` authorized by the owner on 24 Dec 2026 (12:07), before his acceptance of beta.29: he checks everything once on beta.30. `pubblica-beta.yml`: only the new version added to the allowed list, gates unchanged. The owner pushes the tag.

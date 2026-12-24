@@ -191,6 +191,8 @@
     <string name="set_weekly">Riepilogo della domenica</string>
     <string name="set_weekly_help">Cosa hai visto, cosa è arrivato, cosa esce.</string>
     <string name="on_pc_only">Cartelle, pulizia, backup e aggiornamenti si gestiscono dal PC.</string>
+    <string name="sources">Fonti dei dati</string>
+    <string name="sources_text" formatted="false">This product uses the TMDB API but is not endorsed or certified by TMDB.\nTrame, locandine e voti vengono da TMDB, che non approva né certifica questa app. Uscite ed episodi delle serie: TVmaze, licenza CC BY-SA.</string>
     <string name="versions">App %1$s · PC %2$s</string>
     <string name="watch_on">Guarda su un altro dispositivo</string>
     <string name="no_devices">Nessun dispositivo pronto. Apri l’app sulla TV e riprova.</string>

@@ -1260,7 +1260,7 @@
   "player.engine_browser": "disegno normale",
   "player.engine_off": "Elaborazione dell'immagine spenta: questo dispositivo non sta al passo",
   "settings.sources": "Fonti dei dati",
-  "settings.sources_tmdb": "Questo prodotto usa le API di TMDB ma non è approvato né certificato da TMDB. Trame, locandine e voti di film e serie vengono da lì.",
+  "settings.sources_tmdb": "This product uses the TMDB API but is not endorsed or certified by TMDB. Questo prodotto usa le API di TMDB ma non è approvato né certificato da TMDB: trame, locandine e voti vengono da lì.",
   "settings.sources_tvmaze": "Uscite ed episodi delle serie: TVmaze, con licenza CC BY-SA.",
   "page.recent_released_owned": "Hai tutti gli episodi usciti negli ultimi 30 giorni.",
   "page.older_missing": "Mancanti da prima",

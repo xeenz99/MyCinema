@@ -230,7 +230,7 @@ struct CartaMancante: View {
                     .overlay(alignment: .bottom) { if m.usciti > 0 { VStack(alignment: .leading, spacing: 5) { Text("\(m.hai)/\(m.usciti)").font(.caption.weight(.bold)); Barretta(pct: m.pct) }.padding(8) } }
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 Text(m.titolo).font(.footnote.weight(.semibold)).lineLimit(1)
-                Text(m.stagioni.isEmpty ? tr("\(m.n) episodi", "\(m.n) episodes") : tr("Stagioni ", "Seasons ") + m.stagioni).font(.caption).foregroundColor(Colori.debole).lineLimit(1)
+                Text(m.stagioni.isEmpty ? (m.n == 1 ? tr("1 episodio", "1 episode") : tr("\(m.n) episodi", "\(m.n) episodes")) : tr("Stagioni ", "Seasons ") + m.stagioni).font(.caption).foregroundColor(Colori.debole).lineLimit(1)
             }.contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityElement(children: .ignore)
             .accessibilityLabel(m.titolo + ", " + tr("mancano \(m.n) episodi, ne hai \(m.hai) su \(m.usciti)", "\(m.n) episodes missing, you have \(m.hai) of \(m.usciti)")).accessibilityAddTraits(.isButton)

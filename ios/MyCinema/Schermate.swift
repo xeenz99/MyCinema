@@ -355,7 +355,7 @@ struct ContenutoSerie: View {
                     if !sulPc.isEmpty { Button(tutti ? tr("Segna la stagione da vedere", "Mark season unwatched") : tr("Segna la stagione vista", "Mark season watched")) { stato.segna(sulPc.filter { $0.visto == tutti }.map(cosa), !tutti) }.frame(minHeight: 44).padding(.horizontal, 18) }
                     let mancano = a.episodi.filter { !$0.hai && !$0.arrivo }
                     if !mancano.isEmpty {
-                        Button(tr("Aggiungi i \(mancano.count) che mancano a Da recuperare", "Add the \(mancano.count) missing to To catch up")) {
+                        Button(mancano.count == 1 ? tr("Aggiungi quello che manca a Da recuperare", "Add the missing one to To catch up") : tr("Aggiungi i \(mancano.count) che mancano a Da recuperare", "Add the \(mancano.count) missing to To catch up")) {
                             for (st, eps) in Dictionary(grouping: mancano, by: \.st) { stato.fai("lista_aggiungi", ["serie": t.id, "st": st, "episodi": eps.map { ["n": $0.ep, "titolo": $0.titolo] as [String: Any] }], riuscita: tr("Aggiunto a Da recuperare", "Added to To catch up")) }
                         }.frame(minHeight: 44).padding(.horizontal, 18)
                     }

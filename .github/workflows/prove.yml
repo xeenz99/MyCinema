@@ -88,6 +88,10 @@ jobs:
     secrets:
       ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+  iphone:
+    needs: piano
+    if: needs.piano.outputs.completa == 'true' && github.ref == 'refs/heads/hardening/stabilita-1.7.x'
+    uses: ./.github/workflows/ios.yml
   windows:
     needs: piano
     if: needs.piano.outputs.esegui == 'true'

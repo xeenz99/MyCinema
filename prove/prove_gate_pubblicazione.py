@@ -25,7 +25,7 @@ const branch = 'hardening/stabilita-1.7.x'
 const repository = {id: 42, full_name: 'owner/MyCinema'}
 const full = ['piano', 'windows', 'funzioni', 'sicurezza', 'giro', 'web (impostazioni)',
   'web (pagine-player)', 'web (strumenti-tv-finestra)', 'web (390)',
-  'web (412)', 'risultati', 'android / apk', 'installer / windows',
+  'web (412)', 'risultati', 'android / apk', 'iphone / ipa', 'installer / windows',
   'installer / Aggiornamento dalla 1.7.9',
   'installer / Aggiornamento dalla 1.7.14',
   'installer / Aggiornamento dalla 1.8.0-beta.21']
@@ -36,7 +36,7 @@ const run = (id, event) => ({id, event, head_sha: sha, head_branch: branch,
 const push = {...run(10, 'push'), ...input.push}
 const manual = {...run(20, 'workflow_dispatch'), ...input.manual}
 const jobs = (names) => names.map(name => ({name, status:'completed', conclusion:'success'}))
-const packages = () => ['MyCinema-Installer', 'MyCinema-Android'].map(name =>
+const packages = () => ['MyCinema-Installer', 'MyCinema-Android', 'MyCinema-iPhone'].map(name =>
   ({name, expired:false, size_in_bytes:100}))
 const releases = [
   {tag_name:'v1.8.0-beta.21', prerelease:true, published_at:'2026-12-19'},
@@ -135,11 +135,13 @@ class ProveGatePubblicazione(unittest.TestCase):
             {"manual": {"head_repository": {"id": 99}}},
             {"missingJob": "installer / Aggiornamento dalla 1.7.14"},
             {"missingJob": "android / apk"},
+            {"missingJob": "iphone / ipa"},
             *({"missingJob": name} for name in ("funzioni", "sicurezza", "web (impostazioni)",
                                                 "web (pagine-player)", "web (strumenti-tv-finestra)")),
             {"badJob": "installer / Aggiornamento dalla 1.8.0-beta.21"},
             {"rc": True, "missingRC": True},
             {"missingArtifact": "MyCinema-Android"},
+            {"missingArtifact": "MyCinema-iPhone"},
             {"expired": True}, {"duplicate": True}, {"empty": True},
             {"critical": True},
         ):

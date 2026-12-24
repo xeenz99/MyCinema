@@ -90,9 +90,9 @@ jobs:
             partenze.delete('1.7.3') // Covered by the installer/windows job.
             const obbligatori = ['piano', 'windows', 'funzioni', 'sicurezza', 'giro',
               'web (impostazioni)', 'web (pagine-player)', 'web (strumenti-tv-finestra)',
-              'web (390)', 'web (412)', 'risultati', 'android / apk', 'installer / windows',
+              'web (390)', 'web (412)', 'risultati', 'android / apk', 'iphone / ipa', 'installer / windows',
               ...[...partenze].map(v => 'installer / Aggiornamento dalla ' + v)]
-            const nomiPacchetti = ['MyCinema-Installer', 'MyCinema-Android']
+            const nomiPacchetti = ['MyCinema-Installer', 'MyCinema-Android', 'MyCinema-iPhone']
             const repository = (context.repo.owner + '/' + context.repo.repo).toLowerCase()
             async function integrale(run, evento) {
               if (!run || run.event !== evento || run.head_sha !== context.sha ||
@@ -124,7 +124,7 @@ jobs:
             })
             const completa = manuali.workflow_runs[0]
             if (!await integrale(completa, 'workflow_dispatch'))
-              throw Error('Manca un collaudo integrale verde con entrambi i pacchetti per questo commit')
+              throw Error('Manca un collaudo integrale verde con tutti i pacchetti per questo commit')
             return completa.id
   pubblica:
     needs: verifica
@@ -150,14 +150,15 @@ jobs:
           pattern: 'MyCinema-*'
           merge-multiple: true
           path: pacchetti
-      - name: Verifica entrambi i pacchetti e pubblica solo come pre-release
+      - name: Verifica i pacchetti e pubblica solo come pre-release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $v = $env:GITHUB_REF_NAME.Substring(1)
           $exe = "pacchetti/MyCinema_Setup_$v.exe"
           $apk = "pacchetti/MyCinema_Android_$v.apk"
-          foreach ($file in $exe, $apk) {
+          $ipa = "pacchetti/MyCinema_iPhone_$v.ipa"   # unsigned: each owner signs it with their own Apple ID
+          foreach ($file in $exe, $apk, $ipa) {
             if ((Get-Item -LiteralPath $file).Length -le 0) { throw "Pacchetto mancante o vuoto" }
           }
           # Verify the exact downloaded APK before invoking any release command.
@@ -169,4 +170,4 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $tv).Length -le 0) { throw "Pacchetto TV mancante" }
           $note = (Get-Content NOVITA.md -Raw -Encoding utf8) -split '(?m)^## Novità della ', 2
           $note[0].Trim() | Set-Content note-beta.md -Encoding utf8
-          gh release create $env:GITHUB_REF_NAME $exe $apk $tv --verify-tag --prerelease --title "MyCinema $v" --notes-file note-beta.md
+          gh release create $env:GITHUB_REF_NAME $exe $apk $tv $ipa --verify-tag --prerelease --title "MyCinema $v" --notes-file note-beta.md

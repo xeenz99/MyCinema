@@ -1,12 +1,14 @@
 name: App iPhone
-# A new workflow cannot be started by hand until it is on the default branch: here a push of the app starts it.
+# Part of the complete run (prove.yml), whose IPA is published with the other packages; a push of the app on a development branch starts it alone.
 on:
+  workflow_call:
   workflow_dispatch:
   push:
-    branches: [chatgpt/beta31]
+    branches: ["chatgpt/**"]
     paths: ["ios/**", ".github/workflows/ios.yml", "prove/prova_iphone.py"]
 concurrency:
-  group: ios-${{ github.ref }}
+  # inside a complete run it is never cancelled by another run of the same branch
+  group: ios-${{ github.workflow == 'App iPhone' && github.ref || github.run_id }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -29,7 +31,7 @@ jobs:
           xcodebuild build -project ios/MyCinema.xcodeproj -scheme MyCinema -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath ios/ipa -quiet CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="${VERSIONE%%-*}" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" MYCINEMA_VERSIONE="$VERSIONE"
           mkdir -p uscita/Payload && cp -R ios/ipa/Build/Products/Release-iphoneos/MyCinema.app uscita/Payload/
-          (cd uscita && zip -qry "MyCinema-iPhone-$VERSIONE.ipa" Payload && rm -r Payload && ls -l)
+          (cd uscita && zip -qry "MyCinema_iPhone_$VERSIONE.ipa" Payload && rm -r Payload && ls -l)
       - uses: actions/upload-artifact@v6
         with:
           name: MyCinema-iPhone

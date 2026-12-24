@@ -14,6 +14,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Contents: `NOVITA.md`. Owner reports of 24 Dec addressed in code, checks on his devices open (skip intro on the TV included); the white window at Windows start and the X on it by `prove/prove_finestra_servizio.py` (real Windows check open).
 - Published 24 Dec 2026: tag `v1.8.0-beta.30` at `8ad49d0`; complete run [51575763664](https://github.com/xeenz99/MyCinema/actions/runs/51575763664), release run [51579482373](https://github.com/xeenz99/MyCinema/actions/runs/51579482373). Downloaded files match the SHA-256 listed by GitHub. iPhone corrections after the tag are on `chatgpt/beta31`.
 - The iPhone IPA is not part of the release job: it comes from the "App iPhone" run and is a trial, unsigned.
+  From beta.32 it is: owner decision, 24 Dec (22:51). `prove.yml` builds and tests it in the complete run, `pubblica-beta.yml` requires it and publishes it with the others. Added to beta.31 by hand (run 51673439961, same commit).
 - Not in it: complete removal of the Jellyfin code (after the owner acceptance), access without Tailscale, subtitles that follow the shot, adaptive quality.
 
 ## Beta.29 (started 23 Dec 2026, owner approved; includes beta.28, never published)

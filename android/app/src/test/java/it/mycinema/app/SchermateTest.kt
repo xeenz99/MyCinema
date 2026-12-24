@@ -190,9 +190,17 @@ class SchermateTest {
         assertEquals(listOf("conferma a, b", "ignora c"), fatti)
     }
 
+    @Test fun notifiche() {
+        mostra { SchermataNotifiche(JSONObject("""{"voci":[{"id":7,"titolo":"Nuovi episodi usciti","testo":"Rotaie S01E07","quando":1,"letta":false},{"id":5,"titolo":"Nuovi arrivi","testo":"Il faro","quando":1,"letta":true}]}"""), gesti.indietro) { fatti += "cancella $it" } }
+        foto("18-notifiche")
+        pagina.onNodeWithContentDescription("Cancella «Nuovi arrivi»").performClick()
+        pagina.onNodeWithText("Cancella tutte").performClick()
+        assertEquals(listOf("cancella 5", "cancella null"), fatti)
+    }
+
     @Test fun impostazioni() {
-        mostra { SchermataImpostazioni("1.8.0", "http://192.168.1.10:47672/", true, false, "it", JSONObject("""{"versione":"1.8.0","recupera_nuovi":true}"""), gesti.indietro,
-            GestiImpostazioni(soloWifi = { fatti += "wifi $it" }, pc = { k, v -> fatti += "$k $v" }, sveglia = {})) }
+        mostra { SchermataImpostazioni("1.8.0", "http://192.168.1.10:47672/", true, true, false, "it", JSONObject("""{"versione":"1.8.0","recupera_nuovi":true}"""), gesti.indietro,
+            GestiImpostazioni(avvisi = { fatti += "avvisi $it" }, soloWifi = { fatti += "wifi $it" }, pc = { k, v -> fatti += "$k $v" }, sveglia = {})) }
         foto("13-impostazioni")
         pagina.onNodeWithText("Scarica solo con il Wi-Fi").performClick()
         pagina.onNodeWithText("Episodi appena usciti in Da recuperare").performClick()
@@ -215,12 +223,18 @@ class ComandiPlayerTest {
     private fun foto(nome: String) = pagina.onRoot().captureRoboImage("build/schermate/$nome.png", roborazziOptions = RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(resizeScale = .6)))
 
     @Test fun comandi() {
-        mostra(stato.copy(salta = "Salta sigla", prossimo = "Prossimo episodio S01E05 · parte fra 8 s"))
+        mostra(stato.copy(salta = "Salta sigla"))
         foto("14-player")
         for (n in listOf("Pausa", "Indietro di 10 secondi", "Avanti di 10 secondi", "Audio e sottotitoli", "Impostazioni del video", "Chiudi il video")) pagina.onNodeWithContentDescription(n).performClick()
         pagina.onNodeWithText("Salta sigla").performClick()
+        assertEquals(listOf("pausa", "passo -10", "passo 10", "pannello TRACCE", "pannello OPZIONI", "chiudi", "salta"), fatti)
+        assertTrue(pagina.onNodeWithText("Salta sigla").fetchSemanticsNode().boundsInRoot.left > pagina.onRoot().fetchSemanticsNode().boundsInRoot.width / 2)
+    }
+
+    @Test fun prossimoEpisodio() {
+        mostra(stato.copy(prossimo = "Prossimo episodio S01E05 · parte fra 8 s"))
         pagina.onNodeWithText("Guarda ora").performClick()
-        assertEquals(listOf("pausa", "passo -10", "passo 10", "pannello TRACCE", "pannello OPZIONI", "chiudi", "salta", "prossimo"), fatti)
+        assertEquals(listOf("prossimo"), fatti)
     }
 
     @Test fun pannello() {

@@ -59,6 +59,12 @@ class App(Prova):
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x268:r=24:d=60,pad=640:360:0:46:black", "-f", "lavfi", "-i", "sine=440:d=60",
                         "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "48", "-c:a", "aac",
                         str(Path(self.casa, "libreria", "Film", "L'Incredibile Hulk - The Incredible Hulk (2008).mkv"))], check=True)
+        # One episode carries its opening as a chapter, as many real files do.
+        episodio = next(Path(self.casa, "libreria", "Serie TV").rglob("*S01E05*.mkv"))
+        capitoli, nuovo = Path(self.casa, "capitoli.txt"), episodio.with_suffix(".tmp.mkv")
+        capitoli.write_text(";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1\nSTART=1\nEND=30\ntitle=Opening\n", encoding="utf-8")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-stream_loop", "3", "-i", str(episodio), "-i", str(capitoli), "-map", "0", "-map_metadata", "1", "-map_chapters", "1", "-c", "copy", str(nuovo)], check=True)
+        nuovo.replace(episodio)
 
     # ---------------------------------------------------------------- the remote and what the screen shows
     def premi(self, *tasti, volte=1, tenuto=False):
@@ -320,8 +326,14 @@ class App(Prova):
         self.verifica(self.b.js("return JSON.stringify(Player.video.comandi)") == '{"salto":10,"prossimo_dopo":10,"salta_sigle":false}', "the PC's choices come with the video")
         self.attendi("document.querySelector('[data-p=\"vai-prossimo\"]')", "next episode offered near the end")
         self.foto("10-prossimo")
+        self.b.js("SIM.durata=120000")
         self.premi("ok")
         self.attendi("SIM.aperti.at(-1).includes('ep=5')&&SIM.stato==='PLAYING'", "next episode")
+        self.attendi("(document.querySelector('[data-p=\"salta\"]')||{}).innerText==='Skip intro'", "the opening can be skipped")
+        self.verifica(self.b.js("return document.querySelector('[data-p=\"salta\"]').getBoundingClientRect().left>960") and self.fuoco() == "Skip intro", "on the right, ready for OK")
+        self.foto("10-sigla")
+        self.premi("ok")
+        self.attendi("Player.pos>=30&&!document.querySelector('[data-p=\"salta\"]')", "opening skipped")
         self.premi("stop")
         self.b.js("SIM.durata=120000")
         self.attendi("!Player.aperto")

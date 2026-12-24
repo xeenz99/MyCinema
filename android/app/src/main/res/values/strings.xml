@@ -186,8 +186,8 @@
     <string name="on_mycinema">MyCinema sul PC</string>
     <string name="set_new_episodes">Episodi appena usciti in Da recuperare</string>
     <string name="set_new_episodes_help">Solo per le serie che segui.</string>
-    <string name="set_phone_notifications">Notifiche sul telefono</string>
-    <string name="set_phone_notifications_help">Con l’app ntfy, da collegare sul PC.</string>
+    <string name="set_phone_notifications">Avvisi con ntfy</string>
+    <string name="set_phone_notifications_help">Subito e anche fuori casa, con l’app ntfy collegata sul PC. Se è acceso, l’app non li ripete.</string>
     <string name="set_weekly">Riepilogo della domenica</string>
     <string name="set_weekly_help">Cosa hai visto, cosa è arrivato, cosa esce.</string>
     <string name="on_pc_only">Cartelle, pulizia, backup e aggiornamenti si gestiscono dal PC.</string>
@@ -258,4 +258,9 @@
     <string name="keep_landscape">Tieni il video in orizzontale</string>
     <string name="follows_phone">Il video gira insieme al telefono.</string>
     <string name="avoid_camera">Lascia fuori la fotocamera</string>
+    <string name="app_alerts">Avvisi su questo telefono</string>
+    <string name="app_alerts_help">Nuovi episodi, arrivi e cose da controllare. L’app chiede al PC circa ogni 15 minuti.</string>
+    <string name="app_alerts_ntfy">Ora arrivano con ntfy: spegnilo qui sotto per riceverli da quest’app.</string>
+    <string name="delete_all">Cancella tutte</string>
+    <string name="delete_notification">Cancella «%1$s»</string>
 </resources>

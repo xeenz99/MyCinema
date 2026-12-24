@@ -4272,10 +4272,24 @@ async function apriNotifiche() {
   if (NOTIFICHE_APERTE?.el !== el) return;
   corpo.innerHTML = voci.length ? voci.map(v => {
     const dentro = `<span class="notifica-icona">${ICONE[ICONE_NOTIFICHE[v.pagina.split("/")[0]]] || ICONE.info}</span><span class="notifica-testi"><b>${esc(v.titolo)}</b><span>${esc(v.testo)}</span><small>${v.letta ? "" : `<em>${esc(tr("home.bell_unread", "New"))}</em> · `}${esc(quandoNotifica(v.quando))}</small></span>`;
-    return v.pagina ? `<a class="notifica${v.letta ? "" : " nuova"}" href="#/${esc(v.pagina)}">${dentro}</a>` : `<div class="notifica${v.letta ? "" : " nuova"}">${dentro}</div>`;
-  }).join("") : `<p class="notifiche-vuote">${esc(tr("home.bell_empty", "No notifications yet. New arrivals, releases and alerts will appear here."))}</p>`;
+    const nome = esc(tr("home.bell_delete", "Delete «{x}»").replace("{x}", v.titolo));
+    return `<div class="notifica-riga" data-notifica="${v.id}">${v.pagina ? `<a class="notifica${v.letta ? "" : " nuova"}" href="#/${esc(v.pagina)}">${dentro}</a>` : `<div class="notifica${v.letta ? "" : " nuova"}">${dentro}</div>`}<button type="button" class="notifica-via" data-notifica-via aria-label="${nome}" title="${esc(tr("home.bell_delete_short", "Delete"))}">${IC.x}</button></div>`;
+  }).join("") + `<button type="button" class="notifiche-via" data-notifiche-via>${esc(tr("home.bell_delete_all", "Delete all"))}</button>` : `<p class="notifiche-vuote">${esc(tr("home.bell_empty", "No notifications yet. New arrivals, releases and alerts will appear here."))}</p>`;
   // Il collegamento alla pagina già aperta non cambia indirizzo: il pannello va chiuso comunque.
-  corpo.addEventListener("click", ev => { if (ev.target.closest("a")) chiudiNotifiche(); }, opz);
+  const vuote = () => { corpo.innerHTML = `<p class="notifiche-vuote">${esc(tr("home.bell_empty", "No notifications yet. New arrivals, releases and alerts will appear here."))}</p>`; el.focus({ preventScroll: true }); };
+  corpo.addEventListener("click", async ev => {
+    if (ev.target.closest("a")) return chiudiNotifiche();
+    const una = ev.target.closest("[data-notifica-via]"), tutte = ev.target.closest("[data-notifiche-via]");
+    if (!una && !tutte) return;
+    const riga = una && una.closest("[data-notifica]");
+    const r = await fai("notifiche_cancella", una ? { id: Number(riga.dataset.notifica) } : { fino: Math.max(...voci.map(v => v.id)) });
+    if (!r.ok) return;
+    segnaCampana(r.nuove);
+    if (tutte) return vuote();
+    const dopo = riga.nextElementSibling?.querySelector("[data-notifica-via]") || riga.previousElementSibling?.querySelector("[data-notifica-via]");
+    riga.remove();
+    if (dopo) dopo.focus(); else vuote();
+  }, opz);
   if (!voci.some(v => !v.letta)) return;
   const r = await fai("notifiche_lette", { fino: Math.max(...voci.map(v => v.id)) });
   if (r.ok) segnaCampana(0);

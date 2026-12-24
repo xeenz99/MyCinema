@@ -186,8 +186,8 @@
     <string name="on_mycinema">MyCinema on the PC</string>
     <string name="set_new_episodes">New episodes in To catch up</string>
     <string name="set_new_episodes_help">Only for the shows you follow.</string>
-    <string name="set_phone_notifications">Phone notifications</string>
-    <string name="set_phone_notifications_help">With the ntfy app, connected from the PC.</string>
+    <string name="set_phone_notifications">Alerts with ntfy</string>
+    <string name="set_phone_notifications_help">At once and away from home too, with the ntfy app connected from the PC. When on, this app does not repeat them.</string>
     <string name="set_weekly">Sunday summary</string>
     <string name="set_weekly_help">What you watched, what arrived, what is coming.</string>
     <string name="on_pc_only">Folders, cleanup, backup and updates are managed on the PC.</string>
@@ -258,4 +258,9 @@
     <string name="keep_landscape">Keep the video horizontal</string>
     <string name="follows_phone">The video turns with the phone.</string>
     <string name="avoid_camera">Keep the camera out of the picture</string>
+    <string name="app_alerts">Alerts on this phone</string>
+    <string name="app_alerts_help">New episodes, arrivals and things to check. The app asks the PC about every 15 minutes.</string>
+    <string name="app_alerts_ntfy">They now arrive with ntfy: turn it off below to get them from this app.</string>
+    <string name="delete_all">Delete all</string>
+    <string name="delete_notification">Delete “%1$s”</string>
 </resources>

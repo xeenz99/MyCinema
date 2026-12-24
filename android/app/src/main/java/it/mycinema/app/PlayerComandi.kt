@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -59,6 +61,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -161,11 +164,14 @@ fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
             if (s.durata <= 0) Text(stringResource(R.string.loading_video), color = Colori.tenue, fontSize = 15.sp)
         }
         val sollevato = if (s.comandi) 84.dp else 24.dp
-        if (s.salta != null && s.errore == null) Box(bordi.align(Alignment.BottomStart).padding(start = 24.dp, bottom = sollevato)) { Pulsante(s.salta, R.drawable.ic_prossimo, principale = true, premi = g.salta) }
-        if (s.prossimo != null && s.errore == null) Column(bordi.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = sollevato).widthIn(max = 380.dp).clip(RoundedCornerShape(16.dp))
-            .background(Colori.pannello.copy(alpha = .96f)).border(1.dp, Colori.bordo, RoundedCornerShape(16.dp)).padding(14.dp), Arrangement.spacedBy(10.dp)) {
-            Text(s.prossimo, color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Riga { Pulsante(stringResource(R.string.watch_now), R.drawable.ic_play, principale = true, premi = g.prossimo); Pulsante(stringResource(R.string.cancel), premi = g.annullaProssimo) }
+        // Tutto ciò che si offre durante il video sta a destra, dove arriva il pollice.
+        if (s.errore == null) Column(bordi.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = sollevato), Arrangement.spacedBy(12.dp), Alignment.End) {
+            if (s.salta != null) Pulsante(s.salta, R.drawable.ic_prossimo, principale = true, premi = g.salta)
+            if (s.prossimo != null) Column(Modifier.widthIn(max = 380.dp).clip(RoundedCornerShape(16.dp))
+                .background(Colori.pannello.copy(alpha = .96f)).border(1.dp, Colori.bordo, RoundedCornerShape(16.dp)).padding(14.dp), Arrangement.spacedBy(10.dp)) {
+                Text(s.prossimo, color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Riga { Pulsante(stringResource(R.string.watch_now), R.drawable.ic_play, principale = true, premi = g.prossimo); Pulsante(stringResource(R.string.cancel), premi = g.annullaProssimo) }
+            }
         }
         s.indicatore?.let { (luce, valore) -> Indicatore(luce, valore, Modifier.align(if (luce) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 40.dp)) }
         if (s.errore != null) Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .85f)).padding(32.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
@@ -186,6 +192,7 @@ private fun Grande(icona: Int, nome: String, lato: Int, premi: () -> Unit) =
         Icon(painterResource(icona), null, Modifier.size((lato * .5f).dp), tint = Color.White)
     }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BarraTempo(s: StatoPlayer, g: GestiPlayer, modifier: Modifier) {
     var trascina by remember { mutableStateOf(false) }
@@ -193,11 +200,13 @@ private fun BarraTempo(s: StatoPlayer, g: GestiPlayer, modifier: Modifier) {
     val durata = s.durata.toFloat().coerceAtLeast(1f)
     val valore = if (trascina) scelta else s.posizione.toFloat().coerceIn(0f, durata)
     val nome = stringResource(R.string.position)
+    val colori = SliderDefaults.colors(thumbColor = Colori.accento, activeTrackColor = Colori.accento, inactiveTrackColor = Color.White.copy(alpha = .3f))
+    val tocchi = remember { MutableInteractionSource() }
     Row(modifier, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Text(orologio(valore.toInt()), color = Color.White, fontSize = 13.sp)
         Slider(value = valore, onValueChange = { trascina = true; scelta = it }, onValueChangeFinished = { g.vai(scelta.toDouble()); trascina = false }, valueRange = 0f..durata,
             enabled = s.durata > 0, modifier = Modifier.weight(1f).semantics { contentDescription = nome },
-            colors = SliderDefaults.colors(thumbColor = Colori.accento, activeTrackColor = Colori.accento, inactiveTrackColor = Color.White.copy(alpha = .3f)))
+            colors = colori, interactionSource = tocchi, thumb = { SliderDefaults.Thumb(tocchi, colors = colori, thumbSize = DpSize(4.dp, 26.dp)) })
         Text(orologio(s.durata.toInt()), color = Colori.tenue, fontSize = 13.sp)
     }
 }

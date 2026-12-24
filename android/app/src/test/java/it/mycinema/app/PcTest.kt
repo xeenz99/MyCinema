@@ -104,4 +104,26 @@ class PcTest {
         val e = assertThrows(RispostaInattesa::class.java) { runBlocking { pc.video(Cosa.Film("x"), "h264,aac", 1, null, null, false) } }
         assertEquals(R.string.err_limit, Regole.errore(e.message!!))
     }
+
+    @Test fun gliAvvisiNuoviDiventanoNotifiche() = runBlocking {
+        val c = org.robolectric.RuntimeEnvironment.getApplication()
+        val n = c.getSystemService(android.app.NotificationManager::class.java)
+        fun voci(ntfy: Boolean, vararg id: Int) = Triple(200, """{"ultimo":${id.maxOrNull() ?: 0},"ntfy":$ntfy,"voci":[${id.joinToString { """{"id":$it,"titolo":"T$it","testo":"x","pagina":"uscite"}""" }}]}""", emptyMap<String, String>())
+        risposta = voci(false, 5)
+        Avvisi.controlla(c, pc)   // the first round only takes the starting point
+        assertEquals(0, n.activeNotifications.size)
+        assertEquals("/api/avvisi?dopo=-1", ricevute.last()["percorso"])
+        risposta = voci(false, 6, 7)
+        Avvisi.controlla(c, pc)
+        assertEquals("/api/avvisi?dopo=5", ricevute.last()["percorso"])
+        assertEquals(setOf("T6", "T7"), n.activeNotifications.map { it.notification.extras.getString("android.title") }.toSet())
+        risposta = voci(true, 8)
+        Avvisi.controlla(c, pc)   // with ntfy on they arrive from there
+        assertEquals(2, n.activeNotifications.size)
+    }
+
+    @Test fun unAvvisoApreSoloPagineConosciute() {
+        assertEquals(listOf("calendario", "raccolta", "tab/home", "film/thor2011", "notifiche", "notifiche", "notifiche"),
+            listOf("uscite", "raccolta", "home", "film/thor2011", "impostazioni/pulizia", "film/../x", null).map(Avvisi::destinazione))
+    }
 }

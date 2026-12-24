@@ -116,9 +116,14 @@ class AppActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         savedInstanceState?.getStringArrayList("pila")?.let { pila.addAll(it) }
         savedInstanceState?.getString("tab")?.let { t -> tab = Scheda.entries.firstOrNull { it.name == t } ?: Scheda.HOME }
-        if (savedInstanceState == null) sveglia()
+        if (savedInstanceState == null) { sveglia(); apriAvviso(intent) }
         setContent { Tema { App() } }
     }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); apriAvviso(intent) }
+
+    /** Toccato un avviso: si apre la sua pagina. */
+    private fun apriAvviso(i: Intent) { i.getStringExtra(Avvisi.PAGINA)?.let { vai(Avvisi.destinazione(it)) } }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -185,7 +190,11 @@ class AppActivity : ComponentActivity() {
         }
         if ((home as? Lettura.Pronto)?.vecchio != false) return
         preparaEpisodi(p)
-        runCatching { p.pagina("notifiche").oggetti("voci").count { !it.optBoolean("letta") } }.getOrNull()?.let { notificheNuove = it }
+        runCatching { p.pagina("notifiche").oggetti("voci") }.getOrNull()?.let { voci ->
+            notificheNuove = voci.count { !it.optBoolean("letta") }
+            Avvisi.visti(this, voci.maxOfOrNull { it.optLong("id") } ?: 0)
+        }
+        permessoAvvisi()
         if (prefs.getString("mac", null) == null) runCatching { p.mac() }.getOrNull()?.let { prefs.edit().putString("mac", it).apply() }
         // Le righe che dipendono da internet arrivano dopo.
         repeat(20) {
@@ -195,6 +204,15 @@ class AppActivity : ComponentActivity() {
             if (!s.attesa) return
             delay(3000)
         }
+    }
+
+    /** Android 13 chiede il permesso: una volta sola, quando il PC è già collegato e si capisce a che serve. */
+    private fun permessoAvvisi() {
+        Avvisi.programma(this)
+        if (android.os.Build.VERSION.SDK_INT < 33 || !Avvisi.accesi(this) || !visibile || prefs.getBoolean("avvisi_chiesto", false)) return
+        prefs.edit().putBoolean("avvisi_chiesto", true).apply()
+        val permesso = android.Manifest.permission.POST_NOTIFICATIONS
+        if (checkSelfPermission(permesso) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(permesso), 1)
     }
 
     /** Con qualcosa da scaricare si guarda se c'è il cavo; se è stato staccato si torna alla rete. */
@@ -242,7 +260,7 @@ class AppActivity : ComponentActivity() {
         if (p !== pc) return
         pagine[chiave] = esito
         val dati = (esito as? Lettura.Pronto)?.dati
-        if (tipo == "notifiche" && esito is Lettura.Pronto && !esito.vecchio) { notificheNuove = 0; runCatching { p.fai("notifiche_lette") } }
+        if (tipo == "notifiche" && esito is Lettura.Pronto && !esito.vecchio) { notificheNuove = 0; (dati as? JSONObject)?.oggetti("voci")?.maxOfOrNull { it.optLong("id") }?.let { fino -> Avvisi.visti(this, fino); runCatching { p.fai("notifiche_lette", JSONObject().put("fino", fino)) } } }
         // Statistiche e consigli si calcolano in sottofondo: si riguarda finché sono pronti.
         if (dati is JSONObject && (tipo == "statistiche" && !dati.optBoolean("pronta") || tipo == "consigliati" && dati.optBoolean("calcolo") || tipo in listOf("attivita", "raccolta"))) {
             delay(if (tipo == "attivita") 2000 else 3000)
@@ -532,7 +550,11 @@ class AppActivity : ComponentActivity() {
                         if (voci.size > 1) fai("raccolta_conferma_gruppo", JSONObject().put("voci", JSONArray(voci))) else fai("raccolta_conferma", voci[0])
                     }) { v -> fai("raccolta_ignora", JSONObject().put("sorgente", v.testo("sorgente")).put("revisione", v.opt("revisione"))) }
                     "attivita" -> SchermataAttivita(dati, ::indietro)
-                    "notifiche" -> SchermataNotifiche(dati, ::indietro)
+                    "notifiche" -> SchermataNotifiche(dati, ::indietro) { id ->
+                        val fino = dati.oggetti("voci").maxOfOrNull { it.optLong("id") } ?: 0
+                        fai("notifiche_cancella", if (id != null) JSONObject().put("id", id) else JSONObject().put("fino", fino))
+                        Avvisi.togli(this, id)
+                    }
                     "consigliati" -> SchermataConsigliati(dati, ::indietro, ::vai) { k -> fai("consigli_scarta", JSONObject().put("chiave", k)) }
                 }
             }
@@ -554,11 +576,15 @@ class AppActivity : ComponentActivity() {
         val dati = (pagine[chiave] as? Lettura.Pronto)?.dati as? JSONObject
         val lingua = resources.configuration.locales[0].language
         preferenze   // rilegge gli interruttori dopo ogni cambio
-        SchermataImpostazioni(versioneApp(), p.indirizzo, scarichi.soloWifi, prefs.getBoolean("player_salta_sigle", dati?.optBoolean("salta_sigle") ?: false), if (lingua == "it") "it" else "en", dati, ::indietro, GestiImpostazioni(
+        SchermataImpostazioni(versioneApp(), p.indirizzo, Avvisi.accesi(this), scarichi.soloWifi, prefs.getBoolean("player_salta_sigle", dati?.optBoolean("salta_sigle") ?: false), if (lingua == "it") "it" else "en", dati, ::indietro, GestiImpostazioni(
             lingua = { l ->
                 prefs.edit().putString("lingua_interfaccia", l).apply()
                 SCRITTURE.launch { runCatching { p.fai("imposta", JSONObject().put("chiave", "lingua").put("valore", l)) } }
                 recreate()
+            },
+            avvisi = { si ->
+                Avvisi.accendi(this, si); preferenze++
+                if (si) { prefs.edit().putBoolean("avvisi_chiesto", false).apply(); permessoAvvisi() }
             },
             soloWifi = { solo ->
                 scarichi.soloWifi = solo

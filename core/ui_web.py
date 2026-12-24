@@ -2052,7 +2052,8 @@ class Server:
                 from core import media
                 if self.remoto:
                     q["_remoto"] = ["1"]
-                    server.ultimo_telefono = time.monotonic()   # qualcuno usa MyCinema dal telefono: il PC non va a riposo
+                    if percorso != "/api/avvisi":   # l'app lo chiede da sola anche di notte: non è uso
+                        server.ultimo_telefono = time.monotonic()   # qualcuno usa MyCinema dal telefono: il PC non va a riposo
                 arg = (lambda k: (q.get(k) or [""])[0])
                 if percorso == "/api/video/flusso.m3u8":   # qualche lettore riconosce la lista solo dal nome
                     percorso = "/api/video/flusso"
@@ -2128,6 +2129,10 @@ class Server:
                         return self._manda(404, b"", "image/jpeg", "no-store")
                     with open(p, "rb") as fh:
                         return self._manda(200, fh.read(), "image/jpeg", "max-age=604800")
+                if percorso == "/api/avvisi":
+                    from core import notifiche_recenti
+                    from core.ui_web_pagine import ripulisci_remoto
+                    return self._manda(200, ripulisci_remoto(notifiche_recenti.dopo(arg("dopo"))))   # niente percorsi del PC
                 if percorso == "/api/visione":
                     archivio = getattr(server.app, "archivio_media", None)
                     aggiorna = getattr(archivio, "aggiorna_visti", None)

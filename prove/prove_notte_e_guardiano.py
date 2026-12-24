@@ -359,8 +359,9 @@ class ProveRiepilogo(Cartella):
             self.assertTrue(riepilogo.da_mandare(sera + dt.timedelta(days=8)))   # PC off last Sunday evening
             impostazioni.imposta("riepilogo_settimana", False)
             self.assertFalse(riepilogo.da_mandare(sera + dt.timedelta(days=7)))
-        with patch.object(notifiche_tel, "invia") as invia:
+        with patch.object(notifiche_tel, "invia") as invia, patch.object(riepilogo.notifiche_recenti, "annota") as annota:
             riepilogo.manda([])
+            annota.assert_called_once()   # the bell and the Android app get it without ntfy
             invia.assert_called_once()
             self.assertEqual(impostazioni.carica()["riepilogo_ultimo"], dt.date.today().isoformat())
 

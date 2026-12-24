@@ -75,6 +75,54 @@ class ProveNotificheRecenti(unittest.TestCase):
         self.assertFalse(pagine.fai({"azione": "notifiche_lette", "fino": "tutte"})["ok"])
         self.assertEqual(nr.non_lette(), 0)
 
+    def test_cancellare_una_o_tutte(self):
+        from core.ui_web_pagine import Pagine
+        for n in "abc":
+            nr.registra(n, n)
+            self.ora += 1
+        c, b, a = [v["id"] for v in nr.elenco()]
+        pagine = Pagine(None, SimpleNamespace())
+        self.assertEqual(pagine.fai({"azione": "notifiche_cancella", "id": b, "_remoto": True}), {"ok": True, "n": 1, "nuove": 2})
+        self.assertEqual([v["titolo"] for v in nr.elenco()], ["c", "a"])
+        self.assertEqual(nr.cancella(fino=a), 1)   # "c" arrived after the list was opened: it stays
+        self.assertEqual([v["titolo"] for v in nr.elenco()], ["c"])
+        self.assertFalse(pagine.fai({"azione": "notifiche_cancella"})["ok"])
+        self.assertEqual(len(nr.elenco()), 1)
+
+    def test_avvisi_per_l_app_del_telefono(self):
+        """Only new and unread ones, without paths; asking for them is not using MyCinema, so the PC may still sleep."""
+        import http.client
+        import threading
+        from http.server import ThreadingHTTPServer
+        from core import impostazioni, notifiche_tel, ui_web
+        nr.registra("a", "vecchio")
+        prima = nr.elenco()[0]["id"]
+        self.ora += 1
+        nr.registra("b", r"C:\Users\nome\film.mkv")
+        with patch.object(notifiche_tel, "attive", return_value=False), patch.object(impostazioni, "carica", return_value={}):
+            self.assertEqual([v["titolo"] for v in nr.dopo(prima)["voci"]], ["b"])
+            self.assertEqual((nr.dopo(-1)["voci"], nr.dopo("x")["voci"], nr.dopo(prima)["ultimo"]), ([], [], prima + 1000))
+            s = ui_web.Server(SimpleNamespace(after=lambda *a: None)).avvia()
+            s.httpd_tel = ThreadingHTTPServer(("127.0.0.1", 0), s._gestore)
+            s.httpd_tel.remoto = True
+            threading.Thread(target=s.httpd_tel.serve_forever, daemon=True).start()
+            self.addCleanup(lambda: [x() for h in (s.httpd, s.httpd_tel) for x in (h.shutdown, h.server_close)])
+
+            def chiedi():
+                c = http.client.HTTPConnection("127.0.0.1", s.httpd_tel.server_address[1], timeout=5)
+                c.request("GET", f"/api/avvisi?dopo={prima}")
+                r = c.getresponse()
+                return r.status, r.read().decode()
+            self.assertIn(chiedi()[0], (401, 403))   # no PIN, no alerts
+            with patch.object(s, "_sessione_ok", return_value=True):
+                stato, testo = chiedi()
+            self.assertEqual(stato, 200)
+            self.assertIn('"b"', testo)
+            self.assertNotIn("Users", testo)
+            self.assertEqual(s.ultimo_telefono, 0.0)
+        nr.segna_lette(prima + 1000)
+        self.assertEqual(nr.dopo(prima)["voci"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

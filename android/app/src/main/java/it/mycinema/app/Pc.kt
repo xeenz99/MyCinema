@@ -111,6 +111,8 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
     suspend fun posizioni(corpo: JSONObject) = chiedi("/api/posizioni", corpo)
     /** Le pagine secondarie, con gli stessi dati della web app. */
     suspend fun pagina(nome: String, vararg q: Pair<String, String>) = chiedi("/api/pagina?nome=$nome" + q.joinToString("") { (k, v) -> "&$k=" + Uri.encode(v) })
+    /** Gli avvisi arrivati dopo [da]. Chiederli non conta come usare MyCinema: il PC può andare a riposo. */
+    suspend fun avvisi(da: Long) = chiedi("/api/avvisi?dopo=$da")
     suspend fun fai(azione: String, dati: JSONObject = JSONObject()) = chiedi("/api/fai", dati.put("azione", azione))
     suspend fun extra(tipo: String, tmdb: Long) = chiedi("/api/extra?tipo=$tipo&id=$tmdb")
     suspend fun dispositivi() = chiedi("/api/dispositivi").oggetti("dispositivi").map { Dispositivo(it.testo("sessione"), it.testo("nome"), it.testo("app"), it.testo("sta_guardando")) }

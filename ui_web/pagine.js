@@ -267,7 +267,7 @@ document.addEventListener("change", (ev) => {
     });
   }
   const el = ev.target.closest("[data-imposta]");
-  if (el) fai("imposta", { chiave: el.dataset.imposta, valore: el.checked }).then((r) => { if (r.ok) avviso(tr("raccolta.saved", "Saved")); });
+  if (el) fai("imposta", { chiave: el.dataset.imposta, valore: el.checked }).then((r) => { if (r.ok) { avviso(tr("raccolta.saved", "Saved")); if (el.dataset.imposta === "ntfy_attivo" && ancoraQui("impostazioni")) P.impostazioni("notifiche"); } });
 });
 document.addEventListener("click", (ev) => {
   const s = ev.target.closest("[data-segmento]");
@@ -1435,10 +1435,14 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const notificheWindows = sez(tr("settings.notifiche_windows","Notifiche di Windows"),
     interr("notifiche", d.notifiche, tr("settings.notifiche_windows","Notifiche di Windows"), tr("settings.notifiche_windows_desc","Nuovi episodi usciti, arrivi dalla raccolta, cose già viste da cancellare, fine della copia sul telefono.")
       + (d.icona ? "" : ` <span style="color:var(--attenzione)">${tr("settings.icona_non_disponibile","L&#39;icona vicino all&#39;orologio non è disponibile in questa installazione.")}</span>`)));
-  const notificheTelefono = sez(tr("settings.notifiche_telefono","Notifiche anche sul telefono"),
-    interr("ntfy_attivo", d.ntfy_attivo, tr("settings.notifiche_attive","Attive"), ` ${tr("settings.ntfy_istruzioni","Installa l'app gratuita «ntfy» (Play Store o App Store), premi + e iscriviti a questo nome: ")} ${d.ntfy_nome ? `<b class="mono" style="color:var(--testo)">${esc(d.ntfy_nome)}</b>` : `<b>${tr("settings.ntfy_find_name", "You can find it in MyCinema on your PC")}</b>`}. ${tr("settings.ntfy_privacy_note", "Keep it private: anyone who knows it can read the notifications.")}`)
-    + `<div class="azioni" style="gap:8px;margin:6px 0 10px">${d.ntfy_nome ? bp(IC.copia + tr("settings.ntfy_copia","Copia il nome"), 'id="b-ntfy-copia"', "piccolo") : ""}${bp(IC.campana + tr("settings.ntfy_test","Invia una prova"), 'id="b-ntfy-prova"', "piccolo")}</div>`
-    + interr("riepilogo_settimana", d.riepilogo_settimana, tr("settings.riepilogo","Riepilogo della domenica sera"), tr("settings.riepilogo_desc","Cosa hai visto, cosa è arrivato, cosa esce nei prossimi giorni.")));
+  // MyCinema does the alerts by itself. ntfy is somebody else's app: off, apart, and never contacted until chosen.
+  const notificheTelefono = sez(tr("settings.notifiche_telefono","Sul telefono"),
+    `<p class="s">${tr("settings.avvisi_app","Li mostra l'app Android di MyCinema, senza altri programmi. Si spengono dalle Impostazioni dell'app.")}</p>`
+    + interr("riepilogo_settimana", d.riepilogo_settimana, tr("settings.riepilogo","Riepilogo della domenica sera"), tr("settings.riepilogo_desc","Cosa hai visto, cosa è arrivato, cosa esce nei prossimi giorni.")))
+    + sez(tr("settings.ntfy_titolo","Facoltativo: avvisi anche fuori casa"),
+    interr("ntfy_attivo", d.ntfy_attivo, tr("settings.ntfy_usa","Usa anche ntfy"), tr("settings.ntfy_cose","È un'app gratuita di terzi, non fa parte di MyCinema: gli avvisi passano dai suoi server. Utile fuori casa o su iPhone; finché è spento MyCinema non lo contatta."))
+    + (d.ntfy_attivo ? `<p class="s">${tr("settings.ntfy_istruzioni","Installa l'app «ntfy» (Play Store o App Store), premi + e iscriviti a questo nome: ")} ${d.ntfy_nome ? `<b class="mono" style="color:var(--testo)">${esc(d.ntfy_nome)}</b>` : `<b>${tr("settings.ntfy_find_name", "You can find it in MyCinema on your PC")}</b>`}. ${tr("settings.ntfy_privacy_note", "Keep it private: anyone who knows it can read the notifications.")}</p>`
+    + `<div class="azioni" style="gap:8px;margin:6px 0 10px">${d.ntfy_nome ? bp(IC.copia + tr("settings.ntfy_copia","Copia il nome"), 'id="b-ntfy-copia"', "piccolo") : ""}${bp(IC.campana + tr("settings.ntfy_test","Invia una prova"), 'id="b-ntfy-prova"', "piccolo")}</div>` : ""));
   const telefono = `<section class="riquadro" id="sez-telefono-web"><h3>${tr("settings.telefono","MyCinema sul telefono")}</h3><div id="tw-corpo" style="margin-top:8px">${attendi("…")}</div></section>`;
   const profili = sezProfili(d.profili, sez);
   const backup = sez(tr("settings.backup","Backup"),
@@ -1580,7 +1584,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   }));
   $("[data-avvio]").addEventListener("change", e => fai("avvio",{valore:e.target.checked}).then(r=>{if(r.ok)avviso(e.target.checked?tr("settings.start_with_windows", "MyCinema will start with Windows"):tr("settings.no_start_windows", "MyCinema will no longer start with Windows"));}));
   if ($("#b-ntfy-copia")) $("#b-ntfy-copia").onclick = async () => { try { await navigator.clipboard.writeText(d.ntfy_nome); avviso(tr("settings.ntfy_copiato","Nome copiato: incollalo nell'app ntfy")); } catch (e) { avviso(d.ntfy_nome); } };
-  $("#b-ntfy-prova").onclick = () => fai("prova_ntfy");
+  if ($("#b-ntfy-prova")) $("#b-ntfy-prova").onclick = () => fai("prova_ntfy");
   $("#b-bk-ora").onclick = () => fai("backup_ora");
   const verificaStoricoBtn = $("#b-verifica-storico");
   if (verificaStoricoBtn) verificaStoricoBtn.onclick = async () => {

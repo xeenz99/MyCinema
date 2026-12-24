@@ -1352,6 +1352,13 @@ class Pagine:
         except (OSError, ValueError):
             return {"ok": False, "errore": "Dati non validi"}
 
+    def a_notifiche_cancella(self, c):
+        from core import notifiche_recenti
+        try:
+            return {"ok": True, "n": notifiche_recenti.cancella(c.get("id"), c.get("fino")), "nuove": notifiche_recenti.non_lette()}
+        except (OSError, ValueError):
+            return {"ok": False, "errore": "Dati non validi"}
+
     def _aggiorna_tendenze(self):
         """Rilegge le tendenze al massimo ogni 6 ore (10 minuti dopo un errore). True mentre lavora."""
         from core import lingua, tmdb
@@ -2340,7 +2347,7 @@ class Pagine:
         "raccolta_ignora", "controlla",
         "streaming_controlla", "aggiorna_librerie", "risveglio_ok", "prepara", "salta_sigla",
         "prova_ntfy", "aggiornamenti", "extra", "saghe", "disco",
-        "esito_riavvio_letto", "notifiche_lette", "imposta", "consigli_scarta", "consigli_ripristina",
+        "esito_riavvio_letto", "notifiche_lette", "notifiche_cancella", "imposta", "consigli_scarta", "consigli_ripristina",
     }
     # dal telefono solo le preferenze personali, non quelle del PC
     IMPOSTA_DAL_TELEFONO = {"sonno_attivo", "sonno_film", "sonno_quando", "sottotitoli_forzati", "sottotitoli_extra", "impianto", "recupera_nuovi", "ntfy_attivo",

@@ -3,7 +3,7 @@ Parte una volta alla settimana (di base la domenica sera, o alla prima occasione
 import datetime as dt
 import os
 
-from core import impostazioni, notifiche_tel, raccolta, visti
+from core import impostazioni, notifiche_recenti, notifiche_tel, raccolta, visti
 
 GIORNO = 6   # domenica (lunedì = 0)
 ORA = 20
@@ -62,7 +62,7 @@ def da_mandare(adesso=None):
     """True se è il momento: dalla domenica alle 20 in poi, una volta per settimana."""
     adesso = adesso or dt.datetime.now()
     imp = impostazioni.carica()
-    if not imp.get("riepilogo_settimana", True) or not notifiche_tel.attive():
+    if not imp.get("riepilogo_settimana", True):
         return False
     ultimo = _data(imp.get("riepilogo_ultimo") or "")
     if ultimo and (adesso.date() - ultimo).days < 6:
@@ -72,6 +72,7 @@ def da_mandare(adesso=None):
 
 def manda(analisi=None):
     titolo, testo = componi(analisi)
+    notifiche_recenti.annota(titolo, testo, pagina="statistiche")   # la campanella e l'app Android
     notifiche_tel.invia(titolo, testo)
     impostazioni.imposta("riepilogo_ultimo", dt.date.today().isoformat())
     return testo

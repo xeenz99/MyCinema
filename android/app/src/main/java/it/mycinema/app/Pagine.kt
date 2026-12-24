@@ -443,24 +443,29 @@ fun SchermataAttivita(o: JSONObject, indietro: () -> Unit) = PaginaElenco(string
 }
 
 @Composable
-fun SchermataNotifiche(o: JSONObject, indietro: () -> Unit) = PaginaElenco(stringResource(R.string.notifications), indietro) {
+fun SchermataNotifiche(o: JSONObject, indietro: () -> Unit, cancella: (Long?) -> Unit) = PaginaElenco(stringResource(R.string.notifications), indietro,
+    { if (o.oggetti("voci").isNotEmpty()) Pulsante(stringResource(R.string.delete_all)) { cancella(null) } }) {
     val voci = o.oggetti("voci")
     if (voci.isEmpty()) vuoto(R.string.no_notifications)
     items(voci) { v ->
         val quando = android.text.format.DateUtils.getRelativeTimeSpanString((v.optDouble("quando", 0.0) * 1000).toLong()).toString()
         Riquadro {
-            Text(v.testo("titolo"), color = if (v.optBoolean("letta")) Colori.tenue else Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.Top) {
+                Text(v.testo("titolo"), Modifier.weight(1f), color = if (v.optBoolean("letta")) Colori.tenue else Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                PulsanteIcona(R.drawable.ic_chiudi, stringResource(R.string.delete_notification, v.testo("titolo"))) { cancella(v.optLong("id")) }
+            }
             Text(v.testo("testo"), color = Colori.tenue, fontSize = 14.sp, lineHeight = 19.sp)
             Text(quando, color = Colori.debole, fontSize = 12.sp)
         }
     }
 }
 
-class GestiImpostazioni(val lingua: (String) -> Unit = {}, val soloWifi: (Boolean) -> Unit = {}, val saltaSigle: (Boolean) -> Unit = {}, val indirizzo: () -> Unit = {}, val sveglia: (() -> Unit)? = null, val esci: () -> Unit = {}, val pc: (String, Any) -> Unit = { _, _ -> })
+class GestiImpostazioni(val avvisi: (Boolean) -> Unit = {}, val lingua: (String) -> Unit = {}, val soloWifi: (Boolean) -> Unit = {}, val saltaSigle: (Boolean) -> Unit = {}, val indirizzo: () -> Unit = {}, val sveglia: (() -> Unit)? = null, val esci: () -> Unit = {}, val pc: (String, Any) -> Unit = { _, _ -> })
 
 @Composable
-fun SchermataImpostazioni(app: String, indirizzo: String, soloWifi: Boolean, saltaSigle: Boolean, lingua: String, pc: JSONObject?, indietro: () -> Unit, g: GestiImpostazioni) = PaginaElenco(stringResource(R.string.settings), indietro) {
+fun SchermataImpostazioni(app: String, indirizzo: String, avvisi: Boolean, soloWifi: Boolean, saltaSigle: Boolean, lingua: String, pc: JSONObject?, indietro: () -> Unit, g: GestiImpostazioni) = PaginaElenco(stringResource(R.string.settings), indietro) {
     sezione(R.string.this_phone)
+    item { Interruttore(stringResource(R.string.app_alerts), stringResource(if (pc?.optBoolean("ntfy_attivo") == true) R.string.app_alerts_ntfy else R.string.app_alerts_help), avvisi, g.avvisi) }
     item { Interruttore(stringResource(R.string.wifi_only), stringResource(R.string.wifi_only_help), soloWifi, g.soloWifi) }
     item { Interruttore(stringResource(R.string.auto_skip), "", saltaSigle, g.saltaSigle) }
     item { RigaAzione(stringResource(R.string.change_address), indirizzo, premi = g.indirizzo) }
@@ -471,7 +476,8 @@ fun SchermataImpostazioni(app: String, indirizzo: String, soloWifi: Boolean, sal
     if (pc != null) {
         sezione(R.string.on_mycinema)
         item { Interruttore(stringResource(R.string.set_new_episodes), stringResource(R.string.set_new_episodes_help), pc.optBoolean("recupera_nuovi")) { g.pc("recupera_nuovi", it) } }
-        item { Interruttore(stringResource(R.string.set_phone_notifications), stringResource(R.string.set_phone_notifications_help), pc.optBoolean("ntfy_attivo")) { g.pc("ntfy_attivo", it) } }
+        // ntfy è di terzi: qui compare solo per spegnerlo, se è stato acceso sul PC.
+        if (pc.optBoolean("ntfy_attivo")) item { Interruttore(stringResource(R.string.set_phone_notifications), stringResource(R.string.set_phone_notifications_help), pc.optBoolean("ntfy_attivo")) { g.pc("ntfy_attivo", it) } }
         item { Interruttore(stringResource(R.string.set_weekly), stringResource(R.string.set_weekly_help), pc.optBoolean("riepilogo_settimana")) { g.pc("riepilogo_settimana", it) } }
         sezione(R.string.set_controls)
         item { Scelta(stringResource(R.string.set_jump), listOf(5, 10, 15, 30), pc.intero("salto_s") ?: 10, { stringResource(R.string.set_seconds, it) }) { g.pc("salto_s", it) } }

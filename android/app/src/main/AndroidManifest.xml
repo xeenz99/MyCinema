@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Gli avvisi di MyCinema: mostrarli, e riprendere il giro dopo un riavvio del telefono -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- usesCleartextTraffic: l'indirizzo di casa del PC è http (rete locale); quello di Tailscale è https -->
     <application
         android:name=".MyCinemaApp"
@@ -30,6 +33,10 @@
             android:theme="@style/Tema.Player"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|uiMode|density" />
+        <service
+            android:name=".AvvisiJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- Il PC, con il cavo e il debug USB: DUMP ce l'ha solo ADB, nessun'altra app può chiamarlo. -->
         <receiver
             android:name=".CavoCollegato"

@@ -154,7 +154,7 @@ def invia_con_pulsanti(titolo, testo, pulsanti, stop=None, app=None, *, click=No
 
 def risposte():
     """Le risposte arrivate dall'ultima volta: [testo]. Legge solo quelle nuove (ricorda l'ultima)."""
-    if not impostazioni.carica().get("ntfy_argomento"):
+    if not attive():   # spento: MyCinema non contatta ntfy per nessun motivo
         return []
     da = impostazioni.carica().get("ntfy_ultima_risposta") or "12h"
     url = f"{SERVER}/{argomento_risposte()}/json?poll=1&since={da}"

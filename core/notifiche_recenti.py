@@ -91,5 +91,29 @@ def segna_lette(fino):
         return len(nuove)
 
 
+def cancella(ident=None, fino=None):
+    """Una sola, oppure tutte quelle che si stavano vedendo: una arrivata nel frattempo resta."""
+    if type(ident if ident is not None else fino) is not int:
+        raise ValueError("Notifica non valida")
+    with _blocco:
+        voci = elenco()
+        restano = [v for v in voci if (v["id"] != ident if ident is not None else v["id"] > fino)]
+        if len(restano) < len(voci):
+            _salva(restano)
+        return len(voci) - len(restano)
+
+
 def non_lette():
     return sum(1 for v in elenco() if not v["letta"])
+
+
+def dopo(ultimo, massimo=5):
+    """Per l'app del telefono: gli avvisi non ancora letti arrivati dopo [ultimo]. Con ntfy acceso li manda già lui."""
+    from core import notifiche_tel
+    try:
+        ultimo = int(ultimo)
+    except (TypeError, ValueError):
+        ultimo = -1
+    voci = elenco()
+    return {"ultimo": max((v["id"] for v in voci), default=0), "ntfy": notifiche_tel.attive(),
+            "voci": [{k: v[k] for k in ("id", "titolo", "testo", "pagina")} for v in voci if v["id"] > ultimo and not v["letta"]][:massimo] if ultimo >= 0 else []}

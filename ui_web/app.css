@@ -1560,13 +1560,13 @@ a.mini-poster { display: block; flex-shrink: 0; }
   .player-prossimo { bottom: auto; top: 58px; right: 12px; }   /* in orizzontale sopra i comandi, che stanno in basso */
 }
 
-/* «Salta sigla» / «Salta riassunto»: in basso a sinistra sopra il video, visibile anche con i comandi nascosti */
-.player-salta { position: absolute; z-index: 3; left: 14px; bottom: 14px; min-height: 44px; padding: 0 18px; border-radius: 999px;
+/* «Salta sigla» / «Salta riassunto»: in basso a destra sopra il video, visibile anche con i comandi nascosti */
+.player-salta { position: absolute; z-index: 3; right: 14px; bottom: 14px; min-height: 44px; padding: 0 18px; border-radius: 999px;
   border: 1px solid rgba(255,255,255,.35); background: rgba(12,12,18,.88); color: #fff; font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
 .player-salta[hidden] { display: none; }
 .player-salta:hover, .player-salta:focus-visible { background: var(--accento); border-color: transparent; }
 @media (max-height: 560px) {
-  .player-salta { bottom: auto; top: 58px; left: 12px; }
+  .player-salta { bottom: auto; top: 58px; right: 12px; }
 }
 
 /* Blocco 18 — navigazione Impostazioni */
@@ -2307,6 +2307,12 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
 .notifica-testi b { color: var(--testo); font-size: 14.5px; }
 .notifica-testi small { font-size: 12px; color: var(--debole); }
 .notifica-testi em { font-style: normal; font-weight: 750; color: var(--accento); }
+.notifica-riga { display: flex; align-items: center; gap: 2px; }
+.notifica-riga > .notifica { flex: 1 1 auto; min-width: 0; }
+.notifica-via { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--debole); cursor: pointer; }
+.notifica-via svg { width: 18px; height: 18px; }
+.notifica-via:is(:hover, :focus-visible) { color: var(--testo); background: rgba(255,255,255,.08); }
+.notifiche-via { position: sticky; bottom: 0; width: 100%; min-height: 44px; margin-top: 6px; border: 1px solid var(--bordo); border-radius: 12px; background: #1d1d27; color: var(--testo); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .notifiche-vuote { margin: 0; padding: 18px 12px 24px; color: var(--tenue); font-size: 14px; line-height: 1.5; text-align: center; }
 @media (max-width: 640px) { #pannello-notifiche { top: calc(66px + env(safe-area-inset-top, 0px)); right: 12px; max-height: calc(100dvh - 160px); } }
 
@@ -2379,10 +2385,10 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
   .player-comandi [data-azione="barra"] { order: 2; flex: 1 1 0; min-width: 0; height: 48px; margin: 0; appearance: none; background: none; --x: calc(2px + var(--p, 0) * (100% - 4px)); }
   .player-comandi [data-azione="barra"]::-webkit-slider-runnable-track { height: 44px; background:
     linear-gradient(to right, var(--accento) calc(var(--x) - 8px), transparent calc(var(--x) - 8px) calc(var(--x) + 8px), rgba(255,255,255,.3) calc(var(--x) + 8px)) center / 100% 16px no-repeat; clip-path: inset(0 round 6px); }
-  .player-comandi [data-azione="barra"]::-webkit-slider-thumb { appearance: none; width: 4px; height: 44px; border: 0; border-radius: 2px; background: var(--accento); }
+  .player-comandi [data-azione="barra"]::-webkit-slider-thumb { appearance: none; width: 4px; height: 26px; margin-top: 9px; border: 0; border-radius: 2px; background: var(--accento); }
   .player-comandi [data-azione="barra"]:focus-visible { outline: none; }
   .player-comandi [data-azione="barra"]:is(:focus-visible, :hover)::-webkit-slider-thumb { background: #fff; }
-  .player-salta { left: 24px; border: 0; background: #fff; color: #111; font-weight: 700; min-height: 46px; padding: 0 22px; }
+  .player-salta { right: 24px; border: 0; background: #fff; color: #111; font-weight: 700; min-height: 46px; padding: 0 22px; }
   .player-salta:is(:hover, :focus-visible) { background: var(--accento); }
   .player-prossimo { right: 24px; padding: 14px; border-radius: 16px; background: rgba(21,21,30,.96); }
   .player-pannello { top: calc(var(--alto-player) + var(--tondo) + 10px); bottom: auto; right: var(--bordo-player); border-radius: 16px; background: rgba(21,21,30,.98); max-height: calc(100% - var(--altezza-comandi, 156px) - 74px); }

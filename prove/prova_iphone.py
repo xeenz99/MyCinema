@@ -62,6 +62,9 @@ def principale(foto):
         r = subprocess.run(["xcodebuild", "test", "-project", str(ROOT / "ios/MyCinema.xcodeproj"), "-scheme", "MyCinema", "-destination", f"id={ident}", "-derivedDataPath", str(ROOT / "ios/build"),
                                "-resultBundlePath", esito, "-quiet", "CODE_SIGNING_ALLOWED=NO"], env=dict(os.environ, TEST_RUNNER_MYCINEMA_PC="http://127.0.0.1:47672", TEST_RUNNER_MYCINEMA_FOTO=str(foto))).returncode
         racconta(esito)
+        if r:
+            casa.pc.registro.seek(0)
+            print("SERVER", *casa.pc.registro.read().splitlines()[-60:], sep="\nSERVER ", flush=True)
         return r
     finally:
         casa.pc.chiudi()

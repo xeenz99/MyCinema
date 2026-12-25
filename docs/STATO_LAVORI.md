@@ -5,6 +5,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 ## Beta.32 (25 Dec 2026)
 - Branch `chatgpt/beta31`, scope closed by the owner on 25 Dec (01:08). Corrections, plus cancel a download and download to the end of the season, both added by the owner. Contents: `NOVITA.md`. New functions: beta.33.
 - `pubblica-beta.yml`: only the new version added to the allowed list, gates unchanged. Merge, complete run and release authorized by the owner on 25 Dec 2026 (01:08), before his acceptance of beta.31.
+- Phones before the merge: Android [51690534706](https://github.com/xeenz99/MyCinema/actions/runs/51690534706) and iPhone [51690537924](https://github.com/xeenz99/MyCinema/actions/runs/51690537924) green at `7646e5a`; the two later iPhone corrections (option titles, camera) run for the first time in the complete run.
 - Not verified on real devices: resume points, shutdown, TV icon, downloads on the phones. They are in the acceptance list.
 
 ## Beta.31 (24 Dec 2026)

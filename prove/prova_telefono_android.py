@@ -457,6 +457,9 @@ class Prova:
             time.sleep(1)
         t.tocca(riga)
         t.tocca(TESTI["only_this"].split("%")[0])
+        t.attendi(TESTI["on_phone"], TESTI["size_original"] + " · ", secondi=150)
+        if t.trova(TESTI["size_original"] + " · "):   # another phone known by the PC: the sheet asks where to download
+            t.tocca(TESTI["size_original"] + " · ")
         t.attendi(TESTI["on_phone"], secondi=150, esatto=True)
         t.foto("episodio-scaricato")
         t.tocca(riga)

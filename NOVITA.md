@@ -1,4 +1,63 @@
-# Novità della versione 1.8.0-beta.32
+# Novità della versione 1.8.0-beta.33
+
+**Prima di aggiornare:** non c'è niente da cambiare. Installa sopra la versione di prima.
+
+## Correzioni importanti
+
+- **PC che non si spegneva di notte:** se Windows lo aveva già messo in sospensione, restava così fino al mattino. Ora, con «Spegni», si sveglia un momento all'inizio della notte e si spegne.
+- **Programmi chiusi a forza:** lo spegnimento chiudeva anche i programmi con documenti non salvati. Ora non lo fa più, a meno che tu lo scelga in Impostazioni.
+- **iPhone, schermo acceso tutta la notte:** se il video si ferma da solo lo schermo si spegne, e il video non riparte per conto suo.
+- **PC con un solo disco:** gli aggiornamenti beta e il backup funzionano, e MyCinema dice perché la pulizia automatica è ferma.
+
+## Novità
+
+- **Setup guidato** un passo alla volta, per chi parte da zero: Impostazioni › Generale › Configurazione iniziale.
+- **La tua coda:** scegli i film da guardare uno dopo l'altro, su qualunque dispositivo.
+- **Telecomando:** da Android e iPhone comandi MyCinema sulla TV, sul PC o su un altro telefono, e scrivi i titoli da cercare.
+- **Spegni il PC** o mettilo a riposo dai telefoni; dalla TV si può spegnere. C'è sempre un minuto per annullare.
+- **Sveglia il PC dall'iPhone**, anche dalla pagina Scaricati.
+- **Scarica anche su un altro telefono**, scelto quando scarichi.
+- **La storia fin qui:** il riassunto di una serie fino all'episodio che hai visto, senza anticipazioni.
+- **Mi piace / Non fa per me:** i consigli ne tengono conto.
+- **Immagini mentre ti sposti sulla barra** del video.
+- **Qualche secondo indietro** quando riprendi dopo una pausa lunga.
+- **Lingua per ogni dispositivo:** cambiarla sul telefono non cambia più quella del PC.
+- **Segnala un problema:** prepara un file da allegare, su ogni app. Niente viene spedito da solo.
+
+## Altre correzioni
+
+- Raccolta: la ricerca dei titoli è più veloce e ritenta da sola se TMDB non risponde.
+- Raccolta: un titolo quasi uguale viene riconosciuto da solo quando anno e durata coincidono e non ce ne sono altri simili.
+
+## COSA PROVARE
+
+1. **PC**: installa sopra e controlla che libreria, visti e «Continua a guardare» ci siano ancora.
+2. **PC**: con «Spegni» scelto per la notte, mettilo in sospensione prima dell'orario. Deve svegliarsi e spegnersi da solo.
+3. **iPhone**: fai partire un video, mettilo in pausa e non toccarlo. Lo schermo deve spegnersi e il video restare fermo.
+4. **iPhone**: con il PC in sospensione premi «Sveglia il PC».
+5. **Telefono**: apri «Telecomando» mentre guardi qualcosa sulla TV.
+6. **Tutti**: metti due film in coda, finisci il primo e controlla che venga proposto il secondo.
+
+## Problemi noti
+
+- L'app iPhone è ancora una versione di prova. Può svegliare il PC solo sulla rete di casa e solo se è in sospensione, non se è spento.
+- Lo spegnimento con il PC già in sospensione richiede che Windows permetta i timer di riattivazione.
+- Le immagini sulla barra compaiono un po' alla volta: il PC le prepara quando è libero.
+- L'episodio o il film chiesto su un altro telefono si scarica quando quel telefono apre MyCinema.
+- Sull'iPhone, nei video scaricati, i sottotitoli delle scene straniere non aspettano il cambio di inquadratura.
+- Fuori casa MyCinema non si raggiunge: si guardano i video scaricati sul telefono.
+- Nel player dell'app mancano "Allunga solo i bordi" e la nitidezza.
+- Sul telefono i sottotitoli dei Blu-ray si vedono solo quando il file viene letto direttamente.
+- Le sigle si trovano solo nelle stagioni con almeno due episodi. Con una libreria grande la prima ricerca dura ore, un po' alla volta.
+- Gli scaricamenti sul telefono partono solo se la rete ha anche Internet: è una regola di Android. Con il Wi-Fi di casa senza linea restano allo 0%.
+- Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
+- Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
+- Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
+- Torrent lenti durante lo streaming: causa non ancora trovata.
+- La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
+- Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
+
+## Novità della versione 1.8.0-beta.32
 
 **Prima di aggiornare:** se nell'app del telefono hai messo l'indirizzo di Tailscale, cambialo con quello di casa. Tailscale non serve più a MyCinema.
 
@@ -35,23 +94,6 @@
 4. **TV**: durante un film chiudi MyCinema sul PC e riaprilo. Il film non deve risultare visto.
 5. **Telefono**: installa l'APK sopra quello di prima. Scarica una stagione da dove sei arrivato, poi annulla un episodio e infine tutti.
 6. **iPhone**: installa il file nuovo, ripeti la prova dei download e guarda le opzioni in Scaricati. Poi allunga un video e controlla la fotocamera.
-
-## Problemi noti
-
-- L'app iPhone è ancora una versione di prova. Non può accendere il PC da lontano.
-- Sull'iPhone, nei video scaricati, i sottotitoli delle scene straniere non aspettano il cambio di inquadratura.
-- Fuori casa MyCinema non si raggiunge: si guardano i video scaricati sul telefono.
-- Nel player dell'app mancano "Allunga solo i bordi" e la nitidezza.
-- Sul telefono i sottotitoli dei Blu-ray si vedono solo quando il file viene letto direttamente.
-- Le sigle si trovano solo nelle stagioni con almeno due episodi. Con una libreria grande la prima ricerca dura ore, un po' alla volta.
-- Gli scaricamenti sul telefono partono solo se la rete ha anche Internet: è una regola di Android. Con il Wi-Fi di casa senza linea restano allo 0%.
-- Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
-- Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
-- Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
-- Torrent lenti durante lo streaming: causa non ancora trovata.
-- La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
-- Cambiando la lingua dalla pagina web del telefono cambia anche quella del PC.
-- Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
 
 ## Novità della versione 1.8.0-beta.31
 

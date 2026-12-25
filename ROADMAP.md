@@ -6,8 +6,9 @@ Separate documents: [tests](ROADMAP-PROVE.md), [security S1–S10](ROADMAP-SICUR
 |---|---|
 | beta.32 | Corrections, published on 25 Dec 2026 |
 | Then | Audit of the whole application; correction of what it finds and of any bug reported later |
-| beta.33 | New functions decided by the owner, listed under Beta.32 |
-| 1.8.0 stable | Several profiles at the same time, final security check, explicit owner approval |
+| beta.33 | New functions decided by the owner, listed under Beta.32. Scope closed on 25 Dec (11:03), **done on the branch** |
+| 1.8.0 stable | Beta.33 after the owner acceptance, corrections only; final security check, independent review, explicit owner approval (owner, 25 Dec 11:15) |
+| 1.9 | Several profiles at the same time and a children's profile |
 
 Findings of the owner come before new features. Security, authentication, data isolation, history and backup take priority in every lot. No merge, tag or release without the owner.
 
@@ -88,7 +89,13 @@ Done 24 Dec, search only: nothing corrected yet. 1104 tests pass, every address 
 - TV icon: version 1.8.31 installed but the TV shows the old picture; the file has a new name so the TV reads it again. To check on the TV.
 - **Problem reports from every app (owner idea, 25 Dec 00:03):** PC, Android, iPhone and TV note by themselves crashes, videos that do not start, stalls, failed downloads and unanswered requests; the PC keeps them in one list. "Report a problem" adds what the user saw. One report to send, without PIN, sessions, paths or titles unless added by the user; nothing leaves the PC by itself.
 
+- **iPhone screen on all night and PC not shut down (owner, 25 Dec 10:47; beta.33):** a paused video keeps the screen on for a short time only, and an expired session no longer starts playing by itself; Android and TV keep it on only while playing. The PC was asleep before the night began: a wake timer starts it for the shutdown. Done on the branch; to check on the real devices.
+- **Title search measured (25 Dec), simulated answers of 0.3 s, 20 films:** 12.1 s before, 3.0 s after; with one request in ten lost, 4.5 s and every film found.
+
 ## 1.8.0 stable
+- Final security check and independent review.
+- The stable 1.7.14 shows neither the TMDB logo nor its notice: 1.8.0 replaces it before TMDB is contacted.
+
+## 1.9
 - Several profiles at the same time: own watched marks, resume points and session on more devices together; revocation, separate backup and restore ([study](docs/PROFILI_MULTIPLI.md)).
-- Final security check.
 - Left out for now by the owner: licences, final name, TMDB agreement, trial period. Needed again before any sale or promotion.

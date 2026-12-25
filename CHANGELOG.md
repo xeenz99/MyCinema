@@ -1,5 +1,12 @@
 # Registro delle modifiche
 
+## [1.8.0-beta.33](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.33)
+
+- Di notte il PC si spegne anche se Windows lo aveva già messo in sospensione, e non chiude più a forza gli altri programmi.
+- iPhone: lo schermo si spegne quando il video resta fermo; si può svegliare il PC.
+- Setup guidato, coda di film, telecomando, spegnimento del PC dai telefoni e dalla TV, download anche su un altro telefono.
+- Storia fin qui, giudizi per i consigli, immagini sulla barra, lingua per dispositivo, segnalazione dei problemi. [Cosa provare](NOVITA.md).
+
 ## [1.8.0-beta.32](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.32)
 
 - Un video interrotto a metà non risulta più visto e la pulizia cancella solo ciò che è stato guardato davvero.

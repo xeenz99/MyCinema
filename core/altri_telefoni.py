@@ -26,21 +26,29 @@ def _leggi():
 
 def ricorda(ident, nome, app):
     """Un telefono con l'app MyCinema ha parlato con il PC."""
-    oggi = dt.date.today().isoformat()
-    if app not in APP or _visti.get(ident) == (nome, oggi):
+    ora = dt.datetime.now().isoformat(timespec="seconds")
+    if app not in APP or _visti.get(ident) == (nome, ora[:13]):   # si riscrive al massimo una volta l'ora
         return
     with _blocco:
         d = registri.per_modificare(_file(), dict) or {}
-        d[ident] = dict(d.get(ident) or {}, nome=str(nome or "Telefono")[:60], app=app, visto=oggi)
+        prima = d.get(ident) or {}
+        d[ident] = dict(prima, nome=str(nome or "Telefono")[:60], app=app, visto=ora, dal=prima.get("dal") or ora)
         registri.scrivi(_file(), d)
-        _visti[ident] = (nome, oggi)
+        _visti[ident] = (nome, ora[:13])
+
+
+def _sostituito(v, tutti):
+    """L'app reinstallata ha un codice nuovo: quello di prima, che da allora non si vede più, è lo stesso telefono."""
+    return any(x is not v and (x.get("nome"), x.get("app")) == (v.get("nome"), v.get("app")) and (x.get("dal") or "") > (v.get("visto") or "")
+               for x in tutti)
 
 
 def elenco(escluso=""):
     limite = (dt.date.today() - dt.timedelta(days=GIORNI)).isoformat()
+    tutti = _leggi()
     return [{"id": k, "nome": v.get("nome") or "Telefono", "app": v.get("app") or "", "in_attesa": len(v.get("attesa") or [])}
-            for k, v in sorted(_leggi().items(), key=lambda x: x[1].get("visto") or "", reverse=True)
-            if k != escluso and (v.get("visto") or "") >= limite]
+            for k, v in sorted(tutti.items(), key=lambda x: x[1].get("visto") or "", reverse=True)
+            if k != escluso and (v.get("visto") or "") >= limite and not _sostituito(v, tutti.values())]
 
 
 def _chiave(v):

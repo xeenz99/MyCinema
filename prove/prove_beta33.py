@@ -1,4 +1,5 @@
 """Beta.33: title search, PCs with a single disk, power off asked from a device."""
+import datetime as dt
 import io
 import shutil
 import subprocess
@@ -13,7 +14,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core import altri_telefoni, anteprime, backup, coda, giudizi, impostazioni, lingua, media, raccolta, riprese, segnalazione, spegnimento, tmdb  # noqa: E402
+from core import altri_telefoni, anteprime, backup, coda, giudizi, impostazioni, lingua, media, raccolta, registri, riprese, segnalazione, spegnimento, tmdb  # noqa: E402
 from prove.prove_riprese import ComandaDalPC  # noqa: E402
 from prove.prove_sottotitoli_scaricati import Cartella  # noqa: E402
 
@@ -166,6 +167,17 @@ class DaUnAltroDispositivo(ComandaDalPC):
         self.assertFalse(self.fai("scarica_su", telefoni=["sconosciuto"], voci=voci)["ok"])
         self.assertFalse(self.fai("scarica_su", telefoni="iph-1234567", voci="x")["ok"])
 
+    def test_telefono_reinstallato_non_si_propone_due_volte(self):
+        """A reinstalled app has a new code: the old one, silent since then, is the same phone. Two phones with one name both stay."""
+        registri.scrivi(altri_telefoni._file(), {
+            "tel-vecchio1": {"nome": "S24", "app": "MyCinema per Android", "visto": dt.datetime.now().isoformat()[:10], "dal": "2026-01-01T10:00:00"}})
+        altri_telefoni.ricorda("tel-nuovo123", "S24", "MyCinema per Android")
+        self.assertEqual(altri_telefoni.elenco("tel-nuovo123"), [])
+        self.assertEqual([v["id"] for v in altri_telefoni.elenco("iph-1234567")], ["tel-nuovo123"])
+        altri_telefoni._visti.clear()
+        altri_telefoni.ricorda("tel-vecchio1", "S24", "MyCinema per Android")   # it answers again: it was a second phone
+        self.assertEqual([v["id"] for v in altri_telefoni.elenco("tel-nuovo123")], ["tel-vecchio1"])
+
     def test_spegnere_dal_telefono(self):
         with patch.object(spegnimento, "avvia") as avvia, patch.object(raccolta, "in_corso", return_value=False):
             self.tv(film=self.id)
@@ -183,7 +195,7 @@ class DaUnAltroDispositivo(ComandaDalPC):
 
 
 class Coda(DaUnAltroDispositivo):
-    test_telecomando = test_scaricare_sugli_altri_telefoni = test_spegnere_dal_telefono = None
+    test_telecomando = test_scaricare_sugli_altri_telefoni = test_telefono_reinstallato_non_si_propone_due_volte = test_spegnere_dal_telefono = None
 
     def test_ordine_aggiunte_e_film_spariti(self):
         for f in ("a", "b", "c", "b"):
@@ -289,7 +301,7 @@ class Anteprime(Cartella):
 
 
 class LinguaPerDispositivo(DaUnAltroDispositivo):
-    test_telecomando = test_scaricare_sugli_altri_telefoni = test_spegnere_dal_telefono = None
+    test_telecomando = test_scaricare_sugli_altri_telefoni = test_telefono_reinstallato_non_si_propone_due_volte = test_spegnere_dal_telefono = None
 
     def test_un_telefono_in_inglese_non_cambia_il_pc(self):
         lingua.imposta_lingua("it")
@@ -311,7 +323,7 @@ class LinguaPerDispositivo(DaUnAltroDispositivo):
 
 
 class Segnalazione(DaUnAltroDispositivo):
-    test_telecomando = test_scaricare_sugli_altri_telefoni = test_spegnere_dal_telefono = None
+    test_telecomando = test_scaricare_sugli_altri_telefoni = test_telefono_reinstallato_non_si_propone_due_volte = test_spegnere_dal_telefono = None
 
     def test_dentro_non_c_e_niente_di_privato(self):
         impostazioni.imposta("web_pin", "482913")

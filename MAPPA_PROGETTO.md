@@ -23,4 +23,4 @@ Navigation index, not a dependency contract. Verified file headers/imports on ha
 | Diagnostics | core/diagnostica.py (rotating/redacted logs); core/attivita.py |
 | Background app (no own UI) | MyCinema.py (hidden Tk loop, tray, updates); core/compiti.py (library, cleanup, collection, sleep guard); core/giro_di_prova.py (packaged-app check) |
 ## Maintenance
-Update affected rows in the same batch when paths, ownership or entry points change. Keep concise; no line numbers, full symbol dumps or duplicate roadmap/test rules. Missing paths: use git ls-files/rg, verify before adding. Native Android internals, installer internals and complete call graphs are not indexed yet. Test selection remains per AGENTS.md; separate test map pending.
+Update affected rows in the same batch when paths, ownership or entry points change. Keep concise; no line numbers, full symbol dumps or duplicate roadmap/test rules. Missing paths: use git ls-files/rg, verify before adding. Native Android internals, installer internals and complete call graphs are not indexed yet. Test selection remains per docs/REGOLE_SVILUPPO.md; separate test map pending.

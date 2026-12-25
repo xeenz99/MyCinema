@@ -24,12 +24,12 @@ Eseguire solo dopo autorizzazione e disponibilità del candidato. Registrare dis
 - [ ] Windows Raccolta: Annulla su copie di prova, collisioni, richieste ripetute e chiusura controllata; nessun file originale coinvolto.
 - [x] Sessione 7: backup pre-beta riuscito e cartella presente su volume separato; 48/48 file leggibili e 3/3 database SQLite integri; recupero isolato verificato, copia temporanea rimossa; ripristino tramite applicazione e completezza ancora da verificare.
 - [x] Sessione 7: CI obbligatoria integrale 12/12 e diagnostica 1/1 sul main 40b5a2c; migrazioni automatiche 1.7.3/1.7.9/1.7.14/beta.21, integrità pacchetti e firma APK v2 verificata indipendentemente.
-- [x] Ispezione diretta installer: 1.249/1.249 SHA-256 interni, 2 archivi PYZ/1.035 moduli, 3 ZIP/323 voci; nessun indicatore AI Doctor/Ollama/Developer Edition. APK: nessun indicatore nei contenuti decompressi.
+- [x] Ispezione diretta installer: 1.249/1.249 SHA-256 interni, 2 archivi PYZ/1.035 moduli, 3 ZIP/323 voci; nessun indicatore diagnostica interna/Developer Edition. APK: nessun indicatore nei contenuti decompressi.
 - [x] [Windows CI job 156312006292](https://github.com/xeenz99/MyCinema/actions/runs/50657263515/job/156312006292): backup 55/55, ripristino/rollback 8/8 su dati di prova (non ripristino fisico dei dati dell'utente).
 - [ ] Conferma tramite apksigner ufficiale (non disponibile), ripristino tramite applicazione e collaudo fisico; pubblicazione già autorizzata e completata; official apksigner remains pending.
 
 ## Package acceptance (before release)
-- Inspect actual Windows installer payload and APK contents; AI Doctor must not be included. Verify hashes, expected signing status and version; retain evidence. Build configuration alone is not proof of exclusion.
+- Inspect actual Windows installer payload and APK contents; internal diagnostics must not be included. Verify hashes, expected signing status and version; retain evidence. Build configuration alone is not proof of exclusion.
 - Keep integrated mandatory gate unchanged; no merge or release without authorization.
 
 - [x] Isolated file recovery: 48/48 copied, zero SHA-256 differences, 3/3 SQLite integrity checks OK. Actual application restore and migration still pending.
@@ -39,11 +39,11 @@ Mandatory targeted CI: [session 1–2](https://github.com/xeenz99/MyCinema/actio
 
 ## Final package acceptance
 
-Historical Android signing evidence: runs [50484823758](https://github.com/xeenz99/MyCinema/actions/runs/50484823758) and [50616743201](https://github.com/xeenz99/MyCinema/actions/runs/50616743201) both passed signing-key preparation, build and artifact upload; logs show fallback warning only in script, not emitted. Subsequent artifact comparison: embedded APK v2 signer SHA-256 matches between the actual published beta.21 artifact and the earlier development APK (still beta.21): `e135c8efd6d54b0413180539bf1b1a3506c47e47b17300d20a657937ac242255`. Both artifact ZIP hashes match GitHub's digests; this is not full signature verification and does not establish continuity of the final candidate. Historical Windows Setup has no Authenticode certificate table. Final acceptance: inspect candidate APK with apksigner verify --print-certs and compare SHA-256 signer certificate with published beta.21; verify installer/APK SHA-256, actual package inventory including embedded Python modules for AI Doctor exclusion, and unchanged integrated 12/12 gate. Do not uninstall existing Android app to bypass signing mismatch.
+Historical Android signing evidence: runs [50484823758](https://github.com/xeenz99/MyCinema/actions/runs/50484823758) and [50616743201](https://github.com/xeenz99/MyCinema/actions/runs/50616743201) both passed signing-key preparation, build and artifact upload; logs show fallback warning only in script, not emitted. Subsequent artifact comparison: embedded APK v2 signer SHA-256 matches between the actual published beta.21 artifact and the earlier development APK (still beta.21): `e135c8efd6d54b0413180539bf1b1a3506c47e47b17300d20a657937ac242255`. Both artifact ZIP hashes match GitHub's digests; this is not full signature verification and does not establish continuity of the final candidate. Historical Windows Setup has no Authenticode certificate table. Final acceptance: inspect candidate APK with apksigner verify --print-certs and compare SHA-256 signer certificate with published beta.21; verify installer/APK SHA-256, actual package inventory including embedded Python modules for internal diagnostics exclusion, and unchanged integrated 12/12 gate. Do not uninstall existing Android app to bypass signing mismatch.
 
 
 ## Physical acceptance — 20 Dec 2026, published beta.22
-User-reported real-device results and screenshots; not independently executed by agent. 38 examined: 23 pass, 5 partial, 7 fail, 2 deferred/inconclusive, 1 transferred to automated testing. Manual session closed with defects open, not full acceptance.
+User-reported real-device results and screenshots; not independently executed. 38 examined: 23 pass, 5 partial, 7 fail, 2 deferred/inconclusive, 1 transferred to automated testing. Manual session closed with defects open, not full acceptance.
 | # | Device | Result / evidence |
 |---|---|---|
 | 1 | Windows | PASS update/start |

@@ -3,7 +3,7 @@ name: Prove avviatore
 on:
   push:
     branches:
-      - "claude/**"
+      - "lavoro/**"
       - hardening/stabilita-1.7.x
     paths:
       - "launcher.py"

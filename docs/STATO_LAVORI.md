@@ -3,30 +3,30 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 
 
 ## Beta.33 (25 Dec 2026)
-- Branch `chatgpt/beta31`, scope closed by the owner on 25 Dec (11:03). Contents: `NOVITA.md`. Merge, complete run and release authorized by the owner on 25 Dec 2026 (11:17), before his acceptance; used only with green checks. The owner pushes the tag.
+- Branch `beta31`, scope closed by the owner on 25 Dec (11:03). Contents: `NOVITA.md`. Merge, complete run and release authorized by the owner on 25 Dec 2026 (11:17), before his acceptance; used only with green checks. The owner pushes the tag.
 - `pubblica-beta.yml`: only the new version added to the allowed list, gates unchanged.
 - One acceptance list for beta.32, beta.33 and the steps skipped before (owner, 10:41). Then corrections only, final security check and 1.8.0 stable; several profiles move to 1.9 (owner, 11:15).
 - Before the merge: 1166 tests green locally; iPhone [51767112941](https://github.com/xeenz99/MyCinema/actions/runs/51767112941) green; Android [51767116558](https://github.com/xeenz99/MyCinema/actions/runs/51767116558): phone 28 green, phone 34 stopped at the new «Download on these too» sheet (the reinstalled app was offered to itself; corrected), TV round green but the job ended by time after a 13-minute package download. The complete run repeats all of it.
 - Not verified on real devices: night shutdown from sleep, screen of the iPhone, waking the PC from the iPhone, remote on the real TV.
 
 ## Beta.32 (25 Dec 2026)
-- Branch `chatgpt/beta31`, scope closed by the owner on 25 Dec (01:08). Corrections, plus cancel a download and download to the end of the season, both added by the owner. Contents: `NOVITA.md`. New functions: beta.33.
+- Branch `beta31`, scope closed by the owner on 25 Dec (01:08). Corrections, plus cancel a download and download to the end of the season, both added by the owner. Contents: `NOVITA.md`. New functions: beta.33.
 - `pubblica-beta.yml`: only the new version added to the allowed list, gates unchanged. Merge, complete run and release authorized by the owner on 25 Dec 2026 (01:08), before his acceptance of beta.31.
 - Phones before the merge: Android [51690534706](https://github.com/xeenz99/MyCinema/actions/runs/51690534706) and iPhone [51690537924](https://github.com/xeenz99/MyCinema/actions/runs/51690537924) green at `7646e5a`; the two later iPhone corrections (option titles, camera) run for the first time in the complete run.
 - Published on 25 Dec 2026, 10:09 (`v1.8.0-beta.32` at `eab9811`), complete run [51693396288](https://github.com/xeenz99/MyCinema/actions/runs/51693396288) green; Android 34 needed a second attempt, the simulated phone had stayed in landscape. Four packages, SHA-256 checked after download.
 - Not verified on real devices: resume points, shutdown, TV icon, downloads on the phones. They are in the acceptance list.
 
 ## Beta.31 (24 Dec 2026)
-- Branch `chatgpt/beta31`, scope closed by the owner on 24 Dec (21:50): no queue of movies, no replacement of Tailscale (beta.32). Contents: `NOVITA.md`.
+- Branch `beta31`, scope closed by the owner on 24 Dec (21:50): no queue of movies, no replacement of Tailscale (beta.32). Contents: `NOVITA.md`.
 - Owner acceptance of beta.30 done on 24 Dec: everything works with Jellyfin closed, except the resume point of a download watched offline, corrected here. The 12 skipped checks are repeated in the beta.31 acceptance list.
 - Jellyfin removed: beta.30 is the last version that copies its data.
 - `pubblica-beta.yml`: only the new version added to the allowed list, gates unchanged. Merge, complete run and release authorized by the owner on 24 Dec 2026 (21:57), once the Android run is green. The owner pushes the tag.
 - Published 24 Dec 2026: tag `v1.8.0-beta.31` at `9cd6f4d`; complete run [51666468622](https://github.com/xeenz99/MyCinema/actions/runs/51666468622), push run 51666451733 (web 390 green at the second attempt: the Collection page gave no measure at the first), release run [51672006545](https://github.com/xeenz99/MyCinema/actions/runs/51672006545). Downloaded files match the SHA-256 listed by GitHub. iPhone IPA from run 51670522730.
 
 ## Beta.30 (24 Dec 2026)
-- Branches `chatgpt/beta30` and `chatgpt/beta31` (iPhone app) joined in one release. Merge to main and release as `v1.8.0-beta.30` authorized by the owner on 24 Dec 2026 (12:07), before his acceptance of beta.29: he checks everything once on beta.30. `pubblica-beta.yml`: only the new version added to the allowed list, gates unchanged. The owner pushes the tag.
+- Branches `beta30` and `beta31` (iPhone app) joined in one release. Merge to main and release as `v1.8.0-beta.30` authorized by the owner on 24 Dec 2026 (12:07), before his acceptance of beta.29: he checks everything once on beta.30. `pubblica-beta.yml`: only the new version added to the allowed list, gates unchanged. The owner pushes the tag.
 - Contents: `NOVITA.md`. Owner reports of 24 Dec addressed in code, checks on his devices open (skip intro on the TV included); the white window at Windows start and the X on it by `prove/prove_finestra_servizio.py` (real Windows check open).
-- Published 24 Dec 2026: tag `v1.8.0-beta.30` at `8ad49d0`; complete run [51575763664](https://github.com/xeenz99/MyCinema/actions/runs/51575763664), release run [51579482373](https://github.com/xeenz99/MyCinema/actions/runs/51579482373). Downloaded files match the SHA-256 listed by GitHub. iPhone corrections after the tag are on `chatgpt/beta31`.
+- Published 24 Dec 2026: tag `v1.8.0-beta.30` at `8ad49d0`; complete run [51575763664](https://github.com/xeenz99/MyCinema/actions/runs/51575763664), release run [51579482373](https://github.com/xeenz99/MyCinema/actions/runs/51579482373). Downloaded files match the SHA-256 listed by GitHub. iPhone corrections after the tag are on `beta31`.
 - The iPhone IPA is not part of the release job: it comes from the "App iPhone" run and is a trial, unsigned.
   From beta.32 it is: owner decision, 24 Dec (22:51). `prove.yml` builds and tests it in the complete run, `pubblica-beta.yml` requires it and publishes it with the others. Added to beta.31 by hand (run 51673439961, same commit).
 - Not in it: complete removal of the Jellyfin code (after the owner acceptance), access without Tailscale, subtitles that follow the shot, adaptive quality.
@@ -45,14 +45,14 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Next, beta.30: remove Jellyfin completely (owner, 23 Dec), once the copy and the checks on his PC and TV are fine; then remote access without Tailscale.
 
 ## Beta.28 (started 23 Dec 2026, owner approved)
-- Branch `chatgpt/beta25-correzioni`, base main `cb36d0a`. The owner decided not to publish it now (23 Dec): the work continues and one tag is made on the final version. The owner PC already runs a candidate numbered beta.28, so the published version must be beta.29 or the updater would not see it as newer.
+- Branch `beta25-correzioni`, base main `cb36d0a`. The owner decided not to publish it now (23 Dec): the work continues and one tag is made on the final version. The owner PC already runs a candidate numbered beta.28, so the published version must be beta.29 or the updater would not see it as newer.
 - Reproduced on the owner PC with beta.27 (HEVC Main10 HDR 3840x1600 MKV, resume at 37 min): image after 15-20 s, then the controls are never painted again although they work. Opening the settings panel repaints them.
 - Controls: matches [WebView2Feedback #5574](https://github.com/MicrosoftEdge/WebView2Feedback/issues/5574), a video as large as the window. The video now keeps a 3 px margin. Headless Chrome cannot reproduce it: the web test checks the margin, only the real PC confirms the fix.
 - Validation: complete run [51347915710](https://github.com/xeenz99/MyCinema/actions/runs/51347915710) and installer [51347921343](https://github.com/xeenz99/MyCinema/actions/runs/51347921343) green at `f954f54`. Physical check on the owner PC (candidate installed, 23 Dec 15:00), same movie, picture format Original and sharpness off as in the defect: controls return with the mouse in the maximized window, full screen and pause; image after about 5-6 s instead of 15-20 s; seek backwards and resume point correct. Not checked: small window, phone, TV. Next: native Android app ([assessment and state](APP_ANDROID.md)): A1 done at the commit "Native screens", CI [51354859017](https://github.com/xeenz99/MyCinema/actions/runs/51354859017) green, 21 app tests; look to be approved by the owner, then A2 (native player). Real phone test once A2 is ready, with PC and APK of the same version. Order agreed: Android, TV, iPhone.
 - Resume: hls.js started from segment 0 and then jumped, so Jellyfin converted twice; `startPosition` avoids it (local browser check: segments 0, 25 before, 25 after). `MaxWidth` limits the conversion to the screen, never for H.264, which is copied.
 
 ## Beta.27 (started 23 Dec 2026, owner approved)
-- Branch `chatgpt/beta25-correzioni`, base main `d9cc10c`. Closed by the owner; merge to main and release as `v1.8.0-beta.27` authorized 23 Dec 2026. The owner pushes the tag.
+- Branch `beta25-correzioni`, base main `d9cc10c`. Closed by the owner; merge to main and release as `v1.8.0-beta.27` authorized 23 Dec 2026. The owner pushes the tag.
 - Published: main and tag `v1.8.0-beta.27` at `cb36d0a`; full main run [51341608151](https://github.com/xeenz99/MyCinema/actions/runs/51341608151), release run [51343807510](https://github.com/xeenz99/MyCinema/actions/runs/51343807510), both green. Downloaded installer and APK match the SHA-256 listed by GitHub.
 - Release preparation: installer [51339987684](https://github.com/xeenz99/MyCinema/actions/runs/51339987684) and APK [51339992935](https://github.com/xeenz99/MyCinema/actions/runs/51339992935) built at `89b7b8e`; launcher, lifecycle and data checks green at `2b9729b`.
 - Audits first (owner request): application, then tests ([report](AUDIT_PROVE_BETA27.md)). Stronger tests validated alone on the beta.26 code: CI [51333021689](https://github.com/xeenz99/MyCinema/actions/runs/51333021689) at `afaa334`, green with ten registered defects.
@@ -63,7 +63,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Pending owner decisions: legacy Jellyfin token migration, version for the unassigned items.
 
 ## Previous betas
-- **Branch/HEAD/base:** `chatgpt/beta25-correzioni`; validated code HEAD `7d0ec4d`; session 0 closed at `e9a43f4`; session 1 base `ec90b0f`; main `hardening/stabilita-1.7.x`. Target Beta 25. No merge, tag or release authorized.
+- **Branch/HEAD/base:** `beta25-correzioni`; validated code HEAD `7d0ec4d`; session 0 closed at `e9a43f4`; session 1 base `ec90b0f`; main `hardening/stabilita-1.7.x`. Target Beta 25. No merge, tag or release authorized.
 - **Goal:** session 10 integrated review, closed. Next: session 11 release gates, only with explicit authorization.
 
 ## Completed
@@ -73,7 +73,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
   - Replaced movies (24.17) could look new and unwatched to Jellyfin, removing their watched mark or raising a false conflict. The path recorded by the Collection is now enough to keep it.
   - F25.12 low space: priority order, 1 GB reserve and untouched registry below it, now covered. Undated device identity mismatch stays covered by the existing ownership tests.
   - Settings, history, Collection journal and kept files written by beta.24 code read by this code and back, on synthetic data (local diagnostic). The official installer migration and rollback jobs run only in the release gate.
-  - Owner-authorized cleanup: generated report, screenshots and archived or superseded documents, unused functions, styles, imports and 15 texts per language. Everything stays in Git history at `01246d2`. No branch, tag, workflow or history removed. Kept on purpose: `docs/REVISIONE_PER_CLAUDE.md` (read by the release workflow).
+  - Owner-authorized cleanup: generated report, screenshots and archived or superseded documents, unused functions, styles, imports and 15 texts per language. Everything stays in Git history at `01246d2`. No branch, tag, workflow or history removed. Kept on purpose: `docs/REGISTRO_REVISIONI.md` (read by the release workflow).
   - `NOVITA.md` and `CHANGELOG.md` have the beta.25 section and the single physical checklist. `core/versione.py` still says beta.24: the bump belongs to session 11.
 - Session 9 part 3 `db497ac`, `e611761` (24.17, F25.02), movies only:
   - `core/qualita.py` compares real streams: resolution, HDR/Dolby Vision, bitrate weighted by codec, audio languages, channels, lossless and commentary tracks, subtitles, duration, framing, interlacing, edition words in the original download name. "Better" needs a clear gain and no loss; anything else is "doubtful" and both copies stay. Thresholds (1.5x bitrate, 1 minute, 5% framing) are choices, not provider data.

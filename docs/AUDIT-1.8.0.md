@@ -31,11 +31,11 @@
 3. **Misure.** Registrare durata, CPU per processo, memoria di picco e a riposo, GPU/VRAM, byte I/O, spazio, frame persi, timeout, contesa SQLite e processi residui. Usare almeno cinque ripetizioni per scenario, riportare mediana e intervallo. Usare p95 solo con almeno 30 misure omogenee. Conservare output e fixture per ripetere i confronti.
 4. **Criteri.** Prima misurare la baseline. Per esecutore locale e CI verificare parità di asserzioni e artefatti, errore intenzionale riprodotto su sonda isolata, codice di uscita, assenza di processi residui e costo totale. Il 50–70% di risparmio è un obiettivo da misurare. Per il player, esito positivo significa continuità con il carico previsto, ordine della coda su latenza simulata e rilascio delle sessioni entro il limite concordato.
 
-## AI Doctor · fattibilità
+## Diagnostica interna · fattibilità
 
 La base deterministica è fattibile usando registri, esiti dei test e probe in sola lettura per SQLite, backup, Jellyfin, player e sincronizzazione. Occorrono un formato di rapporti con versione, deduplicazione, redazione, limiti di raccolta, criteri di conservazione e test di esclusione dai pacchetti pubblici. I rapporti si esportano a mano. Nessuna modifica a codice, configurazione o dati, né invio automatico o issue senza autorizzazione.
 
-Ollama 4B/8B resta un’opzione da verificare dopo la base deterministica. Su RTX 2070 da 8 GB sono sconosciuti consumo effettivo, tempi e convivenza con transcodifica. Misurare CPU, RAM e VRAM a modello caricato e scaricato, sospensione durante gaming/visione/transcodifica e verifica di rilascio della memoria. Se l’isolamento o la qualità dei rapporti non reggono, mantenere la sola diagnostica deterministica. Solo Developer Edition, locale, disattivabile e senza servizi a pagamento. Nessuna sperimentazione AI blocca la stabile pubblica.
+L'analisi automatica resta un’opzione da verificare dopo la base deterministica. Su RTX 2070 da 8 GB sono sconosciuti consumo effettivo, tempi e convivenza con transcodifica. Misurare CPU, RAM e VRAM a modello caricato e scaricato, sospensione durante gaming/visione/transcodifica e verifica di rilascio della memoria. Se l’isolamento o la qualità dei rapporti non reggono, mantenere la sola diagnostica deterministica. Solo Developer Edition, locale, disattivabile e senza servizi a pagamento. Nessuna sperimentazione blocca la stabile pubblica.
 
 ## Confini multiprofilo e streaming simultaneo · traguardo A
 

@@ -4,7 +4,7 @@ on:
   workflow_call:
   workflow_dispatch:
   push:
-    branches: ["chatgpt/**"]
+    branches: ["lavoro/**"]
     paths: ["ios/**", ".github/workflows/ios.yml", "prove/prova_iphone.py"]
 concurrency:
   # inside a complete run it is never cancelled by another run of the same branch

@@ -1,5 +1,5 @@
 # MyCinema — roadmap to 1.8.0
-Open work only. Rules: [AGENTS.md](AGENTS.md). Current status and next step: [checkpoint](docs/STATO_LAVORI.md). Restarted from scratch by the owner on 24 Dec 2026: everything planned before is in the [previous version](https://github.com/xeenz99/MyCinema/blob/fe89517/ROADMAP.md) and comes back only if he asks or the audit finds it.
+Open work only. Rules: [development rules](docs/REGOLE_SVILUPPO.md). Current status and next step: [checkpoint](docs/STATO_LAVORI.md). Restarted from scratch by the owner on 24 Dec 2026: everything planned before is in the [previous version](https://github.com/xeenz99/MyCinema/blob/fe89517/ROADMAP.md) and comes back only if he asks or the audit finds it.
 Separate documents: [tests](ROADMAP-PROVE.md), [security S1–S10](ROADMAP-SICUREZZA.md), [compliance](docs/CONFORMITA.md), [iPhone](docs/APP_IPHONE.md).
 
 | Version | Scope |
@@ -72,7 +72,7 @@ Done 24 Dec, search only: nothing corrected yet. 1104 tests pass, every address 
 - **Queue of movies (owner idea, 24 Dec; beta.32, owner decision):** made on the PC from the library, add, remove and reorder, watched on the chosen device.
 - **Pictures while seeking (owner decision, 24 Dec 23:33):** moving on the bar shows the picture of that point on every app. Prepared by the PC when idle, never while watching or gaming; disk space limited and shown.
 - **Your rating (owner decision, 24 Dec 23:33):** thumb up or down at the end of a film or series and on its page, per profile; recommendations use it.
-- **Story so far (owner decision, 24 Dec 23:37):** on the page of every series, at any time, the story up to the episode reached and nothing after it. Built from the plots of TMDB; no outside AI service.
+- **Story so far (owner decision, 24 Dec 23:37):** on the page of every series, at any time, the story up to the episode reached and nothing after it. Built from the plots of TMDB; no outside service.
 - **A few seconds back after a long pause (owner decision, 24 Dec 23:37).**
 - **Phone as a remote control for MyCinema on the TV and on the PC (owner idea, 24 Dec 23:37):** the orders between devices already exist; to verify on a real TV: volume from the app.
 - **Own player settings on every device (owner decision, 24 Dec 23:43):** they start from the choices of the PC, then each device keeps its own. **Done on the branch.**

@@ -48,6 +48,18 @@ struct Riquadro<C: View>: View {
     @ViewBuilder let contenuto: () -> C
     var body: some View { VStack(alignment: .leading, spacing: 9, content: contenuto).padding(16).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 16).fill(Colori.pannello)).padding(.horizontal, 16) }
 }
+/// Una scelta con il suo titolo sopra: fuori da un Form iOS mostra solo il valore, e non si capisce di che cosa parla.
+struct VoceConTitolo<V: Hashable, C: View>: View {
+    let titolo: String
+    @Binding var selezione: V
+    @ViewBuilder let voci: () -> C
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(titolo).accessibilityHidden(true)
+            Picker(titolo, selection: $selezione, content: voci).labelsHidden().pickerStyle(.menu).padding(.leading, -12)
+        }
+    }
+}
 struct Pagina1<C: View>: View {
     let titolo: String
     @ViewBuilder let contenuto: () -> C
@@ -483,8 +495,8 @@ struct PaginaScaricati: View {
             }
             Sezione(tr("Opzioni", "Options"))
             Riquadro {
-                Picker(tr("Elimina quelli già visti", "Delete watched ones"), selection: $s.elimina) { ForEach(EliminaVisti.allCases, id: \.self) { Text($0.testo).tag($0) } }
-                Picker(tr("Spazio massimo per i video", "Maximum space for videos"), selection: $s.limiteGb) { ForEach([0, 10, 20, 50, 100, 200], id: \.self) { Text($0 == 0 ? tr("Nessun limite", "No limit") : "\($0) GB").tag($0) } }
+                VoceConTitolo(titolo: tr("Elimina dal telefono i video già visti", "Delete watched videos from the phone"), selezione: $s.elimina) { ForEach(EliminaVisti.allCases, id: \.self) { Text($0.testo).tag($0) } }
+                VoceConTitolo(titolo: tr("Spazio massimo per i video", "Maximum space for videos"), selezione: $s.limiteGb) { ForEach([0, 10, 20, 50, 100, 200], id: \.self) { Text($0 == 0 ? tr("Nessun limite", "No limit") : "\($0) GB").tag($0) } }
                 Toggle(tr("Scarica solo con il Wi-Fi", "Download on Wi-Fi only"), isOn: $s.soloWifi)
             }
         }

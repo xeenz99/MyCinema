@@ -111,6 +111,13 @@ def registra(voci, dispositivo=""):
     return accettate
 
 
+def indietro(voce, adesso=None):
+    """Quanti secondi tornare indietro riprendendo: niente dopo una pausa breve, di più se è passato del tempo."""
+    v = di(voce)
+    fermo = (time.time() if adesso is None else adesso) - v["quando"] if v else 0
+    return 0 if fermo < 300 else 5 if fermo < 3600 else 10 if fermo < 86400 else 20
+
+
 def di(voce):
     with profili.mantieni_attivo(), _blocco:   # sempre prima il profilo: al contrario due richieste insieme fermano il server
         return _carica().get(chiave(voce))

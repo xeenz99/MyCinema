@@ -27,7 +27,7 @@ async function caricaLinguaWeb() {
     if (chiudiModale) chiudiModale.setAttribute("aria-label", tr("web.chiudi", "Close"));
     const mappa = {"Home":"menu.home","Serie TV":"menu.serie_tv","Anime":"menu.anime","Film":"menu.film",
       "Scopri":"menu.scopri","Calendario":"menu.uscite","Da recuperare":"menu.da_recuperare",
-      "Consigliati":"menu.consigliati","Guarda":"menu.guarda","TV e streaming":"menu.tv_streaming",
+      "Consigliati":"menu.consigliati","Coda":"menu.coda","Guarda":"menu.guarda","TV e streaming":"menu.tv_streaming",
       "Strumenti":"menu.strumenti","Raccolta":"menu.raccolta",
       "Controllo file":"menu.controllo_file","Statistiche":"menu.statistiche",
       "Cosa sta facendo":"menu.cosa_sta_facendo","Impostazioni":"menu.impostazioni"};
@@ -132,6 +132,9 @@ async function api(percorso, corpo) {
   } finally { if (timer !== null) clearTimeout(timer); }
 }
 const ICONE = {
+  coda: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 11h9M4 16h9M16.5 12l5 3-5 3z"/></svg>',
+  storia: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5zM12 6.5v13"/></svg>',
+  pollice: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11v9H4.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zM7 11l4-7.5a2 2 0 0 1 2.5 2.2L13 9.5h5.5a2 2 0 0 1 2 2.3l-1.1 6.5a2 2 0 0 1-2 1.7H7"/></svg>',
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>',
   info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
   spunta: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
@@ -683,7 +686,7 @@ async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
     return true;
   }
   if (!d.pronta) {
-    if (d.primo_avvio) { location.replace("#/inizio"); return; }
+    if (d.primo_avvio) { location.replace("#/inizio/guida"); return; }
     if (d.errore) {
       contenuto.innerHTML = `<div class="attesa"><div>${ICONE.errore}<h2>${tr("web.errore_lettura_libreria", "Non riesco a leggere la libreria")}</h2>${esc(d.errore)}<br><br>
         <button type="button" class="b b-primario b-piccolo" id="b-riprova">${tr("web.riprova", "Riprova")}</button>
@@ -1209,6 +1212,30 @@ function mostraLacuneSerie(s) {
       (r.al !== r.dal ? "–E" + String(r.al).padStart(2, "0") : "") + " (" + r.numero + ")").join("; ") : "";
 }
 
+// Pollice su e giù: serve ai consigli. Senza la scheda di TMDB non c'è niente a cui collegarlo.
+function pollici(t) {
+  if (!t.tmdb) return "";
+  const b = (voto, nome) => `<button type="button" class="b b-vetro b-pollice" data-pollice="${voto}" aria-pressed="${t.giudizio === voto}" aria-label="${nome}" title="${nome}">${ICONE.pollice}</button>`;
+  return `<span class="pollici" role="group" aria-label="${tr("thumb.group", "Your opinion, for the recommendations")}">${b(1, tr("thumb.up", "I like it"))}${b(-1, tr("thumb.down", "Not for me"))}</span>`;
+}
+function collegaPollici(chi, t) {
+  $$("[data-pollice]").forEach((b) => b.onclick = async () => {
+    const voto = t.giudizio === +b.dataset.pollice ? 0 : +b.dataset.pollice;
+    const r = await api("/api/fai", { azione: "giudica", ...chi, voto }).catch(() => ({}));
+    if (!r.ok) return avviso(r.errore || tr("web.save_failed", "Could not save"), "errore");
+    t.giudizio = voto;
+    $$("[data-pollice]").forEach((x) => x.setAttribute("aria-pressed", String(+x.dataset.pollice === voto)));
+    if (voto) avviso(voto > 0 ? tr("thumb.up_done", "The recommendations will take it into account") : tr("thumb.down_done", "You will see fewer titles like this"));
+  });
+}
+async function storiaFinQui(id) {
+  let r;
+  try { r = await api("/api/pagina?nome=storia&serie=" + encodeURIComponent(id)); } catch (e) { return avviso(tr("web.pc_non_risponde", "The PC does not answer"), "errore"); }
+  if (!r.fino || !r.stagioni.length) return avviso(tr("story.none", "No plot is available for the episodes you have watched."));
+  const ultima = r.stagioni[r.stagioni.length - 1].n;
+  apriModale(tr("story.title", "The story so far"), `<div class="storia"><p class="spiega">${esc(tr("story.until", "{title}, up to {episode}. Nothing about what comes next.").replace("{title}", r.titolo).replace("{episode}", sxey(r.fino.st, r.fino.ep)))}</p>
+    ${r.stagioni.map((st) => `<details${st.n === ultima ? " open" : ""}><summary>${esc(nomeStagione(st.n))}</summary>${st.episodi.map((e) => `<p><b>${e.n}. ${esc(e.titolo)}</b> ${esc(e.trama)}</p>`).join("")}</details>`).join("")}</div>`);
+}
 async function paginaSerie(id, { silenziosa = false, valida = () => true } = {}) {
   // Un refresh in background non deve sostituire la richiesta di apertura della scheda.
   if (silenziosa && (!SERIE || !$("#stagioni") || !$("#episodi"))) return;
@@ -1267,7 +1294,9 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
             ${pulsanteProssimoSerie(s)}
             ${!TELEFONO && !s.ex ? `<button type="button" class="b b-vetro" id="b-identificazione">${esc(tr("identificazione.titolo", "Correggi identificazione"))}</button>` : ""}
             ${s.ex && s.tmdb ? `<a class="b b-vetro" href="${linkTitolo(s.tipo, s.tmdb)}">${ICONE.info}${tr("web.tmdb_sheet", "TMDB page")}</a>` : ""}
+            ${s.storia ? `<button type="button" class="b b-vetro" id="b-storia">${ICONE.storia}${tr("story.title", "The story so far")}</button>` : ""}
             <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}${tr("web.trailer", "Trailer")}</button>
+            ${pollici(s)}
           </div>
           ${s.riconciliazione_incerta ? `<p class="nota">${esc(tr("identificazione.conflitto_serie", "Verifica l’identificazione: le schede hanno anni di uscita diversi."))}</p>` : ""}
           <p class="nota" id="lacune-episodi" role="status" hidden></p>
@@ -1285,6 +1314,9 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
   aggiornaSfondoScheda();
   const correggi = $("#b-identificazione");
   if (correggi) correggi.onclick = () => correggiIdentificazione("serie", s.id);
+  collegaPollici({ serie: s.id }, s);
+  const storia = $("#b-storia");
+  if (storia) storia.onclick = () => storiaFinQui(s.id);
   disegnaStagioni();
   mostraRipresaSerie(s);
   mostraLacuneSerie(s);
@@ -1583,6 +1615,8 @@ async function paginaFilm(id, { silenziosa = false } = {}) {
             ${!TELEFONO ? `<button type="button" class="b b-vetro" id="b-tieni" aria-pressed="${!!f.protetto}">${ICONE.m_scudo}${tr("home.keep", "Do not delete")}</button>` : ""}
             <button type="button" class="b b-vetro" id="b-dacapo" hidden>${ICONE.m_dacapo}${tr("home.restart", "Start from the beginning")}</button>
             <button type="button" class="b b-vetro" id="b-su-tv">${ICONE.m_tv}${tr("web.watch_on", "Watch on…")}</button>
+            <button type="button" class="b b-vetro" id="b-coda" aria-pressed="${!!f.in_coda}">${ICONE.coda}${f.in_coda ? tr("queue.in", "In the queue") : tr("queue.add", "Add to the queue")}</button>
+            ${pollici(f)}
             ${!TELEFONO ? `<button type="button" class="b b-vetro" id="b-identificazione">${esc(tr("identificazione.titolo", "Correggi identificazione"))}</button>` : ""}
             <button type="button" class="b b-vetro" id="b-trailer" hidden>${ICONE.trailer}Trailer</button>
           </div>
@@ -1600,6 +1634,15 @@ async function paginaFilm(id, { silenziosa = false } = {}) {
   if (correggi) correggi.onclick = () => correggiIdentificazione("film", f.id);
   // Le stesse scelte del menu di «Continua a guardare», anche a film finito.
   $("#b-su-tv").onclick = () => guardaSu({ film: f.id }, f.titolo);
+  collegaPollici({ film: f.id }, f);
+  const inCoda = $("#b-coda");
+  inCoda.onclick = async () => {
+    const r = await api("/api/fai", { azione: "coda", cosa: f.in_coda ? "togli" : "aggiungi", film: f.id }).catch(() => ({}));
+    if (!r.ok) return avviso(r.errore || tr("web.save_failed", "Could not save"), "errore");
+    f.in_coda = !f.in_coda;
+    inCoda.setAttribute("aria-pressed", String(f.in_coda));
+    inCoda.innerHTML = ICONE.coda + (f.in_coda ? tr("queue.in", "In the queue") : tr("queue.add", "Add to the queue"));
+  };
   $("#b-dacapo").onclick = () => apriPlayer({ film: f.id }, f.titolo, "inizio");
   const tieni = $("#b-tieni");
   if (tieni) tieni.onclick = async () => {
@@ -2075,7 +2118,9 @@ function cardOnline(t, rif) {
 
 // ------------------------------------------------------------------ player web locale
 /* Scelte valide in tutti i player (Impostazioni › Visione): arrivano con lo stato. */
-let COMANDI = { salto: 10, prossimo_dopo: 10, salta_sigle: false };
+let COMANDI = { salto: 10, prossimo_dopo: 10, salta_sigle: false, torna_indietro: true };
+// Dopo una pausa lunga si ricomincia qualche secondo prima (la stessa regola di core/riprese.py).
+const quantoIndietro = (fermo) => fermo < 300 ? 0 : fermo < 3600 ? 5 : fermo < 86400 ? 10 : 20;
 const nomeSalto = (verso) => (verso < 0 ? tr("player.back_n", "Back {n} seconds") : tr("player.forward_n", "Forward {n} seconds")).replace("{n}", COMANDI.salto);
 const segnoSalto = (verso) => (verso < 0 ? PIC.indietro : PIC.avanti).replace(/(<\/g>).*(<\/svg>)/, `$1<text x="12" y="15.3" text-anchor="middle" font-size="8.500" font-weight="700" fill="currentColor">${COMANDI.salto}</text>$2`);
 let PLAYER = null, HLS_SCRIPT = null, GENERAZIONE_PLAYER = 0, CHIUSURA_PLAYER = null;
@@ -3100,8 +3145,37 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     barra.style.setProperty("--p", Number(barra.value) / 1000);
     const durata = Number(stato.info?.durata_secondi) || video.duration;
     if (durata) vaiAlSecondo(durata * Number(barra.value) / 1000);
-    if (stato.inSeek && stato.seekInAttesa != null) aggiornaTempo();
+    if (stato.inSeek && stato.seekInAttesa != null) { aggiornaTempo(); anteprimaBarra(Number(barra.value) / 1000); }
   });
+  // Le immagini preparate dal PC: un riquadro sopra la barra, solo se per questo video ci sono già.
+  const riquadroAnteprima = document.createElement("div");
+  riquadroAnteprima.className = "player-anteprima";
+  riquadroAnteprima.hidden = true;
+  riquadroAnteprima.setAttribute("aria-hidden", "true");
+  riquadroAnteprima.innerHTML = "<i></i><b></b>";
+  root.appendChild(riquadroAnteprima);
+  const queryVideo = () => new URLSearchParams(Object.entries(stato.dati || {}).filter(([k, v]) => ["film", "serie", "st", "ep"].includes(k) && v !== undefined && v !== null)).toString();
+  function anteprimaBarra(quota) {
+    const durata = Number(stato.info?.durata_secondi) || 0, chi = queryVideo();
+    if (stato.anteprime?.chi !== chi) {
+      stato.anteprime = { chi, d: null };
+      if (!anteprima) api("/api/anteprima?" + chi).then((d) => { if (stato.anteprime?.chi === chi && d.fogli) stato.anteprime.d = d; }).catch(() => {});
+    }
+    const d = stato.anteprime.d;
+    if (quota === null || !d || !durata || stato.chiuso) { riquadroAnteprima.hidden = true; return; }
+    const n = Math.min(Math.floor(quota * durata / d.passo), d.fogli * d.colonne * d.righe - 1), foglio = Math.floor(n / (d.colonne * d.righe)), i = n % (d.colonne * d.righe);
+    const foto = $("i", riquadroAnteprima);
+    const url = `url("${conChiave("/api/anteprima?" + chi + "&n=" + foglio)}")`;
+    if (foto.dataset.url !== url) { foto.dataset.url = url; foto.style.backgroundImage = url; }
+    foto.style.width = d.largo + "px";
+    foto.style.height = d.alto + "px";
+    foto.style.backgroundPosition = `-${(i % d.colonne) * d.largo}px -${Math.floor(i / d.colonne) * d.alto}px`;
+    $("b", riquadroAnteprima).textContent = fmt(quota * durata);
+    riquadroAnteprima.hidden = false;
+    const r = barra.getBoundingClientRect(), base = root.getBoundingClientRect(), mezzo = riquadroAnteprima.offsetWidth / 2;
+    riquadroAnteprima.style.left = Math.max(mezzo + 8, Math.min(base.width - mezzo - 8, r.left - base.left + quota * r.width)) + "px";
+    riquadroAnteprima.style.bottom = (base.bottom - r.top + 8) + "px";
+  }
   const volume = $('[data-azione="volume"]', root);
   if (!ANDROID) {
     try {
@@ -3321,6 +3395,18 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (video.paused) video.play().catch(() => {}); else video.pause();
   });
   video.addEventListener("play", mostraComandi);
+  let fermoDa = 0;
+  video.addEventListener("pause", () => { fermoDa = Date.now(); });
+  video.addEventListener("play", () => {
+    const indietro = fermoDa && COMANDI.torna_indietro !== false && !stato.inSeek ? quantoIndietro((Date.now() - fermoDa) / 1000) : 0;
+    fermoDa = 0;
+    if (indietro) saltaDi(-indietro);
+  });
+  barra.addEventListener("pointermove", (ev) => {
+    const r = barra.getBoundingClientRect();
+    if (!stato.inSeek) anteprimaBarra(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)));
+  });
+  for (const ev of ["pointerleave", "pointerup", "pointercancel", "blur"]) barra.addEventListener(ev, () => anteprimaBarra(null));
   video.addEventListener("playing", mostraComandi);   // i 3 secondi partono dall'immagine, non dal caricamento
   video.addEventListener("pause", () => { clearTimeout(timerComandi); root.classList.remove("comandi-nascosti"); });
 

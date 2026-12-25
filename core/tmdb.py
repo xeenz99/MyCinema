@@ -57,7 +57,7 @@ def episodi_pubblicati_per_stagione(scheda, oggi=None):
 def lingua_tmdb():
     """Codice lingua TMDB coerente con la preferenza attiva di MyCinema."""
     from core import lingua
-    return "en-US" if lingua.lingua_attiva() == "en" else "it-IT"
+    return "en-US" if lingua.lingua_pc() == "en" else "it-IT"
 
 
 RE_TITOLO_SEGNAPOSTO = re.compile(r"^(?:episodio|episode)\s*\d+$", re.I)
@@ -823,8 +823,8 @@ def consigli_pesati(sorgenti, gia_visti=(), quanti=60, righe=6, per_riga=15):
     visti = set(gia_visti)
     punti, dati, motivi, in_libreria, per_sorgente = {}, {}, {}, {}, []
     nomi_generi = {"tv": generi("tv"), "movie": generi("movie")}
-    for s in sorted(sorgenti, key=lambda x: -x["peso"]):
-        if s["peso"] <= 0:
+    for s in sorted(sorgenti, key=lambda x: -x["peso"]):   # quelli che non ti sono piaciuti (peso sotto zero) alla fine: tolgono punti ai simili
+        if not s["peso"]:
             continue
         risultati = (chiama(f"/{s['tipo']}/{s['id']}/recommendations") or {}).get("results", [])[:20]
         suoi = []
@@ -833,6 +833,13 @@ def consigli_pesati(sorgenti, gia_visti=(), quanti=60, righe=6, per_riga=15):
             if k in visti:
                 continue
             # più in alto nella lista della sorgente = più simile
+            if s["peso"] < 0:
+                if k in punti:
+                    punti[k] += s["peso"] * 2 * (1 - pos / 40)
+                    if punti[k] <= 0:
+                        for d in (punti, dati, motivi, in_libreria):
+                            d.pop(k, None)
+                continue
             punti[k] = punti.get(k, 0) + s["peso"] * (1 + (r.get("vote_average") or 0) / 10) * (1 - pos / 40)
             dati[k] = r
             # «Perché hai visto X» solo se X l'hai visto davvero: una serie solo scaricata (mai iniziata) conta
@@ -842,7 +849,7 @@ def consigli_pesati(sorgenti, gia_visti=(), quanti=60, righe=6, per_riga=15):
             if s["nome"] not in dove[k]:
                 dove[k].append(s["nome"])
             suoi.append(k)
-        if s.get("visto", True):
+        if s["peso"] > 0 and s.get("visto", True):
             per_sorgente.append((s, suoi))
 
     def voce(k):
@@ -865,7 +872,7 @@ def consigli_pesati(sorgenti, gia_visti=(), quanti=60, righe=6, per_riga=15):
         if len(out[gruppo]) < quanti:
             out[gruppo].append(v)
     for s, suoi in per_sorgente[:righe]:
-        voci = [voce(k) for k in suoi if dati[k].get("overview")][:per_riga]
+        voci = [voce(k) for k in suoi if k in dati and dati[k].get("overview")][:per_riga]
         if len(voci) >= 4:
             anime = sum(1 for v in voci if v["anime"]) * 2 > len(voci)
             gruppo = "anime" if anime else "film" if s["tipo"] == "movie" else "serie"

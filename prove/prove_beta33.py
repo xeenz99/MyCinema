@@ -1,6 +1,10 @@
 """Beta.33: title search, PCs with a single disk, power off asked from a device."""
 import io
+import shutil
+import subprocess
 import sys
+import tempfile
+import threading
 import unittest
 import urllib.error
 from pathlib import Path
@@ -9,7 +13,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core import altri_telefoni, backup, impostazioni, media, raccolta, spegnimento, tmdb  # noqa: E402
+from core import altri_telefoni, anteprime, backup, coda, giudizi, impostazioni, lingua, media, raccolta, riprese, segnalazione, spegnimento, tmdb  # noqa: E402
 from prove.prove_riprese import ComandaDalPC  # noqa: E402
 from prove.prove_sottotitoli_scaricati import Cartella  # noqa: E402
 
@@ -175,6 +179,161 @@ class DaUnAltroDispositivo(ComandaDalPC):
             self.assertEqual([c.args[1] for c in avvia.call_args_list], ["spegni", "sospendi"])
             self.assertFalse(self.fai("arresto", scelta="riavvia")["ok"])
         self.assertFalse(self.fai("arresto", scelta="annulla")["ok"])
+
+
+
+class Coda(DaUnAltroDispositivo):
+    test_telecomando = test_scaricare_sugli_altri_telefoni = test_spegnere_dal_telefono = None
+
+    def test_ordine_aggiunte_e_film_spariti(self):
+        for f in ("a", "b", "c", "b"):
+            coda.aggiungi(f)
+        self.assertEqual(coda.elenco(), ["a", "b", "c"])
+        self.assertEqual(coda.ordina(["c", "a", "mai vista"]), ["c", "a", "b"])   # b arrived meanwhile from another device
+        self.assertEqual(coda.aggiungi("b", subito=True), ["b", "c", "a"])
+        self.assertEqual(coda.togli("c"), ["b", "a"])
+
+    def test_dal_dispositivo_e_a_film_finito(self):
+        self.assertFalse(self.fai("coda", cosa="aggiungi", film="non-esiste")["ok"])
+        self.assertFalse(self.fai("coda", cosa="ordina", film="x")["ok"])
+        self.assertEqual(self.fai("coda", cosa="aggiungi", film=self.id)["n"], 1)
+        coda.aggiungi("film cancellato", subito=True)
+        self.assertEqual([v["id"] for v in self.pagina("coda")["voci"]], [self.id])
+        self.assertTrue(self.dati.film(self.id)["in_coda"])
+        self.assertEqual(self.dati.film_dopo("un altro")["film"], self.id)
+        self.assertNotEqual(self.dati.film_dopo(self.id).get("film"), self.id)
+        t, anno, _ = self.dati.copie_film(self.id)[0]
+        self.dati._dopo_visione([{"tipo": "film", "titolo": t, "anno": anno, "finito": True, "quando": 1.8e9}])
+        self.assertNotIn(self.id, coda.elenco())
+
+
+class Giudizi(Cartella):
+    def test_pesi_e_titoli_non_piu_sul_pc(self):
+        giudizi.segna("film", 1, 1, "Uno")
+        giudizi.segna("serie", 2, -1, "Due")
+        giudizi.segna("film", 9, 1, "Nove")
+        giudizi.segna("film", 9, 0)
+        self.assertEqual((giudizi.di("film", 1), giudizi.di("serie", 2), giudizi.di("film", 9), giudizi.di("film", None)), (1, -1, 0, 0))
+        gia = set()
+        out = giudizi.applica([{"tipo": "movie", "id": 1, "nome": "Uno", "visto": False, "peso": .3}, {"tipo": "movie", "id": 5, "nome": "Cinque", "visto": True, "peso": 2}], gia)
+        self.assertEqual([(s["id"], s["peso"]) for s in out], [(1, giudizi.PESO_SU), (5, 2), (2, giudizi.PESO_GIU)])
+        self.assertEqual(gia, {("tv", 2)})
+        with self.assertRaises(ValueError):
+            giudizi.segna("film", 1, 5)
+
+    def test_un_pollice_giu_toglie_i_simili(self):
+        def r(i):
+            return {"id": i, "title": f"F{i}", "overview": "x", "vote_average": 7, "genre_ids": []}
+        simili = {"/movie/1/recommendations": [r(10), r(11)], "/movie/2/recommendations": [r(10), r(12)]}
+        with patch.object(tmdb, "chiama", side_effect=lambda p, **_: {"results": simili.get(p, [])}), patch.object(tmdb, "generi", return_value={}):
+            def nomi(peso):
+                return [v["id"] for v in tmdb.consigli_pesati([{"tipo": "movie", "id": 1, "nome": "Uno", "peso": 2, "visto": True}, {"tipo": "movie", "id": 2, "nome": "Due", "peso": peso, "visto": True}])["film"]]
+            self.assertEqual(set(nomi(1)), {10, 11, 12})
+            self.assertEqual(nomi(giudizi.PESO_GIU), [11])
+
+
+class Storia(unittest.TestCase):
+    def storia(self, prossimo, visti):
+        from core.ui_web import Dati
+        eps = {(1, 1): "a", (1, 2): "b", (2, 1): "c", (2, 2): "d"}
+        stagioni = [{"n": st, "episodi": [{"n": e, "titolo": "", "trama": t, "visto": (s, e) in visti} for (s, e), t in eps.items() if s == st]} for st in (0, 1, 2)]
+        finto = SimpleNamespace(serie=lambda _: {"titolo": "X", "stagioni": stagioni, "prossimo_da_vedere": prossimo and {"st": prossimo[0], "ep": prossimo[1]}})
+        r = Dati.storia(finto, "x")
+        return "".join(e["trama"] for s in r["stagioni"] for e in s["episodi"])
+
+    def test_mai_oltre_il_punto(self):
+        self.assertEqual(self.storia((2, 1), {(1, 1), (1, 2)}), "ab")
+        self.assertEqual(self.storia((2, 1), {(1, 1)}), "a")             # half way: the plot of this episode is not told
+        self.assertEqual(self.storia((1, 2), {(1, 1), (1, 2), (2, 1), (2, 2)}), "a")   # watching it again
+        self.assertEqual(self.storia(None, {(1, 1), (1, 2), (2, 1), (2, 2)}), "abcd")
+        self.assertEqual(self.storia((1, 1), set()), "")
+
+
+class Ripresa(unittest.TestCase):
+    def test_quanto_indietro(self):
+        with patch.object(riprese, "di", return_value={"quando": 1000}):
+            self.assertEqual([riprese.indietro({}, 1000 + x) for x in (10, 299, 300, 3599, 3600, 86400)], [0, 0, 5, 5, 10, 20])
+        with patch.object(riprese, "di", return_value=None):
+            self.assertEqual(riprese.indietro({}), 0)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg")
+class Anteprime(Cartella):
+    def test_fogli_giusti_e_spazio(self):
+        film = str(self.dir / "film.mkv")
+        # The level of grey tells the second: the picture for a time must come from that time.
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=160x90:r=4:d=640,geq=lum='16+mod(T\\,200)':cb=128:cr=128", "-c:v", "libx264", "-preset", "ultrafast", "-g", "8", film], check=True)
+        self.assertTrue(anteprime.da_fare([film]))
+        anteprime.lavora([film])
+        d = anteprime.di(film)
+        self.assertEqual((d["passo"], d["fogli"], d["alto"]), (5, 2, 136))
+        self.assertFalse(anteprime.da_fare([film]))
+        grezzo = subprocess.run(["ffmpeg", "-v", "error", "-i", anteprime.foglio(film, 1), "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
+        x, y = 120, 68   # first picture of the second sheet: 500 s
+        self.assertAlmostEqual(grezzo[y * 2400 + x], (16 + 500 % 200 - 16) * 255 / 219, delta=8)
+        self.assertIsNone(anteprime.foglio(film, 2))
+        self.assertGreater(anteprime.spazio(), 0)
+        self.assertGreater(anteprime.fai_posto([film]), 0)
+        self.assertEqual(anteprime.fai_posto([film], limite=0), 0)
+        self.assertIsNone(anteprime.di(film))
+
+    def test_fermato_a_meta_non_lascia_niente(self):
+        film = str(self.dir / "film.mkv")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=160x90:r=4:d=200", "-c:v", "libx264", "-preset", "ultrafast", film], check=True)
+        stop = threading.Event()
+        stop.set()
+        self.assertFalse(anteprime.prepara(film, stop))
+        self.assertTrue(anteprime.da_fare([film]))
+        self.assertEqual(anteprime.spazio(), 0)
+
+
+
+class LinguaPerDispositivo(DaUnAltroDispositivo):
+    test_telecomando = test_scaricare_sugli_altri_telefoni = test_spegnere_dal_telefono = None
+
+    def test_un_telefono_in_inglese_non_cambia_il_pc(self):
+        lingua.imposta_lingua("it")
+        impostazioni.imposta("web_sessioni", {"tel": {"nome": "S24", "preferenze": impostazioni.preferenze_iniziali()}, "tv": {"nome": "TV", "preferenze": {}}})
+        segno = impostazioni.dispositivo.set("tel")
+        try:
+            self.assertEqual(lingua.lingua_attiva(), "it")
+            self.assertEqual(self.fai("imposta", chiave="lingua", valore="en")["lingua_effettiva"], "en")
+            self.assertEqual((lingua.lingua_attiva(), lingua.lingua_pc(), tmdb.lingua_tmdb()), ("en", "it", "it-IT"))   # the library keeps one language
+            self.assertFalse(self.fai("imposta", chiave="lingua", valore="fr")["ok"])
+            impostazioni.dispositivo.set("tv")
+            self.assertEqual(lingua.lingua_attiva(), "it")
+            impostazioni.dispositivo.set("tel")
+            self.fai("imposta", chiave="lingua", valore="auto")
+            self.assertEqual(lingua.lingua_attiva(), "it")
+        finally:
+            impostazioni.dispositivo.reset(segno)
+        self.assertEqual(impostazioni.carica()["lingua"], "it")
+
+
+class Segnalazione(DaUnAltroDispositivo):
+    test_telecomando = test_scaricare_sugli_altri_telefoni = test_spegnere_dal_telefono = None
+
+    def test_dentro_non_c_e_niente_di_privato(self):
+        impostazioni.imposta("web_pin", "482913")
+        impostazioni.imposta("ntfy_argomento", "mycinema-canale-segreto")
+        impostazioni.imposta("web_sessioni", {"a" * 64: {"nome": "S24"}})
+        registro = [r"apro C:\Users\mario\Film\Dune (2021)\Dune.mkv dal 192.168.1.20", "PIN 482913 sbagliato", "Cookie: mc=abcdef", r"\\NAS\video\Dark\e1.mkv", "/data/user/0/it.mycinema.app/files/x.mkv",
+                    "scrivi a mario@example.com", "canale mycinema-canale-segreto", "scheda AA:BB:CC:DD:EE:FF", "gettone " + "Zz9" * 12]
+        r = self.fai("segnala", cosa="Il film si ferma", dispositivo={"app": "MyCinema per Android", "versione": "1.8.0", "modello": "S24", "registro": registro})
+        testo = r["contenuto"]
+        for privato in ("482913", "mario", "192.168", "abcdef", "NAS", "canale-segreto", "AA:BB", "Zz9Zz9", "a" * 64, "/data/user", "Users"):
+            with self.subTest(privato):
+                self.assertNotIn(privato, testo)
+        for utile in ("Il film si ferma", "MyCinema per Android", "Dune.mkv", "salto_s", "Versione: "):
+            self.assertIn(utile, testo)
+
+    def test_dove_finisce(self):
+        casa = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (casa / "Downloads").mkdir()
+        with patch.object(segnalazione.os.path, "expanduser", return_value=str(casa)):
+            r = self.fai("segnala", cosa="x", salva=True, dispositivo="storto")
+        self.assertNotIn("contenuto", r)
+        self.assertIn("Che cosa succede", (casa / "Downloads" / r["nome"]).read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

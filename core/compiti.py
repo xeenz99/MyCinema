@@ -530,7 +530,7 @@ DIFETTI = {"vuoto": "non contiene video", "incompleto": "finisce prima della fin
 
 def avvia_pesi(app, primo=8 * 60_000, ogni=5 * 60_000):
     """Quanto pesa ogni video e se è integro, appena arriva in libreria. Mai mentre si guarda o si gioca; il PC può andare a dormire."""
-    from core import cartelli, coordinatore, peso
+    from core import anteprime, cartelli, coordinatore, impostazioni, peso
 
     def lavora():
         fermo = threading.Event()
@@ -543,7 +543,8 @@ def avvia_pesi(app, primo=8 * 60_000, ogni=5 * 60_000):
                 return
             tutti = file_da_pesare(app)
             da_fare = peso.da_fare(tutti)
-            if not da_fare and not cartelli.da_fare(tutti):
+            immagini = tutti if impostazioni.carica().get("anteprime_barra", True) else []
+            if not da_fare and not cartelli.da_fare(tutti) and not anteprime.da_fare(immagini):
                 return
 
             def sorveglia():
@@ -559,6 +560,9 @@ def avvia_pesi(app, primo=8 * 60_000, ogni=5 * 60_000):
                 cartelli.lavora(tutti, fermo, lambda: time.monotonic() < fine and not sta_per_riposare(),
                                 lambda p: attivita.dettaglio(lav, os.path.basename(p)))
                 peso.togli_persi()
+                anteprime.fai_posto(immagini)   # opzione spenta: lo spazio torna libero
+                anteprime.lavora(immagini, fermo, lambda: time.monotonic() < fine and not sta_per_riposare(),
+                                 lambda p: attivita.dettaglio(lav, os.path.basename(p)))
             for p, difetto in guasti[:3]:
                 testo = f"{os.path.splitext(os.path.basename(p))[0]}: {DIFETTI[difetto]}. Meglio scaricarlo di nuovo prima di guardarlo."
                 app.after(0, lambda testo=testo: app.notifica("Un video ha un problema", testo))
@@ -750,20 +754,29 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
         if r and adesso - r < max(minuti * 60, 10 * 60):
             return
         if stop.is_set() or pc.secondi_inattivo() < minuti * 60:
+            stato["sveglio_per"] = ""
             return
+
+        def resta(motivo):
+            """Nel registro, una volta per motivo: così si sa perché il PC non è andato a riposo."""
+            if stato.get("sveglio_per") != motivo:
+                stato["sveglio_per"] = motivo
+                logging.info("PC fermo da %d minuti, resta acceso: %s", minuti, motivo)
         from core import attivita as reg, raccolta as rac
-        if (reg.adesso()[0] or rac.in_corso() or getattr(app, "guardando", False)
-                or _player_protegge_riposo(app)):
-            return
+        lavori = reg.adesso()[0]
+        if lavori or rac.in_corso():
+            return resta("sta lavorando" + (f" ({lavori[0]['testo']})" if lavori else ""))
+        if getattr(app, "guardando", False) or _player_protegge_riposo(app):
+            return resta("si sta guardando qualcosa")
         # chi usa MyCinema dal telefono (anche solo per sfogliare) o guarda col player non deve trovarsi il PC a riposo
         try:
             ui = getattr(app, "ui", None)
             if ui is not None and ui.telefono_attivo(max(minuti, 10) * 60):
-                return
+                return resta("un telefono o una TV sta usando MyCinema")
         except Exception:
             logging.debug("telefono/player per il riposo", exc_info=True)
         if pc.schermo_intero_attivo():
-            return
+            return resta("c'è un programma a schermo intero")
         logging.info("PC fermo da %d minuti: %s", minuti, "lo spengo" if fine == "Spegni" else "lo sospendo")
         stato["ultimo"] = stato["svegliato"] = time.time()   # se lo spegnimento viene annullato non riparte al minuto dopo
         _programma_sospensione(app, stop, spegni=fine == "Spegni")

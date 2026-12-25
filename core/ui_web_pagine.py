@@ -1242,6 +1242,60 @@ class Pagine:
                 righe.append({"sorgente": r["sorgente"], "gruppo": r["gruppo"], "voci": voci})
         return {"pronta": True, "tmdb": tmdb.attivo(), "consigli": out, "righe": righe, "scartati": len(scartati)}
 
+    def p_coda(self, q):
+        """I film in coda e, per aggiungerne, quelli sul PC."""
+        voci = self.dati.coda()
+        return {"voci": [{k: v[k] for k in ("id", "titolo", "anno", "poster", "visto")} for v in voci]}
+
+    def p_storia(self, q):
+        return self.dati.storia((q.get("serie") or [""])[0])
+
+    def p_anteprime(self, q):
+        from core import anteprime
+        return {"byte": anteprime.spazio(), "limite": anteprime.LIMITE}
+
+    def a_coda(self, c):
+        """{"cosa": "aggiungi"|"subito"|"togli"|"ordina"|"svuota", "film": id oppure [id]}"""
+        from core import coda
+        cosa, film = c.get("cosa"), c.get("film")
+        if cosa in ("aggiungi", "subito", "togli"):
+            if not isinstance(film, str) or cosa != "togli" and not self.dati.copie_film(film):
+                return {"ok": False, "errore": "Il film non è più sul PC."}
+            coda.togli(film) if cosa == "togli" else coda.aggiungi(film, cosa == "subito")
+        elif cosa == "ordina" and isinstance(film, list) and all(isinstance(x, str) for x in film):
+            coda.ordina(film)
+        elif cosa == "svuota":
+            coda.svuota()
+        else:
+            return {"ok": False, "errore": "Dati non validi"}
+        return {"ok": True, "n": len(self.dati.coda())}
+
+    def a_segnala(self, c):
+        """Prepara il file per segnalare un problema. Dal PC e dalle TV finisce in Download; i telefoni lo ricevono e lo condividono."""
+        from core import segnalazione
+        nome, testo = segnalazione.crea(c.get("cosa"), c.get("dispositivo"), self.app)
+        if c.get("_remoto") and c.get("salva") is not True:
+            return {"ok": True, "nome": nome, "contenuto": testo}
+        try:
+            p = segnalazione.salva(nome, testo)
+        except OSError:
+            logging.exception("segnalazione")
+            return {"ok": False, "errore": "Non sono riuscito a salvare il file in Download."}
+        if not c.get("_remoto") and hasattr(os, "startfile"):
+            os.startfile(os.path.dirname(p))   # noqa: S606 - la cartella Download di chi l'ha chiesto
+        return {"ok": True, "nome": nome}
+
+    def a_giudica(self, c):
+        """Pollice su (1), giù (-1) o tolto (0)."""
+        from core import giudizi
+        tipo = "film" if c.get("film") else "serie"
+        s = self.dati.film(c["film"]) if c.get("film") else self.dati.serie(c.get("serie") or "")
+        if s.get("errore") or not s.get("tmdb") or c.get("voto") not in (1, 0, -1):
+            return {"ok": False, "errore": "Questo titolo non si può valutare: manca la sua scheda."}
+        giudizi.segna(tipo, s["tmdb"], c["voto"], s["titolo"])
+        self._calcola_consigli(False, silenzioso=True)
+        return {"ok": True, "giudizio": c["voto"]}
+
     def p_notifiche(self, q):
         from core import notifiche_recenti
         return {"voci": notifiche_recenti.elenco()}
@@ -1267,7 +1321,7 @@ class Pagine:
             return True
         if not tmdb.attivo():
             return False
-        ora, codice = time.time(), lingua.lingua_attiva()
+        ora, codice = time.time(), lingua.lingua_pc()
         quando, lingua_usata, riuscito = getattr(self, "_tendenze_stato", (0, None, False))
         if lingua_usata == codice and ora - quando < (6 * 3600 if riuscito else 600):
             return False
@@ -1755,7 +1809,7 @@ class Pagine:
                 "auto_cancella": imp.get("auto_cancella", True), "pulizia_cestino": imp.get("pulizia_cestino", True),
                 "cancella_finiti": imp.get("cancella_finiti", "giorno"),
                 "mentre_guardi": imp.get("mentre_guardi", "basso"), "sottotitoli_forzati": imp.get("sottotitoli_forzati", True), "impianto": imp.get("impianto") or "", "sottotitoli_extra": imp.get("sottotitoli_extra", 1), "scorta": imp.get("scorta") or "auto", "riposo": self._riposo(imp),
-                **{k: imp.get(k, v) for k, v in impostazioni.PREDEFINITE.items() if k in impostazioni.SCELTE or k in ("salta_sigle", "riquadro_visione", "consigli_altro", "barra_1", "barra_2")},
+                **{k: imp.get(k, v) for k, v in impostazioni.PREDEFINITE.items() if k in impostazioni.SCELTE or k in ("salta_sigle", "torna_indietro", "anteprime_barra", "riquadro_visione", "consigli_altro", "barra_1", "barra_2")},
                 "recupera_nuovi": imp.get("recupera_nuovi", True),
                 "aggiorna_da_solo": imp.get("aggiorna_da_solo", False),
                 "cartella_dati": android.cartella_dati(),
@@ -1988,11 +2042,11 @@ class Pagine:
         "streaming_controlla", "risveglio_ok",
         "prova_ntfy", "aggiornamenti", "disco",
         "esito_riavvio_letto", "notifiche_lette", "notifiche_cancella", "imposta", "consigli_scarta", "consigli_ripristina",
-        "arresto", "scarica_su", "scarichi_presi",
+        "arresto", "scarica_su", "scarichi_presi", "coda", "giudica", "segnala",
     }
     # dal telefono solo le preferenze personali, non quelle del PC
     IMPOSTA_DAL_TELEFONO = {"sonno_attivo", "sonno_film", "sonno_quando", "sottotitoli_forzati", "sottotitoli_extra", "impianto", "recupera_nuovi", "ntfy_attivo",
-                            "riepilogo_settimana", "uscite_extra", "lingua", "salto_s", "prossimo_dopo", "salta_sigle", "sonno_attesa_s", "consigli_altro"}
+                            "riepilogo_settimana", "uscite_extra", "lingua", "salto_s", "prossimo_dopo", "salta_sigle", "torna_indietro", "sonno_attesa_s", "consigli_altro"}
 
     def fai(self, corpo):
         nome = str(corpo.get("azione") or "")
@@ -2023,12 +2077,17 @@ class Pagine:
                     "aggiorna_da_solo", "cancella_finiti", "mentre_guardi",
                     "streaming_scheda", "uscite_extra", "lingua",
                     "riposo_min", "impianto", "scorta", "sottotitoli_extra", "sonno_quando", "notte", "notte_min", "spegni_forzato", "notte_da", "notte_a",
-                    "salta_sigle", "riquadro_visione", "consigli_altro", "barra_1", "barra_2", *impostazioni.SCELTE}
+                    "salta_sigle", "torna_indietro", "anteprime_barra", "riquadro_visione", "consigli_altro", "barra_1", "barra_2", *impostazioni.SCELTE}
         k, v = c.get("chiave"), c.get("valore")
         if k not in permesse:
             return {"ok": False, "errore": "impostazione sconosciuta"}
         if k == "lingua":
             from core import lingua
+            if c.get("_remoto"):
+                if v not in (*lingua.LINGUE_SUPPORTATE, "auto"):
+                    return {"ok": False, "errore": "impostazione sconosciuta"}
+                impostazioni.imposta_dispositivo("lingua", v)
+                return {"ok": True, "lingua": v, "lingua_effettiva": lingua.lingua_attiva()}
             try:
                 scelta = lingua.imposta_lingua(v)
             except ValueError as exc:

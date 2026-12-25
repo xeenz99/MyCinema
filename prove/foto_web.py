@@ -1745,7 +1745,10 @@ pagine = [("01_home", "#/home"), ("02_home_scorri", "#/home"), ("03_serie", f"#/
           ("27_impostazioni_profili", "#/impostazioni/profili"),
           ("28_impostazioni_backup", "#/impostazioni/backup"),
           ("28b_impostazioni_avanzate", "#/impostazioni/avanzate"),
-          ("29_genere_dramma", "#/genere/Dramma")]
+          ("29_genere_dramma", "#/genere/Dramma"), ("31_coda", "#/coda"), ("32_guida", "#/inizio/dispositivi")]
+from core import coda as _coda  # noqa: E402
+for _f in home["film"][:3]:
+    _coda.aggiungi(_f["id"])
 schede_tv = {"15_tv_ora": "Ora", "16_tv_configurazione": "Configurazione", "17_tv_comodita": "Comodità"}
 if FOTO or GRUPPI:
     for nome, hash_ in pagine:

@@ -468,6 +468,57 @@ async function finestraQuarantena() {
   });
 }
 
+// ================================================================== Coda
+// Si prepara qui; a film finito, su qualunque dispositivo, MyCinema propone quello dopo.
+P.coda = () => apri(async () => {
+  if (!ancoraQui("coda")) return;
+  const d = await pagina("coda");
+  if (!ancoraQui("coda")) return;
+  const ids = d.voci.map((v) => v.id);
+  sfondoApp((d.voci[0] || {}).poster);
+  const freccia = (i, di, nome) => bp(di < 0 ? "↑" : "↓", `data-sposta="${i},${di}" aria-label="${nome}: ${esc(d.voci[i].titolo)}" title="${nome}" ${i + di < 0 || i + di >= ids.length ? "disabled" : ""}`, "piccolo");
+  contenuto.innerHTML = `<div class="pagina pagina-std pagina-coda">${testa(tr("menu.coda", "Queue"), tr("queue.desc"), bp(IC.piu + tr("queue.add_movies", "Add movies"), 'id="coda-aggiungi"', "primario") + (ids.length ? bp(ICONE.play + tr("web.watch", "Watch"), 'id="coda-guarda"') + bp(ICONE.m_tv + tr("web.watch_on", "Watch on…"), 'id="coda-su"') + bp(tr("queue.clear", "Empty the queue"), 'id="coda-svuota"') : ""), tr("menu.guarda", "Watch"))}
+    ${ids.length ? `<div class="righe">${d.voci.map((v, i) => `<div class="riga">
+      <span class="conta-coda">${i + 1}</span><a class="mini-poster" style="width:54px" href="#/film/${encodeURIComponent(v.id)}" aria-label="${esc(v.titolo)}">${immagine(v.poster, v.titolo)}</a>
+      <div class="corpo"><div class="t"><a class="link-titolo" href="#/film/${encodeURIComponent(v.id)}">${esc(v.titolo)}</a></div><div class="s">${esc(v.anno)}${v.visto ? " · " + tr("web.watched_lower", "watched") : ""}</div></div>
+      <div class="fine">${freccia(i, -1, tr("queue.up", "Move up"))}${freccia(i, 1, tr("queue.down", "Move down"))}${bp(IC.x, `data-via="${i}" aria-label="${tr("web.togli", "Remove")}: ${esc(v.titolo)}" title="${tr("web.togli", "Remove")}"`, "piccolo pericolo")}</div></div>`).join("")}</div>`
+      : `<div class="vuoto"><h2>${tr("queue.empty", "The queue is empty")}</h2>${tr("queue.empty_desc")}</div>`}
+  </div>`;
+  const cambia = async (corpo, fuoco) => { const r = await fai("coda", corpo); if (r.ok) { await P.coda(); if (fuoco) $(fuoco)?.focus({ preventScroll: true }); } };
+  $$("[data-sposta]").forEach((b) => b.onclick = () => {
+    const [i, di] = b.dataset.sposta.split(",").map(Number), nuovo = [...ids];
+    [nuovo[i], nuovo[i + di]] = [nuovo[i + di], nuovo[i]];
+    cambia({ cosa: "ordina", film: nuovo }, `[data-sposta="${i + di},${di}"]:not(:disabled), [data-sposta="${i + di},${-di}"]`);
+  });
+  $$("[data-via]").forEach((b) => b.onclick = () => cambia({ cosa: "togli", film: ids[+b.dataset.via] }));
+  $("#coda-aggiungi").onclick = () => aggiungiAllaCoda(new Set(ids));
+  if (!ids.length) return;
+  $("#coda-guarda").onclick = () => apriPlayer({ film: ids[0] }, d.voci[0].titolo, null);
+  $("#coda-su").onclick = () => guardaSu({ film: ids[0] }, d.voci[0].titolo);
+  $("#coda-svuota").onclick = () => cambia({ cosa: "svuota" });
+});
+async function aggiungiAllaCoda(dentro) {
+  const h = await api("/api/home");
+  const film = (h.film || []).slice().sort((a, b) => a.titolo.localeCompare(b.titolo));
+  apriModale(tr("queue.add_movies", "Add movies"), `<input type="search" class="campo" id="coda-cerca" autocomplete="off" placeholder="${tr("queue.find", "Find a movie")}" aria-label="${tr("queue.find", "Find a movie")}"><div class="righe coda-scelta" id="coda-scelta"></div>`);
+  const disegna = () => {
+    const q = $("#coda-cerca").value.trim().toLowerCase();
+    const trovati = film.filter((f) => !q || f.titolo.toLowerCase().includes(q)).sort((a, b) => a.visto - b.visto).slice(0, 60);
+    $("#coda-scelta").innerHTML = trovati.map((f) => `<button type="button" class="riga" data-metti="${esc(f.id)}" aria-pressed="${dentro.has(f.id)}"><span class="mini-poster">${immagine(f.poster, f.titolo)}</span><span class="corpo"><span class="t">${esc(f.titolo)}</span><span class="s">${esc(f.anno)}${f.visto ? " · " + tr("web.watched_lower", "watched") : ""}</span></span><span class="fine">${dentro.has(f.id) ? TICK : IC.piu}</span></button>`).join("") || `<p class="spiega">${tr("queue.not_found", "No movie with this name on the PC.")}</p>`;
+    $$("[data-metti]").forEach((b) => b.onclick = async () => {
+      const id = b.dataset.metti, c = dentro.has(id);
+      const r = await fai("coda", { cosa: c ? "togli" : "aggiungi", film: id });
+      if (!r.ok) return;
+      if (c) dentro.delete(id); else dentro.add(id);
+      b.setAttribute("aria-pressed", String(!c));
+      $(".fine", b).innerHTML = c ? IC.piu : TICK;
+      if (rotta().pagina === "coda") P.coda();
+    });
+  };
+  $("#coda-cerca").oninput = disegna;
+  disegna();
+}
+
 // ================================================================== Da recuperare
 P.da_recuperare = () => apri(async () => {
   if (!ancoraQui("da_recuperare")) return;
@@ -1362,14 +1413,16 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     + voce(tr("settings.tutto_italiano","Tutto in italiano (TMDB)"), d.tmdb ? tr("settings.tmdb_attiva","Chiave TMDB attiva: titoli, trame e consigli in italiano, film compresi.") : tr("settings.tmdb_serve","Con la chiave gratuita di TMDB: tutto in italiano, i film e i consigli veri."), bp(d.tmdb ? TICK + tr("settings.attivo","Attivo") : IC.chiave + tr("settings.attiva","Attiva…"), 'id="b-tmdb"', d.tmdb ? "piccolo" : "primario piccolo")));
   const numeri = (titolo, testo, chiave, valori, nome) => selettore(titolo, testo, chiave, String(d[chiave]), valori.map((n) => [String(n), nome(n)]));
   const secondi = (n) => tr("settings.seconds", "{n} seconds").replace("{n}", n);
-  const pagineBarra = [["", tr("settings.bar_none", "None")], ...["da_recuperare", "consigliati", "streaming", "raccolta", "controllo", "statistiche", "attivita"].map((k) => [k, esc($(`#barra a[data-pagina="${k}"]`)?.title || k)])];
+  const pagineBarra = [["", tr("settings.bar_none", "None")], ...["da_recuperare", "coda", "consigliati", "streaming", "raccolta", "controllo", "statistiche", "attivita"].map((k) => [k, esc($(`#barra a[data-pagina="${k}"]`)?.title || k)])];
   const aspetto = TELEFONO ? "" : sez(tr("settings.look", "Bar at the top"), `<p class="spiega">${tr("settings.bar_desc")}</p>`
     + selettore(tr("settings.bar_1", "First extra page"), "", "barra_1", d.barra_1, pagineBarra) + selettore(tr("settings.bar_2", "Second extra page"), "", "barra_2", d.barra_2, pagineBarra)
     + interr("riquadro_visione", d.riquadro_visione, tr("settings.now_card", "Card of what is playing"), tr("settings.now_card_desc")));
   const comandi = sez(tr("settings.controls", "Controls and next episode"), `<p class="spiega">${tr("settings.controls_desc")}</p>`
     + numeri(tr("settings.jump", "Back and forward keys"), tr("settings.jump_desc"), "salto_s", [5, 10, 15, 30], secondi)
     + numeri(tr("settings.next_after", "Next episode"), tr("settings.next_after_desc"), "prossimo_dopo", [0, 5, 10, 15, 30], (n) => n ? tr("settings.next_in", "Starts after {n} seconds").replace("{n}", n) : tr("settings.next_manual", "Only when I choose it"))
-    + interr("salta_sigle", d.salta_sigle, tr("player.auto_skip", "Skip intros automatically"), tr("settings.skip_desc")));
+    + interr("salta_sigle", d.salta_sigle, tr("player.auto_skip", "Skip intros automatically"), tr("settings.skip_desc"))
+    + interr("torna_indietro", d.torna_indietro, tr("settings.rewind", "Go back a few seconds after a long pause"), tr("settings.rewind_desc"))
+    + (TELEFONO ? "" : interr("anteprime_barra", d.anteprime_barra, tr("settings.seek_pictures", "Pictures while seeking"), `${tr("settings.seek_pictures_desc")} <span id="spazio-anteprime"></span>`)));
   const avvio = sez(tr("settings.avvio_sezione","Avvio e sottofondo"),
     interr("avvio", d.avvio, tr("settings.avvio","Avvia con Windows"), tr("settings.avvio_desc","Parte nascosto all'accensione, con l'icona vicino all'orologio: raccolta dei download, avvisi delle uscite e PC sveglio mentre guardi funzionano anche a finestra chiusa. Consigliato."), "data-avvio")
     + interr("sfondo", d.sfondo, tr("settings.sfondo","Chiudendo la finestra resta in sottofondo"), tr("settings.sfondo_desc","La X nasconde la finestra invece di chiudere il programma. Per uscire: tasto destro sull'icona › Esci.")));
@@ -1431,7 +1484,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     sezione("telefono", `<h2 class="impostazioni-titolo">${tr("impostazioni.telefono","Telefono")}</h2>${telefono}`),
     sezione("profili", `<h2 class="impostazioni-titolo">${tr("impostazioni.profili","Profili")}</h2>${profili}`),
     sezione("backup", `<h2 class="impostazioni-titolo">${tr("impostazioni.backup","Backup e versioni")}</h2>${aggiornamenti}${backup}${verificaStorico}`),
-    sezione("avanzate", `<h2 class="impostazioni-titolo">${tr("impostazioni.avanzate","Avanzate")}</h2>${dati}${fonti}`)
+    sezione("avanzate", `<h2 class="impostazioni-titolo">${tr("impostazioni.avanzate","Avanzate")}</h2>${sez(tr("report.title", "Report a problem"), voce(tr("report.make", "Prepare the file"), tr("report.short"), bp(tr("report.make", "Prepare the file"), 'onclick="segnalaProblema()"', "piccolo")))}${dati}${fonti}`)
   ].join("");
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("impostazioni.titolo","Impostazioni"), `MyCinema ${esc(d.versione)}`, "", tr("settings.sistema","Sistema"))}
     <div class="impostazioni-strumenti">
@@ -1444,6 +1497,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   $$('[data-segmento="notte"]').forEach((b) => b.addEventListener("click", () => { $("#notte-dettagli").hidden = b.dataset.valore === "Come di giorno"; }));
   const pannelli = Object.fromEntries(gruppi.map(([id])=>[id,$("#impostazioni-"+id)]));
   // Riconoscere i dischi può richiedere secondi: la riga ha già il suo posto e si riempie quando arriva la risposta.
+  if ($("#spazio-anteprime")) pagina("anteprime").then((r) => { const e = $("#spazio-anteprime"); if (e) e.textContent = tr("settings.seek_pictures_space", "Now {used} MB, never more than {max} MB.").replace("{used}", Math.round(r.byte / 1048576)).replace("{max}", Math.round(r.limite / 1048576)); }).catch(() => {});
   let discoChiesto = false;
   const controllaDiscoBackup = async () => {
     const riga = $("#bk-disco");
@@ -1980,8 +2034,92 @@ window.copieFilm = async function (id) {
   });
 };
 
+// ================================================================== segnalare un problema
+// Un file solo, da allegare a mano: niente viene spedito.
+window.segnalaProblema = () => {
+  apriModale(tr("report.title", "Report a problem"), `<p class="spiega">${tr("report.desc")}</p>
+    <textarea class="campo" id="segnala-testo" rows="4" maxlength="4000" style="width:100%" aria-label="${tr("report.what", "What happened?")}" placeholder="${tr("report.what", "What happened?")}"></textarea>
+    <div class="azioni" style="margin-top:14px">${bp(tr("report.make", "Prepare the file"), 'id="b-segnala-fai"', "primario")}</div>`);
+  $("#b-segnala-fai").onclick = async (ev) => {
+    ev.target.disabled = true;
+    const r = await fai("segnala", { cosa: $("#segnala-testo").value, dispositivo: TELEFONO ? { app: "MyCinema web", sistema: navigator.userAgent, pagina: location.hash.split("/")[1] || "home" } : null });
+    ev.target.disabled = false;
+    if (!r.ok) return;
+    if (r.contenuto) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([r.contenuto], { type: "text/plain" }));
+      a.download = r.nome;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    }
+    chiudiModale();
+    avviso(tr("report.done", "The file {name} is in Downloads. Read it, then attach it where you need it.").replace("{name}", r.nome));
+  };
+};
+
+// ================================================================== configurazione guidata
+// Una cosa per volta, con parole semplici e una scelta già consigliata. Ogni passo si può saltare e rifare.
+const PASSI_GUIDA = ["guida", "cartella", "tmdb", "dispositivi", "audio", "raccolta", "copia", "riposo", "fine"];
+const guidaIniziale = (arg) => apri(async () => {
+  const n = Math.max(0, PASSI_GUIDA.indexOf(arg)), passo = PASSI_GUIDA[n], quiPasso = () => ancoraQui("inizio") && (rotta().arg || "") === (arg || "");
+  if (!quiPasso()) return;
+  clearTimeout(window.timerPagina);
+  const d = await pagina("inizio");
+  if (!quiPasso()) return;
+  if (d.remoto) { location.replace("#/inizio"); return; }
+  const imp = await pagina("impostazioni");
+  const rac = passo === "raccolta" || passo === "fine" ? await pagina("raccolta") : null;
+  if (!quiPasso()) return;
+  const scelta = (chiave, voci, valore, nome) => `<div class="guida-scelte" role="radiogroup" aria-label="${esc(nome)}">${voci.map(([v, t, s]) => `<button type="button" role="radio" aria-checked="${v === valore}" data-g-chiave="${chiave}" data-g-valore="${esc(v)}"><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ""}</button>`).join("")}</div>`;
+  const notte = imp.riposo.notte[0];
+  const pronta = d.cartella_ok && d.libreria.pronta;
+  const fatto = (si, testo) => `<li class="${si ? "si" : ""}">${si ? TICK : IC.x}<span>${testo}</span></li>`;
+  const passi = {
+    guida: { titolo: tr("start.title", "Welcome to MyCinema"), testo: tr("guide.welcome"),
+      corpo: scelta("lingua", [["it", "Italiano"], ["en", "English"]], LINGUA_WEB, tr("lingua.titolo", "Lingua dell'app")) },
+    cartella: { titolo: tr("guide.folder"), testo: tr("guide.folder_desc"), avanti: d.cartella_ok,
+      corpo: `${d.cartella ? `<p class="guida-esito ${d.cartella_ok ? "" : "warn"}" role="status"><span class="mono">${esc(d.cartella)}</span><br>${esc(!d.cartella_ok ? tr("raccolta.folder_missing", "Folder not found") : d.libreria.errore ? d.libreria.errore : pronta ? tr("start.library_ready", "Library read: {series} shows and {movies} movies.").replace("{series}", d.libreria.serie).replace("{movies}", d.libreria.film) : tr("start.library_reading"))}</p>` : ""}
+        ${bp(IC.cartella + (d.cartella ? tr("settings.cambia", "Change…") : tr("start.choose", "Choose…")), 'id="g-cartella"', d.cartella_ok ? "" : "primario")}` },
+    tmdb: { titolo: tr("guide.tmdb"), testo: tr("guide.tmdb_desc"),
+      corpo: d.tmdb ? `<p class="guida-esito" role="status">${tr("guide.tmdb_ok")}</p>` : `<ol class="guida-elenco"><li>${tr("guide.tmdb_1")}</li><li>${tr("guide.tmdb_2")}</li><li>${tr("guide.tmdb_3")}</li></ol>${bp(IC.chiave + tr("settings.attiva", "Turn on…"), 'id="g-tmdb"', "primario")}` },
+    dispositivi: { titolo: tr("guide.devices"), testo: tr("guide.devices_desc"),
+      corpo: `<div id="tw-corpo"></div><ul class="guida-elenco"><li><b>TV Samsung</b> ${tr("guide.tv")}</li><li><b>Android</b> ${tr("guide.android")}</li><li><b>iPhone</b> ${tr("guide.iphone")}</li></ul>` },
+    audio: { titolo: tr("settings.sound_tv", "What you hear the TV with"), testo: tr("guide.sound_desc"),
+      corpo: scelta("impianto", scelteImpianto().filter(([v]) => v), d.impianto, tr("settings.sound_tv", "What you hear the TV with")) },
+    raccolta: { titolo: tr("guide.collection"), testo: tr("guide.collection_desc"),
+      corpo: rac ? `${rac.cartelle.map((c) => `<p class="guida-esito" role="status"><span class="mono">${esc(c.percorso)}</span></p>`).join("")}<div class="azioni" style="gap:8px">${rac.suggerite.map((p) => bp(IC.piu + esc(p), `data-g-raccolta="${esc(p)}"`)).join("")}${bp(IC.cartella + tr("raccolta.add_folder", "Add folder…"), 'data-g-raccolta=""')}</div>` : "" },
+    copia: { titolo: tr("guide.backup"), testo: tr("guide.backup_desc"),
+      corpo: `${imp.backup_cartella && imp.backup_cartella !== "non scelta" ? `<p class="guida-esito" role="status"><span class="mono">${esc(imp.backup_cartella)}</span></p>` : ""}${bp(IC.cartella + tr("settings.scegli_cartella", "Scegli cartella…"), 'id="g-copia"')}` },
+    riposo: { titolo: tr("guide.rest"), testo: tr("guide.rest_desc"),
+      corpo: `${interr("avvio", imp.avvio, tr("settings.avvio", "Avvia con Windows"), tr("guide.autostart_desc"), "data-g-avvio")}<h3 class="guida-sotto">${esc(notte.testo)}</h3>${scelta("notte", notte.valori.map((v, i) => [v, notte.nomi[i]]), notte.valore, notte.testo)}` },
+    fine: { titolo: tr("guide.done"), testo: tr("guide.done_desc"),
+      corpo: `<ul class="guida-riepilogo">${fatto(d.cartella_ok, tr("start.folder", "Movies and shows folder"))}${fatto(d.tmdb, tr("start.tmdb", "Artwork, plots and recommendations"))}${fatto(d.telefono, tr("start.devices", "Watch on the TV and other devices"))}${fatto(Boolean(d.impianto), tr("settings.sound_tv", "What you hear the TV with"))}${fatto(d.raccolta > 0, tr("raccolta.title", "Collection"))}${fatto(imp.backup_cartella && imp.backup_cartella !== "non scelta", tr("guide.backup"))}</ul>` },
+  };
+  const p = passi[passo], ultimo = n === PASSI_GUIDA.length - 1, avanti = ultimo ? "#/home" : "#/inizio/" + PASSI_GUIDA[n + 1];
+  contenuto.innerHTML = `<div class="pagina pagina-std pagina-guida"><div class="guida-passo"><p class="guida-conta">${tr("guide.step", "Step {n} of {total}").replace("{n}", n + 1).replace("{total}", PASSI_GUIDA.length)}</p>
+    <div class="guida-barra" aria-hidden="true"><i style="width:${Math.round(100 * (n + 1) / PASSI_GUIDA.length)}%"></i></div>
+    <h1 tabindex="-1">${esc(p.titolo)}</h1><p class="guida-testo">${esc(p.testo)}</p>${p.corpo}
+    <div class="guida-tasti">${n ? `<a class="b b-vetro" href="#/inizio/${PASSI_GUIDA[n - 1]}">${tr("web.indietro", "Back")}</a>` : `<a class="b b-vetro" href="#/inizio">${tr("guide.all", "See all the steps")}</a>`}
+      <a class="b b-primario${p.avanti === false ? " b-spento" : ""}" id="g-avanti" href="${avanti}" ${p.avanti === false ? 'aria-disabled="true"' : ""}>${ultimo ? tr("start.go", "Go to your library") : tr("guide.next", "Next")}</a></div></div></div>`;
+  if (window.PASSO_GUIDA !== passo) { window.PASSO_GUIDA = passo; contenuto.scrollTop = 0; $(".pagina-guida h1").focus({ preventScroll: true }); }
+  const rifai = () => { if (quiPasso()) guidaIniziale(arg); };
+  $("#g-avanti").onclick = (ev) => { if (p.avanti === false) { ev.preventDefault(); avviso(tr("guide.folder_first")); } };
+  $$("[data-g-chiave]").forEach((b) => b.onclick = async () => {
+    const r = await fai("imposta", { chiave: b.dataset.gChiave, valore: b.dataset.gValore });
+    if (r.ok && b.dataset.gChiave === "lingua") await sincronizzaLingua(b.dataset.gValore);
+    rifai();
+  });
+  if ($("#g-cartella")) $("#g-cartella").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) HOME = null; rifai(); };
+  if ($("#g-tmdb")) $("#g-tmdb").onclick = finestraTmdb;
+  $$("[data-g-raccolta]").forEach((b) => b.onclick = async () => { await fai("raccolta_aggiungi", b.dataset.gRaccolta ? { percorso: b.dataset.gRaccolta } : {}); rifai(); });
+  if ($("#g-copia")) $("#g-copia").onclick = async () => { await fai("backup_cartella"); rifai(); };
+  $$("[data-g-avvio]").forEach((x) => x.onchange = () => fai("avvio", { valore: x.checked }));
+  if (passo === "dispositivi") telefonoWeb();
+  if (passo === "cartella" && d.cartella_ok && !pronta && !d.libreria.errore) window.timerPagina = setTimeout(rifai, 2500);
+});
+
 // ================================================================== primo avvio
-P.inizio = () => apri(async () => {
+P.inizio = (arg) => arg ? guidaIniziale(arg) : apri(async () => {
   if (!ancoraQui("inizio")) return;
   const d = await pagina("inizio");
   if (!ancoraQui("inizio")) return;
@@ -2013,6 +2151,7 @@ P.inizio = () => apri(async () => {
       testo: tr("start.phone_desc", "Optional: turn it on, then open the address on the phone and enter the PIN."),
       azione: `<a class="bp piccolo" href="#/impostazioni/telefono">${tr("start.open", "Open")}</a>` }];
   const html = `<div class="pagina pagina-std pagina-inizio">${testa(tr("start.title", "Welcome to MyCinema"), tr("start.desc", "Only the folder is needed to begin. You can do the rest later, from Settings."))}
+    <div class="azioni" style="margin-bottom:18px"><a class="b b-primario" href="#/inizio/guida">${tr("guide.start", "Guide me one step at a time")}</a></div>
     <ol class="passi-inizio">${passi.map((p, i) => `<li class="riquadro ${p.fatto ? "fatto" : ""}" data-passo-inizio="${p.id}"><span class="passo-n" aria-hidden="true">${p.fatto ? ICONE.spunta : i + 1}</span>
       <div class="corpo"><h2>${esc(p.titolo)} ${p.fatto ? etic(tr("start.done", "done"), "ok") : p.obbligo ? etic(tr("start.required", "required"), "warn") : ""}</h2><p class="spiega"${p.id === "cartella" ? ' role="status"' : ""}>${p.testo}</p></div><div class="fine">${p.azione}</div></li>`).join("")}</ol>
     <div class="azioni" style="margin-top:20px"><a class="b b-primario${d.cartella_ok ? "" : " b-spento"}" href="#/home" id="b-inizio-home" ${d.cartella_ok ? "" : 'aria-disabled="true" tabindex="-1"'}>${tr("start.go", "Go to your library")}</a></div></div>`;

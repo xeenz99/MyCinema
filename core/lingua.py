@@ -48,7 +48,16 @@ def _carica(codice):
 
 
 def lingua_attiva():
-    """Preferenza salvata, lingua UI Windows, infine italiano."""
+    """La lingua di chi sta chiedendo: ogni telefono e ogni TV può avere la sua; altrimenti quella del PC."""
+    if impostazioni.dispositivo.get():
+        sua = impostazioni.del_dispositivo().get("lingua")
+        if sua in LINGUE_SUPPORTATE and sua != "auto":
+            return sua
+    return lingua_pc()
+
+
+def lingua_pc():
+    """Quella scelta sul PC: vale per la libreria, le trame e le copertine. Preferenza salvata, lingua di Windows, infine italiano."""
     if "valore" not in _PREFERITA:
         try:
             _PREFERITA["valore"] = str(impostazioni.carica().get("lingua", "it")).strip().lower()

@@ -108,18 +108,22 @@ class ProveNotificheRecenti(unittest.TestCase):
             threading.Thread(target=s.httpd_tel.serve_forever, daemon=True).start()
             self.addCleanup(lambda: [x() for h in (s.httpd, s.httpd_tel) for x in (h.shutdown, h.server_close)])
 
-            def chiedi():
+            def chiedi(cosa=f"/api/avvisi?dopo={prima}"):
                 c = http.client.HTTPConnection("127.0.0.1", s.httpd_tel.server_address[1], timeout=5)
-                c.request("GET", f"/api/avvisi?dopo={prima}")
+                c.request("GET", cosa)
                 r = c.getresponse()
                 return r.status, r.read().decode()
             self.assertIn(chiedi()[0], (401, 403))   # no PIN, no alerts
             with patch.object(s, "_sessione_ok", return_value=True):
                 stato, testo = chiedi()
+                self.assertEqual(chiedi("/api/visione")[0], 200)   # asked by every open app, by itself: a screen left on is not somebody
             self.assertEqual(stato, 200)
             self.assertIn('"b"', testo)
             self.assertNotIn("Users", testo)
             self.assertEqual(s.ultimo_telefono, 0.0)
+            with patch.object(s, "_sessione_ok", return_value=True):
+                chiedi("/api/riprese")
+            self.assertGreater(s.ultimo_telefono, 0)
         nr.segna_lette(prima + 1000)
         self.assertEqual(nr.dopo(prima)["voci"], [])
 

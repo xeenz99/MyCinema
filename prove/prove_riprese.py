@@ -93,7 +93,7 @@ class ProveRiprese(Preparazione):
         self.assertEqual(self.dati._attivita().get("continua"), [])   # only opened
         manda(12, 600)
         self.assertEqual(self.dati._attivita()["continua"][0]["percentuale"], 1)
-        manda(48, 300)
+        manda(48, 200)
         self.assertEqual(self.dati.punto_avvio({"film": self.id}), "48.0")
 
     def test_orologio_del_dispositivo_sbagliato(self):

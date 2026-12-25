@@ -89,6 +89,9 @@ def _servi(modo):
     if modo == "telefono":
         impostazioni.imposta("web_pin", "246810")
         impostazioni.imposta("web_telefono", True)
+        from core import anteprime, controllo_file   # the pictures of the seek bar, as after a night of the PC
+        if controllo_file._strumento("ffmpeg"):
+            threading.Thread(target=anteprime.lavora, args=([p for _, _, p in archivio.film if os.path.getsize(p) > 10000],), daemon=True).start()
     app = SimpleNamespace(icona=None, guardando=False, osservatore_raccolta=None, archivio_media=archivio, sincronia=None,
                           _chiusura=threading.Event(), notifica=lambda *_a, **_k: None,
                           controlla_aggiornamenti=lambda *_a, **_k: None)

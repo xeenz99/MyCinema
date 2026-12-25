@@ -24,7 +24,7 @@ TENERE = 7
 class BackupParzialeError(RuntimeError):
     """Il backup ha copiato alcuni file, ma ne ha saltati altri: non è pubblicabile."""
 
-SALTA_MYCINEMA = {"finestra", "locandine", "platform-tools", "migliora_lavoro", "migliora_anteprima", "realesrgan"}
+SALTA_MYCINEMA = {"finestra", "locandine", "anteprime", "platform-tools", "migliora_lavoro", "migliora_anteprima", "realesrgan"}
 SALTA_FILE = (".log", ".importato", ".tmp", "-wal", "-shm")
 
 

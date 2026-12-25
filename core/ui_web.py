@@ -77,6 +77,10 @@ def _fmt_data(d):
     return f"{d.day} {mesi[d.month - 1]} {d.year}"
 
 
+# Richieste che le app ripetono da sole finché sono aperte: uno schermo dimenticato acceso non deve tenere sveglio il PC.
+DA_SOLE = frozenset({"/api/avvisi", "/api/visione", "/api/stato"})
+
+
 class NonAncora(RuntimeError):
     """Il PC non è pronto: chi chiede tiene quello che ha e riprova."""
 
@@ -339,6 +343,12 @@ class Dati:
                                   quando=v["quando"]))
         return fuori
 
+    def _punto_di_ripresa(self, voce):
+        """Come _ripresa_di, ma dopo una pausa lunga si torna qualche secondo indietro per ritrovare il filo."""
+        from core import riprese
+        pos = self._ripresa_di(voce)
+        return max(0.0, pos - riprese.indietro(voce)) if pos and impostazioni.del_dispositivo().get("torna_indietro", True) else pos
+
     def _ripresa_di(self, voce):
         """Il punto da cui riprendere un titolo, il più recente fra tutti i dispositivi; 0 se si parte dall'inizio."""
         from core import identificazioni, riprese, visti
@@ -355,7 +365,7 @@ class Dati:
         voce = self._voce_ripresa(corpo)
         if not voce:
             return ""
-        pos = self._ripresa_di(voce)
+        pos = self._punto_di_ripresa(voce)
         return str(pos) if pos or riprese.di(voce) else ""
 
     @staticmethod
@@ -464,7 +474,7 @@ class Dati:
 
     def _dopo_visione(self, accettate):
         """Un titolo finito diventa visto."""
-        from core import profili, visti
+        from core import coda, profili, visti
         contesto = profili.contesto_attivo()
 
         def aggiorna():
@@ -476,6 +486,7 @@ class Dati:
             quando = dt.datetime.fromtimestamp(v["quando"]).astimezone().isoformat(timespec="seconds")
             if v["tipo"] == "film":
                 visti.segna_film(v["titolo"], True, v["anno"], data=quando)
+                coda.togli(self._id_film(v["titolo"], v["anno"]))
             else:
                 visti.segna(v["serie"], v["stagione"], v["episodio"], True, data=quando)
         if finiti:
@@ -519,7 +530,7 @@ class Dati:
         from core.player import GestorePlayer
         q = {k: corpo[k] for k in ("film", "serie", "st", "ep") if corpo.get(k) not in (None, "")}
         return {"sessione": "", "modalita": "diretta", "flusso": "/api/scarica?" + urllib.parse.urlencode(q),
-                "durata_secondi": round((info.get("durata") or 0) * 60, 1), "posizione_secondi": self._ripresa_di(voce) if voce else 0,
+                "durata_secondi": round((info.get("durata") or 0) * 60, 1), "posizione_secondi": self._punto_di_ripresa(voce) if voce else 0,
                 "scorta": peso.scorta(percorso, chi, (info.get("durata") or 0) * 60, impostazioni.carica().get("scorta") or "auto"),
                 "sottotitoli_extra": impostazioni.del_dispositivo().get("sottotitoli_extra", 1), "audio": [], "sottotitoli": [], "segmenti": [], "cartelli": cartelli.noti(percorso), "tracce": diretto.nomi(info, lingua), "copertina": self.copertina(tipo, ident),
                 "prossimo": GestorePlayer._next(self, ident, corpo["st"], corpo["ep"]) if tipo == "serie" else None}
@@ -1046,7 +1057,7 @@ class Dati:
                                  for st in visual if st["n"] > 0]}
 
     def serie(self, sid):
-        from core import media, tmdb, visti
+        from core import giudizi, media, tmdb, visti
         s = self._trova_serie(sid)
         archiviata = s is None
         totale_archiviato = 0
@@ -1140,6 +1151,8 @@ class Dati:
         i = s.get("info") or {}
         result = dict(b, stagioni=stagioni, prossimo_da_vedere=prossimo_da_vedere, tmdb=i.get("id") if
                       i.get("fonte") == "tmdb" else None, url=i.get("url"))
+        result["giudizio"] = giudizi.di("serie", result["tmdb"])
+        result["storia"] = any(st["n"] > 0 and any(e["visto"] and e["trama"] for e in st["episodi"]) for st in stagioni)
         result["lacune_episodi"] = [] if archiviata else media.lacune_visuali(s, {})
         if media.numerazione_visuale(s):
             ordine = s["_scheda"]["ordine_visuale"]
@@ -1153,7 +1166,7 @@ class Dati:
 
     # ------------------------------------------------------------------ scheda film
     def film(self, fid):
-        from core import media, tmdb, visti
+        from core import coda, giudizi, media, tmdb, visti
         copie = self.copie_film(fid)
         if not copie:
             return {"errore": lingua.t("server.film_non_trovato")}
@@ -1172,7 +1185,7 @@ class Dati:
         return dict(b, sfondo=_img(det.get("sfondo")) or b["sfondo"] or b["poster"], durata=det.get("durata"),
                     generi=_generi.lista_attiva(det["generi"]) if "generi" in det else b["generi"], trama=det.get("trama") or b["trama"],
                     saga={"nome": det["saga"]["nome"], "parti": parti} if det.get("saga") else None, collegati=universo, altre=altre,
-                    protetto=self._protetto(p for _, _, p in copie))
+                    protetto=self._protetto(p for _, _, p in copie), giudizio=giudizi.di("film", b.get("tmdb")), in_coda=b["id"] in coda.elenco())
 
     @staticmethod
     def _protetto(percorsi):
@@ -1229,8 +1242,42 @@ class Dati:
         altre = {"nome": lingua.t("server.altre_marvel"), "parti": self._parti(u["altre"], None)} if u["altre"] else None
         return {"nome": u["nome"], "parti": parti}, altre
 
+    def coda(self):
+        """I film in coda che sono sul PC, nell'ordine scelto."""
+        from core import coda
+        film = coda.elenco()
+        if not film:
+            return []
+        from core import media, visti
+        info_film, d = getattr(media.analizza_libreria, "film_info", {}), visti.carica()
+        per_id = {}
+        for t, an, p, copie in self.film_uniti():
+            for x in {self._id_film(t, an), *(self._id_film(y[0], an) for y in copie)} & set(film):
+                per_id[x] = dict(self._film_breve(t, an, p, info_film, d, None, copie), id=x)
+        return [per_id[x] for x in film if x in per_id]
+
+    def storia(self, sid):
+        """«La storia fin qui»: le trame degli episodi fino a dove si è arrivati, mai oltre."""
+        s = self.serie(sid)
+        if s.get("errore"):
+            return s
+        s = {**s, **(s.get("visualizzazione_stagioni") or {})}
+        prossimo = s.get("prossimo_da_vedere")
+        stagioni = [st for st in s["stagioni"] if st["n"] > 0]
+        visti = [(st["n"], e["n"]) for st in stagioni for e in st["episodi"] if e["visto"]]
+        # Riguardando una serie già finita il punto è l'episodio di adesso; altrimenti l'ultimo visto prima del prossimo.
+        limite = (prossimo["st"], prossimo["ep"]) if prossimo else None
+        fino = max((v for v in visti if limite is None or v < limite), default=None)
+        if fino is None:
+            return {"titolo": s["titolo"], "fino": None, "stagioni": []}
+        parti = [{"n": st["n"], "episodi": [{"n": e["n"], "titolo": e["titolo"], "trama": e["trama"]} for e in st["episodi"] if (st["n"], e["n"]) <= fino and e["trama"]]} for st in stagioni]
+        return {"titolo": s["titolo"], "fino": {"st": fino[0], "ep": fino[1]}, "stagioni": [p for p in parti if p["episodi"]]}
+
     def film_dopo(self, fid):
-        """Finito un film: il prossimo da vedere tra quelli collegati (l'universo, se no la saga), solo se è sul PC."""
+        """Finito un film: il prossimo della coda; senza coda, tra quelli collegati (l'universo, se no la saga), solo se è sul PC."""
+        dopo = next((x for x in self.coda() if x["id"] != fid), None)
+        if dopo:
+            return {"film": dopo["id"], "serie": None, "titolo": dopo["titolo"], "anno": dopo["anno"], "poster": dopo["poster"], "gruppo": lingua.t("coda.titolo")}
         f = self.film(fid)
         for gruppo in (f.get("collegati"), f.get("saga")):
             parti = (gruppo or {}).get("parti") or []
@@ -1957,6 +2004,9 @@ class Server:
                     if self.remoto and u.path in ("", "/", "/index.html") and not self._ok(q):
                         return self._statico("/accedi.html")
                     return self._statico(u.path)
+                except ConnectionError:   # il dispositivo ha chiuso l'app o cambiato pagina: non è un guasto
+                    logging.debug("chiusa da chi chiedeva: %s", u.path)
+                    return None
                 except Exception as exc:
                     logging.exception("ui web GET %s", u.path)
                     return self._manda(500, {"errore": "Operazione non riuscita" if self.remoto else str(exc)})
@@ -2046,6 +2096,9 @@ class Server:
                     return self._manda(503, {"errore": str(exc)})
                 except RichiestaSbagliata:
                     return self._manda(400, {"errore": "Richiesta non valida"})
+                except ConnectionError:
+                    logging.debug("chiusa da chi chiedeva: %s", u.path)
+                    return None
                 except Exception as exc:
                     logging.exception("ui web POST %s", u.path)
                     return self._manda(500, {"errore": "Operazione non riuscita" if self.remoto else str(exc)})
@@ -2069,7 +2122,7 @@ class Server:
                 from core import media
                 if self.remoto:
                     q["_remoto"] = ["1"]
-                    if percorso != "/api/avvisi":   # l'app lo chiede da sola anche di notte: non è uso
+                    if percorso not in DA_SOLE:   # le app lo chiedono da sole anche di notte: non è uso
                         server.ultimo_telefono = time.monotonic()   # qualcuno usa MyCinema dal telefono: il PC non va a riposo
                 arg = (lambda k: (q.get(k) or [""])[0])
                 if percorso == "/api/video/flusso.m3u8":   # qualche lettore riconosce la lista solo dal nome
@@ -2126,6 +2179,16 @@ class Server:
                     if x is None:
                         return self._manda(404, {"errore": "non trovato"})
                     return self._manda(200, esterni.vtt(x["percorso"], arg("calma") == "1", cartelli.noti(p, f"e{x['n']}")), "text/vtt; charset=utf-8")
+                if percorso == "/api/anteprima":
+                    from core import anteprime
+                    p = server.dati.percorso({k: arg(k) for k in ("film", "serie", "st", "ep") if arg(k)})
+                    if not arg("n"):
+                        return self._manda(200, (p and impostazioni.carica().get("anteprime_barra", True) and anteprime.di(p)) or {})
+                    foglio = anteprime.foglio(p, int(arg("n"))) if p and re.fullmatch(r"\d{1,3}", arg("n")) else None
+                    if not foglio:
+                        return self._manda(404, b"", "image/jpeg", "no-store")
+                    with open(foglio, "rb") as fh:
+                        return self._manda(200, fh.read(), "image/jpeg", "max-age=86400")
                 if percorso == "/api/scarica":
                     return self._scarica(q, arg)
                 if percorso == "/api/scarica_stato":

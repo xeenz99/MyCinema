@@ -664,7 +664,7 @@ def consigliati_divisi(analisi, film=(), forza=False):
     Senza: serie in onda con i tuoi generi (TVmaze, in inglese)."""
     if tmdb.attivo():
         try:
-            from core import visti as modulo_visti
+            from core import giudizi, visti as modulo_visti
             d = modulo_visti.carica()
             sorgenti, gia = [], set()
             for s in analisi:
@@ -683,7 +683,9 @@ def consigliati_divisi(analisi, film=(), forza=False):
                                  "peso": peso_film(bool(v), (v or {}).get("data"))})
                 gia.add(("movie", f["id"]))
             sorgenti += _visti_e_non_piu_sul_pc(d, gia)
-            sorgenti = sorted(sorgenti, key=lambda x: -x["peso"])[:80]
+            sorgenti = giudizi.applica(sorgenti, gia)
+            # I «non mi piace» non restano mai fuori dal conto: sono pochi e pesano al contrario.
+            sorgenti = [x for x in sorgenti if x["peso"] < 0][:20] + sorted((x for x in sorgenti if x["peso"] >= 0), key=lambda x: -x["peso"])[:80]
             tmdb.in_parallelo([f"/{x['tipo']}/{x['id']}/recommendations" for x in sorgenti])
             out = tmdb.consigli_pesati(sorgenti, gia)
             if impostazioni.carica().get("consigli_altro", True):

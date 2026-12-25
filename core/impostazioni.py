@@ -44,6 +44,8 @@ PREDEFINITE = {
     "consigli_altro": True,       # Consigliati: anche titoli di tendenza e più votati, non solo «Perché hai visto…»
     "salto_s": 10,                # secondi dei tasti avanti e indietro: 5, 10, 15 o 30
     "prossimo_dopo": 10,          # secondi prima che parta l'episodio dopo; 0 = parte solo se lo scegli
+    "torna_indietro": True,       # riprendendo dopo una pausa lunga si riparte qualche secondo prima
+    "anteprime_barra": True,      # le immagini spostandosi sulla barra: le prepara il PC quando è libero
     "salta_sigle": False,         # le sigle saltate da sole (un dispositivo può averlo deciso per sé)
     "riquadro_visione": True,     # sul PC, il riquadro con quello che si guarda altrove
     "barra_1": "da_recuperare",   # le due pagine in più nella barra del PC quando la finestra è larga; vuoto = niente
@@ -65,7 +67,7 @@ _ultimo_recupero = None
 CHIAVI_PERSONALI = frozenset({
     "auto_cancella", "auto_cancella_dopo", "pulizia_cestino", "cancella_finiti", "consigli_scartati",
     "sonno_attivo", "sonno_film", "sonno_quando", "sonno_attesa_s",
-    "salto_s", "prossimo_dopo", "salta_sigle", "riquadro_visione", "consigli_altro", "barra_1", "barra_2",
+    "salto_s", "prossimo_dopo", "salta_sigle", "torna_indietro", "riquadro_visione", "consigli_altro", "barra_1", "barra_2",
     "riepilogo_settimana", "riepilogo_ultimo", "uscite_extra",
     # ognuno riceve le notifiche sul proprio telefono e decide per la propria lista «Da recuperare»
     "ntfy_attivo", "ntfy_argomento", "ntfy_ultima_risposta", "recupera_nuovi",
@@ -73,11 +75,11 @@ CHIAVI_PERSONALI = frozenset({
 
 
 SCELTE = {"salto_s": (5, 10, 15, 30), "prossimo_dopo": (0, 5, 10, 15, 30), "sonno_attesa_s": (45, 75, 120, 180), "auto_cancella_dopo": (1, 2, 3, 5), "quarantena_giorni": (1, 3, 7, 14, 30)}
-PAGINE_BARRA = ("", "da_recuperare", "consigliati", "streaming", "raccolta", "controllo", "statistiche", "attivita")
+PAGINE_BARRA = ("", "da_recuperare", "coda", "consigliati", "streaming", "raccolta", "controllo", "statistiche", "attivita")
 
 
 # Come si guarda: ogni TV e ogni telefono ha le sue scelte, il PC le proprie. Stanno con la sua sessione e spariscono con lei.
-PER_DISPOSITIVO = ("salto_s", "prossimo_dopo", "salta_sigle", "sottotitoli_extra", "sottotitoli_forzati")
+PER_DISPOSITIVO = ("lingua", "salto_s", "prossimo_dopo", "salta_sigle", "torna_indietro", "sottotitoli_extra", "sottotitoli_forzati")
 dispositivo = contextvars.ContextVar("dispositivo", default="")   # impronta della sessione che sta chiedendo; vuota sul PC
 
 
@@ -91,7 +93,7 @@ def del_dispositivo():
 def preferenze_iniziali():
     """Un dispositivo nuovo comincia dalle scelte del PC; da lì in poi non si seguono più."""
     imp = carica()
-    return {k: imp.get(k, PREDEFINITE[k]) for k in PER_DISPOSITIVO}
+    return {k: imp.get(k, PREDEFINITE[k]) for k in PER_DISPOSITIVO if k != "lingua"}   # la lingua: quella del PC finché non se ne sceglie una
 
 
 def imposta_dispositivo(chiave, valore):
@@ -107,7 +109,7 @@ def imposta_dispositivo(chiave, valore):
 def comandi_player():
     """Le scelte del player per chi sta chiedendo."""
     imp = del_dispositivo()
-    return {"salto": imp.get("salto_s", 10), "prossimo_dopo": imp.get("prossimo_dopo", 10), "salta_sigle": bool(imp.get("salta_sigle"))}
+    return {"salto": imp.get("salto_s", 10), "prossimo_dopo": imp.get("prossimo_dopo", 10), "salta_sigle": bool(imp.get("salta_sigle")), "torna_indietro": bool(imp.get("torna_indietro", True))}
 
 
 def _file():

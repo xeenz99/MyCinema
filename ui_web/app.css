@@ -2495,3 +2495,50 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
   .scorri > .card.card-continua { width: var(--carta-continua, 400px); }
 }
 @media (min-width: 641px) and (max-width: 900px) { .scorri { margin-inline: 23px; } }
+
+/* Immagini sopra la barra del player */
+.player-anteprima { position: absolute; z-index: 5; transform: translateX(-50%); padding: 4px; border-radius: 10px; background: rgba(12,12,18,.94); box-shadow: 0 8px 26px rgba(0,0,0,.6); pointer-events: none; text-align: center; }
+.player-anteprima[hidden] { display: none; }
+.player-anteprima i { display: block; border-radius: 7px; background-color: #15151e; background-repeat: no-repeat; }
+.player-anteprima b { display: block; padding: 4px 0 1px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.player-web.mini .player-anteprima { display: none; }
+/* Pollici, coda, storia */
+.pollici { display: inline-flex; gap: 8px; }
+.b-pollice { min-width: 46px; padding-inline: 13px; justify-content: center; }
+.b-pollice svg { margin: 0; }
+.b-pollice[data-pollice="-1"] svg { transform: rotate(180deg); }
+.b-pollice[aria-pressed="true"] { background: var(--accento); color: #14100e; }
+.conta-coda { width: 22px; flex: none; text-align: center; font-weight: 700; color: var(--tenue); font-variant-numeric: tabular-nums; }
+.pagina-coda .fine .bp { min-width: 44px; min-height: 44px; justify-content: center; }
+@media (max-width: 640px) { .pagina-coda .riga { flex-wrap: wrap; } .pagina-coda .riga .fine { width: 100%; justify-content: flex-end; } }
+.coda-scelta { max-height: min(56vh, 520px); overflow-y: auto; margin-top: 12px; }
+.coda-scelta .riga { width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.coda-scelta .corpo > span { display: block; }
+.storia { display: grid; gap: 10px; max-width: 720px; }
+.storia summary { cursor: pointer; font-weight: 700; padding: 10px 0; min-height: 44px; }
+.storia details p { line-height: 1.55; margin: 0 0 12px; color: var(--tenue); }
+.storia details b { color: var(--testo); }
+
+/* Configurazione guidata */
+.guida-passo { max-width: 680px; margin: clamp(8px, 4vh, 48px) auto 0; display: grid; gap: 14px; }
+.guida-passo h1 { font-size: clamp(26px, 4vw, 36px); line-height: 1.15; outline: none; }
+.guida-conta { color: var(--tenue); font-size: 14px; font-weight: 650; margin: 0; }
+.guida-barra { height: 6px; border-radius: 9px; background: rgba(255,255,255,.12); overflow: hidden; }
+.guida-barra i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, var(--accento), var(--accento-2)); }
+.guida-testo { font-size: 16.5px; line-height: 1.6; color: var(--tenue); margin: 0 0 6px; }
+.guida-passo > .bp { justify-self: start; min-height: 46px; }
+.guida-scelte { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.guida-scelte button { min-height: 60px; padding: 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); color: inherit; font: inherit; cursor: pointer; }
+.guida-scelte button[aria-checked="true"] { border-color: var(--accento); background: color-mix(in srgb, var(--accento) 18%, transparent); }
+.guida-scelte small { display: block; color: var(--tenue); margin-top: 4px; }
+.guida-elenco { margin: 0; padding-left: 22px; line-height: 1.7; color: var(--tenue); }
+.guida-elenco b { color: var(--testo); }
+.guida-esito { margin: 0; padding: 12px 14px; border-radius: 12px; background: rgba(67,210,154,.12); line-height: 1.5; overflow-wrap: anywhere; }
+.guida-esito.warn { background: rgba(255,181,71,.14); }
+.guida-riepilogo { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.guida-riepilogo li { display: flex; gap: 12px; align-items: center; color: var(--tenue); }
+.guida-riepilogo li.si { color: var(--testo); }
+.guida-riepilogo svg { width: 20px; height: 20px; flex: none; }
+.guida-riepilogo li.si svg { color: var(--ok, #43d29a); }
+.guida-sotto { font-size: 15px; margin: 6px 0 -4px; }
+.guida-tasti { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; }

@@ -4,9 +4,9 @@ Separate documents: [tests](ROADMAP-PROVE.md), [security S1–S10](ROADMAP-SICUR
 
 | Version | Scope |
 |---|---|
-| beta.31 | The list below, in progress |
+| beta.32 | Corrections, in release |
 | Then | Audit of the whole application; correction of what it finds and of any bug reported later |
-| beta.32 | Away from home without Tailscale |
+| beta.33 | New functions decided by the owner, listed under Beta.32 |
 | 1.8.0 stable | Several profiles at the same time, final security check, explicit owner approval |
 
 Findings of the owner come before new features. Security, authentication, data isolation, history and backup take priority in every lot. No merge, tag or release without the owner.

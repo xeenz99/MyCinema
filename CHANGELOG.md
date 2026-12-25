@@ -1,5 +1,12 @@
 # Registro delle modifiche
 
+## [1.8.0-beta.32](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.32)
+
+- Un video interrotto a metà non risulta più visto e la pulizia cancella solo ciò che è stato guardato davvero.
+- Punti di ripresa: corretti i casi in cui andavano persi su PC, TV e telefoni.
+- Download annullabili e scaricabili da dove sei arrivato a fine stagione; impostazioni del player per ogni dispositivo.
+- Copertine intere e frecce a blocchi sul PC. Tailscale tolto del tutto. [Cosa provare](NOVITA.md).
+
 ## [1.8.0-beta.31](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.31)
 
 - Jellyfin tolto del tutto: chi lo usa ancora copi i suoi dati con la beta.30 prima di aggiornare.

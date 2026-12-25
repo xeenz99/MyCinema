@@ -1,4 +1,58 @@
-# Novità della versione 1.8.0-beta.31
+# Novità della versione 1.8.0-beta.32
+
+**Prima di aggiornare:** se nell'app del telefono hai messo l'indirizzo di Tailscale, cambialo con quello di casa. Tailscale non serve più a MyCinema.
+
+## Correzioni importanti
+
+- **Film cancellati senza averli finiti:** se il video si interrompeva a metà, poteva risultare visto ed essere cancellato dalla pulizia. Ora riprende dallo stesso punto, e si cancella solo ciò che è stato guardato davvero.
+- **Punti di ripresa persi:** corretti i casi trovati, fra cui PC appena acceso, TV senza risposta dal PC, iPhone messo in pausa, orologio del PC sbagliato e titoli segnati a mano.
+- **Film lunghi:** risultano visti dai titoli di coda o dagli ultimi 10 minuti, non più già al 90%.
+- **Film con lo stesso titolo ma di anni diversi** non si confondono più.
+- **Annullare la sostituzione di un film:** se qualcosa va storto a metà, la copia di prima torna al suo posto da sola.
+
+## Novità
+
+- **Annulla i download** dalla scheda del film o dell'episodio, oppure tutti insieme dalla pagina Scaricati.
+- **Scarica da dove sei arrivato** fino alla fine della stagione.
+- **Ogni dispositivo ha le sue impostazioni del player**, anche la TV, dove ora c'è il salto automatico della sigla.
+- **PC:** nelle righe le copertine sono sempre intere e le frecce spostano un blocco alla volta.
+- **Tailscale è stato tolto:** fuori casa si guardano i video scaricati.
+
+## Altre correzioni
+
+- PC: «In riproduzione su…» segue il minuto vero.
+- PC: lo spegnimento si annulla se qualcuno inizia a guardare nell'ultimo minuto. Una TV ferma a fine episodio non tiene più acceso il PC.
+- Telefoni: usando l'app ogni giorno non viene più richiesto il PIN dopo un mese; gli episodi «Sempre pronti» non riusciti si ritentano da soli.
+- iPhone: le opzioni degli scaricati hanno di nuovo il loro titolo.
+- TV: icona nuova.
+
+## COSA PROVARE
+
+1. **PC**: installa sopra e controlla che libreria, visti e «Continua a guardare» ci siano ancora. In «Film finiti» controlla se vuoi tenere la Quarantena accesa.
+2. **PC**: apri un film di una saga e usa le frecce. Le copertine devono essere intere e spostarsi a blocchi.
+3. **TV**: aggiorna l'app con lo zip di questa versione. Guarda qualche minuto, esci e controlla il punto sul PC. Guarda anche se l'icona è cambiata.
+4. **TV**: durante un film chiudi MyCinema sul PC e riaprilo. Il film non deve risultare visto.
+5. **Telefono**: installa l'APK sopra quello di prima. Scarica una stagione da dove sei arrivato, poi annulla un episodio e infine tutti.
+6. **iPhone**: installa il file nuovo, ripeti la prova dei download e guarda le opzioni in Scaricati.
+
+## Problemi noti
+
+- L'app iPhone è ancora una versione di prova. Non può accendere il PC da lontano.
+- Sull'iPhone, nei video scaricati, i sottotitoli delle scene straniere non aspettano il cambio di inquadratura.
+- Fuori casa MyCinema non si raggiunge: si guardano i video scaricati sul telefono.
+- Nel player dell'app mancano "Allunga solo i bordi" e la nitidezza.
+- Sul telefono i sottotitoli dei Blu-ray si vedono solo quando il file viene letto direttamente.
+- Le sigle si trovano solo nelle stagioni con almeno due episodi. Con una libreria grande la prima ricerca dura ore, un po' alla volta.
+- Gli scaricamenti sul telefono partono solo se la rete ha anche Internet: è una regola di Android. Con il Wi-Fi di casa senza linea restano allo 0%.
+- Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
+- Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
+- Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
+- Torrent lenti durante lo streaming: causa non ancora trovata.
+- La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
+- Cambiando la lingua dalla pagina web del telefono cambia anche quella del PC.
+- Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
+
+## Novità della versione 1.8.0-beta.31
 
 **Prima di aggiornare:** se usi ancora MyCinema con Jellyfin, passa prima dalla beta.30 e lascia che copi visti, punti di ripresa e profili. Da questa versione la copia non c'è più.
 

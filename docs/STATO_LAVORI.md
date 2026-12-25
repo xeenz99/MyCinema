@@ -1,6 +1,11 @@
-# Active checkpoint — beta.31 published, owner acceptance pending
+# Active checkpoint — beta.32 in release
 Superseded checkpoint with full session 0 history: https://github.com/xeenz99/MyCinema/blob/0b723c18e6a9450238b56ea02f8ddd3df07ad98f/docs/STATO_LAVORI.md
 
+
+## Beta.32 (25 Dec 2026)
+- Branch `chatgpt/beta31`, scope closed by the owner on 25 Dec (01:08). Corrections, plus cancel a download and download to the end of the season, both added by the owner. Contents: `NOVITA.md`. New functions: beta.33.
+- `pubblica-beta.yml`: only the new version added to the allowed list, gates unchanged. Merge, complete run and release authorized by the owner on 25 Dec 2026 (01:08), before his acceptance of beta.31.
+- Not verified on real devices: resume points, shutdown, TV icon, downloads on the phones. They are in the acceptance list.
 
 ## Beta.31 (24 Dec 2026)
 - Branch `chatgpt/beta31`, scope closed by the owner on 24 Dec (21:50): no queue of movies, no replacement of Tailscale (beta.32). Contents: `NOVITA.md`.

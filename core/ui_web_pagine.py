@@ -1988,6 +1988,7 @@ class Pagine:
         "streaming_controlla", "risveglio_ok",
         "prova_ntfy", "aggiornamenti", "disco",
         "esito_riavvio_letto", "notifiche_lette", "notifiche_cancella", "imposta", "consigli_scarta", "consigli_ripristina",
+        "arresto", "scarica_su", "scarichi_presi",
     }
     # dal telefono solo le preferenze personali, non quelle del PC
     IMPOSTA_DAL_TELEFONO = {"sonno_attivo", "sonno_film", "sonno_quando", "sottotitoli_forzati", "sottotitoli_extra", "impianto", "recupera_nuovi", "ntfy_attivo",
@@ -2795,6 +2796,39 @@ class Pagine:
                 "dispositivi": [{"id": k[:10], "tv": v.get("modo") == "tv", "nome": _descrivi_dispositivo(v.get("nome", ""), v.get("modo", "")),
                                  "creato": v.get("creato", "")}
                                 for k, v in (imp.get("web_sessioni") or {}).items()]}
+
+    def p_telecomando(self, q):
+        ui = getattr(self.app, "ui", None)
+        return ui.telecomando((q.get("dispositivo") or [""])[0]) if ui else {"voci": []}
+
+    def p_altri_telefoni(self, q):
+        """Gli altri telefoni di casa, e quello che questo deve ancora scaricare perché l'ha chiesto un altro."""
+        from core import altri_telefoni
+        ident = (q.get("dispositivo") or [""])[0]
+        return {"telefoni": altri_telefoni.elenco(ident), "per_me": altri_telefoni.per(ident)}
+
+    def a_scarica_su(self, c):
+        from core import altri_telefoni
+        nomi = altri_telefoni.chiedi(c.get("telefoni"), c.get("voci"))
+        return {"ok": bool(nomi), "nomi": nomi, **({} if nomi else {"errore": "Telefono non trovato: apri MyCinema su quel telefono e riprova."})}
+
+    def a_scarichi_presi(self, c):
+        from core import altri_telefoni
+        return {"ok": altri_telefoni.presi(str(c.get("dispositivo") or ""), c.get("voci") or [])}
+
+    def a_arresto(self, c):
+        """Spegnere il PC o mandarlo a riposo da un telefono o dalla TV. Con qualcuno che guarda o una copia in corso prima lo dice."""
+        from core import spegnimento
+        scelta = c.get("scelta")
+        if scelta == "annulla":
+            return {"ok": spegnimento.annulla()}
+        if scelta not in ("spegni", "sospendi"):
+            return {"ok": False, "errore": "azione sconosciuta"}
+        motivi = [] if c.get("lo_stesso") is True else spegnimento.ostacoli(self.app)
+        if motivi:
+            return {"ok": False, "motivi": motivi}
+        spegnimento.avvia(self.app, scelta, chiesto=True, stop=getattr(self.app, "_chiusura", None))
+        return {"ok": True, "arresto": spegnimento.in_corso()}
 
     def a_telefono_tv(self, c):
         """Consente o rifiuta una TV che ha chiesto di collegarsi. Solo dal PC, davanti al codice."""

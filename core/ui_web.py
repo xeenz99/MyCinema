@@ -22,6 +22,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from core import android, catalogo, impostazioni, lingua
 from core import generi as _generi
 
+TV = "MyCinema per TV"
+TASTI_TV = ("su", "giu", "sinistra", "destra", "ok", "indietro")
+
 TITOLO_FINESTRA = "MyCinema"
 
 
@@ -2256,25 +2259,51 @@ class Server:
                 for d in dispositivi.elenco() if d["video"]]
 
     def comanda(self, corpo):
-        """Dal riquadro del PC: pausa, un altro punto, l'episodio prima o dopo sul dispositivo dove si sta guardando."""
+        """Dal riquadro del PC o dal telecomando sul telefono: pausa, un altro punto, l'episodio prima o dopo, i tasti della TV."""
         from core import dispositivi
         ident, comando = str(corpo.get("sessione") or "").removeprefix("mc:"), corpo.get("comando")
-        d = next((x for x in dispositivi.elenco() if x["id"] == ident and x["video"]), None)
-        if d is None:
+        d = next((x for x in dispositivi.elenco() if x["id"] == ident), None)
+        su_tv = d is not None and d["app"] == TV
+        if d is None or not d["video"] and not (su_tv and comando in ("tasto", "testo")):
             return {"ok": False, "errore": lingua.t("server.non_guarda_piu")}
+        video = d["video"]
         try:
-            if comando in ("pausa", "riprendi"):
+            if comando in ("pausa", "riprendi", "ferma"):
                 dispositivi.ordina(ident, {"ordine": comando})
-            elif comando == "vai" and type(corpo.get("pos")) in (int, float) and 0 <= corpo["pos"] <= max(0, d["video"]["durata"] - 1):
+            elif comando == "vai" and type(corpo.get("pos")) in (int, float) and 0 <= corpo["pos"] <= max(0, video["durata"] - 1):
                 dispositivi.ordina(ident, {"ordine": "vai", "pos": round(corpo["pos"], 1)})
-            elif comando in ("prima", "dopo") and (altro := self.dati.vicini(d["video"])[comando == "dopo"]):
+            elif comando == "salta" and type(corpo.get("di")) in (int, float) and abs(corpo["di"]) <= 600:
+                dispositivi.ordina(ident, {"ordine": "vai", "pos": round(min(max(0, video["pos"] + corpo["di"]), max(0, video["durata"] - 1)), 1)})
+            elif comando in ("prima", "dopo") and (altro := self.dati.vicini(video)[comando == "dopo"]):
                 dispositivi.guarda(ident, altro, 0, self.nome_video(altro))
+            elif comando == "volume" and d["app"] == "MyCinema" and corpo.get("di") in (-1, 1):
+                dispositivi.ordina(ident, {"ordine": "volume", "di": corpo["di"]})
+            elif comando == "tasto" and su_tv and corpo.get("tasto") in TASTI_TV:
+                dispositivi.ordina(ident, {"ordine": "tasto", "tasto": corpo["tasto"]})
+            elif comando == "testo" and su_tv and isinstance(corpo.get("testo"), str) and corpo["testo"].strip():
+                dispositivi.ordina(ident, {"ordine": "testo", "testo": corpo["testo"].strip()[:120]})
             else:
                 return {"ok": False, "errore": lingua.t("server.azione_sconosciuta")}
         except RuntimeError as exc:
             return {"ok": False, "errore": str(exc)}
         self.dati._ricordo.pop("stato", None)
         return {"ok": True}
+
+    def telecomando(self, escluso=""):
+        """Per il telefono che fa da telecomando: chi è acceso, che cosa mostra e che cosa gli si può chiedere."""
+        from core import dispositivi, spegnimento
+        voci = []
+        for d in dispositivi.elenco():
+            if d["id"] == escluso:
+                continue
+            v = d["video"]
+            voce = {"sessione": "mc:" + d["id"], "nome": d["nome"], "app": d["app"], "tasti": d["app"] == TV, "volume": bool(v) and d["app"] == "MyCinema"}
+            if v:
+                prima, dopo = self.dati.vicini(v)
+                voce["video"] = {"titolo": self.titolo_video(v), "pos": round(v["pos"], 1), "durata": v["durata"], "pausa": v["pausa"], "prima": bool(prima), "dopo": bool(dopo),
+                                 "poster": self.dati.copertina(*(("film", v["film"]) if v.get("film") else ("serie", v["serie"])))}
+            voci.append(voce)
+        return {"voci": voci, "salto_s": impostazioni.comandi_player()["salto"], "arresto": spegnimento.in_corso()}
 
     def comandi(self, corpo, remoto):
         """La richiesta che ogni app tiene aperta per ricevere ordini. Non conta come uso: il PC può andare a riposo."""
@@ -2283,6 +2312,12 @@ class Server:
         if corpo.get("chiuso") is True:
             dispositivi.saluta(ident)
             return {"ok": True, "ordini": []}
+        try:
+            from core import altri_telefoni
+            if remoto and isinstance(ident, str) and dispositivi._ID.fullmatch(ident):
+                altri_telefoni.ricorda(ident, corpo.get("nome"), corpo.get("app"))
+        except (OSError, ValueError, RuntimeError):
+            logging.debug("telefono non annotato", exc_info=True)
         try:
             return {"ok": True, "ordini": dispositivi.ascolta(ident, corpo.get("nome"), corpo.get("app"), corpo.get("video"), corpo.get("attesa", dispositivi.ATTESA),
                                                               getattr(self.app, "_chiusura", None), corpo.get("sveglio") is True)}

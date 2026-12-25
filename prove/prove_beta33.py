@@ -9,7 +9,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core import backup, impostazioni, media, raccolta, tmdb  # noqa: E402
+from core import altri_telefoni, backup, impostazioni, media, raccolta, spegnimento, tmdb  # noqa: E402
+from prove.prove_riprese import ComandaDalPC  # noqa: E402
 from prove.prove_sottotitoli_scaricati import Cartella  # noqa: E402
 
 ULTRON = {"id": 99861, "title": "Avengers: Age of Ultron", "original_title": "Avengers: Age of Ultron", "release_date": "2015-04-22"}
@@ -114,6 +115,66 @@ class UnDiscoSolo(Cartella):
             impostazioni.imposta("backup_ultimo", ultimo)
             with self.subTest(fisico=fisico, solo=solo, ultimo=ultimo), patch.object(backup, "indipendenza_fisica", return_value=fisico), patch.object(backup, "un_solo_disco", return_value=solo):
                 self.assertEqual(backup.ostacolo_pulizia(), atteso)
+
+
+class DaUnAltroDispositivo(ComandaDalPC):
+    """The phone as remote control, downloads on the other phones, power off from the sofa."""
+    test_episodi_e_punto = test_un_film_non_ha_prima_e_dopo = None
+
+    def pagina(self, nome, **q):
+        return self.pagine.pagina(nome, dict({k: [v] for k, v in q.items()}, _remoto=["1"]))
+
+    def fai(self, azione, **dati):
+        return self.pagine.fai(dict(dati, azione=azione, _remoto=True))
+
+    def test_telecomando(self):
+        ep = {"serie": self.sid, "st": 1, "ep": 4}
+        self.assertEqual(self.ordini("salta", ep, di=-30)[1][0]["ordine"], "vai")
+        self.assertAlmostEqual(self.ordini("salta", ep, di=30)[1][0]["pos"], 130, delta=2)
+        self.assertEqual(self.ordini("salta", ep, di=-600), (True, [{"ordine": "vai", "pos": 0}]))
+        self.assertEqual(self.ordini("ferma", ep), (True, [{"ordine": "ferma"}]))
+        self.assertEqual(self.ordini("tasto", ep, tasto="ok"), (True, [{"ordine": "tasto", "tasto": "ok"}]))
+        for storto in (("tasto", dict(tasto="spegni")), ("salta", dict(di="x")), ("salta", dict(di=9999)), ("volume", dict(di=1)), ("testo", dict(testo=" "))):
+            with self.subTest(storto):
+                self.assertEqual(self.ordini(storto[0], ep, **storto[1]), (False, []))
+        self.server.app.ui = self.pagine.app.ui = self.server
+        self.disp.ascolta("tel-12345", "S24", "MyCinema per Android", None, 0)
+        [tv] = self.pagina("telecomando", dispositivo="tel-12345")["voci"]
+        self.assertEqual((tv["nome"], tv["tasti"], tv["volume"], tv["video"]["titolo"], tv["video"]["prima"]), ("TV", True, False, "Dark S01E04", True))
+        self.disp.ascolta("tv-12345", "TV", "MyCinema per TV", None, 0)   # on the pages, no video: keys and text still work
+        self.assertTrue(self.server.azione("/api/comanda", {"sessione": "mc:tv-12345", "comando": "testo", "testo": "dune"})["ok"])
+        self.assertFalse(self.server.azione("/api/comanda", {"sessione": "mc:tv-12345", "comando": "pausa"})["ok"])
+        self.assertFalse(self.server.azione("/api/comanda", {"sessione": "mc:tel-12345", "comando": "tasto", "tasto": "ok"})["ok"])
+
+    def test_scaricare_sugli_altri_telefoni(self):
+        for ident, nome, app in (("tel-android", "S24", "MyCinema per Android"), ("iph-1234567", "iPhone", "MyCinema per iPhone"), ("tv-12345678", "TV", "MyCinema per TV")):
+            altri_telefoni.ricorda(ident, nome, app)
+        self.assertEqual([v["nome"] for v in self.pagina("altri_telefoni", dispositivo="tel-android")["telefoni"]], ["iPhone"])
+        voci = [{"serie": self.sid, "st": 1, "ep": n, "titolo": "Dark", "sotto": f"S01E0{n}", "poster": "/api/img?u=x"} for n in (1, 2)]
+        self.disp.ascolta("iph-1234567", "iPhone", "MyCinema per iPhone", None, 0)
+        self.assertEqual(self.fai("scarica_su", telefoni=["iph-1234567", "sconosciuto"], voci=voci + [{"serie": "x"}])["nomi"], ["iPhone"])
+        self.assertEqual(self.disp.ascolta("iph-1234567", "iPhone", "MyCinema per iPhone", None, 0), [{"ordine": "scarichi"}])
+        self.fai("scarica_su", telefoni=["iph-1234567"], voci=voci)   # asked twice, kept once
+        per_me = self.pagina("altri_telefoni", dispositivo="iph-1234567")["per_me"]
+        self.assertEqual([(v["ep"], v["sotto"], v["poster"]) for v in per_me], [(1, "S01E01", "/api/img?u=x"), (2, "S01E02", "/api/img?u=x")])
+        self.assertTrue(self.fai("scarichi_presi", dispositivo="iph-1234567", voci=per_me[:1])["ok"])
+        self.assertEqual([v["ep"] for v in self.pagina("altri_telefoni", dispositivo="iph-1234567")["per_me"]], [2])
+        self.assertFalse(self.fai("scarica_su", telefoni=["sconosciuto"], voci=voci)["ok"])
+        self.assertFalse(self.fai("scarica_su", telefoni="iph-1234567", voci="x")["ok"])
+
+    def test_spegnere_dal_telefono(self):
+        with patch.object(spegnimento, "avvia") as avvia, patch.object(raccolta, "in_corso", return_value=False):
+            self.tv(film=self.id)
+            r = self.fai("arresto", scelta="spegni")
+            self.assertFalse(r["ok"])
+            self.assertIn("TV", r["motivi"][0])
+            avvia.assert_not_called()
+            self.assertTrue(self.fai("arresto", scelta="spegni", lo_stesso=True)["ok"])
+            self.tv(film=self.id, pausa=True)
+            self.assertTrue(self.fai("arresto", scelta="sospendi")["ok"])
+            self.assertEqual([c.args[1] for c in avvia.call_args_list], ["spegni", "sospendi"])
+            self.assertFalse(self.fai("arresto", scelta="riavvia")["ok"])
+        self.assertFalse(self.fai("arresto", scelta="annulla")["ok"])
 
 
 if __name__ == "__main__":

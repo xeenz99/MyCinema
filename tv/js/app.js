@@ -128,6 +128,19 @@ const App = {
     this.dopo = p;
     this.finestra(`<h2>${tr("prossimo_vedere")}</h2><p>${esc(p.titolo)} · ${esc(p.anno)}</p><p class="nota">${esc(p.gruppo)}</p><div class="azioni" data-riga>${pulsante(segno("play") + tr("guarda"), 'data-fatto="guardaDopo"', "pieno")}${pulsante(tr("chiudi"), 'data-fatto="via"')}</div>`);
   },
+  /** Spegnere il PC o mandarlo a riposo: prima si chiede, e se qualcuno guarda o c'è una copia in corso lo si dice. */
+  arresto(e) { this.spegne = e.dataset.scelta; this.finestra(`<h2>${tr("chiedi_" + this.spegne)}</h2><div class="azioni" data-riga>${pulsante(tr("si"), 'data-fatto="arrestoSi"', "pieno")}${pulsante(tr("no"), 'data-fatto="via"')}</div>`); },
+  arrestoSi() { return this.arrestoManda(false); },
+  arrestoForza() { return this.arrestoManda(true); },
+  async arrestoManda(loStesso) {
+    this.via();
+    let r;
+    try { r = await Pc.chiedi("/api/fai", { azione: "arresto", scelta: this.spegne, lo_stesso: loStesso }); } catch (x) { return this.avviso(tr("pc_spento")); }
+    if (r.ok) return this.finestra(`<h2>${tr("fatto_" + this.spegne)}</h2><div class="azioni" data-riga>${pulsante(tr("chiudi"), 'data-fatto="via"', "pieno")}${pulsante(tr("annulla"), 'data-fatto="arrestoNo"')}</div>`);
+    if (!r.motivi) return this.avviso(r.errore || tr("errore"));
+    return this.finestra(`<h2>${tr("adesso_no")}</h2><p>${r.motivi.map(esc).join("<br>")}</p><div class="azioni" data-riga>${pulsante(tr("annulla"), 'data-fatto="via"', "pieno")}${pulsante(tr("lo_stesso"), 'data-fatto="arrestoForza"')}</div>`);
+  },
+  async arrestoNo() { this.via(); try { const r = await Pc.chiedi("/api/fai", { azione: "arresto", scelta: "annulla" }); this.avviso(tr(r.ok ? "arresto_annullato" : "errore")); } catch (x) { this.avviso(tr("pc_spento")); } },
   guardaDopo() { const p = this.dopo; this.via(); Player.apri({ film: p.film }, p.titolo); },
   esci() { try { tizen.application.getCurrentApplication().exit(); } catch (e) { this.via(); } },
 
@@ -176,6 +189,12 @@ const App = {
 };
 
 const TASTI = { 37: "sinistra", 38: "su", 39: "destra", 40: "giu", 13: "ok", 10009: "indietro", 27: "indietro", 415: "play", 19: "pausa", 10252: "playpausa", 413: "stop", 412: "indietroveloce", 417: "avanti" };
+/** Un tasto arrivato dal telefono vale come quello del telecomando. */
+function premiTasto(nome) {
+  const codice = Number(Object.keys(TASTI).find((k) => TASTI[k] === nome));
+  if (!codice) return;
+  for (const tipo of ["keydown", "keyup"]) { const ev = new KeyboardEvent(tipo, { bubbles: true, cancelable: true }); Object.defineProperty(ev, "keyCode", { value: codice }); (document.activeElement || document.body).dispatchEvent(ev); }
+}
 let ripetizioni = 0, premuto = null, lungo = false;
 document.addEventListener("keyup", (ev) => {
   if (TASTI[ev.keyCode] !== "ok") return;

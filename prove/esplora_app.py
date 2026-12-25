@@ -106,6 +106,9 @@ def _servi(modo):
                                **{k: valore(False) for k in ("auto", "altrove", "prossimi", "togli_visti", "specchio", "doppia",
                                                              "ordina", "titoli", "ordina_pc")})
     app.telefono = lambda: telefono
+    from core import pc   # the explorer and the TV round press «Shut down the PC» too: the machine that runs the test stays on
+    pc.spegni = pc.sospendi = lambda *_a: True
+    pc.secondi_inattivo = lambda: 9999
     app.ui = srv = ui_web.Server(app).avvia()
     import faulthandler   # a server that stops answering can be asked where it is
     if hasattr(faulthandler, "register"):

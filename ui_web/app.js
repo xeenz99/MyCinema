@@ -3968,6 +3968,7 @@ const Ascolto = {
       location.hash = "#/" + o.pagina;
     } else if (o.ordine === "ferma") { if (PLAYER) await chiudiPlayer(); } else if (PLAYER && o.ordine === "pausa") PLAYER.video.pause();
     else if (PLAYER && o.ordine === "vai") PLAYER.comando("vai:" + Math.round(Number(o.pos) || 0));
+    else if (PLAYER && o.ordine === "volume") { const v = PLAYER.video; v.muted = false; v.volume = Math.round(Math.max(0, Math.min(1, v.volume + .1 * o.di)) * 10) / 10; }
     else if (PLAYER && o.ordine === "riprendi") PLAYER.video.play().catch(() => {});
   },
 };

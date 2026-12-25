@@ -511,6 +511,36 @@ class App(Prova):
         self.b.js("Ascolto.esegui({ordine:'ferma'})")
         self.attendi("!Player.aperto", "stopped from elsewhere")
 
+    def telecomando(self):
+        """The phone as remote control: keys and text; then the PC switched off from the sofa, after a question."""
+        base, chiave = self.pc.base.split("/?")
+        with urllib.request.urlopen(f"{base}/api/pagina?nome=telecomando&{chiave}", timeout=20) as f:
+            [tv] = [v for v in json.load(f)["voci"] if v["app"] == "MyCinema per TV"]
+
+        def ordina(**corpo):
+            self.verifica(self.sul_pc("/api/comanda", dict(corpo, sessione=tv["sessione"]))["ok"], f"order {corpo}")
+        self.b.js("Player.aperto&&Player.chiudi();App.via();App.pila=['home'];App.disegna()")
+        self.attendi("!Player.aperto&&document.querySelector('.scheda')&&Fuoco.attivo()", "home")
+        prima = self.b.js("return App.nomeDi(Fuoco.attivo())")
+        ordina(comando="tasto", tasto="giu")
+        self.attendi(f"App.nomeDi(Fuoco.attivo())!=={json.dumps(prima)}", "the focus moves from the phone")
+        ordina(comando="testo", testo="dark")
+        self.attendi("document.querySelector('#testo')?.value==='dark'&&document.querySelector('.griglia .scheda')", "searched with the phone keyboard")
+        ordina(comando="tasto", tasto="indietro")
+        self.attendi("App.pila[0]==='home'", "back")
+        self.b.js("App.pila=['impostazioni'];App.disegna()")
+        self.testo("Shut down the PC")
+        self.b.js("Fuoco.metti(document.querySelector('[data-posto=\"spegni\"]'))")
+        self.foto("16-spegni-pc")
+        self.premi("ok")
+        self.testo("Shut down the PC?")
+        self.premi("ok")
+        self.testo("The PC shuts down in one minute")
+        self.foto("17-fra-un-minuto")
+        self.premi("destra", "ok")
+        self.testo("Cancelled: the PC stays on.")
+        self.b.js("App.pila=['home','elenco/film','elenco/serie'];App.disegna()")
+
     def ricerca(self):
         self.premi("indietro", "indietro")
         self.attendi("App.pila[0]==='home'&&document.querySelector('.riga')")
@@ -623,7 +653,7 @@ class App(Prova):
         try:
             for nome, passo in (("PC found, code refused and then allowed", self.collegamento), ("second start without a code", self.riavvio), ("PC restarted with the app open", self.pc_riavviato), ("a movie from the PC", self.film),
                                 ("jumps, audio and subtitles", self.comandi), ("resume point and end of the movie", self.ripresa), ("black bars inside the video", self.bande), ("episodes one after the other", self.serie),
-                                ("an ended episode does not keep the PC awake", self.episodio_finito), ("a stream cut half way", self.flusso_interrotto), ("a point the PC could not take", self.punto_senza_pc), ("choices made on the PC", self.scelte_del_pc), ("credits of a film", self.titoli_del_film), ("file the TV cannot read", self.non_leggibile), ("orders from another device", self.ordini), ("search", self.ricerca), ("calendar", self.calendario), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
+                                ("an ended episode does not keep the PC awake", self.episodio_finito), ("a stream cut half way", self.flusso_interrotto), ("a point the PC could not take", self.punto_senza_pc), ("choices made on the PC", self.scelte_del_pc), ("credits of a film", self.titoli_del_film), ("file the TV cannot read", self.non_leggibile), ("orders from another device", self.ordini), ("the phone as remote control", self.telecomando), ("search", self.ricerca), ("calendar", self.calendario), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
                 passo()
                 self.verifica(not self.b.errori, f"errors of the page: {self.b.errori[:3]}")
                 print("OK", nome, flush=True)

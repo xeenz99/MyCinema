@@ -29,7 +29,9 @@ const Ascolto = {
       App.via();
       if (Player.aperto) Player.termina();
       Player.apri(cosa, o.nome || "", o.posizione === undefined ? {} : { da: o.posizione });
-    } else if (o.ordine === "ferma") { App.via(); Player.chiudi(); } else if (o.ordine === "pausa" || o.ordine === "riprendi") Player.pausa(o.ordine === "pausa");
+    } else if (o.ordine === "tasto") premiTasto(o.tasto);   // dal telefono che fa da telecomando
+    else if (o.ordine === "testo") { App.via(); if (Player.aperto) return; App.pila = ["cerca/" + String(o.testo || "").replace(/#/g, " ")]; App.disegna(); }
+    else if (o.ordine === "ferma") { App.via(); Player.chiudi(); } else if (o.ordine === "pausa" || o.ordine === "riprendi") Player.pausa(o.ordine === "pausa");
     else if (o.ordine === "vai" && Player.aperto && Player.pronto) { Player.vai(Number(o.pos) || 0); setTimeout(() => this.novita(), 700); }
     else if (o.ordine === "sonno" && Player.aperto && Player.pronto) {
       Player.dorme = Boolean(o.segno);   // il PC ha rimesso il punto di quando era sveglio: questo non deve coprirlo

@@ -237,10 +237,8 @@ class SchermateTest {
             {"sessione":"mc:tv","nome":"TV del salotto","app":"MyCinema per TV","tasti":true,"volume":false,"video":{"titolo":"Le città di nebbia S01E04","pos":1017,"durata":2900,"pausa":false,"prima":true,"dopo":true}}]}""")
         mostra { SchermataTelecomando(o, gesti.indietro) { s, c, x -> ordini += "$s $c $x" } }
         foto("17-telecomando")
-        for (n in listOf("Pausa", "Avanti di 10 secondi", "Episodio successivo", "Su")) pagina.onNodeWithContentDescription(n).performClick()
-        val elenco = pagina.onNode(hasScrollToNodeAction())
-        elenco.performScrollToNode(hasText("OK"))
-        pagina.onNodeWithText("OK").performClick()
+        for (n in listOf("Pausa", "Avanti di 10 secondi", "Prossimo episodio", "Su")) pagina.onNodeWithContentDescription(n).performScrollTo().performClick()
+        pagina.onNodeWithText("OK").performScrollTo().performClick()
         assertEquals(listOf("mc:tv pausa {}", "mc:tv salta {\"di\":10}", "mc:tv dopo {}", "mc:tv tasto {\"tasto\":\"su\"}", "mc:tv tasto {\"tasto\":\"ok\"}"), ordini)
     }
 

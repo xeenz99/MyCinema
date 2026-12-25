@@ -71,6 +71,9 @@ import SwiftUI
     private func mosso(_ fermo: Bool) {
         if inPausa == fermo { return }
         inPausa = fermo
+        fermoAlle = fermo ? fermoAlle ?? Date() : nil
+        if !fermo { luce() }
+        veglia()
         tendina()
         salva(aperto: true)   // chi mette in pausa spesso poi chiude l'app
         if !fermo, iniziato, let d = domanda, chiesto { domanda = nil; d.fai() }
@@ -82,6 +85,7 @@ import SwiftUI
     private func apri(_ da: Double?, _ traccia: Int?) {
         apertura?.cancel()
         lasciaSessione()
+        scaduta = nil; anteprime = nil
         iniziato = false; attesa = true; errore = nil; salta = nil; offreProssimo = false; conto = 0; parole = []; scritta = ""
         let c = cosa, prima = audio
         apertura = Task {
@@ -107,6 +111,7 @@ import SwiftUI
                 pos = da ?? v.posizione
                 if v.segmenti.isEmpty, !locale { video = v; v.segmenti = (try? await pc.segmenti(c)) ?? [] ; if Task.isCancelled { return } }
                 video = v
+                if !locale { Task { let a = await pc.anteprime(c); if c == cosa { anteprime = a } } }
                 player.replaceCurrentItem(with: item)
                 if pos > 1 { await player.seek(to: CMTime(seconds: pos, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: CMTime(seconds: 1, preferredTimescale: 600)) }
                 if !Task.isCancelled { player.playImmediately(atRate: velocita); Ascolto.qui.novita(); Ascolto.qui.avvia() }
@@ -118,6 +123,7 @@ import SwiftUI
         guard i === player.currentItem else { return }
         if i.status == .readyToPlay { iniziato = true; mossoAlle = Date(); fermoDa = 0; tentativi = 0; tendina(); Task { if locale { await suona(audio) }; await mostraSottotitolo(sottotitolo) } }
         if i.status == .failed {
+            Registro.scrivi("video: \((i.error as NSError?).map { "\($0.domain) \($0.code)" } ?? "guasto") a \(Int(pos)) s, " + (locale ? "sul telefono" : video?.sessione.isEmpty == true ? "diretto" : "preparato dal PC"))
             // Il file com'è non si apre: una volta sola lo si fa preparare dal PC.
             if !convertito, !locale, video?.sessione.isEmpty == true { convertito = true; return apri(pos, nil) }
             // L'HDR passa com'è agli schermi che lo mostrano; se qui non si apre, il PC lo prepara con i colori normali.
@@ -168,6 +174,7 @@ import SwiftUI
         if tentativi > 3 { errore = tr("Questo video non parte.", "This video does not start.") } else { apri(pos > 0 ? pos : nil, audio) }
     }
     private func battito(_ n: Int) {
+        veglia()
         if !iniziato { return avvioFermo() }
         guard iniziato, let v = video else { return }
         // Il lettore ogni tanto si arrende dopo un salto o un buco di rete: si riparte dallo stesso punto.
@@ -183,7 +190,7 @@ import SwiftUI
         if !v.sessione.isEmpty {
             sequenza += 1
             let q = sequenza, p = pos, f = inPausa
-            Task { if (try? await pc.battito(v.sessione, p, pausa: f, q)) == false, video?.sessione == v.sessione { apri(p, audio) } }
+            Task { if (try? await pc.battito(v.sessione, p, pausa: f, q)) == false, video?.sessione == v.sessione { if inPausa { scaduta = p } else { apri(p, audio) } } }
         }
     }
     func salvaOra() { salva(aperto: true) }
@@ -199,7 +206,32 @@ import SwiftUI
         video = nil
     }
 
-    func pausa() { if player.timeControlStatus == .paused { player.playImmediately(atRate: velocita) } else { player.pause() } }
+    /// Da quando è fermo: dopo una pausa lunga si riprende qualche secondo prima.
+    private var fermoAlle: Date?
+    /// La preparazione sul PC è scaduta mentre era in pausa: si riapre quando si preme play, non da sola.
+    private var scaduta: Double?
+    @Published var anteprime: Anteprime?
+    /// Fermo da tanto: schermo nero, anche se il blocco automatico dell'iPhone è spento.
+    @Published var buio = false
+    private var secondiFermo = 0
+
+    /// Lo schermo resta acceso solo mentre il video va davvero. Si decide ogni secondo: un cambio perso non lo lascia acceso tutta la notte.
+    private func veglia() {
+        let serve = !chiuso && errore == nil && !inPausa
+        if UIApplication.shared.isIdleTimerDisabled != serve { UIApplication.shared.isIdleTimerDisabled = serve }
+        secondiFermo = serve ? 0 : secondiFermo + 1
+        if secondiFermo == (domanda == nil ? 600 : 120) { buio = true }
+    }
+    func luce() { buio = false; secondiFermo = 0 }
+    private func riparte() {
+        luce()
+        if let da = scaduta { scaduta = nil; return apri(da, audio) }
+        let indietro = fermoAlle.map { Regole.indietro(Date().timeIntervalSince($0)) } ?? 0
+        fermoAlle = nil
+        if indietro > 0, iniziato, video?.tornaIndietro != false, pos > indietro { vai(pos - indietro) }
+        player.playImmediately(atRate: velocita)
+    }
+    func pausa() { if player.timeControlStatus == .paused { riparte() } else { player.pause() } }
     func vai(_ s: Double) {
         let d = min(max(0, s), max(0, durata - 1))
         pos = d; conto = 0; mossoAlle = Date()
@@ -260,7 +292,7 @@ import SwiftUI
         switch o.testo("ordine") {
         case "ferma": domanda = nil; chiudi()
         case "pausa": player.pause()
-        case "riprendi": rispondi(sveglio: true); player.playImmediately(atRate: velocita)
+        case "riprendi": rispondi(sveglio: true); riparte()
         case "vai": if iniziato { vai(o.d["pos"] as? Double ?? Double(o.intero("pos") ?? 0)) }
         case "sonno": sonno(o)
         default: break
@@ -270,7 +302,7 @@ import SwiftUI
         guard iniziato else { return }
         let tipo = o.testo("tipo"), chiedi = tipo == "chiedi", segno = o.ogg("segno"), prima = segno.flatMap { Cosa($0) }
         dorme = prima.map { ($0, segno?.lista("avanti") ?? []) }; chiesto = true
-        if !chiedi { player.pause(); inPausa = true }
+        if !chiedi { player.pause(); inPausa = true; fermoAlle = fermoAlle ?? Date(); veglia() }
         var d = Domanda(titolo: tipo == "pausa" ? tr("Ti sei addormentato?", "Did you fall asleep?") : tr("Sei sveglio?", "Are you awake?"),
                         testo: tipo == "film" ? tr("Sei a \(o.intero("quarto") ?? 2)/4 del film: l'ho messo in pausa.", "You are at \(o.intero("quarto") ?? 2)/4 of the movie: I paused it.")
                             : chiedi ? tr("L'episodio è partito da solo. Se non rispondi, fra poco metto in pausa.", "The episode started by itself. If you do not answer I will pause soon.")
@@ -284,7 +316,7 @@ import SwiftUI
         }
         domanda = d
     }
-    private func riprendi() { player.playImmediately(atRate: velocita) }
+    private func riprendi() { riparte() }
     /// Era sveglio: gli episodi passati intanto li ha visti davvero.
     private func rispondi(sveglio: Bool) {
         if let x = dorme {
@@ -417,6 +449,7 @@ struct SchermoPlayer: View {
             }
             Comandi(m: m, formato: $formato, pip: riquadro.map { p in { p.isPictureInPictureActive ? p.stopPictureInPicture() : p.startPictureInPicture() } })
         }
+        .overlay { if m.buio { Color.black.ignoresSafeArea().contentShape(Rectangle()).onTapGesture { m.luce() }.accessibilityLabel(tr("Schermo spento: tocca per riaccendere", "Screen off: tap to turn it on")).accessibilityAddTraits(.isButton) } }
         .statusBarHidden().persistentSystemOverlays(.hidden)
         .onAppear {
             Delegato.gira(UserDefaults.standard.object(forKey: "player_orizzontale") as? Bool ?? true ? .landscape : .allButUpsideDown)
@@ -424,7 +457,6 @@ struct SchermoPlayer: View {
             m.avvia(primo.da)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in m.salvaOra() }
-        .onChange(of: m.inPausa) { UIApplication.shared.isIdleTimerDisabled = !$0 }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; m.chiudi(); Delegato.gira(UIDevice.current.userInterfaceIdiom == .pad ? .all : .allButUpsideDown); stato.rileggi() }
         .onChange(of: m.fine) { if $0 { stato.guarda = nil } }
     }
@@ -527,6 +559,14 @@ struct Comandi: View {
             HStack(spacing: 9) { Image(systemName: icona).font(.system(size: 19)); if scritta { Text(nome).font(.system(size: 14, weight: .semibold)).lineLimit(1).fixedSize() } }.frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(nome)
     }
+    /// L'immagine del punto in cui si lascerebbe il dito.
+    @ViewBuilder private func immagine(_ a: Anteprime, _ secondi: Double) -> some View {
+        let p = a.punto(secondi)
+        VStack(spacing: 4) {
+            RitaglioAnteprima(percorso: a.url + "\(p.foglio)", parte: CGRect(x: p.x, y: p.y, width: a.largo, height: a.alto)).frame(width: 200, height: 200 * CGFloat(a.alto) / CGFloat(a.largo)).background(Colori.pannello).clipShape(RoundedRectangle(cornerRadius: 10))
+            Text(orologio(secondi)).font(.subheadline.weight(.bold).monospacedDigit())
+        }.shadow(radius: 6)
+    }
     private var barra: some View {
         HStack(spacing: 12) {
             Text(orologio(trascina ?? m.pos)).font(.footnote.monospacedDigit())
@@ -536,6 +576,10 @@ struct Comandi: View {
                     Capsule().fill(.white.opacity(0.3)).frame(height: 6)
                     Capsule().fill(Colori.accento).frame(width: g.size.width * q, height: 6)
                     Capsule().fill(Colori.accento).frame(width: 4, height: 18).offset(x: g.size.width * q - 2)
+                    if let t = trascina, let a = m.anteprime {
+                        let alto = 200 * CGFloat(a.alto) / CGFloat(a.largo)
+                        immagine(a, t).position(x: min(max(100, g.size.width * q), max(100, g.size.width - 100)), y: -alto / 2 - 14).allowsHitTesting(false)
+                    }
                 }.frame(maxHeight: .infinity).contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0).onChanged { x in ultimo = Date(); trascina = min(1, max(0, x.location.x / g.size.width)) * m.durata }.onEnded { _ in if let t = trascina { m.vai(t) }; trascina = nil; ultimo = Date() })
             }.frame(height: 40)
@@ -594,5 +638,19 @@ struct Comandi: View {
     private func voce(_ t: String, _ si: Bool, _ f: @escaping () -> Void) -> some View {
         Button(action: tocco(f)) { HStack { Text(t).fontWeight(si ? .bold : .regular).foregroundColor(si ? .white : Colori.tenue); Spacer(); if si { Image(systemName: "checkmark").foregroundColor(Colori.accento) } }.frame(minHeight: 48).padding(.horizontal, 22).contentShape(Rectangle()) }
             .buttonStyle(.plain).accessibilityAddTraits(si ? .isSelected : [])
+    }
+}
+
+/// Un pezzo del foglio di immagini preparato dal PC.
+struct RitaglioAnteprima: View {
+    @EnvironmentObject var stato: Stato
+    let percorso: String
+    let parte: CGRect
+    @State private var foglio: UIImage?
+    @State private var quale = ""
+    var body: some View {
+        Group {
+            if quale == percorso, let c = foglio?.cgImage?.cropping(to: parte) { Image(decorative: c, scale: 1).resizable().scaledToFill() } else { Color.clear }
+        }.task(id: percorso) { if let pc = stato.pc, let i = await Immagini.qui.leggi(percorso, pc) { foglio = i; quale = percorso } }
     }
 }

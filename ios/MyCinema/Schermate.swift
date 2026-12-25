@@ -60,7 +60,7 @@ struct Attesa<C: View>: View {
     private func messaggio(_ t: String) -> some View {
         VStack(spacing: 18) {
             Text(t).multilineTextAlignment(.center).foregroundColor(Colori.tenue)
-            Button(tr("Riprova", "Retry")) { stato.home = .niente; stato.rileggi() }.buttonStyle(Pieno(principale: false)).frame(maxWidth: 220)
+            if case .assente = stato.home { TastiSveglia() } else { Button(tr("Riprova", "Retry")) { stato.home = .niente; stato.rileggi() }.buttonStyle(Pieno(principale: false)).frame(maxWidth: 220) }
             if Scarichi.qui.elenco.contains(where: { $0.fase == .pronto }) {
                 Text(tr("Intanto puoi guardare i video scaricati.", "Meanwhile you can watch the downloaded videos.")).foregroundColor(Colori.tenue)
                 NavigationLink(value: Pagina.scaricati) { Label(tr("Scaricati", "Downloads"), systemImage: "arrow.down.circle") }.buttonStyle(Pieno()).frame(maxWidth: 260)
@@ -101,6 +101,7 @@ struct PaginaHome: View {
         Attesa { h in
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
+                    if stato.muto { VStack(spacing: 12) { Text(tr("Il PC non risponde: quello che vedi è di prima.", "The PC does not answer: this is what it said before.")).foregroundColor(Colori.stella); TastiSveglia() }.frame(maxWidth: .infinity).padding(18) }
                     if let e = h.evidenza.first { Evidenza(t: e, ripresa: h.continua.first { $0.titolo == e.titolo }) }
                     if !h.continua.isEmpty {
                         Fila(nome: tr("Continua a guardare", "Continue watching")) {
@@ -116,6 +117,7 @@ struct PaginaHome: View {
                             }
                         }
                     }
+                    if !h.coda.isEmpty { Fila(nome: tr("La tua coda", "Your queue")) { ForEach(h.coda, id: \.chiave) { Locandina(t: $0) } } }
                     if let s = stato.scopri {
                         ForEach([(tr("Consigliati per te", "Recommended for you"), s.consigliati), (tr("Popolari online", "Popular online"), s.online), (tr("Popolari nella tua libreria", "Popular in your library"), s.libreria)], id: \.0) { nome, titoli in
                             if !titoli.isEmpty { Fila(nome: nome) { ForEach(titoli.prefix(30), id: \.chiave) { Locandina(t: $0) } } }
@@ -304,6 +306,10 @@ struct ContenutoFilm: View {
                         BottoneScarico(cosa: cosa) { stato.scarica(cosa, t.titolo, "", t.poster) }
                         Azione(nome: tr("Guarda su…", "Watch on…"), icona: "laptopcomputer.and.iphone") { stato.guardaSu = cosa }
                     }
+                    HStack(alignment: .top) {
+                        Azione(nome: s.inCoda ? tr("In coda", "In the queue") : tr("Metti in coda", "Add to queue"), icona: "text.badge.plus", attiva: s.inCoda) { stato.fai("coda", ["cosa": s.inCoda ? "togli" : "aggiungi", "film": t.id]) }
+                        Pollici(t: t, giudizio: s.giudizio, chi: ["film": t.id])
+                    }
                     Text(t.trama).foregroundColor(Colori.tenue).lineSpacing(3)
                 }.padding(.horizontal, 18)
                 ForEach(s.gruppi, id: \.nome) { g in
@@ -377,6 +383,12 @@ struct ContenutoSerie: View {
                             if let d = s.daVedere { Azione(nome: tr("Guarda su…", "Watch on…"), icona: "laptopcomputer.and.iphone") { stato.guardaSu = .episodio(serie: t.id, st: d.stFile, ep: d.epFile) } }
                         }
                     }
+                    if s.storia || t.tmdb != nil {
+                        HStack(alignment: .top) {
+                            if s.storia { NavigationLink(value: Pagina.storia(t.id)) { VStack(spacing: 7) { Image(systemName: "book").font(.title3); Text(tr("La storia fin qui", "The story so far")).font(.caption.weight(.semibold)) }.frame(maxWidth: .infinity, minHeight: 56) }.buttonStyle(.plain) }
+                            Pollici(t: t, giudizio: s.giudizio, chi: ["serie": t.id])
+                        }
+                    }
                     Text(t.trama).foregroundColor(Colori.tenue).lineSpacing(3).lineLimit(5)
                 }.padding(.horizontal, 18)
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -445,6 +457,11 @@ struct Impostazioni: View {
     @AppStorage("player_orizzontale") private var orizzontale = true
     @AppStorage("avvisi_app") private var avvisi = true
     @State private var delPc: J?
+    /// «spegni» o «sospendi»: si chiede; [motivi] se il PC è occupato, [partito] quando il minuto è già cominciato.
+    @State private var arresto: Arresto?
+    @State private var file: FilePronto?
+    private struct Arresto { let scelta: String; var motivi: [String] = []; var partito = false }
+    private struct FilePronto: Identifiable { let id = UUID(); let url: URL }
     var body: some View {
         Form {
             Section(tr("Questo iPhone", "This iPhone")) {
@@ -459,6 +476,7 @@ struct Impostazioni: View {
                     numero("salto_s", 10, tr("Tasti avanti e indietro", "Back and forward keys"), [5, 10, 15, 30])
                     numero("prossimo_dopo", 10, tr("L'episodio dopo parte dopo", "The next episode starts after"), [0, 5, 10, 15, 30])
                     si("salta_sigle", tr("Salta le sigle da solo", "Skip intros automatically"))
+                    si("torna_indietro", tr("Torna un po\u{2019} indietro dopo una pausa lunga", "Go back a little after a long pause"))
                     si("sottotitoli_forzati", tr("Sottotitoli delle scene in lingua straniera", "Subtitles for foreign scenes"))
                 }.listRowBackground(Colori.pannello)
                 Section(tr("MyCinema sul PC", "MyCinema on the PC")) {
@@ -471,6 +489,13 @@ struct Impostazioni: View {
             Section(tr("Il tuo PC", "Your PC")) {
                 Text(stato.pc?.origine ?? "").foregroundColor(Colori.debole)
                 Button(tr("Cambia indirizzo", "Change address")) { stato.collega(nil) }
+                if stato.mac != nil { Button(stato.svegliando ? tr("Sveglio il PC…", "Waking the PC…") : tr("Sveglia il PC", "Wake the PC")) { stato.svegliaPc() }.disabled(stato.svegliando) }
+                if delPc != nil {
+                    Button(tr("Metti il PC a riposo", "Put the PC to sleep")) { arresto = Arresto(scelta: "sospendi") }
+                    Button(tr("Spegni il PC", "Shut down the PC")) { arresto = Arresto(scelta: "spegni") }
+                }
+                Button(tr("Segnala un problema", "Report a problem")) { segnala() }
+                Text(tr("Prepara un file da allegare: versione, impostazioni e registro. Niente parte da solo, e non ci sono PIN o indirizzi.", "Prepares a file to attach: version, settings and log. Nothing is sent by itself, and there are no PINs or addresses.")).font(.footnote).foregroundColor(Colori.debole)
                 Button(tr("Esci da questo PC", "Sign out of this PC"), role: .destructive) { stato.pc?.esci(); stato.home = .pin }
                 Text("App \(Pc.versione) · PC \(delPc?.opz("versione") ?? "—")").font(.footnote).foregroundColor(Colori.debole)
             }.listRowBackground(Colori.pannello)
@@ -480,12 +505,43 @@ struct Impostazioni: View {
                 Text(tr("Trame, locandine e voti vengono da TMDB, che non approva né certifica questa app. Uscite ed episodi delle serie: TVmaze, licenza CC BY-SA.", "TMDB provides plots, posters and ratings. TV schedules and episodes: TVmaze, CC BY-SA license.")).font(.footnote).foregroundColor(Colori.debole)
             }.listRowBackground(Colori.pannello)
         }.scrollContentBackground(.hidden).navigationTitle(tr("Impostazioni", "Settings"))
+        .confirmationDialog(arresto.map(titolo) ?? "", isPresented: Binding(get: { arresto != nil }, set: { if !$0 { arresto = nil } }), titleVisibility: .visible, presenting: arresto) { a in
+            if a.partito { Button(tr("Annulla: lascialo acceso", "Cancel: leave it on")) { manda("annulla") }; Button(tr("Va bene", "OK"), role: .cancel) {} }
+            else if !a.motivi.isEmpty { Button(tr("Fallo lo stesso", "Do it anyway"), role: .destructive) { manda(a.scelta, loStesso: true) }; Button(tr("Annulla", "Cancel"), role: .cancel) {} }
+            else { Button(a.scelta == "spegni" ? tr("Spegni", "Shut down") : tr("Metti a riposo", "Put to sleep")) { manda(a.scelta) }; Button(tr("Annulla", "Cancel"), role: .cancel) {} }
+        }
+        .sheet(item: $file) { Condividi(file: $0.url) }
         .task { delPc = try? await stato.pc?.pagina("impostazioni") }
     }
     private func imposta(_ k: String, _ v: Any) {
         var d = delPc?.d ?? [:]; d[k] = v; delPc = J(d)
         guard let pc = stato.pc else { return }
         Task { if (try? await pc.fai("imposta", ["chiave": k, "valore": v])) == nil { stato.nonSalvato(); delPc = try? await pc.pagina("impostazioni") } }
+    }
+    private func titolo(_ a: Arresto) -> String {
+        let s = a.scelta == "spegni"
+        if a.partito { return s ? tr("Il PC si spegne fra un minuto", "The PC shuts down in one minute") : tr("Il PC va a riposo fra un minuto", "The PC goes to sleep in one minute") }
+        if !a.motivi.isEmpty { return tr("Adesso il PC è occupato", "The PC is busy now") + "\n" + a.motivi.joined(separator: "\n") }
+        return s ? tr("Spegnere il PC?", "Shut down the PC?") : tr("Mettere il PC a riposo?", "Put the PC to sleep?")
+    }
+    private func manda(_ scelta: String, loStesso: Bool = false) {
+        guard let pc = stato.pc else { return }
+        Task {
+            guard let r = try? await pc.fai("arresto", ["scelta": scelta, "lo_stesso": loStesso]) else { return stato.di(tr("Il PC non risponde.", "The PC does not answer.")) }
+            if scelta == "annulla" { stato.di(r.si("ok") ? tr("Annullato: il PC resta acceso", "Cancelled: the PC stays on") : r.testo("errore")) }
+            else if r.si("ok") { arresto = Arresto(scelta: scelta, partito: true) } else if !r.testi("motivi").isEmpty { arresto = Arresto(scelta: scelta, motivi: r.testi("motivi")) } else { stato.di(r.testo("errore")) }
+        }
+    }
+    /// Il file del PC con dentro il registro di questo iPhone; se il PC non risponde, solo questo.
+    private func segnala() {
+        Task {
+            let io: [String: Any] = ["app": "MyCinema per iPhone", "versione": Pc.versione, "sistema": "iOS " + UIDevice.current.systemVersion, "modello": UIDevice.current.model, "registro": Registro.tutto]
+            let r = try? await stato.pc?.fai("segnala", ["cosa": "", "dispositivo": io])
+            let testo = r?.opz("contenuto") ?? "MyCinema per iPhone \(Pc.versione), iOS \(UIDevice.current.systemVersion)\n\n" + Registro.tutto.joined(separator: "\n")
+            let nome = (r?.opz("nome") ?? "MyCinema-segnalazione.txt").replacingOccurrences(of: "/", with: "_")
+            let u = FileManager.default.temporaryDirectory.appendingPathComponent(nome)
+            do { try testo.write(to: u, atomically: true, encoding: .utf8); file = FilePronto(url: u) } catch { stato.di(tr("Non riesco a scrivere il file.", "I cannot write the file.")) }
+        }
     }
     private func si(_ k: String, _ nome: String) -> some View { Toggle(nome, isOn: Binding(get: { delPc?.si(k) ?? false }, set: { imposta(k, $0) })) }
     private func numero(_ k: String, _ base: Int, _ nome: String, _ valori: [Int]) -> some View {

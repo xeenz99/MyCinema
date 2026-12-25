@@ -83,6 +83,8 @@ struct Ripresa: Identifiable {
 struct Home {
     let evidenza, uscita, nuovi, serie, anime, film: [Titolo]
     let continua: [Ripresa]
+    /// I film in coda, nell'ordine scelto sul PC.
+    var coda: [Titolo] = []
     var vuota: Bool { serie.isEmpty && anime.isEmpty && film.isEmpty }
     var tutti: [Titolo] { serie + anime + film }
 }
@@ -95,7 +97,7 @@ enum EsitoHome {
             return
         }
         func t(_ k: String) -> [Titolo] { o.lista(k).map(Titolo.init) }
-        self = .pronta(Home(evidenza: t("evidenza"), uscita: t("uscita"), nuovi: t("nuovi"), serie: t("serie"), anime: t("anime"), film: t("film"), continua: o.lista("continua").compactMap(Ripresa.init)))
+        self = .pronta(Home(evidenza: t("evidenza"), uscita: t("uscita"), nuovi: t("nuovi"), serie: t("serie"), anime: t("anime"), film: t("film"), continua: o.lista("continua").compactMap(Ripresa.init), coda: t("coda")))
     }
 }
 
@@ -117,9 +119,11 @@ struct SchedaFilm {
     let base: Titolo
     let durata: Int?
     let gruppi: [(nome: String, parti: [ParteSaga])]
+    /// Pollice su (1), giù (-1) o niente.
+    let giudizio: Int, inCoda: Bool
     init(_ o: J) throws {
         if let e = o.opz("errore") { throw Guasto.risposta(e) }
-        base = Titolo(o); durata = o.intero("durata")
+        base = Titolo(o); durata = o.intero("durata"); giudizio = o.intero("giudizio") ?? 0; inCoda = o.si("in_coda")
         gruppi = ["saga", "collegati", "altre"].compactMap { k -> (nome: String, parti: [ParteSaga])? in
             guard let g = o.ogg(k) else { return nil }
             let p = g.lista("parti").map { x -> ParteSaga in
@@ -151,9 +155,10 @@ struct SchedaSerie {
     let base: Titolo
     let stagioni: [Stagione]
     let daVedere: (st: Int, ep: Int, stFile: Int, epFile: Int, aMeta: Bool)?
+    let giudizio: Int, storia: Bool
     init(_ o: J) throws {
         if let e = o.opz("errore") { throw Guasto.risposta(e) }
-        base = Titolo(o)
+        base = Titolo(o); giudizio = o.intero("giudizio") ?? 0; storia = o.si("storia")
         // Quando il catalogo divide le stagioni in un altro modo si mostra quello, ma si guarda e si segna con i numeri del file.
         let vista = o.ogg("visualizzazione_stagioni") ?? o
         stagioni = vista.lista("stagioni").map { s -> Stagione in
@@ -178,6 +183,20 @@ struct Traccia: Identifiable, Equatable, Codable {
     var url: String?
     var id: Int { indice }
 }
+/// Fogli da [colonne]×[righe] immagini, una ogni [passo] secondi.
+struct Anteprime {
+    let passo, largo, alto, colonne, righe, fogli: Int
+    let url: String
+    init?(_ o: J, _ url: String) {
+        let v = ["passo", "largo", "alto", "colonne", "righe", "fogli"].map { o.intero($0) ?? 0 }
+        guard v.allSatisfy({ $0 > 0 }) else { return nil }
+        passo = v[0]; largo = v[1]; alto = v[2]; colonne = v[3]; righe = v[4]; fogli = v[5]; self.url = url
+    }
+    func punto(_ secondi: Double) -> (foglio: Int, x: Int, y: Int) {
+        let quante = colonne * righe, n = min(max(0, Int(secondi) / passo), fogli * quante - 1), i = n % quante
+        return (n / quante, i % colonne * largo, i / colonne * alto)
+    }
+}
 struct Segmento: Equatable, Codable { let tipo: String; let inizio, fine: Double }
 
 struct Video {
@@ -190,6 +209,8 @@ struct Video {
     let prossimo: (st: Int, ep: Int)?
     let salto, prossimoDopo: Int
     let saltaSigle: Bool
+    /// Dopo una pausa lunga si riprende qualche secondo prima.
+    var tornaIndietro = true
     /// Mbit/s a cui il PC lo prepara perché la rete non regge il file com'è; 0 se non serve.
     let banda: Double
 
@@ -209,7 +230,7 @@ struct Video {
         segmenti = Video.segmenti(o)
         prossimo = o.ogg("prossimo").flatMap { p in p.intero("st").flatMap { st in p.intero("ep").map { (st, $0) } } }
         let c = o.ogg("comandi")
-        salto = c?.intero("salto") ?? 10; prossimoDopo = c?.intero("prossimo_dopo") ?? 10; saltaSigle = c?.si("salta_sigle") ?? false; banda = o.num("banda")
+        salto = c?.intero("salto") ?? 10; prossimoDopo = c?.intero("prossimo_dopo") ?? 10; saltaSigle = c?.si("salta_sigle") ?? false; tornaIndietro = c?.d["torna_indietro"] == nil || c?.si("torna_indietro") == true; banda = o.num("banda")
     }
     /// Un video che sta sul telefono: nessuna sessione con il PC.
     @MainActor init(_ s: Scaricato) {
@@ -367,6 +388,8 @@ func cercaTitoli(_ titoli: [Titolo], _ testo: String) -> [Titolo] {
 enum Regole {
     /// Cosa legge un iPhone. «apple»: contenitori MP4 e MOV, il resto lo prepara il PC.
     static let dispositivo = "h264,hevc,aac,ac3,eac3,mp3,alac,apple"
+    /// La stessa regola di core/riprese.py: niente dopo una pausa breve, poi 5, 10 e 20 secondi.
+    static func indietro(_ fermo: Double) -> Double { fermo < 300 ? 0 : fermo < 3600 ? 5 : fermo < 86400 ? 10 : 20 }
     static func daSaltare(_ s: [Segmento], _ pos: Double, ultimo: Bool) -> Segmento? {
         s.first { ($0.tipo == "sigla" || $0.tipo == "riassunto" || ultimo && $0.tipo == "coda") && pos >= $0.inizio && pos < $0.fine - 1 }
     }

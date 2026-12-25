@@ -458,7 +458,7 @@ struct Altro: View {
     @EnvironmentObject var stato: Stato
     var body: some View {
         List {
-            Section { voce(.cerca, tr("Cerca", "Search"), "magnifyingglass"); voce(.scaricati, tr("Scaricati", "Downloads"), "arrow.down.circle"); voce(.calendario, tr("Calendario", "Calendar"), "calendar"); voce(.recuperare, tr("Da recuperare", "To catch up"), "list.bullet"); voce(.consigliati, tr("Consigliati per te", "Recommended for you"), "star") }
+            Section { voce(.telecomando, tr("Telecomando", "Remote control"), "av.remote"); voce(.cerca, tr("Cerca", "Search"), "magnifyingglass"); voce(.scaricati, tr("Scaricati", "Downloads"), "arrow.down.circle"); voce(.calendario, tr("Calendario", "Calendar"), "calendar"); voce(.recuperare, tr("Da recuperare", "To catch up"), "list.bullet"); voce(.consigliati, tr("Consigliati per te", "Recommended for you"), "star") }
             Section { voce(.statistiche, tr("Statistiche", "Statistics"), "chart.bar"); voce(.raccolta, tr("Raccolta", "Collection"), "tray.and.arrow.down"); voce(.attivita, tr("Cosa sta facendo", "What it is doing"), "waveform.path.ecg"); voce(.notifiche, tr("Notifiche", "Notifications"), "bell") }
             Section { voce(.impostazioni, tr("Impostazioni", "Settings"), "gearshape") }
         }.scrollContentBackground(.hidden).navigationTitle(tr("Altro", "More"))
@@ -473,6 +473,7 @@ struct PaginaScaricati: View {
     @ObservedObject var s = Scarichi.qui
     var body: some View {
         Pagina1(titolo: tr("Scaricati", "Downloads")) {
+            if stato.muto { TastiSveglia().frame(maxWidth: .infinity).padding(.top, 12) }
             Vuoto(tr("Occupati \(peso(s.occupati)) · liberi \(peso(s.libero))", "Used \(peso(s.occupati)) · free \(peso(s.libero))"))
             if s.elenco.isEmpty { Vuoto(tr("Qui trovi i video tenuti sul telefono: si guardano anche senza PC e senza rete. Usa «Scarica» nella scheda di un film o di un episodio.", "Videos kept on this phone: watch them without the PC and without a network. Use “Download” on a movie or episode.")) }
             let aperti = s.elenco.filter(\.aperto).count
@@ -565,6 +566,7 @@ struct ScegliScarico: View {
     private func inFila(_ quali: [Episodio]) {
         chiudi()
         guard let pc = stato.pc else { return }
+        stato.mandaAgliAltri(quali.map { (cosa($0), serie.base.titolo, Scarichi.sotto($0), serie.base.poster) })
         let giro = s.annullati
         Task { for e in quali where giro == s.annullati { if let no = await s.scarica(pc, cosa(e), serie.base.titolo, Scarichi.sotto(e), serie.base.poster) { stato.di(no); return } } }
     }
@@ -582,6 +584,7 @@ struct ScegliScarico: View {
                 if !mancano.isEmpty {
                     Button(tr("Tutta la stagione (\(mancano.count) episodi)", "The whole season (\(mancano.count) episodes)")) { inFila(mancano) }.buttonStyle(Pieno(principale: false))
                 }
+                AncheSu()
                 if serie.daVedere != nil {
                     Text(tr("Tieni pronti i prossimi episodi", "Keep the next episodes ready")).font(.subheadline.weight(.semibold)).padding(.top, 6)
                     Text(tr("Si scaricano da soli man mano che vai avanti, e quelli visti lasciano il posto.", "They download by themselves as you go on, and watched ones make room.")).font(.footnote).foregroundColor(Colori.debole)
@@ -590,6 +593,6 @@ struct ScegliScarico: View {
                     }
                 }
             }.padding(24)
-        }.foregroundColor(Colori.testo).background(Colori.pannello.ignoresSafeArea()).presentationDetents([.medium, .large])
+        }.foregroundColor(Colori.testo).background(Colori.pannello.ignoresSafeArea()).presentationDetents([.medium, .large]).task { await stato.cercaAltri() }
     }
 }

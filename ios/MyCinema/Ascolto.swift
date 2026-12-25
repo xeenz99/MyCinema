@@ -49,6 +49,7 @@ import UIKit
     }
 
     func esegui(_ o: J) {
+        if o.testo("ordine") == "scarichi" { stato?.chiestiQui(); return }
         guard o.testo("ordine") == "guarda" else { motore?.ordine(o); return }
         guard let c = Cosa(o) else { return }
         let da = o.d["posizione"] == nil || o.d["posizione"] is NSNull ? nil : o.num("posizione")

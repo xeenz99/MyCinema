@@ -31,6 +31,18 @@ final class DatiProve: XCTestCase {
         XCTAssertEqual(cercaTitoli(Esempi.home.tutti, "CITTA nebbia").first?.id, "nebbia")
         XCTAssertTrue(cercaTitoli(Esempi.home.tutti, "  ").isEmpty)
     }
+    func testNovitaBeta33() throws {
+        let a = Anteprime(J(["passo": 10, "largo": 240, "alto": 100, "colonne": 10, "righe": 10, "fogli": 2]), "/x&n=")!
+        XCTAssertTrue(a.punto(0) == (0, 0, 0)); XCTAssertTrue(a.punto(1235) == (1, 720, 200)); XCTAssertTrue(a.punto(99999) == (1, 2160, 900))
+        XCTAssertNil(Anteprime(J([:]), ""))
+        XCTAssertEqual([0, 299, 300, 3600, 86400].map(Regole.indietro), [0, 0, 5, 10, 20])
+        // The signal that wakes the PC: six FF, then its network code sixteen times.
+        let p = Sveglia.pacchetto("AA:BB:CC:00:11:22")!
+        XCTAssertEqual(p.count, 102); XCTAssertEqual(Array(p[6..<12]), [0xAA, 0xBB, 0xCC, 0, 0x11, 0x22]); XCTAssertEqual(Array(p.suffix(6)), Array(p[6..<12]))
+        XCTAssertNil(Sveglia.pacchetto("AA:BB")); XCTAssertNil(Sveglia.pacchetto(""))
+        var f = Esempi.di("film").d; f["giudizio"] = -1; f["in_coda"] = true
+        let s = try SchedaFilm(J(f)); XCTAssertEqual(s.giudizio, -1); XCTAssertTrue(s.inCoda)
+    }
     func testIndirizzo() {
         XCTAssertEqual(normalizzaIndirizzo(" 192.168.1.10 "), "http://192.168.1.10:47672")
         XCTAssertEqual(normalizzaIndirizzo("https://pc.esempio.net/x"), "https://pc.esempio.net")
@@ -240,6 +252,8 @@ final class RegoleNuoveProve: XCTestCase {
         try await foto("13-attivita", pagina(ContenutoAttivita(o: J(["in_corso": [["testo": "Cerco le sigle", "dettaglio": "Rotaie S01", "frazione": 0.4]], "finiti": [["ora": "12:10", "testo": "Backup", "ok": true]]]))))
         try await foto("14-scegli-scarico", ScegliScarico(serie: try SchedaSerie(Esempi.di("serie")), stagione: try SchedaSerie(Esempi.di("serie")).stagioni[0], episodio: try SchedaSerie(Esempi.di("serie")).stagioni[0].episodi[3]).environmentObject(s))
         try await foto("15-impostazioni", pagina(Impostazioni()))
+        try await foto("20-telecomando", pagina(ContenutoTelecomando(o: J(["salto_s": 10, "voci": [["sessione": "mc:tv", "nome": "TV del salotto", "tasti": true, "video": ["titolo": "Le città di nebbia S01E04", "pos": 1017, "durata": 2900, "pausa": false, "prima": true, "dopo": true]]]]))))
+        try await foto("21-storia", pagina(ContenutoStoria(o: J(["titolo": "Le città di nebbia", "fino": ["st": 1, "ep": 2], "stagioni": [["n": 1, "episodi": [["n": 1, "titolo": "L'arrivo", "trama": "Ada trova il molo vuoto."], ["n": 2, "titolo": "Alta marea", "trama": "Il faro si riaccende."]]]]]))))
         XCTAssertEqual(ContenutoRaccolta.gruppi([J(["episodio": true, "confermabile": true, "serie": "A", "stagione": 1]), J(["sorgente": "z"]), J(["episodio": true, "confermabile": true, "serie": "A", "stagione": 1])]).map(\.count), [2, 1])
         let m = Motore(Pc("http://127.0.0.1:9"), DaGuardare(cosa: .episodio(serie: "nebbia", st: 1, ep: 4), nome: "Le città di nebbia · S01E04"))
         m.video = try Video(J(["flusso": "/api/scarica?x=1", "durata_secondi": 2900, "prossimo": ["st": 1, "ep": 5], "tracce": ["audio": [["indice": 1, "lingua": "ita", "titolo": "5.1", "preferita": true], ["indice": 2, "lingua": "eng"]], "sottotitoli": []]]))

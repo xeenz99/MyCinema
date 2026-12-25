@@ -87,7 +87,7 @@ class App(Prova):
 
     def testo(self, *testi, secondi=15):
         for t in testi:
-            self.attendi(f"document.body.innerText.includes({json.dumps(t)})", f"text {t!r}", secondi)
+            self.attendi(f"document.body?.innerText.includes({json.dumps(t)})", f"text {t!r}", secondi)
 
     def fuoco(self):
         return self.b.js("const a=document.activeElement;return a?(a.getAttribute('aria-label')||a.innerText||a.id||a.tagName):''")

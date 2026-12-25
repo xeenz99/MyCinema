@@ -7,7 +7,9 @@ enum Pagina: Hashable {
     case film(String), serie(String), impostazioni
     /// Un titolo che non è sul PC: «film-123», «serie-123» (TMDB).
     case online(String), persona(Int)
-    case calendario, recuperare, consigliati, statistiche, raccolta, attivita, notifiche, scaricati, cerca
+    case calendario, recuperare, consigliati, statistiche, raccolta, attivita, notifiche, scaricati, cerca, telecomando
+    /// La storia di una serie fino a dove si è arrivati.
+    case storia(String)
 
     /// «#/film/id» o «#/serie/id», come li scrive il PC.
     init?(link: String) {
@@ -37,6 +39,14 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
     @Published private(set) var avviso: String?
     private(set) var annulla: (() -> Void)?
     @Published var notificheNuove = 0
+    /// Il PC non ha risposto all'ultima richiesta: quello che si vede è di prima.
+    @Published private(set) var muto = false
+    @Published private(set) var svegliando = false
+    /// Il codice di rete del PC, imparato quando rispondeva: serve a svegliarlo.
+    var mac: String? { UserDefaults.standard.string(forKey: "mac " + (pc?.origine ?? "")) }
+    /// Gli altri telefoni di casa, e quelli su cui scaricare la stessa cosa.
+    @Published var altri: [Altri] = []
+    @Published var ancheSu: Set<String> = []
     /// Le schermate aperte sopra la Home: un avviso toccato apre la sua.
     @Published var sopraHome: [Pagina] = []
     @Published var scheda = 0
@@ -55,6 +65,49 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
         pc = origine.map { Pc($0) }
         home = .niente; scopri = nil; sopraHome = []
         rileggi()
+    }
+    /// Manda il segnale, poi aspetta che il PC risponda e riapre la pagina da sola.
+    func svegliaPc() {
+        guard let pc, let mac, !svegliando else { return }
+        svegliando = true
+        Task {
+            defer { svegliando = false }
+            for giro in 0..<20 {   // circa un minuto
+                if giro % 4 == 0 { Sveglia.manda(mac, pc.origine) }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if (try? await pc.chiedi("/api/biglietto", attesa: 2)) != nil { rileggi(); return }
+            }
+            Registro.scrivi("sveglia: il PC non ha risposto")
+            di(tr("Il PC non si è svegliato. Controlla che sia in sospensione (non spento) e collegato alla rete.", "The PC did not wake up. Check that it is asleep (not switched off) and connected to the network."))
+        }
+    }
+    /// Ciò che un altro telefono ha chiesto di scaricare anche qui.
+    func chiestiQui() {
+        guard let pc else { return }
+        Task {
+            guard let voci = try? await pc.pagina("altri_telefoni", [URLQueryItem(name: "dispositivo", value: Ascolto.dispositivo)]).lista("per_me"), !voci.isEmpty else { return }
+            var presi: [[String: Any]] = []
+            for v in voci {
+                guard let c = Cosa(v) else { continue }
+                if Scarichi.qui.di(c) == nil, let no = await Scarichi.qui.scarica(pc, c, v.testo("titolo"), v.testo("sotto"), v.opz("poster")) { di(no); break }
+                presi.append(v.d)
+            }
+            if !presi.isEmpty { _ = try? await pc.fai("scarichi_presi", ["dispositivo": Ascolto.dispositivo, "voci": presi]) }
+        }
+    }
+    func cercaAltri() async {
+        guard let pc, let r = try? await pc.pagina("altri_telefoni", [URLQueryItem(name: "dispositivo", value: Ascolto.dispositivo)]) else { return }
+        altri = r.lista("telefoni").map { Altri(id: $0.testo("id"), nome: $0.testo("nome")) }
+        ancheSu.formIntersection(altri.map(\.id))
+    }
+    /// Lo stesso scaricamento sugli altri telefoni scelti: parte da solo quando MyCinema è aperto lì.
+    func mandaAgliAltri(_ voci: [(cosa: Cosa, titolo: String, sotto: String, poster: String?)]) {
+        guard let pc, !ancheSu.isEmpty, !voci.isEmpty else { return }
+        let chi = altri.filter { ancheSu.contains($0.id) }
+        Task {
+            let r = try? await pc.fai("scarica_su", ["telefoni": chi.map(\.id), "voci": voci.map { v in v.cosa.corpo.merging(["titolo": v.titolo, "sotto": v.sotto, "poster": v.poster ?? ""]) { a, _ in a } }])
+            if r?.si("ok") == true { let nomi = chi.map(\.nome).joined(separator: ", "); di(tr("Lo scaricherà anche \(nomi), appena apre MyCinema", "\(nomi) will download it too, as soon as MyCinema is open there")) } else { di(r?.opz("errore") ?? tr("Il PC non risponde.", "The PC does not answer.")) }
+        }
     }
     func di(_ testo: String?, annulla f: (() -> Void)? = nil) { annulla = f; avviso = testo }
 
@@ -107,6 +160,7 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
             while !Task.isCancelled {
                 do {
                     try await pc.apri()
+                    muto = false
                     switch try await pc.home() {
                     case .pronta(let h): home = .pronta(h); revisione += 1; return await dopo(pc)
                     case .inLettura(let m): home = .inLettura(m)
@@ -114,6 +168,8 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
                     case .guasta(let m): home = .guasto(m); return
                     }
                 } catch is CancellationError { return } catch Guasto.pin { home = .pin; return } catch Guasto.risposta(let m) { home = .guasto(m); return } catch {
+                    muto = true
+                    Registro.scrivi("il PC non risponde: " + pc.ultimoGuasto)
                     if case .pronta = home { di(tr("Il PC non risponde. Quello che vedi è di prima.", "The PC does not answer. This is what it said before.")) } else { home = .assente }
                     return
                 }
@@ -130,6 +186,10 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
             Avvisi.visti(v.compactMap { $0.intero("id") }.max() ?? 0)
         }
         Avvisi.permesso()
+        if let m = try? await pc.pagina("telefono_web").opz("mac"), Sveglia.pacchetto(m) != nil { UserDefaults.standard.set(m, forKey: "mac " + pc.origine) }
+        // La lingua di questo iPhone vale anche per i testi che scrive il PC; quella del PC non cambia.
+        if UserDefaults.standard.string(forKey: "lingua_detta") != Lingua.codice, (try? await pc.fai("imposta", ["chiave": "lingua", "valore": Lingua.codice]))?.si("ok") == true { UserDefaults.standard.set(Lingua.codice, forKey: "lingua_detta") }
+        chiestiQui()
         await Scarichi.qui.prepara(pc)
         for _ in 0..<20 {
             guard !Task.isCancelled, let s = try? await pc.pagina("home_scopri") else { return }
@@ -172,14 +232,17 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
         Task {
             // Se il PC può farne una copia più leggera si sceglie vedendo quanto pesano.
             guard let o = try? await pc.statoScarico(cosa, largo: Scarichi.schermo) else { return di(tr("Il PC non risponde.", "The PC does not answer.")) }
-            guard let a = o.ogg("adatto") else { return prendi(cosa, titolo, sotto, poster, 0) }
+            await cercaAltri()
+            let a = o.ogg("adatto")
+            if a == nil, altri.isEmpty { return prendi(cosa, titolo, sotto, poster, 0) }
             try? await Task.sleep(nanoseconds: 600_000_000)   // il foglio della serie si sta ancora chiudendo
-            taglia = Taglia(cosa: cosa, titolo: titolo, sotto: sotto, poster: poster, adatta: Int64(a.num("byte")), originale: Int64(o.num("byte")))
+            taglia = Taglia(cosa: cosa, titolo: titolo, sotto: sotto, poster: poster, adatta: Int64(a?.num("byte") ?? 0), originale: Int64(o.num("byte")))
         }
     }
-    struct Taglia { let cosa: Cosa; let titolo, sotto: String; let poster: String?; let adatta, originale: Int64 }
+    struct Taglia: Identifiable { let id = UUID(); let cosa: Cosa; let titolo, sotto: String; let poster: String?; let adatta, originale: Int64 }
     func scegli(_ t: Taglia, originale: Bool) {
-        Scarichi.qui.originale = originale
+        if t.adatta > 0 { Scarichi.qui.originale = originale }
+        mandaAgliAltri([(t.cosa, t.titolo, t.sotto, t.poster)])
         prendi(t.cosa, t.titolo, t.sotto, t.poster, originale ? 0 : Scarichi.schermo)
     }
     private func prendi(_ cosa: Cosa, _ titolo: String, _ sotto: String, _ poster: String?, _ largo: Int) {
@@ -251,11 +314,7 @@ struct Radice: View {
             if aperti > 1 { Button(tr("Annulla tutti (\(aperti))", "Cancel all (\(aperti))"), role: .destructive) { Scarichi.qui.annullaTutti(stato.pc) } }
             Button(tr("Continua a scaricare", "Keep downloading"), role: .cancel) {}
         }
-        .confirmationDialog(stato.taglia.map { [$0.titolo, $0.sotto].filter { !$0.isEmpty }.joined(separator: " ") } ?? "", isPresented: Binding(get: { stato.taglia != nil }, set: { if !$0 { stato.taglia = nil } }), titleVisibility: .visible, presenting: stato.taglia) { t in
-            Button(tr("Adatto a questo iPhone · circa ", "Fit for this iPhone · about ") + peso(t.adatta)) { stato.scegli(t, originale: false) }
-            Button(tr("Originale · ", "Original · ") + peso(t.originale)) { stato.scegli(t, originale: true) }
-        } message: { _ in Text(tr("Adattato: stessi colori e stessa nitidezza su questo schermo, ma occupa meno. Prima lo prepara il PC. La scelta vale anche per le stagioni e per gli episodi che si scaricano da soli.",
-                                  "Fitted: same colours and same sharpness on this screen, in less space. The PC prepares it first. The choice also applies to seasons and to episodes that download by themselves.")) }
+        .sheet(item: $stato.taglia) { ScegliTaglia(t: $0).environmentObject(stato) }
         .overlay(alignment: .bottom) {
             if let a = stato.avviso {
                 HStack(spacing: 14) {
@@ -312,6 +371,8 @@ struct Contenuto: View {
         case .attivita: PaginaAttivita()
         case .notifiche: PaginaNotifiche()
         case .scaricati: PaginaScaricati()
+        case .telecomando: PaginaTelecomando()
+        case .storia(let id): PaginaStoria(id: id)
         case .impostazioni: Impostazioni()
         }
     }

@@ -128,6 +128,12 @@ final class Pc {
         let r = try await chiedi("/api/film_dopo", [URLQueryItem(name: "id", value: id)], attesa: 6)
         return r.opz("film").map { ($0, [r.testo("titolo"), r.testo("anno")].filter { !$0.isEmpty }.joined(separator: " · ")) }
     }
+    /// Le immagini sopra la barra, se il PC le ha già preparate.
+    func anteprime(_ cosa: Cosa) async -> Anteprime? {
+        var c = URLComponents(); c.queryItems = cosa.domanda
+        guard let r = try? await chiedi("/api/anteprima", cosa.domanda) else { return nil }
+        return Anteprime(r, "/api/anteprima?" + (c.percentEncodedQuery ?? "") + "&n=")
+    }
     func sottotitolo(_ percorso: String) async -> String? {
         guard let u = media(percorso), let (d, r) = try? await Pc.rete.data(from: u), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return String(data: d, encoding: .utf8)

@@ -125,8 +125,35 @@ class ProveRipristino(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "non contiene file"):
             backup.ripristina_mycinema("2026-12-13 12.00.00")
 
+    def test_registro_troncato_non_sostituisce_quello_attivo(self):
+        self.scrivi(self.attiva, "riprese.json", '{"voci":{}}')
+        for guasto in ('{"voci":', '[]', '{"voci":false}'):
+            self.scrivi(self.cart_backup, "riprese.json", guasto)
+            with self.assertRaises(RuntimeError):
+                backup.ripristina_mycinema("2026-12-13 12.00.00")
+            with open(os.path.join(self.attiva, "riprese.json"), encoding="utf-8") as f:
+                self.assertEqual(f.read(), '{"voci":{}}')
+
+    def test_cartella_illeggibile_durante_applicazione(self):
+        for cartella in (self.cart_backup, self.attiva):
+            self.scrivi(cartella, "profili/lista.json", "[]")
+        scan = os.scandir
+        applica = backup._sincronizza_ripristino
+        def applicazione(sorgente, attiva):
+            if os.path.basename(sorgente) != "nuovi":
+                return applica(sorgente, attiva)
+            def errore(p):
+                if p == os.path.join(sorgente, "profili"):
+                    raise PermissionError("busy")
+                return scan(p)
+            with mock.patch.object(backup, "_verifica_albero_sicuro"), mock.patch.object(os, "scandir", errore):
+                return applica(sorgente, attiva)
+        with mock.patch.object(backup, "_sincronizza_ripristino", applicazione), self.assertRaisesRegex(RuntimeError, "ripristinati"):
+            backup.ripristina_mycinema("2026-12-13 12.00.00")
+        self.assertTrue(os.path.isfile(os.path.join(self.attiva, "profili", "lista.json")))
+
     def test_errore_durante_applicazione_attiva_rollback(self):
-        self.scrivi(self.cart_backup, "impostazioni.json", "backup")
+        self.scrivi(self.cart_backup, "impostazioni.json", '{"origine":"backup"}')
         self.scrivi(self.attiva, "impostazioni.json", "attuale")
         self.scrivi(self.attiva, "extra.json", "da mantenere dopo rollback")
         originale = backup._sincronizza_ripristino

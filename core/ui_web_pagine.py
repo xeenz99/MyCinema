@@ -437,6 +437,7 @@ class Pagine:
         self.app = app
         self.dati = dati
         self.lavori = Lavori(app)
+        self._rimozioni = OrderedDict()
         self.doppioni = None   # ultimo elenco dei film in più copie, chiesto dalla pagina Raccolta
         self.controllo = None          # risultati di «Controllo file»
         self.disco = None              # chi usa il disco
@@ -1366,6 +1367,78 @@ class Pagine:
         return {"attesa": bool(attesa or c.get("calcolo")), "consigliati": consigliati,
                 "online": online, "libreria": libreria}
 
+    def _file_rimovibili(self, dati):
+        from core import media
+        if dati.get("film"):
+            return [p for _, _, p in self.dati.copie_film(dati["film"])]
+        serie = self.dati._trova_serie(dati.get("serie"))
+        if serie and type(dati.get("st")) is int and type(dati.get("ep")) is int:
+            return list(media.percorsi_episodio(serie, dati["st"], dati["ep"]))
+        return []
+
+    def a_titolo_rimuovi(self, c):
+        """PC only. Resolve the file twice. Never accept a path from the browser."""
+        from pathlib import Path
+        from core import in_uso, profili, pulizia_visti, qualita, raccolta, rinomina_identificazione, riprese
+        from core.lingua import t
+        if c.get("_remoto"):
+            return {"ok": False, "errore": "Questa si fa dal PC."}
+        rifiuto = {"ok": False, "errore": t("remove.changed")}
+        occupato = {"ok": False, "errore": t("remove.busy")}
+        with rinomina_identificazione.BLOCCO:
+            if not raccolta._in_corso.acquire(blocking=False):
+                return occupato
+            try:
+                with profili.mantieni_attivo():
+                    radice = cartella_media()
+                    if not radice or not os.path.isdir(radice) or not pulizia_visti._windows():
+                        return rifiuto
+                    radice = Path(os.path.abspath(radice))
+                    contesto = profili.contesto_attivo()
+                    if self.dati.arc().in_corso or riprese.in_uso():
+                        return occupato
+                    giorni = pulizia_visti.giorni_quarantena()
+                    if "ticket" in c:
+                        richiesta = self._rimozioni.pop(str(c["ticket"]), None)
+                        if not richiesta:
+                            return rifiuto
+                        scade, profilo, root, dati, p, impronta, durata = richiesta
+                        if (c.get("confermato") is not True or time.monotonic() > scade or profilo != contesto
+                                or root != radice or giorni != durata or p not in self._file_rimovibili(dati)):
+                            return rifiuto
+                        rinomina_identificazione._dentro(radice, Path(p))
+                        if qualita.vietato(p, self.app) or in_uso.aperto(p) is not False:
+                            return occupato
+                        if pulizia_visti.identita_file(p) != impronta:
+                            return rifiuto
+                        qualita.metti_da_parte(p, impronta)
+                    else:
+                        dati = {k: c[k] for k in ("film", "serie", "st", "ep") if k in c}
+                        voci = []
+                        for p in dict.fromkeys(self._file_rimovibili(dati)):
+                            rel = rinomina_identificazione._dentro(radice, Path(p)).relative_to(radice)
+                            if Path(p).suffix.lower() not in catalogo.VIDEO or not os.path.isfile(p):
+                                return rifiuto
+                            if catalogo.analizza(rel.as_posix()).get("fine"):
+                                return {"ok": False, "errore": t("remove.shared")}
+                            impronta = pulizia_visti.identita_file(p)
+                            if not impronta:
+                                return rifiuto
+                            ticket = secrets.token_urlsafe(24)
+                            self._rimozioni[ticket] = (time.monotonic() + 180, contesto, radice, dati, p, impronta, giorni)
+                            while len(self._rimozioni) > 128:
+                                self._rimozioni.popitem(last=False)
+                            voci.append({"ticket": ticket, "nome": str(rel), "peso": gb(os.path.getsize(p))})
+                        return {"ok": True, "file": voci, "giorni": giorni} if voci else rifiuto
+            except (OSError, RuntimeError, TypeError, KeyError, ValueError):
+                return rifiuto
+            finally:
+                raccolta._in_corso.release()
+        self.dati._ricordo.clear()
+        self.doppioni = None
+        self.app.after(0, lambda: self.dati.arc().carica(forza=True))
+        return {"ok": True, "testo": t("remove.done")}
+
     def a_titolo_proteggi(self, c):
         """«Non cancellare»: solo dal PC, perché togliere la protezione riapre la pulizia automatica."""
         from core import pulizia_visti
@@ -1905,6 +1978,12 @@ class Pagine:
                      "anno": v["anno"], "poster": v["immagine"], "trama": v["trama"], "anime": v["anime"]}
                     for v in tmdb.risultati_identificazione(categoria, testo, anno or None)[:15]
                     if not anno or v["anno"] == anno]
+                if not risultati and categoria == "movie" and catalogo.edizione(testo):
+                    base, _ = catalogo.edizione(testo)
+                    risultati = [{"id": v["id"], "titolo": v["titolo"], "originale": v["originale"],
+                                  "anno": v["anno"], "poster": v["immagine"], "trama": v["trama"], "anime": v["anime"]}
+                                 for v in tmdb.risultati_identificazione("movie", base, esatto=True)[:15]
+                                 if tmdb._nome_identificazione(base) in v["nomi"]]
         except (OSError, RuntimeError, ValueError):
             return {"errore": lingua.t("identificazione.tmdb_non_risponde")}
         for voce in risultati:
@@ -2007,7 +2086,7 @@ class Pagine:
                 if percorso in mappa:
                     nuovi.pop(percorso, None)
                     archivio.film = [(t, a, mappa.get(p, p)) for t, a, p in archivio.film]
-                nuovi[mappa.get(percorso, percorso)] = dict(dati, identificazione_manuale=True)
+                nuovi[mappa.get(percorso, percorso)] = dict(tmdb.conserva_edizione(dati, titolo, anno), identificazione_manuale=True)
                 media.analizza_libreria.film_info = nuovi
             else:
                 copie = {k: [mappa.get(p, p) for p in percorsi] for k, percorsi in locale.get("copie", {}).items()}

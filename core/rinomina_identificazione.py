@@ -47,6 +47,8 @@ def anteprima(cartella, tipo, locale, dati):
             raise ValueError("Video assente")
         rel = origine.relative_to(radice)
         if episodio is None:
+            from core import tmdb
+            dati = tmdb.conserva_edizione(dati, locale[0], locale[1])
             anno = dati.get("anno") or locale[1]
             titolo = catalogo._sicuro(f"{dati['titolo']} ({anno})")
             cartella_film = radice / catalogo.CARTELLA_FILM

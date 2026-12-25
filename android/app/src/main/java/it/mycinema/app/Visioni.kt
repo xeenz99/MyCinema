@@ -57,12 +57,15 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
     /** Manda e riceve. false se il PC non risponde: si riprova alla prossima occasione. */
     suspend fun sincronizza(pc: Pc, inCorso: Boolean = false, aperto: Boolean = false): Boolean = invio.withLock {
         val mandate = inAttesa()
-        val corpo = JSONObject().put("adesso", ora()).put("dispositivo", Build.MODEL).put("in_corso", inCorso).put("aperto", aperto).put("voci", JSONArray(mandate.map { it.json() }))
+        val corpo = JSONObject().put("conferma_singola", true).put("adesso", ora()).put("dispositivo", Build.MODEL).put("in_corso", inCorso).put("aperto", aperto).put("voci", JSONArray(mandate.map { it.json() }))
         val r = try { pc.posizioni(corpo) } catch (e: CancellationException) { throw e } catch (e: Exception) { return false }
         val scarto = ora() - r.optDouble("adesso", ora())
         synchronized(this) {
             // Ciò che è cambiato mentre si mandava resta da mandare.
-            mandate.forEach { if (coda[it.chiave] == it) coda.remove(it.chiave) }
+            val riprova = r.optJSONArray("riprova")?.let { indici ->
+                (0 until indici.length()).map { indici.optInt(it, -1) }.toSet()
+            }.orEmpty()
+            mandate.forEachIndexed { i, v -> if (i !in riprova && coda[v.chiave] == v) coda.remove(v.chiave) }
             salva()
         }
         r.oggetti("riprese").mapNotNull(Visione::da).forEach { ricevi(it.copy(quando = it.quando + scarto)) }

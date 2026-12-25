@@ -20,7 +20,7 @@ import time
 import urllib.parse
 from contextlib import contextmanager
 
-from core import catalogo, media, percorsi_profili, registri, visti
+from core import catalogo, media, percorsi_profili, registri, visti, profili
 
 # segni di un lettore che non ha ancora finito il file
 SOGLIA_GIORNI_LETTORI = 14
@@ -138,6 +138,33 @@ def dai_lettori():
 
 
 # --------------------------------------------------------------------------- cosa si può cancellare
+def _file_completi(serie, out):
+    # A physical file may contain several episodes. Every one must qualify.
+    richiesti, ammessi, unici = {}, {}, {}
+    for nome, stagioni in serie.items():
+        for st, episodi in stagioni.items():
+            for ep, p in episodi.items():
+                richiesti.setdefault(_norma(p), set()).add((nome, st, ep))
+    for c in out:
+        k = _norma(c["percorso"])
+        if c.get("sicuro"):
+            ammessi.setdefault(k, set()).add((c["serie"], c["stagione"], c["episodio"]))
+        unici.setdefault(k, c)
+    completi = []
+    for k, c in unici.items():
+        episodi = richiesti.get(k)
+        if episodi:
+            # One episode may also exist as a standalone copy and hide a member
+            # of the range in the primary library index.
+            file = catalogo.analizza(os.path.basename(c["percorso"]))
+            if file.get("fine") and len(episodi) < file["fine"] - file["episodio"] + 1:
+                continue
+            if len(episodi) > 1 and not episodi <= ammessi.get(k, set()):
+                continue
+        completi.append(c)
+    return completi
+
+
 def candidati(cartella):
     """File ancora sul disco che hai già visto.
     [{"percorso", "dimensione", "serie", "stagione", "episodio", "titolo", "sicuro", "fonte"}]"""
@@ -182,10 +209,7 @@ def candidati(cartella):
                     "episodio": None, "titolo": f"{titolo} ({anno})", "sicuro": sicuro,
                     "fonte": "visto" if sicuro else "aperto con un lettore del PC: forse finito"})
     # episodi uniti (S01E01-E02) compaiono due volte con lo stesso file
-    unici = {}
-    for c in out:
-        unici.setdefault(c["percorso"], c)
-    return sorted(unici.values(), key=lambda c: (c["serie"].lower(), c["stagione"] or 0, c["episodio"] or 0))
+    return sorted(_file_completi(serie, out), key=lambda c: (c["serie"].lower(), c["stagione"] or 0, c["episodio"] or 0))
 
 
 RIPENSAMENTO_S = 300   # un «visto» appena segnato si può ancora annullare: prima di avvisare aspetto
@@ -213,17 +237,20 @@ def da_avvisare(cartella, ogni_ore=6):
     if avviso_in_attesa():
         return []
     if c:
-        s["ultimo_avviso"] = time.time()
-        salva(s)
+        with profili.mantieni_attivo():
+            s = stato(rigorosa=True)
+            s["ultimo_avviso"] = time.time()
+            salva(s)
     return c
 
 
 def tieni(percorsi):
-    s = stato()
-    for p in percorsi:
-        if p not in s["tieni"]:
-            s["tieni"].append(p)
-    salva(s)
+    with profili.mantieni_attivo():
+        s = stato(rigorosa=True)
+        for p in percorsi:
+            if p not in s["tieni"]:
+                s["tieni"].append(p)
+        salva(s)
 
 
 def _norma(percorso):
@@ -238,9 +265,10 @@ def tenuti(rigorosa=False):
 def non_tenere(percorsi):
     """Toglie la protezione scelta a mano: il file torna a seguire le regole normali della pulizia."""
     via = {_norma(p) for p in percorsi}
-    s = stato()
-    s["tieni"] = [p for p in s["tieni"] if _norma(p) not in via]
-    salva(s)
+    with profili.mantieni_attivo():
+        s = stato(rigorosa=True)
+        s["tieni"] = [p for p in s["tieni"] if _norma(p) not in via]
+        salva(s)
 
 
 # --------------------------------------------------------------------------- cancellazione
@@ -803,9 +831,11 @@ def cancella(voci, cestino=True, cartella=None, log=print, stop=None, verifica=N
                     os.rmdir(radice)
             except OSError:
                 pass
-    s = stato()
-    s["liberati"] = s.get("liberati", 0) + liberati
-    salva(s)
+    if liberati:
+        with profili.mantieni_attivo():
+            s = stato(rigorosa=True)
+            s["liberati"] = s.get("liberati", 0) + liberati
+            salva(s)
     return liberati, falliti
 
 
@@ -923,7 +953,7 @@ def _guardato_davvero(data, voce, percorso):
         return True
     from core import analisi_video, riprese, visioni
     durata = float((riprese.di(voce) or {}).get("durata_s") or 0) or (analisi_video.durata_minuti(percorso) or 0) * 60
-    if visioni.guardato_davvero(visioni.titolo(voce), durata):
+    if visioni.guardato_davvero(visioni.titolo(voce), durata, voce.get("anno")):
         return True
     logging.info("pulizia automatica: %s risulta visto ma guardato solo in parte, lo tengo", os.path.basename(percorso))
     return False
@@ -962,7 +992,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
         logging.warning("Pulizia automatica sospesa: storico non verificabile")
         return []
     riconciliate = {n for g in gruppi.values() for n in g["nomi"]}
-    serie, _ = media.libreria(cartella)
+    serie, film = media.libreria(cartella)
     out = []
     for nome, stagioni in serie.items():
         # Una singola cartella non rappresenta più tutta la serie. Non decidere la cancellazione su di essa.
@@ -1009,7 +1039,6 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
     # film: quando l'hai visto fino alla fine, dal giorno dopo (se vuoi rivedere una scena hai tempo)
     import datetime as dt
     oggi = dt.date.today()
-    _, film = media.libreria(cartella)
     # A title-only watch record cannot authorize deletion of ambiguous copies.
     # Preserve all candidates until identity is resolved, including missing years.
     per_titolo = {}
@@ -1026,7 +1055,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
             continue
         anno_visto = v.get("anno")
         if len(per_titolo[chiave]) != 1 or (
-                anno_visto is not None and (anno is None or str(anno_visto) != str(anno))):
+                not anno_visto or not anno or str(anno_visto) != str(anno)):
             logging.warning("Pulizia automatica sospesa: identità film ambigua")
             continue
         try:
@@ -1039,7 +1068,4 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
             continue
         out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": "Film", "stagione": None,
                     "episodio": None, "titolo": f"{titolo} ({anno})", "sicuro": True, "fonte": "film visto"})
-    unici = {}
-    for c in out:
-        unici.setdefault(c["percorso"], c)
-    return list(unici.values())
+    return _file_completi(serie, out)

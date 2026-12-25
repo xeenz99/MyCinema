@@ -13,7 +13,7 @@ def elenco_locale(cartella):
     """{percorso_relativo_con_/: (dimensione, percorso_completo)}"""
     out = {}
     for radice, dirs, nomi in os.walk(cartella):
-        dirs[:] = [d for d in dirs if not d.casefold().startswith(".mycinema-quarantena-")]
+        dirs[:] = [d for d in dirs if not d.casefold().startswith((".mycinema-quarantena-", ".mycinema-audio-"))]
         if any(p.casefold().startswith(".mycinema-quarantena-") for p in os.path.abspath(radice).replace("\\", "/").split("/")):
             dirs[:] = []
             continue

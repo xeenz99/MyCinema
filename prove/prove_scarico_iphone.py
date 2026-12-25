@@ -99,9 +99,29 @@ class Preparazione(unittest.TestCase):
             self.assertEqual((c[c.index("-profile:v") + 1], c[c.index("-color_trc") + 1], c[c.index("-tag:v") + 1]), ("main10", "smpte2084", "hvc1"))
             self.assertNotIn("copy", c)
 
+    def test_annulla_solo_la_propria_richiesta(self):
+        from core import impostazioni
+        file, info = self.film()
+        token = impostazioni.dispositivo.set("primo")
+        try:
+            primo = self.s.avvia(file, info)
+            impostazioni.dispositivo.set("secondo")
+            self.assertIs(self.s.avvia(file, info), primo)
+            self.assertTrue(self.s.annulla(file))
+            self.assertFalse(primo.annullato)
+            self.assertFalse(self.s.annulla(file))
+            impostazioni.dispositivo.set("primo")
+            self.assertTrue(os.path.isfile(self.s.file(file, info)))
+        finally:
+            impostazioni.dispositivo.reset(token)
+
     def test_si_toglie_dopo_la_consegna_e_alla_chiusura(self):
         file, info = self.film()
         pronto = self.s.file(file, info)
+        fine = self.s.usa(pronto)
+        self.assertFalse(self.s.annulla(file))
+        self.assertTrue(os.path.isfile(pronto))
+        fine()
         self.s.consegnato(pronto, False)
         with patch.object(scarico_iphone, "DOPO", -1):
             self.assertEqual(self.s.stato(file)["stato"], "pronto")   # half taken: it must be able to resume
@@ -192,6 +212,7 @@ class Preparazione(unittest.TestCase):
                 self.assertEqual((codice, piccolo[4:8], piccolo != dati), (200, b"ftyp", True))
             self.assertEqual(json.loads(chiedi("/api/scarica_annulla", b'{"film":"x"}')[2]), {"ok": True})
             self.assertEqual(json.loads(chiedi("/api/scarica_stato?film=x")[2])["stato"], "nuovo")
+            self.assertEqual(server.scarichi_iphone().stato(file, 1600)["stato"], "pronto")
             with patch.object(scarico_iphone, "RISERVA", 10 ** 18), self.assertLogs(level="WARNING"):
                 codice, _, dati = chiedi("/api/scarica?film=x&apple=1")
             self.assertEqual(codice, 503)

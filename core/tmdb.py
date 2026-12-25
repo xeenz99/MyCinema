@@ -627,6 +627,35 @@ def _film_bilingue(titolo, anno):
     return next(iter(trovati.values())) if len(trovati) == 1 else None
 
 
+def _edizione_film(titolo, anno):
+    """Use a unique original for artwork only, never for identity or watched marks."""
+    ed = catalogo.edizione(titolo)
+    if not ed or not str(anno).isdigit():
+        return None
+    base, etichetta = ed
+    chiave = _nome_identificazione(base)
+    risultati = risultati_identificazione("movie", base, esatto=True)
+    uguali = [v for v in risultati if chiave in v["nomi"] and v["anno"].isdigit() and int(v["anno"]) <= int(anno)]
+    stesso = [v for v in uguali if v["anno"] == str(anno)]
+    if len(stesso or uguali) != 1:
+        return None
+    opera = (stesso or uguali)[0]
+    dati = film_per_id(opera["id"]) or {k: v for k, v in opera.items() if k != "nomi"}
+    dati.setdefault("voto", None)
+    return dict(dati, id=None, opera_id=opera["id"], edizione=etichetta,
+                titolo=titolo, anno=str(anno), anno_opera=opera["anno"])
+
+
+def conserva_edizione(dati, titolo, anno):
+    """Manual links may supply artwork for a newer edition of the same film."""
+    ed = catalogo.edizione(titolo)
+    if not ed or not dati or (str(dati.get("anno")) == str(anno) and
+                              _nome_identificazione(dati.get("titolo")) == _nome_identificazione(titolo)):
+        return dati
+    return dict(dati, titolo=titolo, anno=str(anno), edizione=ed[1],
+                anno_opera=dati.get("anno"), opera_id=dati.get("id"), id=None)
+
+
 def cerca_film(titolo, anno=None):
     """Film su TMDB: {id, titolo (italiano), originale, anno, trama, locandina, voto, generi, anime, url} o None."""
     parametri = {"query": titolo}
@@ -641,9 +670,19 @@ def cerca_film(titolo, anno=None):
         r = next(iter(esatti.values()))
         nomi = generi("movie") if r.get("genre_ids") else {}
         noti = [nomi[g] for g in r.get("genre_ids") or [] if nomi.get(g)]
-        return dict(_film(r), **({"generi": noti} if noti else {}))
-    doppio = None if esatti else _film_bilingue(titolo, anno)
-    trovato = film_per_id(doppio["id"]) if doppio else None
+        dati = _film(r)
+        if catalogo.edizione(titolo):
+            dati["titolo"] = titolo
+        return dict(dati, **({"generi": noti} if noti else {}))
+    if esatti or not anno:
+        return None
+    # Match the collection preview, including localized and alternative titles.
+    candidato = film_per_rinomina(titolo, anno)
+    if not candidato or candidato.get("opera_id"):
+        return candidato
+    trovato = film_per_id(candidato["id"])
+    if trovato and catalogo.edizione(titolo):
+        return dict(trovato, titolo=titolo, anno=str(anno))
     # il nome del file resta agganciato: con quello può essere già stato segnato come visto
     return dict(trovato, nome_doppio=titolo) if trovato else None
 
@@ -655,7 +694,9 @@ def film_per_rinomina(titolo, anno):
     esatti = [v for v in risultati_identificazione("movie", titolo, anno, esatto=True)
               if k in v["nomi"] and v["anno"] == str(anno)]
     if len(esatti) == 1:
-        return esatti[0]
+        return dict(esatti[0], titolo=titolo) if catalogo.edizione(titolo) else esatti[0]
+    if not esatti and catalogo.edizione(titolo):
+        return _edizione_film(titolo, anno)
     return None if esatti else _film_bilingue(titolo, anno)
 
 

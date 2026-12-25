@@ -7,6 +7,7 @@ Separate documents: [tests](ROADMAP-PROVE.md), [security S1–S10](ROADMAP-SICUR
 | beta.32 | Corrections, published on 25 Dec 2026 |
 | Then | Audit of the whole application; correction of what it finds and of any bug reported later |
 | beta.33 | New functions decided by the owner, listed under Beta.32. Published on 25 Dec 2026 |
+| 1.8 work branch | Validate post-beta.33 audit fixes, TMDB edition recognition and confirmed film/episode quarantine on PC before acceptance |
 | 1.8.0 stable | Beta.33 after the owner acceptance, corrections only; final security check, independent review, explicit owner approval (owner, 25 Dec 11:15) |
 | 1.9 | Several profiles at the same time and a children's profile |
 

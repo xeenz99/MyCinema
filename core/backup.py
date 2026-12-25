@@ -294,22 +294,41 @@ def _valida_volume_backup_beta(base, dati):
         raise RuntimeError("Per una beta scegli un disco diverso da quello dei dati di MyCinema.")
 
 
+def _errore_lettura(exc):
+    raise exc
+
+
 def _verifica_json_backup(cartella):
     """Controlla che i file JSON copiati siano leggibili prima di autorizzare la beta."""
-    for radice, _, nomi in os.walk(cartella):
+    for radice, _, nomi in os.walk(cartella, onerror=_errore_lettura):
         for nome in nomi:
             if nome.lower().endswith(".json"):
                 percorso = os.path.join(radice, nome)
                 try:
                     with open(percorso, encoding="utf-8-sig") as f:
-                        json.load(f)
+                        valore = json.load(f)
+                    if nome in ("riprese.json", "visti.json", "pulizia_visti.json", "impostazioni.json", "visioni.json") and not isinstance(valore, dict):
+                        raise ValueError("Registro personale non valido")
+                    if nome == "riprese.json" and (not isinstance(valore.get("voci", {}), dict) or
+                            any(not isinstance(v, dict) or not isinstance(v.get("quando"), (int, float))
+                                for v in valore.get("voci", {}).values())):
+                        raise ValueError("Registro riprese non valido")
+                    if nome == "visioni.json" and not isinstance(valore.get("sessioni", []), list):
+                        raise ValueError("Registro visioni non valido")
+                    if nome == "pulizia_visti.json" and not isinstance(valore.get("tieni", []), list):
+                        raise ValueError("Elenco dei file da conservare non valido")
+                    if nome == "da_vedere.json" and not isinstance(valore, list):
+                        raise ValueError("Lista non valida")
+                    if nome == "visti.json":
+                        from core import visti
+                        visti._valida_struttura_storico(valore)
                 except Exception as exc:
                     raise RuntimeError(f"Archivio JSON non verificabile ({percorso}): {exc}") from exc
 
 
 def _verifica_sqlite_backup(cartella):
     """Controlla ogni database SQLite incluso."""
-    for radice, _, nomi in os.walk(cartella, followlinks=False):
+    for radice, _, nomi in os.walk(cartella, followlinks=False, onerror=_errore_lettura):
         for nome in nomi:
             if nome.lower().endswith(".db"):
                 percorso = os.path.join(radice, nome)
@@ -330,7 +349,7 @@ def _stima_dimensione_backup(dati):
         nonlocal totale
         if not os.path.isdir(cartella):
             return
-        for radice, dirs, nomi in os.walk(cartella, followlinks=False):
+        for radice, dirs, nomi in os.walk(cartella, followlinks=False, onerror=_errore_lettura):
             dirs[:] = [d for d in dirs if d not in salta_cartelle]
             for nome in nomi:
                 if nome.lower().endswith(SALTA_FILE):
@@ -398,7 +417,7 @@ def _inventario_hash_backup(cartella, stop=None):
     """Calcola dimensione e SHA-256 di ogni file del backup prima della pubblicazione."""
     _verifica_albero_sicuro(cartella)
     elementi = []
-    for radice, dirs, nomi in os.walk(cartella, followlinks=False):
+    for radice, dirs, nomi in os.walk(cartella, followlinks=False, onerror=_errore_lettura):
         dirs.sort()
         nomi.sort()
         for nome in nomi:
@@ -706,7 +725,7 @@ def _verifica_cartella_ripristino(cartella):
         raise RuntimeError("cartella MyCinema del backup mancante")
     _verifica_albero_sicuro(cartella)
     file_trovati = 0
-    for radice, dirs, nomi in os.walk(cartella, followlinks=False):
+    for radice, dirs, nomi in os.walk(cartella, followlinks=False, onerror=_errore_lettura):
         for nome in list(dirs):
             percorso = os.path.join(radice, nome)
             if os.path.islink(percorso):
@@ -745,7 +764,7 @@ def _sincronizza_ripristino(sorgente, attiva):
     if os.path.lexists(attiva):
         _verifica_albero_sicuro(attiva, escludi=SALTA_MYCINEMA)
     presenti = set()
-    for radice, dirs, nomi in os.walk(sorgente, followlinks=False):
+    for radice, dirs, nomi in os.walk(sorgente, followlinks=False, onerror=_errore_lettura):
         for nome in list(dirs):
             percorso = os.path.join(radice, nome)
             if os.path.islink(percorso):
@@ -775,7 +794,7 @@ def _sincronizza_ripristino(sorgente, attiva):
 
     # Elimina solo file ordinari non più presenti nel backup; non tocca log, WAL,
     # file temporanei o cartelle volutamente escluse dai backup.
-    for radice, dirs, nomi in os.walk(attiva, topdown=True, followlinks=False):
+    for radice, dirs, nomi in os.walk(attiva, topdown=True, followlinks=False, onerror=_errore_lettura):
         if radice == attiva:
             dirs[:] = [d for d in dirs if d not in SALTA_MYCINEMA]
         for nome in nomi:
@@ -842,6 +861,7 @@ def ripristina_mycinema(nome):
         })
         _copia_per_ripristino(da, staging)
         _verifica_cartella_ripristino(staging)
+        _verifica_json_backup(staging)
 
         os.makedirs(base, exist_ok=True)
         _verifica_cartella_ripristino(attiva)
@@ -1159,7 +1179,7 @@ def ripristina_profilo(nome, profilo_id):
                                                 or os.path.getsize(credenziali_backup) == 0):
         raise RuntimeError("Archivio credenziali del backup non valido.")
     # I file JSON del profilo devono essere leggibili prima di iniziare la sostituzione.
-    for radice, _, nomi in os.walk(sorgente_profilo, followlinks=False):
+    for radice, _, nomi in os.walk(sorgente_profilo, followlinks=False, onerror=_errore_lettura):
         for nome in nomi:
             if not nome.lower().endswith(".json"):
                 continue

@@ -21,6 +21,10 @@ def elenco():
     return registri.leggi(_file(), list)
 
 
+def _modificabile():
+    return registri.leggi(_file(), list, rigorosa=True)
+
+
 def _salva(voci):
     registri.scrivi(_file(), voci)
 
@@ -37,7 +41,7 @@ def aggiungi(*voci):
     """voce: {"tipo": "episodio"|"film"|"serie", "nome", "stagione", "episodio", "titolo", "anno", "uscita",
     "immagine", "trama", "url"}. Restituisce quante sono nuove."""
     with profili.mantieni_attivo(), _blocco:
-        lista = elenco()
+        lista = _modificabile()
         gia = {chiave_voce(v) for v in lista}
         nuove = 0
         for v in voci:
@@ -58,7 +62,7 @@ def aggiungi(*voci):
 
 def togli(*ids):
     with profili.mantieni_attivo(), _blocco:
-        _salva([v for v in elenco() if v["id"] not in ids])
+        _salva([v for v in _modificabile() if v["id"] not in ids])
 
 
 def contiene(v):
@@ -68,7 +72,7 @@ def contiene(v):
 def arrivati(analisi, film):
     """Toglie dalla lista quello che adesso è nella libreria. Restituisce le voci arrivate."""
     with profili.mantieni_attivo(), _blocco:
-        lista = elenco()
+        lista = _modificabile()
         if not lista:
             return []
         episodi = {}

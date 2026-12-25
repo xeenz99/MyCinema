@@ -165,7 +165,7 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
     /** Quanto pesa e a che punto è: [largo] chiede quanto peserebbe adattato, [adatto] parla della copia già scelta. */
     suspend fun statoScarico(cosa: Cosa, largo: Int = 0, adatto: Int = 0) = chiedi("/api/scarica_stato?" + chi(cosa) + "&apple=0" + (if (largo > 0) "&largo=$largo" else "") + if (adatto > 0) "&adatto=$adatto" else "")
     suspend fun preparaScarico(cosa: Cosa, adatto: Int) = chiedi("/api/scarica_prepara", corpo(cosa).put("adatto", adatto)).optBoolean("ok")
-    suspend fun annullaScarico(cosa: Cosa) = chiedi("/api/scarica_annulla", corpo(cosa)).optBoolean("ok")
+    suspend fun annullaScarico(cosa: Cosa, largo: Int = 0) = chiedi("/api/scarica_annulla", corpo(cosa).put("adatto", largo)).optBoolean("ok")
 
     private fun chi(cosa: Cosa) = when (cosa) {
         is Cosa.Film -> "film=" + Uri.encode(cosa.id)

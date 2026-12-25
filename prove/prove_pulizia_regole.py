@@ -49,6 +49,33 @@ class SoloSeGuardato(Libreria):
         visti.segna_film("Ultron", True, 2015, data="2026-12-20T22:56:00+01:00")
         return [x["titolo"] for x in pulizia_visti.da_cancellare_in_automatico(str(self.lib), subito=True)]
 
+    def test_episodi_uniti_e_scansione_unica(self):
+        from core import media
+        p = self.file("Serie TV/Prova/Stagione 01/Prova - S01E01-E03.mkv")
+        for ep in (1, 2):
+            visti.segna("Prova", 1, ep)
+        with patch.object(media, "elenco_locale", wraps=media.elenco_locale) as elenco:
+            self.assertEqual(pulizia_visti.da_cancellare_in_automatico(str(self.lib)), [])
+            self.assertEqual(elenco.call_count, 1)
+        self.assertEqual(pulizia_visti.candidati(str(self.lib)), [])
+        visti.segna("Prova", 1, 3)
+        self.assertEqual([x["percorso"] for x in pulizia_visti.da_cancellare_in_automatico(str(self.lib))], [str(p)])
+
+    def test_omonimi_e_vecchie_sessioni(self):
+        visioni.aggiungi(dict(self.voce, anno=1984), 4500, self.ora, "TV")
+        visioni.aggiungi(dict(self.voce, anno=None), 4500, self.ora + 4500, "TV")
+        visioni.aggiungi(self.voce, 10, self.ora + 4510, "TV")
+        self.assertFalse(visioni.guardato_davvero("Ultron", 8475, 2015))
+        self.assertTrue(visioni.guardato_davvero("Ultron", 8475, 1984))
+
+    def test_lista_occupata_non_perde_titoli(self):
+        from core import da_vedere, registri
+        for nome in ("A", "B"):
+            da_vedere.aggiungi({"tipo": "film", "nome": nome})
+        with patch.object(registri, "_apri", side_effect=PermissionError("busy")), self.assertRaises(registri.Illeggibile):
+            da_vedere.aggiungi({"tipo": "film", "nome": "C"})
+        self.assertEqual([x["nome"] for x in da_vedere.elenco()], ["A", "B"])
+
     def test_interrotto_a_meta_resta(self):
         self.guarda(*((t, t) for t in range(0, 3130, 10)))
         self.guarda((3140, 8475), finito=True)

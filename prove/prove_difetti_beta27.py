@@ -60,6 +60,86 @@ class Base(unittest.TestCase):
         return str(p)
 
 
+class EdizioniERimozione(Base):
+    def test_riedizione_non_diventa_il_film_base(self):
+        from core import catalogo
+        base = "Avengers Endgame"
+        originale = self.film(base, 2019, 1)
+        opera = {"id": 1, "title": "Avengers: Endgame", "release_date": "2019-04-24", "poster_path": "/poster.jpg"}
+        def ricerca(path, **q):
+            if path == "/movie/1":
+                return opera
+            if path == "/search/movie":
+                return {"results": [opera]}
+            return {}
+        with patch.object(tmdb, "chiama", side_effect=ricerca):
+            for nome in ("Avengers.Endgame.Encore.2026.1080p.mkv", "Avengers Endgame (2026) [Encore].mkv",
+                         "Avengers Endgame Encore 2026.mkv", "Avengers Endgame - Encore (2026).mkv"):
+                a = catalogo.analizza(nome)
+                self.assertEqual((a["titolo"], a["anno"]), (base + " - Encore", 2026))
+                f = tmdb.cerca_film(a["titolo"], a["anno"])
+                self.assertEqual((f["opera_id"], f["id"], f["anno"]), (1, None, "2026"))
+                self.assertEqual(tmdb.film_per_rinomina(a["titolo"], 2026)["titolo"], a["titolo"])
+            p = self.film(a["titolo"], 2026, None)
+            self.info[p] = f
+            self.assertEqual(len(self.dati.film_uniti()), 2)
+            self.assertNotIn(originale, qualita.altre_copie(str(self.film_dir.parent), p, None))
+            self.assertIsNone(tmdb.cerca_film("Avengers Endgame 2", 2026))
+            self.assertIsNone(tmdb.cerca_film(base, 2026))
+            self.assertIsNone(tmdb.cerca_film(base + " - Scene", 2026))
+        with patch.object(tmdb, "risultati_identificazione", return_value=[
+                {"id": i, "anno": str(i), "nomi": {"dune"}} for i in (1984, 2021)]):
+            self.assertIsNone(tmdb._edizione_film("Dune - Encore", 2026))
+
+    def test_edizione_da_storico_solo_per_file_verificato(self):
+        p = self.film("Esempio", 2019, 1)
+        op = {"da": "Esempio.Encore.2026.1080p.mkv", "a": p, "identita": list(raccolta._impronta_temporaneo(p))}
+        with patch.object(raccolta, "stato", return_value={"storico": [op]}):
+            self.assertEqual(media.libreria(str(self.film_dir.parent))[1], [("Esempio - Encore", 2026, p)])
+            Path(p).write_bytes(b"altra versione")
+            self.assertEqual(media.libreria(str(self.film_dir.parent))[1], [("Esempio", 2019, p)])
+
+    def test_rimozione_conferma_unica_file_protetto_e_cambio(self):
+        from core import pulizia_visti, riprese
+        self.applica(patch("core.ui_web_pagine.cartella_media", return_value=str(self.film_dir.parent)))
+        self.applica(patch.object(pulizia_visti, "_windows", return_value=True))
+        self.applica(patch.object(riprese, "in_uso", return_value=False))
+        self.applica(patch("core.in_uso.aperto", return_value=False))
+        isola = self.applica(patch.object(qualita, "metti_da_parte"))
+        p = self.film("Titolo", 2024, 88)
+        richiesta = {"azione": "titolo_rimuovi", "film": self.dati._id_film("Titolo", 2024)}
+        fai = self.pagine.fai
+        self.assertFalse(fai(dict(richiesta, _remoto=True))["ok"])
+        self.assertFalse(fai(dict(richiesta, ticket="non valido", confermato=True))["ok"])
+        def conferma():
+            voce = fai(richiesta)["file"][0]
+            self.assertNotIn(str(self.radice), voce["nome"])
+            return dict(richiesta, ticket=voce["ticket"], confermato=True)
+        prima = conferma()
+        Path(p).write_bytes(b"cambiato")
+        self.assertFalse(fai(prima)["ok"])
+        seconda = conferma()
+        pulizia_visti.tieni([p])
+        self.assertFalse(fai(seconda)["ok"])
+        pulizia_visti.non_tenere([p])
+        isola.assert_not_called()
+        terza = conferma()
+        self.assertTrue(fai(terza)["ok"])
+        self.assertFalse(fai(terza)["ok"])
+        isola.assert_called_once_with(p, pulizia_visti.identita_file(p))
+        episodio = self.film_dir / "Serie S01E01-E02.mkv"
+        episodio.write_bytes(b"due episodi")
+        self.archivio.analisi = [{"nome": "Serie", "locale": {1: {1: str(episodio), 2: str(episodio)}}}]
+        domanda = dict(azione="titolo_rimuovi", serie="serie", st=1, ep=1)
+        self.assertFalse(fai(domanda)["ok"])
+        singolo = self.film_dir / "Serie S01E01.mkv"
+        singolo.write_bytes(b"uno")
+        self.archivio.analisi[0]["locale"][1][1] = str(singolo)
+        token = fai(domanda)["file"][0]["ticket"]
+        self.assertTrue(fai(dict(azione="titolo_rimuovi", ticket=token, confermato=True))["ok"])
+        self.assertEqual(isola.call_args.args[0], str(singolo))
+
+
 class ProveFilmInPiuFile(Base):
     def hulk(self, a=b"uguale" * 50, b=None):
         lungo = self.film("L'Incredibile Hulk - The Incredible Hulk", 2008, 1724, a, "L'incredibile Hulk")

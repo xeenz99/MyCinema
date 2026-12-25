@@ -186,7 +186,7 @@ enum RegoleScarichi {
         let f = s.file
         for r in rete == nil ? [] : [rete!, vicina] { r.getAllTasks { $0.filter { $0.taskDescription == f }.forEach { $0.cancel() } } }
         try? FileManager.default.removeItem(at: url(s)); try? FileManager.default.removeItem(at: ripresa(f))
-        if let pc, s.fase == .coda || s.fase == .preparo { Task { _ = try? await pc.chiedi("/api/scarica_annulla", corpo: cosa.corpo) } }
+        if let pc, s.fase == .coda || s.fase == .preparo { Task { _ = try? await pc.chiedi("/api/scarica_annulla", corpo: cosa.corpo.merging(["adatto": s.largo ?? 0]) { _, nuovo in nuovo }) } }
     }
     func riprova(_ s: Scaricato, _ pc: Pc) async -> String? {
         if let d = try? Data(contentsOf: ripresa(s.file)), let rete {   // da dove si era fermato

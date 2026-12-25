@@ -1,4 +1,13 @@
 {
+  "edition.source": "I dati di TMDB si riferiscono al film originale ({year}).",
+  "remove.label": "Rimuovi dalla libreria",
+  "remove.confirm": "Spostare {file} in quarantena? Potrai ripristinarlo prima della cancellazione automatica dopo {days} giorni. Lo storico delle visioni resterà invariato.",
+  "remove.move": "Sposta in quarantena",
+  "remove.pick": "Scegli una sola copia da rimuovere.",
+  "remove.busy": "File protetto o in uso. Controlla «Non cancellare» e attendi la fine delle attività.",
+  "remove.changed": "File o libreria non verificabili. Riapri la scheda e riprova dal PC.",
+  "remove.shared": "Il file contiene più episodi. Per conservarli non posso rimuoverne uno solo.",
+  "remove.done": "File spostato in quarantena. Puoi ripristinarlo dalla sezione Quarantena.",
   "web.lacune_episodi": "Episodi mancanti",
   "updates.invalid_package_origin": "Origine del pacchetto di aggiornamento non valida.",
   "settings.restart_app": "Riavvia MyCinema",

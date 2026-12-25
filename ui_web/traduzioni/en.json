@@ -1,4 +1,13 @@
 {
+  "edition.source": "TMDB details refer to the original film ({year}).",
+  "remove.label": "Remove from library",
+  "remove.confirm": "Move {file} to quarantine? You can restore it before automatic deletion after {days} days. Your watch history will remain.",
+  "remove.move": "Move to quarantine",
+  "remove.pick": "Select one copy to remove.",
+  "remove.busy": "File protected or in use. Check “Do not delete” and wait for activity to finish.",
+  "remove.changed": "Could not verify the file or library. Reopen the details and try again on the PC.",
+  "remove.shared": "This file contains several episodes. Removing one would remove the others.",
+  "remove.done": "File moved to quarantine. You can restore it from Quarantine.",
   "web.lacune_episodi": "Missing episodes",
   "updates.invalid_package_origin": "Invalid update package origin.",
   "settings.restart_app": "Restart MyCinema",

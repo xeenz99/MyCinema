@@ -926,6 +926,29 @@ document.addEventListener("click", ev => {
   const b = ev.target instanceof Element && ev.target.closest("[data-menu-continua]");
   if (b) { ev.preventDefault(); apriMenuScheda(b); }
 });
+async function rimuoviDallaLibreria(dati, nome) {
+  const etichetta = tr("remove.label", "Remove from library");
+  const anteprima = await fai("titolo_rimuovi", dati);
+  if (!anteprima.ok || !anteprima.file?.length) return;
+  async function scegli(voce) {
+    const testo = tr("remove.confirm", "Move {file} to quarantine? It will be deleted automatically after {days} days. Your watch history will remain.")
+      .replace("{days}", anteprima.giorni).replace("{file}", () => voce.nome + " (" + voce.peso + ")");
+    if (!await conferma(testo, tr("remove.move", "Move to quarantine"), nome)) return;
+    const esito = await fai("titolo_rimuovi", { ticket: voce.ticket, confermato: true });
+    if (esito.ok) {
+      HOME_T = 0;
+      location.hash = "#/home";
+    }
+  }
+  if (anteprima.file.length === 1) return scegli(anteprima.file[0]);
+  apriModale(etichetta, '<p class="nota">' + esc(tr("remove.pick", "Select one copy")) + '</p>' +
+    anteprima.file.map((f, i) => '<button class="bp" type="button" data-rimuovi-copia="' + i + '">' +
+      esc(f.nome) + ' · ' + esc(f.peso) + '</button>').join(""));
+  document.querySelectorAll("[data-rimuovi-copia]").forEach(b => {
+    b.onclick = () => { chiudiModale(); scegli(anteprima.file[Number(b.dataset.rimuoviCopia)]); };
+  });
+}
+
 async function proteggiTitolo(m) {
   const r = await fai("titolo_proteggi", { ...m.dati, valore: !m.protetto });
   if (!r.ok) return false;
@@ -1452,10 +1475,13 @@ function schedaEpisodio(st, e, s = SERIE) {
     <p class="nota" style="font-size:14.5px;line-height:1.6;color:#d9d4df;margin:12px 0 4px">${esc(e.trama || tr("web.nessuna_trama", "No plot available."))}</p>
     <div class="piede">
       ${e.hai ? `<button type="button" class="bp" data-apri-pc='${esc(JSON.stringify(dati))}'>${ICONE.pc}${tr("web.apri_sul_pc", "Open on PC")}</button>` : ""}
+      ${e.hai && !TELEFONO ? `<button type="button" class="bp" id="ep-rimuovi">${tr("remove.label", "Remove from library")}</button>` : ""}
       ${!e.arrivo && !s.ex ? `<button type="button" class="bp" id="ep-visto">${ICONE.spunta}${e.visto ? tr("web.segna_non_visto", "Mark as unwatched") : tr("web.segna_visto", "Mark as watched")}</button>` : ""}
       ${!e.arrivo && !s.ex ? `<button type="button" class="bp" id="ep-qui" title="${esc(tr("web.arrived_here_desc", "The episodes before become watched, this one and the next ones do not"))}">${tr("web.arrived_here", "I am here")}</button>` : ""}
       ${e.hai ? `<button type="button" class="bp primario" id="ep-guarda">${ICONE.play}${tr("web.guarda", "Watch")}</button><button type="button" class="bp" id="ep-guarda-su">${tr("web.guarda_su", "Play on…")}</button>` : ""}
     </div>`, true);
+  const rimuovi = $("#ep-rimuovi");
+  if (rimuovi) rimuovi.onclick = () => { chiudiModale(); rimuoviDallaLibreria(dati, s.titolo + " " + sxey(st.n, e.n)); };
   const bv = $("#ep-visto");
   if (bv) bv.onclick = () => { chiudiModale(); segnaVisto(st.n, [e.n], !e.visto); };
   const bq = $("#ep-qui");
@@ -1607,11 +1633,13 @@ async function paginaFilm(id, { silenziosa = false } = {}) {
           <div class="tipo">${tr("web.film", "Film")}${f.visto ? " · " + tr("web.watched_lower", "watched") : ""}</div>
           <h1>${esc(f.titolo)}</h1>
           ${metaTitolo(f)}
+          ${f.anno_opera ? `<p class="nota">${esc(tr("edition.source", "TMDB details refer to the original film ({year}).").replace("{year}", f.anno_opera))}</p>` : ""}
           <p class="trama">${esc(f.trama || "")}</p>
           <div class="azioni">
             <button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ film: f.id }))}' data-nome="${esc(f.titolo)}">${ICONE.play}${tr("web.watch", "Watch")}</button>
             <button type="button" class="b b-vetro" data-apri-pc='${esc(JSON.stringify({ film: f.id }))}'>${ICONE.pc}${tr("web.open_on_pc", "Open on PC")}</button>
             <button type="button" class="b b-vetro" id="b-visto-film" aria-pressed="${f.visto}">${ICONE.spunta}${f.visto ? tr("web.watched", "Watched") : tr("web.mark_watched", "Mark as watched")}</button>
+            ${!TELEFONO ? `<button type="button" class="b b-vetro" id="b-rimuovi">${tr("remove.label", "Remove from library")}</button>` : ""}
             ${!TELEFONO ? `<button type="button" class="b b-vetro" id="b-tieni" aria-pressed="${!!f.protetto}">${ICONE.m_scudo}${tr("home.keep", "Do not delete")}</button>` : ""}
             <button type="button" class="b b-vetro" id="b-dacapo" hidden>${ICONE.m_dacapo}${tr("home.restart", "Start from the beginning")}</button>
             <button type="button" class="b b-vetro" id="b-su-tv">${ICONE.m_tv}${tr("web.watch_on", "Watch on…")}</button>
@@ -1644,6 +1672,8 @@ async function paginaFilm(id, { silenziosa = false } = {}) {
     inCoda.innerHTML = ICONE.coda + (f.in_coda ? tr("queue.in", "In the queue") : tr("queue.add", "Add to the queue"));
   };
   $("#b-dacapo").onclick = () => apriPlayer({ film: f.id }, f.titolo, "inizio");
+  const rimuovi = $("#b-rimuovi");
+  if (rimuovi) rimuovi.onclick = () => rimuoviDallaLibreria({ film: f.id }, f.titolo);
   const tieni = $("#b-tieni");
   if (tieni) tieni.onclick = async () => {
     tieni.disabled = true;
@@ -1941,7 +1971,7 @@ function paginaGenere(genere) {
 // ricerca furba: titolo, genere, anno, attore, rete; «film», «serie», «anime» filtrano il tipo
 function norm(x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 function cerca(tutti, q) {
-  let parole = norm(q).split(/\s+/).filter(Boolean);
+  let parole = norm(q).replace(/[.:()\[\]_]/g, " ").split(/\s+/).filter(Boolean);
   const tipi = { film: "film", films: "film", serie: "serie", "serie tv": "serie", anime: "anime", cartoni: "anime" };
   let tipo = null, anno = null, da_vedere = false;
   parole = parole.filter((p) => {

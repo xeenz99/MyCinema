@@ -324,7 +324,9 @@ def altre_copie(destinazione, percorso, id_tmdb):
                 continue
             p = os.path.join(cartella, n)
             k = percorso_canonico(p)
-            if b.casefold() == base or (_stesso_nome_in_due_lingue(b, base) and noti.get(k) in (None, id_tmdb)):
+            if b.casefold() == base or (not catalogo.edizione(catalogo.RE_ANNO.split(b)[0].rstrip(" ("))
+                                        and not catalogo.edizione(catalogo.RE_ANNO.split(base)[0].rstrip(" ("))
+                                        and _stesso_nome_in_due_lingue(b, base) and noti.get(k) in (None, id_tmdb)):
                 trovati[k] = p
     except OSError:
         pass

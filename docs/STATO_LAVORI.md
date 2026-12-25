@@ -1,4 +1,11 @@
-# Active checkpoint — beta.33 published, owner acceptance pending
+# Active checkpoint — library and audit corrections
+- Branch `lavoro/1.8`. HEAD is the commit containing this checkpoint, based on [8f53150](https://github.com/xeenz99/MyCinema/blob/8f53150bf134e3eee0a4d29b17f25cfc7a943db5/docs/STATO_LAVORI.md).
+- Goal and completed scope in this commit (26 Dec 2026). Preserve explicit edition and year through collection, TMDB identification and library display. Use a unique original as a labeled metadata source when necessary. Add confirmed single-copy PC quarantine for films and episodes. Protect shared files, history, keep flags, backup and restore, conversion originals, pending positions, download readers, shutdown cancellation and watchlist edits.
+- Validation before push against this change set in an isolated environment. 24 targeted scripts passed with nine skipped tests. Python compile and web/TV JS syntax checked. TMDB responses and Windows file operations simulated in targeted cases.
+- Pending: inspect development workflow jobs for this commit. Native builds, real playback, actual filename and current TMDB results, Windows quarantine and recovery on disposable copies remain unverified. No user library changes, merge or release. No separate local patch required.
+- Next: check development results, then verify Encore and original side by side, cancel/confirm removal of one duplicate and restore it on Windows. Owner acceptance remains open.
+
+## Prior checkpoint — beta.33 published, owner acceptance pending
 Superseded checkpoint with full session 0 history: https://github.com/xeenz99/MyCinema/blob/0b723c18e6a9450238b56ea02f8ddd3df07ad98f/docs/STATO_LAVORI.md
 
 

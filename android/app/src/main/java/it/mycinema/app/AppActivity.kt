@@ -413,7 +413,7 @@ class AppActivity : ComponentActivity() {
 
     /** Annulla ciò che non è finito, o cancella dal telefono ciò che c'è: se lo stava preparando il PC, smette anche lui. */
     private fun togliScarico(s: Scaricato) {
-        if (s.stato == Scaricato.Stato.PREPARO) pc?.let { p -> SCRITTURE.launch { runCatching { s.cosa?.let { p.annullaScarico(it) } } } }
+        if (s.stato == Scaricato.Stato.PREPARO) pc?.let { p -> SCRITTURE.launch { runCatching { s.cosa?.let { p.annullaScarico(it, s.largo) } } } }
         scarichi.cancella(s)
     }
 

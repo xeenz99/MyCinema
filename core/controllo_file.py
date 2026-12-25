@@ -13,6 +13,8 @@ import shutil
 import subprocess
 import sys
 import time
+import tempfile
+import uuid
 
 from core import android, catalogo
 
@@ -214,6 +216,14 @@ def _copia_non_buona(prima, tmp):
     return ""
 
 
+def _sposta_esclusivo(da, a):
+    if os.name == "nt":
+        os.rename(da, a)  # Windows refuses an existing destination.
+    else:
+        os.link(da, a)
+        os.unlink(da)
+
+
 def sistema_audio(percorso, log=print, avanzamento=None):
     """Converte SOLO le tracce audio DTS/TrueHD in Dolby Digital Plus (E-AC3, lo legge ogni TV), copiando video
     e sottotitoli così come sono (veloce, nessuna perdita di qualità). L'originale va nel Cestino."""
@@ -225,7 +235,13 @@ def sistema_audio(percorso, log=print, avanzamento=None):
     if not da_convertire:
         return False
     base, est = os.path.splitext(percorso)
-    tmp = base + ".mycinema_tmp" + (".mkv" if est.lower() != ".mp4" else ".mp4")
+    est_out = ".mp4" if est.lower() == ".mp4" else ".mkv"
+    with tempfile.TemporaryDirectory(prefix=".mycinema-audio-", dir=os.path.dirname(os.path.abspath(percorso))) as lavoro:
+        tmp = os.path.join(lavoro, "audio" + est_out)
+        return _converti_audio(percorso, log, avanzamento, info, da_convertire, base, est, tmp, ffmpeg)
+
+
+def _converti_audio(percorso, log, avanzamento, info, da_convertire, base, est, tmp, ffmpeg):
     cmd = [ffmpeg, "-hide_banner", "-y", "-i", percorso, "-map", "0", "-c", "copy"]
     for i in da_convertire:
         canali = min(info["audio"][i].get("canali") or 6, 6)
@@ -266,11 +282,13 @@ def sistema_audio(percorso, log=print, avanzamento=None):
         raise RuntimeError(f"conversione scartata, l'originale resta com'era: {motivo}")
     # l'originale nel Cestino, il nuovo al suo posto (stesso nome: visti e registro non cambiano)
     vecchio_tmp = percorso + ".originale"
-    os.replace(percorso, vecchio_tmp)
+    if os.path.lexists(vecchio_tmp):
+        vecchio_tmp = percorso + "." + uuid.uuid4().hex + ".originale"
+    _sposta_esclusivo(percorso, vecchio_tmp)
     try:
-        os.replace(tmp, nuovo)
+        _sposta_esclusivo(tmp, nuovo)
     except OSError:
-        os.replace(vecchio_tmp, percorso)   # il film resta al suo posto, com'era
+        _sposta_esclusivo(vecchio_tmp, percorso)   # il film resta al suo posto, com'era
         os.remove(tmp)
         raise
     if os.name == "nt":

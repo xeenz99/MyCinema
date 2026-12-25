@@ -122,6 +122,39 @@ def stagione_da_cartella(nome):
     return int(m.group(1)) if m else None
 
 
+# Only explicit edition labels. Never strip sequel numbers or unknown subtitles.
+_ETICHETTA_EDIZIONE = re.compile(
+    r"(?i)(?:^|[\s:–—(\[\{-])(encore|extended(?: edition| cut)?|director['’]?s cut|special edition|"
+    r"edizione (?:estesa|speciale)|versione estesa)(?=$|[\s)\]\}])")
+
+
+def edizione(titolo):
+    testo = _spazi(titolo or "")
+    for m in _ETICHETTA_EDIZIONE.finditer(testo):
+        radice = testo[:m.start()].rstrip(" :-–—([{")
+        if radice and not testo[m.end():].strip(" )]}"):
+            return radice, m[1].title().replace("'S", "'s").replace("’S", "’s")
+    return None
+
+
+def _titolo_con_edizione(base, anno):
+    testo = _spazi(base)
+    prima, _, dopo = testo.partition(str(anno))
+    prima = prima.rstrip(" ([{-")
+    prima = re.sub(r"[\[({]([^\])}]+)[\])}]", r" \1 ", prima).strip()
+    scelta = edizione(prima)
+    if not scelta:
+        # Keep a marker following the year, including bracketed release labels.
+        m = _ETICHETTA_EDIZIONE.search(dopo)
+        if m and not dopo[:m.start()].strip(" -:()[]{}"):
+            scelta = edizione(pulisci(prima) + " " + m[1])
+    if not scelta:
+        return None
+    titolo = pulisci(scelta[0])
+    if titolo:
+        return maiuscole(titolo) + " - " + scelta[1]
+
+
 def analizza(rel):
     """Cosa è il file. rel: percorso relativo con «/». Restituisce un dizionario con
     tipo ("episodio", "film", "sottotitolo-…", "altro"), serie, stagione, episodi, titolo, anno, lingua, est."""
@@ -169,8 +202,9 @@ def analizza(rel):
     m = RE_ANNO.search(pulito)
     tra_parentesi = re.search(r"\(\s*(?:19[3-9]\d|20[0-4]\d)\s*\)", base)
     stile_rilascio = re.search(r"\.(?:19[3-9]\d|20[0-4]\d)$", base)   # Matrix.1999
-    if m and m.start() > 0 and (tra_parentesi or stile_rilascio or RE_ETICHETTA.search(pulito[m.end():])):
-        titolo = pulisci(pulito[:m.start()])
+    ed = _titolo_con_edizione(base, m[1]) if m and m.start() > 0 else None
+    if m and m.start() > 0 and (ed or tra_parentesi or stile_rilascio or RE_ETICHETTA.search(pulito[m.end():])):
+        titolo = ed or pulisci(pulito[:m.start()])
         if titolo:
             return {**info, "tipo": "film", "titolo": maiuscole(titolo), "anno": int(m.group(1))}
     return {**info, "tipo": "altro"}

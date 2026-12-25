@@ -173,12 +173,16 @@ def prova_subito_cancella_finale_e_film_visti_oggi():
     pulizia_visti.media.libreria = lambda _: ({"Serie": serie}, [("Dune", 2021, film)])
     pulizia_visti.visti.episodi_visti = lambda dati, nome: {(1, 1), (1, 2), (1, 3)}
     oggi = dt.date.today().isoformat()
-    pulizia_visti.visti.carica = lambda *, rigorosa: {"film": {"dune": {"nome": "Dune", "data": oggi}},
+    pulizia_visti.visti.carica = lambda *, rigorosa: {"film": {"dune": {"nome": "Dune", "anno": 2021, "data": oggi}},
                                           "serie": {"serie": {"episodi": {"1x3": oggi}}}}
     giorno_dopo = pulizia_visti.da_cancellare_in_automatico(cartella)
     assert [v["titolo"] for v in giorno_dopo] == ["Serie S01E01", "Serie S01E02"], giorno_dopo
     subito = pulizia_visti.da_cancellare_in_automatico(cartella, subito=True)
     assert [v["titolo"] for v in subito] == ["Serie S01E01", "Serie S01E02", "Serie S01E03", "Dune (2021)"], subito
+    senza_anno = pulizia_visti.visti.carica(rigorosa=True)
+    del senza_anno["film"]["dune"]["anno"]
+    with mock.patch.object(pulizia_visti.visti, "carica", return_value=senza_anno):
+        assert not any(x["percorso"] == film for x in pulizia_visti.da_cancellare_in_automatico(cartella, subito=True))
     return "«Subito»: finale e film visti oggi cancellati subito; «Il giorno dopo»: aspettano"
 
 

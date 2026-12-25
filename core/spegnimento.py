@@ -16,6 +16,7 @@ _attuale = None   # l'arresto in preavviso: uno alla volta
 
 class Arresto:
     def __init__(self, azione, chiesto):
+        self.esecuzione = False
         self.azione, self.chiesto = azione, chiesto   # chiesto: qualcuno l'ha chiesto da un dispositivo
         self.inizio, self.annullato = time.monotonic(), threading.Event()
 
@@ -28,11 +29,12 @@ def in_corso():
 
 def annulla():
     """True se c'era qualcosa da annullare."""
-    a = _attuale
-    if a is None:
-        return False
-    a.annullato.set()
-    return True
+    with _blocco:
+        a = _attuale
+        if a is None or a.esecuzione:
+            return False
+        a.annullato.set()
+        return True
 
 
 def ostacoli(app):
@@ -87,6 +89,13 @@ def _attendi(app, a, stop=None, ogni=3):
             if _qualcuno(app, a):
                 logging.info("%s annullato: qualcuno sta usando MyCinema o il PC", a.azione)
                 return False
-        return pc.spegni(bool(impostazioni.carica().get("spegni_forzato"))) if a.azione == "spegni" else pc.sospendi()
+        forza = a.azione == "spegni" and bool(impostazioni.carica().get("spegni_forzato"))
+        with _blocco:
+            if a.annullato.is_set() or stop is not None and stop.is_set():
+                return False
+            a.esecuzione = True
+        return pc.spegni(forza) if a.azione == "spegni" else pc.sospendi()
     finally:
-        _attuale = None
+        with _blocco:
+            if _attuale is a:
+                _attuale = None

@@ -109,18 +109,21 @@ class ProveRegistroIndipendente(unittest.TestCase):
                 candidati.assert_not_called()
 
     def test_pulizia_integrata_reset_e_cambio_profilo(self):
-        for cambio in ("reset", "profilo", "cestino"):
+        for cambio in ("reset", "profilo", "cestino", "tieni"):
             visti.profili.imposta_attivo(self.a)
             visti.segna_film("Film fixture", True, 2008)
             p = self.root / (cambio + ".mkv")
             p.write_bytes(b"fixture")
             voce = {"percorso": str(p), "titolo": "Film fixture"}
             preferenze = {"auto_cancella": True, "pulizia_cestino": False}
+            tenuti = []
             def candidati(*args, **kwargs):
                 if cambio == "reset":
                     visti.segna_film("Film fixture", False, 2008)
                 elif cambio == "profilo":
                     visti.profili.imposta_attivo(self.b)
+                elif cambio == "tieni":
+                    tenuti.append(str(p))
                 else:
                     preferenze["pulizia_cestino"] = True
                 return [voce]
@@ -130,7 +133,7 @@ class ProveRegistroIndipendente(unittest.TestCase):
                  patch.object(pulizia_visti, "da_cancellare_in_automatico", side_effect=candidati), \
                  patch.object(pulizia_visti, "residui_serie_finite", return_value=[]), \
                  patch.object(identificazioni, "percorsi_protetti", return_value=set()), \
-                 patch.object(pulizia_visti, "stato", return_value={"tieni": []}), \
+                 patch.object(pulizia_visti, "stato", return_value={"tieni": tenuti}), \
                  patch.object(pulizia_visti, "salva"):
                 compiti._cancella_in_automatico(SimpleNamespace())
             self.assertEqual(p.read_bytes(), b"fixture")

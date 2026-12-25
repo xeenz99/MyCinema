@@ -71,7 +71,12 @@ class Archivio:
                         self.analisi, getattr(self.app, "_notifiche_serie", None))
                 except Exception:
                     logging.exception("Raccolta: verifica completamenti notifiche")
-                arrivate = da_vedere.arrivati(self.analisi, self.film)
+                from core import registri
+                try:
+                    arrivate = da_vedere.arrivati(self.analisi, self.film)
+                except registri.Illeggibile:
+                    logging.warning("Lista da recuperare occupata o illeggibile, nessuna modifica")
+                    arrivate = []
                 arrivate = raccolta.filtra_arrivi_lista(
                     arrivate, self.analisi, getattr(self.app, "_notifiche_serie", None))
                 if arrivate:
@@ -298,6 +303,8 @@ def _cancella_in_automatico(app, stop=None):
                 ammessa = (profili.contesto_attivo() == contesto
                            and visti.carica(rigorosa=True) == storico
                            and not storico.get("conflitto_inventario")
+                           and pulizia_visti._norma(voce["percorso"]) not in
+                           identificazioni.estendi_percorsi_da_tenere(pulizia_visti.tenuti(rigorosa=True))
                            and identificazioni.percorso_canonico(voce["percorso"]) not in identificazioni.percorsi_protetti()
                            and impostazioni.carica().get("auto_cancella", True)
                            and impostazioni.carica().get("pulizia_cestino", True) is imp.get("pulizia_cestino", True)

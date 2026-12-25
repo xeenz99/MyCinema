@@ -130,6 +130,16 @@ class MinutoPrimaDiSpegnere(Cartella):
         self.assertEqual(self.prova(chiesto=True, telefono=1002), ["shutdown", "/s", "/t", "0"])
         self.assertEqual(self.prova(chiesto=True, azione="sospendi"), "riposo")
 
+    def test_annulla_al_confine_del_comando(self):
+        a = spegnimento.Arresto("spegni", True)
+        def preferenze():
+            self.assertTrue(spegnimento.annulla())
+            return {}
+        with patch.object(spegnimento, "_attuale", a), patch.object(spegnimento, "PREAVVISO_S", 0), \
+                patch.object(impostazioni, "carica", preferenze), patch.object(pc, "spegni") as comando:
+            self.assertFalse(spegnimento._attendi(None, a))
+            comando.assert_not_called()
+
     def test_si_forza_solo_se_scelto(self):
         impostazioni.imposta("spegni_forzato", True)
         self.assertEqual(self.prova(), ["shutdown", "/s", "/f", "/t", "0"])

@@ -86,19 +86,27 @@ class ProveFileVeri(Cartella):
         self.assertTrue(avanti and avanti[-1] <= 1)
         self.assertFalse(controllo_file.sistema_audio(str(self.film), lambda _m: None))   # nothing left to convert
 
+    def test_copia_originale_preesistente_intatta(self):
+        vecchio = Path(str(self.film) + ".originale")
+        vecchio.write_bytes(b"precedente")
+        with patch.object(pulizia_visti, "_nel_cestino", return_value=False):
+            controllo_file.sistema_audio(str(self.film), lambda _: None)
+        self.assertEqual(vecchio.read_bytes(), b"precedente")
+        self.assertEqual(controllo_file.leggi(str(self.film))["audio"][0]["codec"], "eac3")
+
     def test_non_sovrascrive_un_altro_film_e_se_fallisce_resta_tutto(self):
         avi = self.film.with_suffix(".avi")
         shutil.copy(self.film, avi)
         prima = {p.name: p.read_bytes() for p in self.film.parent.iterdir()}
         with self.assertRaisesRegex(RuntimeError, "c'è già"):
             controllo_file.sistema_audio(str(avi), lambda _m: None)
-        vero = os.replace
+        vero = controllo_file._sposta_esclusivo
 
         def replace(a, b):
-            if str(a).endswith("mycinema_tmp.mkv"):
+            if str(a).endswith("audio.mkv"):
                 raise PermissionError("open")
             return vero(a, b)
-        with patch.object(controllo_file.os, "replace", side_effect=replace), self.assertRaises(PermissionError):
+        with patch.object(controllo_file, "_sposta_esclusivo", side_effect=replace), self.assertRaises(PermissionError):
             controllo_file.sistema_audio(str(self.film), lambda _m: None)
         self.assertEqual({p.name: p.read_bytes() for p in self.film.parent.iterdir()}, prima)
         info = controllo_file.leggi(str(self.film))

@@ -13,7 +13,7 @@ import tempfile
 import threading
 import time
 
-from core import controllo_file, conversione, diretto, esterni
+from core import controllo_file, conversione, diretto, esterni, impostazioni
 
 DOPO = 20 * 60        # un file già preso per intero si toglie dopo questi secondi senza richieste
 VECCHIO = 24 * 3600   # e uno mai finito dopo questi
@@ -145,6 +145,8 @@ class Lavoro:
         self.stato, self.frazione, self.errore = "coda", 0.0, ""
         self.cartella = self.file = self.processo = None
         self.usato, self.preso, self.annullato = time.monotonic(), False, False
+        self.richiedenti = set()
+        self.attese = 0
         self.finito, self.in_uso = threading.Event(), 0
 
 
@@ -169,14 +171,20 @@ class Scarichi:
 
     def file(self, percorso, info, vivo=lambda: None, largo=0):
         """Il file pronto; aspetta quanto serve. [vivo] viene chiamato mentre si aspetta. [largo]: copia adatta a uno schermo di tanti punti."""
-        l = self.avvia(percorso, info, largo)
-        while not l.finito.wait(1):
+        with self.blocco:
+            l = self.avvia(percorso, info, largo)
+            l.attese += 1
+        try:
+            while not l.finito.wait(1):
+                l.usato = time.monotonic()
+                vivo()
+            if l.stato != "pronto":
+                raise ErroreScarico(l.errore or "Non preparato")
             l.usato = time.monotonic()
-            vivo()
-        if l.stato != "pronto":
-            raise ErroreScarico(l.errore or "Non preparato")
-        l.usato = time.monotonic()
-        return l.file
+            return l.file
+        finally:
+            with self.blocco:
+                l.attese -= 1
 
     def avvia(self, percorso, info, largo=0):
         """Mette in fila la preparazione, se non c'è già, e ritorna subito: Android viene a prendere il file quando è pronto."""
@@ -191,6 +199,7 @@ class Scarichi:
             if l is None or l.stato == "errore" or l.stato == "pronto" and not os.path.isfile(l.file):
                 l = self.lavori[k] = Lavoro(percorso, info, adatto)
                 threading.Thread(target=self._prepara, args=(l,), daemon=True, name="scarico-iphone").start()
+            l.richiedenti.add(impostazioni.dispositivo.get())
             return l
 
     def usa(self, file):
@@ -220,11 +229,26 @@ class Scarichi:
         with self.blocco:
             self._pulisci()
 
-    def annulla(self, percorso):
+    def annulla(self, percorso, largo=None):
         """Tolto dal telefono prima che fosse pronto."""
         with self.blocco:
             chiave = self._chiave(percorso)[:3]
-            miei = [self.lavori.pop(k) for k in list(self.lavori) if k[:3] == chiave]
+            candidati = [k for k in self.lavori if k[:3] == chiave and (largo is None or k[3] == largo)]
+            if largo is None and len(candidati) > 1:
+                candidati = [k for k in candidati if k[3] == 0]
+            if len(candidati) != 1:
+                return False
+            k = candidati[0]
+            l = self.lavori[k]
+            chi = impostazioni.dispositivo.get()
+            if l.richiedenti and chi not in l.richiedenti:
+                return False
+            if len(l.richiedenti) > 1:
+                l.richiedenti.discard(chi)
+                return True
+            if l.in_uso or l.attese > 1:
+                return False
+            miei = [self.lavori.pop(k)]
             for l in miei:
                 l.annullato = True
                 self._uccidi(l)
@@ -242,7 +266,7 @@ class Scarichi:
     def _pulisci(self):
         ora = time.monotonic()
         for k, l in list(self.lavori.items()):
-            if l.finito.is_set() and not l.in_uso and ora - l.usato > (DOPO if l.preso or l.stato == "errore" else VECCHIO):
+            if l.finito.is_set() and not l.in_uso and not l.attese and ora - l.usato > (DOPO if l.preso or l.stato == "errore" else VECCHIO):
                 del self.lavori[k]
                 if l.cartella:
                     threading.Thread(target=_togli, args=(l.cartella,), daemon=True).start()

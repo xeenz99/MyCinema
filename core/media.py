@@ -25,6 +25,31 @@ RE_FILM_NUOVO = re.compile(r"^Film/(.+) \((\d{4})\)", re.I)
 
 
 # --------------------------------------------------------------------------- libreria locale
+def _edizioni_acquisite(film):
+    """Recover a release label lost during a previous import only for the same verified file."""
+    from core import raccolta
+    try:
+        operazioni = raccolta.stato(strict=True)["storico"]
+    except (OSError, ValueError, TypeError, KeyError):
+        return film
+    origini = {o["a"]: o for o in operazioni if isinstance(o, dict) and isinstance(o.get("a"), str)
+               and isinstance(o.get("da"), str) and o.get("identita") and not o.get("gia_presente")}
+    for i, (titolo, anno, p) in enumerate(film):
+        op = origini.get(p)
+        if not op or catalogo.edizione(titolo):
+            continue
+        a = catalogo.analizza(os.path.basename(op["da"]))
+        ed = catalogo.edizione(a.get("titolo"))
+        if a["tipo"] != "film" or not ed or catalogo.chiave(ed[0]) != catalogo.chiave(titolo):
+            continue
+        try:
+            if list(raccolta._impronta_temporaneo(p)) == op["identita"]:
+                film[i] = a["titolo"], a["anno"], p
+        except OSError:
+            continue
+    return film
+
+
 def libreria(cartella, online=False, inventario=None):
     """Serie e film nella cartella del PC.
     Restituisce ({serie: {stagione: {episodio: percorso}}}, [(titolo, anno, percorso)])."""
@@ -55,6 +80,8 @@ def libreria(cartella, online=False, inventario=None):
         m = RE_FILM_NUOVO.match(nuovo)
         if m:
             film.append((m.group(1), int(m.group(2)), locali[rel][1]))
+    if film:
+        film = _edizioni_acquisite(film)
     film.sort(key=lambda f: f[0].lower())
     return dict(sorted(serie.items(), key=lambda kv: kv[0].lower())), film
 
@@ -472,10 +499,11 @@ def analizza_libreria(cartella, avanzamento=None, forza=False):
         except RuntimeError:
             pass
         if manuale:
-            titolo = manuale.get("titolo_locale") or titolo
-            anno = manuale.get("anno_locale", anno)
+            if not catalogo.edizione(titolo):
+                titolo = manuale.get("titolo_locale") or titolo
+                anno = manuale.get("anno_locale", anno)
             if f:
-                f = dict(f, identificazione_manuale=True)
+                f = dict(tmdb.conserva_edizione(f, titolo, anno), identificazione_manuale=True)
         elif f:
             titolo = f["titolo"]
         film_it.append((titolo, anno, percorso, f))
@@ -677,6 +705,8 @@ def consigliati_divisi(analisi, film=(), forza=False):
                                  "peso": peso_serie(s, (voce_visti.get("episodi") or {}).values()) if visto else 0.3})
                 gia.add(("tv", i["id"]))
             for percorso, f in getattr(analizza_libreria, "film_info", {}).items():
+                if not f.get("id"):
+                    continue
                 titolo = f.get("titolo") or ""
                 v = next((d["film"][k] for k in modulo_visti.chiavi_del_film(d.get("film") or {}, titolo, f.get("anno"))), None)
                 sorgenti.append({"tipo": "movie", "id": f["id"], "nome": titolo, "visto": bool(v),
@@ -1087,6 +1117,8 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None, 
                 if not f:
                     voce.update(stato=CONTROLLARE, motivo="film senza una corrispondenza TMDB univoca" if manuale else
                                 tmdb.motivo_film_incerto(a["titolo"], a["anno"], simili))
+                if f and manuale:
+                    f = tmdb.conserva_edizione(f, a["titolo"], a["anno"])
                 if f and f["titolo"] and (italiano() or manuale or voce.get("vicino")):
                     nome = catalogo._sicuro(f"{f['titolo']} ({f.get('anno') or a['anno']})") + (f".{a['lingua']}" if a.get("lingua")
                                                                                  else "")

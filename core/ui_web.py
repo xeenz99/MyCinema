@@ -503,10 +503,14 @@ class Dati:
             # MyCinema è appena partito e non sa ancora che titoli ha: rispondere «ok» farebbe buttare il punto al dispositivo.
             riprese.segna_vivo(dispositivo, corpo.get("in_corso") is True, corpo.get("aperto") is True)
             raise NonAncora("libreria in lettura")
-        for v in (corpo.get("voci") or [])[:2000]:
+        inviate = corpo.get("voci") or []
+        riprova = list(range(2000, len(inviate)))
+        for indice, v in enumerate(inviate[:2000]):
             if not isinstance(v, dict):
                 continue
             quale, pos, durata, quando = self._voce_ripresa(v), _numero(v.get("pos")), _numero(v.get("durata")), _numero(v.get("quando"))
+            if not quale and (v.get("film") or v.get("serie")):
+                riprova.append(indice)
             if quale and 0 <= pos <= 86400 and 0 <= durata <= 86400 and quando > 0:
                 voci.append(dict(quale, posizione_s=pos, durata_s=durata, quando=min(ora, quando + scarto), finito=v.get("finito") is True, coda_s=self._coda_di(quale, durata)))
         riprese.segna_vivo(dispositivo, corpo.get("in_corso") is True, corpo.get("aperto") is True)
@@ -514,7 +518,7 @@ class Dati:
         # Anche quelle già registrate la volta prima, se poi il segno non era riuscito: rimandate, si completano.
         note = [(v, riprese.di(v)) for v in voci]
         self._dopo_visione(accettate + [n for v, n in note if n and n not in accettate and abs(n["quando"] - v["quando"]) < 5])
-        return {"ok": True, "adesso": ora, "accettate": len(accettate), "riprese": self.riprese()}
+        return {"ok": True, "adesso": ora, "accettate": len(accettate), "riprese": self.riprese(), "riprova": riprova}
 
     def riproduci(self, corpo, dispositivo, lingua="", chi=""):
         """Video letto direttamente dal file; None se va convertito (core/conversione.py)."""
@@ -1182,6 +1186,9 @@ class Dati:
                 universo, altre = self._collegati(b["tmdb"])
             except Exception:
                 logging.exception("dettagli film")
+        edizione = info_film.get(percorso) or {}
+        if edizione.get("opera_id"):
+            b["anno_opera"] = edizione.get("anno_opera")
         return dict(b, sfondo=_img(det.get("sfondo")) or b["sfondo"] or b["poster"], durata=det.get("durata"),
                     generi=_generi.lista_attiva(det["generi"]) if "generi" in det else b["generi"], trama=det.get("trama") or b["trama"],
                     saga={"nome": det["saga"]["nome"], "parti": parti} if det.get("saga") else None, collegati=universo, altre=altre,
@@ -2426,11 +2433,14 @@ class Server:
             return {"ok": True}
         if percorso == "/api/scarica_annulla":
             p = d.percorso(corpo)
-            return {"ok": bool(p and self.scarichi_iphone().annulla(p))}
+            return {"ok": bool(p and self.scarichi_iphone().annulla(p, _larghezza(corpo.get("adatto")) if "adatto" in corpo else None))}
         if percorso == "/api/arrivato":
             return d.arrivato_qui(corpo)
         if percorso == "/api/posizioni":
-            return d.posizioni(corpo)
+            risposta = d.posizioni(corpo)
+            if risposta.get("riprova") and not corpo.get("conferma_singola"):
+                raise NonAncora("Titoli non ancora in libreria")
+            return risposta
         if percorso == "/api/scatto":
             from core import peso
             p, pos = d.percorso(corpo), _numero(corpo.get("pos"))

@@ -201,10 +201,11 @@ actor Visioni {
     }
     @discardableResult func sincronizza(_ pc: Pc, inCorso: Bool = false, aperto: Bool = false) async -> Bool {
         let mandate = inAttesa()
-        let corpo: [String: Any] = ["adesso": Date().timeIntervalSince1970, "dispositivo": "iPhone", "in_corso": inCorso, "aperto": aperto, "voci": mandate.map(\.corpo)]
+        let corpo: [String: Any] = ["adesso": Date().timeIntervalSince1970, "dispositivo": "iPhone", "in_corso": inCorso, "aperto": aperto, "conferma_singola": true, "voci": mandate.map(\.corpo)]
         guard let r = try? await pc.chiedi("/api/posizioni", corpo: corpo) else { return false }
         let scarto = Date().timeIntervalSince1970 - (r.num("adesso") > 0 ? r.num("adesso") : Date().timeIntervalSince1970)
-        for v in mandate where coda[v.cosa] == v { coda[v.cosa] = nil }   // ciò che è cambiato intanto resta da mandare
+        let riprova = Set(r.d["riprova"] as? [Int] ?? [])
+        for (i, v) in mandate.enumerated() where !riprova.contains(i) && coda[v.cosa] == v { coda[v.cosa] = nil }   // ciò che è cambiato intanto resta da mandare
         salva()
         // Un altro dispositivo è andato più avanti: vale anche per la copia che c'è qui.
         let altri = r.lista("riprese").compactMap { o in Cosa(o).map { (cosa: $0, pos: o.num("pos"), quando: o.num("quando") + scarto, finito: o.si("finito")) } }.filter { coda[$0.cosa] == nil }

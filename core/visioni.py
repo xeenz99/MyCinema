@@ -63,13 +63,13 @@ def aggiungi(voce, secondi, quando, dispositivo, subito=False):
     nome, dispositivo = titolo(voce), str(dispositivo or "")[:60]
     with profili.mantieni_attivo(), _blocco:
         sessioni = _dati()["sessioni"]
-        ultima = next((s for s in reversed(sessioni[-30:]) if s["titolo"] == nome and s.get("dispositivo") == dispositivo and s.get("fonte") != "jellyfin"), None)
+        ultima = next((s for s in reversed(sessioni[-30:]) if s["titolo"] == nome and s.get("anno") == voce.get("anno") and s.get("dispositivo") == dispositivo and s.get("fonte") != "jellyfin"), None)
         if ultima and -5 <= quando - secondi - (ultima["inizio"] + ultima.get("dura", ultima["secondi"])) <= STACCO:
             ultima["secondi"] = round(ultima["secondi"] + secondi, 1)
             ultima["dura"] = round(quando - ultima["inizio"], 1)
         else:
             sessioni.append({"inizio": round(quando - secondi, 1), "secondi": round(secondi, 1), "dura": round(secondi, 1), "titolo": nome,
-                             "tipo": "film" if voce.get("tipo") == "film" else "episodio", "dispositivo": dispositivo})
+                             "anno": voce.get("anno"), "tipo": "film" if voce.get("tipo") == "film" else "episodio", "dispositivo": dispositivo})
         _da_scrivere = True
         if subito or time.monotonic() - _scritto > OGNI:
             _scrivi(_letto[0], _letto[1])
@@ -78,10 +78,12 @@ def aggiungi(voce, secondi, quando, dispositivo, subito=False):
 GUARDATO = .4      # a velocità doppia si guarda per metà del tempo; saltando sigle e titoli ancora un po' meno
 
 
-def guardato_davvero(nome, durata):
+def guardato_davvero(nome, durata, anno=None):
     """Il lettore dice «finito»: è stato davvero guardato? Un flusso interrotto o un salto alla fine non lo dimostrano."""
     with profili.mantieni_attivo(), _blocco:
-        secondi = sum(s["secondi"] for s in _dati()["sessioni"] if s["titolo"] == nome)
+        secondi = sum(s["secondi"] for s in _dati()["sessioni"] if s["titolo"] == nome
+                      and (str(s.get("anno")) == str(anno) and s.get("tipo") == "film"
+                           if anno is not None else s.get("tipo") != "film"))
     return durata > 0 and secondi >= durata * GUARDATO
 
 
@@ -115,7 +117,7 @@ def recupera(riprese):
                     s["inizio"] < fine + 120 and s["inizio"] + s.get("dura", s["secondi"]) > fine - secondi - 120 for s in sessioni):
                 continue
             sessioni.append({"inizio": round(fine - secondi, 1), "secondi": round(secondi, 1), "dura": round(secondi, 1), "titolo": nome,
-                             "tipo": "film" if v.get("tipo") == "film" else "episodio", "dispositivo": chi, "fonte": "ripresa"})
+                             "anno": v.get("anno"), "tipo": "film" if v.get("tipo") == "film" else "episodio", "dispositivo": chi, "fonte": "ripresa"})
             nuove += 1
         sessioni.sort(key=lambda s: s["inizio"])
         dati["recuperato"] = True

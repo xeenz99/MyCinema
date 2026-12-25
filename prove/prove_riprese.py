@@ -143,6 +143,12 @@ class ProveRiprese(Preparazione):
         self.assertEqual(self.continua(), {})
         self.assertEqual([(v["pos"], v["finito"]) for v in self.dati.riprese()], [(0.0, False)])
 
+    def test_conferma_selettiva_per_film_temporaneamente_assente(self):
+        punto = {"pos": 99, "durata": 6000, "quando": self.ora}
+        r = self.manda(dict(punto, film="assente"), dict(punto, film=self.id), conferma_singola=True)
+        self.assertEqual((r["accettate"], r["riprova"]), (1, [0]))
+        self.assertEqual(self.continua(), {"Prova": 99.0})
+
     def test_voci_strane_non_fermano_le_altre(self):
         r = self.manda("x", {}, {"film": "altro", "pos": 1, "durata": 2, "quando": 3}, {"film": self.id, "pos": -5, "durata": 6000, "quando": self.ora},
                        {"serie": "dark", "st": "1", "ep": None, "pos": 1, "durata": 2, "quando": 3}, {"film": self.id, "pos": 99, "durata": 6000, "quando": self.ora})

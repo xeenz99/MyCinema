@@ -80,6 +80,17 @@ def e_notte(imp, adesso):
     return da <= ora < a if da < a else ora >= da or ora < a
 
 
+def prossima_notte(imp, adesso):
+    """Quando comincia la prossima notte (secondi da epoch)."""
+    try:
+        ora, minuto = (int(x) for x in str(imp.get("notte_da") or "23:00").split(":"))
+    except ValueError:
+        ora, minuto = 23, 0
+    g = time.localtime(adesso)
+    oggi = time.mktime((g.tm_year, g.tm_mon, g.tm_mday, ora, minuto, 0, 0, 0, -1))
+    return oggi if oggi > adesso else time.mktime((g.tm_year, g.tm_mon, g.tm_mday + 1, ora, minuto, 0, 0, 0, -1))
+
+
 class Guardiano:
     """Va chiamato ogni minuto con sessioni_nostre(...)."""
 

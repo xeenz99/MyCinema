@@ -200,6 +200,38 @@ class Guardiano(Cartella):
         self.minuti(25)
         self.assertEqual((self.s.sospendi.call_count, spegni.call_count), (1, 1))
 
+    def test_gia_addormentato_all_inizio_della_notte(self):
+        """Owner, 25 Dec: night from 02:00 with «Shut down», the PC asleep at 01:20: in the morning it was still only asleep."""
+        for chiave, valore in (("notte", "Spegni"), ("notte_da", "02:00"), ("notte_min", "30 min"), ("riposo_min", "Mai")):
+            impostazioni.imposta(chiave, valore)
+        spegni, sveglia = self.applica(patch.object(spegnimento, "avvia")), self.applica(patch.object(pc, "sveglia_alle", return_value=True))
+        self.s.secondi_inattivo.return_value = 99999
+        due = compiti.time.mktime((2026, 12, 25, 2, 0, 0, 0, 0, -1))
+
+        def dorme_dalla_una_e_venti():
+            self.ora = due - 41 * 60
+            self.minuti()
+            sveglia.assert_called_with(due)
+            self.ora = due - 50   # the clock of the PC wakes it up
+            self.minuti()
+        dorme_dalla_una_e_venti()
+        spegni.assert_not_called()   # just awake: whoever arrives has the time to
+        self.minuti()
+        spegni.assert_called_once()
+        self.s.sospendi.assert_not_called()
+        for arriva in ("mouse", "telefono"):
+            with self.subTest(arriva):
+                spegni.reset_mock()
+                dorme_dalla_una_e_venti()
+                self.s.secondi_inattivo.return_value = 3 if arriva == "mouse" else 99999
+                self.app.ui = SimpleNamespace(telefono_attivo=lambda s: True, dati=None) if arriva == "telefono" else None
+                self.minuti(3)
+                spegni.assert_not_called()
+                self.s.secondi_inattivo.return_value, self.app.ui = 99999, None
+        impostazioni.imposta("notte", "Sospendi")
+        self.minuti()
+        sveglia.assert_called_with(None)
+
     def test_orario_della_notte(self):
         def ora(h, m=0, **imp):
             with patch.object(compiti.time, "localtime", return_value=SimpleNamespace(tm_hour=h, tm_min=m)):

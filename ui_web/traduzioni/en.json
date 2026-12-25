@@ -1130,7 +1130,7 @@
   "impostazioni.di_piu": "More",
   "impostazioni.di_meno": "Less",
   "settings.night": "At night",
-  "settings.night_desc": "It counts from when the movie ends or stays paused. If the PC is working or downloading, it waits.",
+  "settings.night_desc": "It counts from when the movie ends or stays paused. If the PC is working or downloading, it waits. With “Shut down”, if the PC is already asleep when the night begins it wakes up for a moment and shuts down.",
   "settings.day": "By day",
   "settings.asleep": "If you fall asleep",
   "settings.asleep_desc": "If you do not answer I pause, and when you are back I ask where to resume.",

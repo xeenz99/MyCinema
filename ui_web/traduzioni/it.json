@@ -1130,7 +1130,7 @@
   "impostazioni.di_piu": "Di più",
   "impostazioni.di_meno": "Meno",
   "settings.night": "Di notte",
-  "settings.night_desc": "Conta da quando finisce il film o resta in pausa. Se il PC sta lavorando o scaricando, aspetta.",
+  "settings.night_desc": "Conta da quando finisce il film o resta in pausa. Se il PC sta lavorando o scaricando, aspetta. Con «Spegni», se all’inizio della notte il PC sta già dormendo si sveglia un momento e si spegne.",
   "settings.day": "Di giorno",
   "settings.asleep": "Se ti addormenti",
   "settings.asleep_desc": "Se non rispondi metto in pausa, e quando torni ti chiedo da dove riprendere.",

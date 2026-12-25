@@ -669,7 +669,35 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
         if da_quando >= minuti * 60 and not stop.is_set():
             stato["risveglio"] = None
             logging.info("risvegliato e non usato: torno in sospensione")
-            _programma_sospensione(app, stop)
+            _programma_sospensione(app, stop, spegni=(di_notte(impostazioni.carica(), adesso) or ("",))[0] == "Spegni")
+
+    def spegni_se_dormiva():
+        """Di notte «Spegni», ma il PC è andato a dormire prima che la notte cominciasse: un PC che dorme non può spegnersi.
+        All'inizio della notte si sveglia un momento e, se non c'è nessuno e non sta lavorando, si spegne."""
+        from core import attivita as reg, raccolta as rac, sonno
+        adesso, imp = time.time(), impostazioni.carica()
+        dormiva = adesso - stato.get("giro_notte", adesso) > 150
+        stato["giro_notte"] = adesso
+        spegne = str(imp.get("notte", "Sospendi")) == "Spegni"
+        prossima = sonno.prossima_notte(imp, adesso) if spegne else None
+        pc.sveglia_alle(prossima)
+        if dormiva:
+            sveglia, stato["sveglia_per_spegnere"] = stato.get("sveglia_notte"), None
+            if spegne and sveglia and -5 <= adesso - sveglia < 300:
+                stato["sveglia_per_spegnere"] = adesso
+        stato["sveglia_notte"] = prossima
+        svegliato = stato.get("sveglia_per_spegnere")
+        if not svegliato or adesso - svegliato < 45:
+            return
+        if (pc.secondi_inattivo() < adesso - svegliato - 5 or _player_protegge_riposo(app) or qualcuno_collegato(app, adesso - svegliato)
+                or adesso - svegliato > 30 * 60):
+            stato["sveglia_per_spegnere"] = None   # c'è qualcuno: vale la regola di ogni notte
+            return
+        if reg.adesso()[0] or rac.in_corso():
+            return   # finisce il lavoro, poi si spegne
+        stato["sveglia_per_spegnere"] = None
+        logging.info("il PC dormiva già all'inizio della notte: si è svegliato per spegnersi")
+        _programma_sospensione(app, stop, spegni=True)
 
     from core import sonno
     sorvegliante = sonno.Guardiano()
@@ -795,6 +823,12 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             if stop.is_set():
                 return
             controlla_sonno()
+            if stop.is_set():
+                return
+            try:
+                spegni_se_dormiva()
+            except Exception:
+                logging.exception("spegnimento all'inizio della notte")
             if stop.is_set():
                 return
             if impostazioni.carica().get("torna_a_dormire", True):

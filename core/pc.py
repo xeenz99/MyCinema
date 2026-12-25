@@ -188,6 +188,32 @@ def tieni_sveglio(si):
         pass
 
 
+_sveglia = {"timer": None, "quando": None}
+
+
+def sveglia_alle(quando):
+    """Il PC, se sta dormendo, si sveglia a quell'ora (secondi da epoch); None toglie la sveglia. False se Windows non la accetta."""
+    if quando == _sveglia["quando"]:
+        return _sveglia["timer"] is not None
+    try:
+        k = ctypes.windll.kernel32
+        k.CreateWaitableTimerW.restype = ctypes.c_void_p
+        if _sveglia["timer"] is None:
+            _sveglia["timer"] = k.CreateWaitableTimerW(None, True, None)
+        timer = ctypes.c_void_p(_sveglia["timer"])
+        if quando is None:
+            k.CancelWaitableTimer(timer)
+            riuscita = False
+        else:
+            # Un FILETIME: decimi di microsecondo dal 1601, in UTC. L'ultimo argomento è «riprendi dalla sospensione».
+            scadenza = ctypes.c_longlong(int((quando + 11644473600) * 10_000_000))
+            riuscita = bool(k.SetWaitableTimer(timer, ctypes.byref(scadenza), 0, None, None, True))
+        _sveglia["quando"] = quando
+        return riuscita
+    except Exception:
+        return False
+
+
 def secondi_inattivo():
     """Da quanti secondi nessuno tocca mouse o tastiera di questo PC."""
     class LASTINPUTINFO(ctypes.Structure):

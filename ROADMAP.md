@@ -4,7 +4,7 @@ Separate documents: [tests](ROADMAP-PROVE.md), [security S1–S10](ROADMAP-SICUR
 
 | Version | Scope |
 |---|---|
-| beta.32 | Corrections, in release |
+| beta.32 | Corrections, published on 25 Dec 2026 |
 | Then | Audit of the whole application; correction of what it finds and of any bug reported later |
 | beta.33 | New functions decided by the owner, listed under Beta.32 |
 | 1.8.0 stable | Several profiles at the same time, final security check, explicit owner approval |
@@ -82,6 +82,7 @@ Done 24 Dec, search only: nothing corrected yet. 1104 tests pass, every address 
 - **Wake the PC from the iPhone (owner, 25 Dec 01:24; beta.33):** iOS keeps broadcast for apps with an Apple permission. To try: the wake packet sent straight to the last address of the PC, which should not need it; it depends on network card and router. «Wake the PC» and «Retry» where the PC does not answer, and in the downloads page; then the app waits for the PC and reloads, or says after a minute that it did not work (owner, 01:27).
 - **Guided setup for inexperienced users (owner, 25 Dec 01:15; beta.33):** the first start of beta.27 (`#/inizio`) grows into a guide that configures everything, PC and devices.
 - **PCs with a single disk (owner, 25 Dec 01:15; beta.33):** check every function that assumes more disks: library, Collection, conversions, copies for the phones, quarantine, backup, space limits. Found by reading: a beta update is refused without a backup on another volume (`backup._valida_volume_backup_beta`); automatic cleanup never runs without an independent backup disk and says it only in the log (`compiti`).
+- **Collection, films held (owner, 25 Dec 10:15; beta.33):** when TMDB does not answer, the film waits for the full check (every 2 hours) or «Check now»: try again after a few minutes, and say on the page that it retries by itself. «The Avengers - Age of Ultron (2015)» is not recognized because of the added article: propose the near title of the same year for confirmation, never rename alone.
 - **Language per device (beta.33):** changing it on the phone web page still changes the PC; the texts and the stored lists of the PC exist in one language at a time.
 - TV icon: version 1.8.31 installed but the TV shows the old picture; the file has a new name so the TV reads it again. To check on the TV.
 - **Problem reports from every app (owner idea, 25 Dec 00:03):** PC, Android, iPhone and TV note by themselves crashes, videos that do not start, stalls, failed downloads and unanswered requests; the PC keeps them in one list. "Report a problem" adds what the user saw. One report to send, without PIN, sessions, paths or titles unless added by the user; nothing leaves the PC by itself.

@@ -1,4 +1,4 @@
-# Active checkpoint — beta.32 in release
+# Active checkpoint — beta.32 published, owner acceptance pending
 Superseded checkpoint with full session 0 history: https://github.com/xeenz99/MyCinema/blob/0b723c18e6a9450238b56ea02f8ddd3df07ad98f/docs/STATO_LAVORI.md
 
 
@@ -6,6 +6,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Branch `chatgpt/beta31`, scope closed by the owner on 25 Dec (01:08). Corrections, plus cancel a download and download to the end of the season, both added by the owner. Contents: `NOVITA.md`. New functions: beta.33.
 - `pubblica-beta.yml`: only the new version added to the allowed list, gates unchanged. Merge, complete run and release authorized by the owner on 25 Dec 2026 (01:08), before his acceptance of beta.31.
 - Phones before the merge: Android [51690534706](https://github.com/xeenz99/MyCinema/actions/runs/51690534706) and iPhone [51690537924](https://github.com/xeenz99/MyCinema/actions/runs/51690537924) green at `7646e5a`; the two later iPhone corrections (option titles, camera) run for the first time in the complete run.
+- Published on 25 Dec 2026, 10:09 (`v1.8.0-beta.32` at `eab9811`), complete run [51693396288](https://github.com/xeenz99/MyCinema/actions/runs/51693396288) green; Android 34 needed a second attempt, the simulated phone had stayed in landscape. Four packages, SHA-256 checked after download.
 - Not verified on real devices: resume points, shutdown, TV icon, downloads on the phones. They are in the acceptance list.
 
 ## Beta.31 (24 Dec 2026)

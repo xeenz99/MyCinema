@@ -104,6 +104,17 @@ final class RegoleNuoveProve: XCTestCase {
     @MainActor func testIconaDelDispositivo() {
         XCTAssertEqual(["Samsung TV Tizen", "S24 Ultra MyCinema Android", "iPhone", "DESKTOP Web"].map(GuardaSu.icona), ["tv", "iphone", "iphone", "desktopcomputer"])
     }
+    /// Owner, 25 Dec: on the iPhone the stretched picture went under the camera; Android already avoids it.
+    func testFotocameraNonSopraLImmagine() {
+        let schermo = CGSize(width: 852, height: 393), foro = Fotocamera.spazio(EdgeInsets(top: 0, leading: 59, bottom: 21, trailing: 59), schermo)
+        XCTAssertEqual(foro, CGSize(width: 59, height: 0))
+        XCTAssertEqual(Fotocamera.spazio(EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0), CGSize(width: 393, height: 852)), CGSize(width: 0, height: 59))
+        XCTAssertEqual(Fotocamera.spazio(EdgeInsets(top: 20, leading: 0, bottom: 0, trailing: 0), CGSize(width: 375, height: 667)), .zero)   // no camera in the screen
+        let largo = CGSize(width: 2390, height: 1000), normale = CGSize(width: 1920, height: 1080)
+        XCTAssertFalse(Fotocamera.copre(0, normale, schermo, foro)); XCTAssertTrue(Fotocamera.copre(0, largo, schermo, foro))
+        XCTAssertTrue(Fotocamera.copre(1, normale, schermo, foro)); XCTAssertTrue(Fotocamera.copre(2, normale, schermo, foro)); XCTAssertFalse(Fotocamera.copre(2, normale, schermo, .zero))
+        XCTAssertFalse(Fotocamera.copre(0, normale, CGSize(width: 393, height: 852), CGSize(width: 0, height: 59)))
+    }
     func testEpisodiPronti() throws {
         let s = try SchedaSerie(Esempi.di("serie")), d = try XCTUnwrap(s.daVedere)
         let (nuovi, vecchi) = RegoleScarichi.prossimi(s, 3, [scaricato(1, visto: true), scaricato(d.epFile), scaricato(2, visto: true, automatico: false)])

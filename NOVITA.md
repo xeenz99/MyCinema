@@ -24,6 +24,7 @@
 - PC: lo spegnimento si annulla se qualcuno inizia a guardare nell'ultimo minuto. Una TV ferma a fine episodio non tiene più acceso il PC.
 - Telefoni: usando l'app ogni giorno non viene più richiesto il PIN dopo un mese; gli episodi «Sempre pronti» non riusciti si ritentano da soli.
 - iPhone: le opzioni degli scaricati hanno di nuovo il loro titolo.
+- iPhone: il video, anche allungato, non finisce più sotto la fotocamera. Si cambia dalle impostazioni del video.
 - TV: icona nuova.
 
 ## COSA PROVARE
@@ -33,7 +34,7 @@
 3. **TV**: aggiorna l'app con lo zip di questa versione. Guarda qualche minuto, esci e controlla il punto sul PC. Guarda anche se l'icona è cambiata.
 4. **TV**: durante un film chiudi MyCinema sul PC e riaprilo. Il film non deve risultare visto.
 5. **Telefono**: installa l'APK sopra quello di prima. Scarica una stagione da dove sei arrivato, poi annulla un episodio e infine tutti.
-6. **iPhone**: installa il file nuovo, ripeti la prova dei download e guarda le opzioni in Scaricati.
+6. **iPhone**: installa il file nuovo, ripeti la prova dei download e guarda le opzioni in Scaricati. Poi allunga un video e controlla la fotocamera.
 
 ## Problemi noti
 

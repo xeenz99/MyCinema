@@ -364,17 +364,49 @@ struct Strato: UIViewRepresentable {
     func updateUIView(_ v: Vista, context: Context) { v.strato.videoGravity = riempi }
 }
 
+/// La fotocamera dello schermo e l'immagine, con le stesse regole di Android.
+enum Fotocamera {
+    /// Quanto spazio prende: di lato con il telefono in orizzontale, in alto con il telefono in piedi. Sotto i 40 punti non è una fotocamera.
+    static func spazio(_ i: EdgeInsets, _ intero: CGSize) -> CGSize {
+        let di = intero.width > intero.height ? CGSize(width: max(i.leading, i.trailing), height: 0) : CGSize(width: 0, height: i.top)
+        return max(di.width, di.height) >= 40 ? di : .zero
+    }
+    /// Finisce sopra l'immagine? Se sta già nella fascia nera il video resta grande com'è.
+    static func copre(_ formato: Int, _ video: CGSize, _ intero: CGSize, _ spazio: CGSize) -> Bool {
+        if spazio == .zero { return false }
+        if formato != 0 || video.width <= 0 || video.height <= 0 { return true }
+        let a = video.width / video.height
+        let lato = (intero.width - min(intero.width, intero.height * a)) / 2, sopra = (intero.height - min(intero.height, intero.width / a)) / 2
+        return (spazio.width == 0 || spazio.width > lato) && (spazio.height == 0 || spazio.height > sopra)
+    }
+    @MainActor static var presente: Bool {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return false }
+        let i = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets }.first ?? .zero
+        return max(i.left, i.right, i.top) >= 40
+    }
+}
+
 struct SchermoPlayer: View {
     @EnvironmentObject var stato: Stato
     @StateObject private var m: Motore
     let primo: DaGuardare
     @State private var riquadro: AVPictureInPictureController?
     @AppStorage("player_formato") private var formato = 0
+    @AppStorage("player_foro_fuori") private var foroFuori = true
+    @State private var misura = CGSize.zero
     init(pc: Pc, primo: DaGuardare) { self.primo = primo; _m = StateObject(wrappedValue: Motore(pc, primo)) }
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            Strato(player: m.player, riempi: [.resizeAspect, .resizeAspectFill, .resize][min(2, max(0, formato))]) { p in riquadro = p; m.inRiquadro = { [weak p] in p?.isPictureInPictureActive == true } }.ignoresSafeArea()
+            GeometryReader { g in
+                let i = g.safeAreaInsets, intero = CGSize(width: g.size.width + i.leading + i.trailing, height: g.size.height + i.top + i.bottom)
+                let spazio = UIDevice.current.userInterfaceIdiom == .phone ? Fotocamera.spazio(i, intero) : .zero
+                let via = foroFuori && Fotocamera.copre(formato, misura, intero, spazio) ? spazio : .zero   // lo stesso spazio dai due lati: resta al centro
+                Strato(player: m.player, riempi: [.resizeAspect, .resizeAspectFill, .resize][min(2, max(0, formato))]) { p in riquadro = p; m.inRiquadro = { [weak p] in p?.isPictureInPictureActive == true } }
+                    .frame(width: max(0, intero.width - 2 * via.width), height: max(0, intero.height - 2 * via.height))
+                    .position(x: (g.size.width + i.trailing - i.leading) / 2, y: (g.size.height + i.bottom - i.top) / 2)
+            }
+            .onReceive(m.player.publisher(for: \.currentItem?.presentationSize)) { misura = $0 ?? .zero }
             if let a = m.annuncio {
                 Text(a).font(.subheadline.weight(.semibold)).padding(.horizontal, 18).padding(.vertical, 12).background(Capsule().fill(.black.opacity(0.75))).foregroundColor(.white)
                     .frame(maxHeight: .infinity, alignment: .top).padding(.top, 60).allowsHitTesting(false)
@@ -403,6 +435,7 @@ struct Comandi: View {
     enum Foglio { case tracce, opzioni }
     @ObservedObject var m: Motore
     @Binding var formato: Int
+    @AppStorage("player_foro_fuori") private var foroFuori = true
     let pip: (() -> Void)?
     @State var visibili = true
     @State var bloccato = false
@@ -544,6 +577,7 @@ struct Comandi: View {
                 } else {
                     titolo(tr("Immagine", "Picture"))
                     ForEach(Array([tr("Originale", "Original"), tr("Riempi, tagliando i bordi", "Fill, cropping the edges"), tr("Allunga a tutto schermo", "Stretch to full screen")].enumerated()), id: \.offset) { n, x in voce(x, formato == n) { formato = n } }
+                    if Fotocamera.presente { voce(tr("Lascia fuori la fotocamera", "Keep the camera out of the picture"), foroFuori) { foroFuori.toggle() } }
                     if !m.locale {
                         titolo(tr("Qualità", "Quality"))
                         ForEach([("auto", tr("Automatica", "Automatic")), ("originale", tr("Sempre originale", "Always original")), ("12", tr("Alta (1080p)", "High (1080p)")), ("5", tr("Media (720p)", "Medium (720p)")), ("2", tr("Bassa (480p)", "Low (480p)"))], id: \.0) { v, n in voce(n, m.qualita == v) { m.cambiaQualita(v) } }

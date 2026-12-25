@@ -35,8 +35,9 @@
 2. **PC**: con «Spegni» scelto per la notte, mettilo in sospensione prima dell'orario. Deve svegliarsi e spegnersi da solo.
 3. **iPhone**: fai partire un video, mettilo in pausa e non toccarlo. Lo schermo deve spegnersi e il video restare fermo.
 4. **iPhone**: con il PC in sospensione premi «Sveglia il PC».
-5. **Telefono**: apri «Telecomando» mentre guardi qualcosa sulla TV.
-6. **Tutti**: metti due film in coda, finisci il primo e controlla che venga proposto il secondo.
+5. **TV**: aggiorna l'app con lo zip di questa versione. Guarda qualche minuto, esci e controlla che sul PC il punto sia lo stesso.
+6. **Telefono**: apri «Telecomando» mentre guardi qualcosa sulla TV.
+7. **Tutti**: metti due film in coda, finisci il primo e controlla che venga proposto il secondo.
 
 ## Problemi noti
 

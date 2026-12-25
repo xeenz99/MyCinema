@@ -218,6 +218,15 @@ def spegni():
         return False
 
 
+def annulla_spegnimento():
+    """Nel minuto di preavviso è arrivato qualcuno."""
+    try:
+        return subprocess.run(["shutdown", "/a"], capture_output=True, timeout=10, creationflags=NO_WINDOW).returncode == 0
+    except Exception:
+        logging.exception("spegnimento non annullato")
+        return False
+
+
 def _altro_programma_a_schermo_intero():
     """La finestra in primo piano è di un altro programma e copre tutto il monitor. Non contano MyCinema stesso,
     il desktop e le finestre trasparenti o che non si possono attivare (sovrimpressioni, controllo remoto)."""

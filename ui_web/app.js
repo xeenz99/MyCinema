@@ -977,6 +977,11 @@ async function confermaVisto(chiave) {
   await aggiornaHomeSilenziosa();
 }
 window.addEventListener("pagehide", () => { for (const chiave of [...VISTI_IN_ATTESA.keys()]) confermaVisto(chiave); });
+/** Quante carte ci stanno intere in una riga, e quanto larghe per riempirla: nessuna copertina tagliata ai bordi. */
+function copertineIntere(largo, base, spazio = 16) {
+  const quante = Math.max(1, Math.round((largo + spazio) / (base + spazio)));
+  return Math.floor(100 * (largo - spazio * (quante - 1)) / quante) / 100;
+}
 function collegaFile(radice = document) {
   const movimentoRidotto = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false;
   // Filtri e «visto» annullabile valgono anche per le schede appena ridisegnate.
@@ -996,6 +1001,14 @@ function collegaFile(radice = document) {
     s.tabIndex = 0;
     if (!s.hasAttribute("aria-label")) s.setAttribute("aria-label", tr("web.title_scroller", "Title carousel"));
     const ascolti = new AbortController(), opz = { signal: ascolti.signal };   // una riga riusata si ricollega senza doppioni
+    const misuraCarte = () => {
+      const largo = s.clientWidth - 14;   // i 7 pixel per lato del bordo di chi usa la tastiera
+      if (innerWidth <= 640 || largo <= 0) return;
+      s.style.setProperty("--carta", copertineIntere(largo, 168) + "px");
+      s.style.setProperty("--carta-larga", copertineIntere(largo, 330) + "px");
+      s.style.setProperty("--carta-persona", copertineIntere(largo, 132) + "px");
+      s.style.setProperty("--carta-continua", copertineIntere(largo, 400) + "px");
+    };
     const aggiornaFrecce = () => {
       const attiva = document.activeElement;
       const max = Math.max(0, s.scrollWidth - s.clientWidth);
@@ -1005,11 +1018,13 @@ function collegaFile(radice = document) {
       // Arrivati in fondo la freccia si spegne: la tastiera continua dalla riga.
       if ((attiva === sx || attiva === dx) && attiva?.disabled) s.focus({ preventScroll: true });
     };
-    const scorri = (direzione) => {
-      s.scrollBy({
-        left: direzione * s.clientWidth * .85,
-        behavior: movimentoRidotto ? "auto" : "smooth"
-      });
+    let meta = null, fermata = 0;   // dove sta andando: due clic di fila sono due blocchi, anche se il primo è ancora in movimento
+    const scorri = (direzione) => {   // un blocco intero di copertine alla volta
+      const max = Math.max(0, s.scrollWidth - s.clientWidth), passo = innerWidth > 640 ? s.clientWidth + 2 : s.clientWidth * .85;
+      meta = Math.max(0, Math.min(max, (meta ?? s.scrollLeft) + direzione * passo));
+      clearTimeout(fermata);
+      fermata = setTimeout(() => { meta = null; }, 700);
+      s.scrollTo({ left: meta, behavior: movimentoRidotto ? "auto" : "smooth" });
     };
     sx?.addEventListener("click", () => scorri(-1), opz);
     dx?.addEventListener("click", () => scorri(1), opz);
@@ -1035,13 +1050,14 @@ function collegaFile(radice = document) {
       }
     }, opz);
     if ("ResizeObserver" in window) {
-      const osservatore = new ResizeObserver(aggiornaFrecce);
+      const osservatore = new ResizeObserver(() => { misuraCarte(); aggiornaFrecce(); });
       osservatore.observe(s);
       f._scollegaFila = () => { ascolti.abort(); osservatore.disconnect(); };
     } else {
-      window.addEventListener("resize", aggiornaFrecce, { passive: true, ...opz });
+      window.addEventListener("resize", () => { misuraCarte(); aggiornaFrecce(); }, { passive: true, ...opz });
       f._scollegaFila = () => ascolti.abort();
     }
+    misuraCarte();
     aggiornaFrecce();
   });
   $$(".card[data-sfondo]", radice).forEach((c) => {
@@ -4075,6 +4091,7 @@ async function aggiornaStato() {
     await sincronizzaLingua(s.lingua);
     const parti = [];
     mostraVisione(s.riquadro_visione === false ? [] : s.visione || []);
+    window.avvisiSeguono?.(s.visione || []);
     if (s.comandi) COMANDI = s.comandi;
     if (s.barra) scegliBarra(s.barra);
     if (s.caricamento) parti.push(`<span class="pillola"><span class="rotella" style="width:14px;height:14px;margin:0;border-width:2px"></span>${tr("web.updating_library", "Updating library")}</span>`);

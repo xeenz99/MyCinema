@@ -2484,3 +2484,14 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
   .scheda-info .azioni:has(#b-su-tv) > .b-play { grid-column: 1 / -1; }
 }
 .logo-tmdb { display: block; width: 123px; height: 16px; margin: 4px 0 12px; }
+
+/* Sul PC una riga mostra solo copertine intere: la cornice finisce ai margini della pagina e la larghezza delle carte la riempie
+   esatta (copertineIntere in app.js). Sul telefono la copertina a metà resta: dice che si scorre col dito. */
+@media (min-width: 641px) {
+  .scorri { margin-inline: 49px; padding-inline: 7px; scroll-padding-inline: 7px; scroll-snap-type: x mandatory; }
+  .scorri > .card { width: var(--carta, 168px); }
+  .scorri > .card-larga { width: var(--carta-larga, 330px); }
+  .scorri > .persona { width: var(--carta-persona, 132px); }
+  .scorri > .card.card-continua { width: var(--carta-continua, 400px); }
+}
+@media (min-width: 641px) and (max-width: 900px) { .scorri { margin-inline: 23px; } }

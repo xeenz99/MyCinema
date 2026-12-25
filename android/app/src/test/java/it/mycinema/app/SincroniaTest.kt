@@ -226,6 +226,9 @@ class SincroniaTest {
         assertEquals(listOf(4, 5, 6, 8), RegoleScarichi.prossimi(s, 9, emptyList()).first.map { it.ep })   // il 7 non è sul PC
         assertEquals(listOf(4, 6), RegoleScarichi.prossimi(s, 3, emptyList(), rifiutati = setOf("serie/nebbia/1/5")).first.map { it.ep })   // il 5 cancellato a mano
         assertEquals(0, RegoleScarichi.prossimi(s, 3, listOf(copia(2, true)), setOf("serie/nebbia/1/2")).second.size)
+        // Owner, 25 Dec: every episode from where I am to the end of the season.
+        assertEquals(listOf(4, 5, 6, 8), RegoleScarichi.daQui(s, s.stagioni[0]).map { it.ep })
+        assertEquals(0, RegoleScarichi.daQui(s, s.stagioni[0].copy(episodi = s.stagioni[0].episodi.filter { it.ep != 4 })).size)   // the next one is in another season
         val fallito = copia(4, true).copy(stato = Scaricato.Stato.FALLITO)   // it was never tried again
         assertEquals(listOf(5, 6), RegoleScarichi.prossimi(s, 3, listOf(fallito)).first.map { it.ep })
         assertEquals(listOf(4, 5, 6), RegoleScarichi.prossimi(s, 3, listOf(fallito), riprova = setOf(fallito.chiave)).first.map { it.ep })
@@ -234,6 +237,12 @@ class SincroniaTest {
 
 class RegoleTest {
     private val segmenti = listOf(Segmento("sigla", 60.0, 150.0), Segmento("coda", 2700.0, 2900.0))
+
+    @Test fun quandoEFinito() {
+        val film = 8475.0   // left a quarter of an hour before the end: not watched
+        assertFalse(RegoleScarichi.finito(film * .905, film)); assertTrue(RegoleScarichi.finito(film - 590, film)); assertTrue(RegoleScarichi.finito(1300.0, 1440.0))
+        assertFalse(RegoleScarichi.finito(8000.0, film, listOf(Segmento("coda", 8100.0, 8400.0)))); assertTrue(RegoleScarichi.finito(8100.0, film, listOf(Segmento("coda", 8100.0, 8400.0))))
+    }
 
     @Test fun siglaEProssimo() {
         assertTrue(Regole.interrotto(3100.0, 8475.0)); assertFalse(Regole.interrotto(8000.0, 8475.0)); assertFalse(Regole.interrotto(10.0, 0.0))   // a film cut at 52 minutes was marked as watched

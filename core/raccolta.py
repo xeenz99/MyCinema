@@ -1608,6 +1608,7 @@ def _raccogli(destinazione, log, avanzamento, adesso, stop=None, app=None, dopo=
         return [], list(stato()["da_controllare"].values())
     riusciti = _recupera_acquisizioni(log, dopo, app)
     _recupera_sostituzioni(log)
+    _recupera_annullamenti(log)
     s = stato(strict=True)
     try:
         pronti, dubbi = esamina(destinazione, s, adesso, stop=stop, app=app)
@@ -1745,6 +1746,8 @@ def annulla(operazione, stop=None, app=None):
         da, a = operazione["a"], operazione["da"]
         if operazione.get("sostituito") and not qualita.in_quarantena(operazione["sostituito"].get("cartella")):
             raise OSError("La copia di prima non è più in quarantena: annullando resteresti senza il film")
+        if operazione.get("sostituito") and operazione.get("identita") and _annullato_a_meta(operazione):
+            return _chiudi_annullamento(s, operazione)
         if operazione.get("gia_presente"):
             # Never delete a destination that existed before acquisition.
             if operazione["modo"] == "sposta":
@@ -1774,19 +1777,43 @@ def annulla(operazione, stop=None, app=None):
                 raise OSError("Ripristino non completato")
         else:
             raise OSError("Modalità di annullamento sconosciuta")
-        s["storico"] = [o for o in s["storico"] if o != operazione]
-        s["fatti"].pop(operazione["da"], None)
-        if operazione["da"] not in s["ignorati"]:
-            s["ignorati"].append(operazione["da"])
+        return _chiudi_annullamento(s, operazione)
+
+
+def _chiudi_annullamento(s, operazione):
+    """Il file nuovo è già tornato nei download. L'operazione resta nello storico finché la copia di prima non è al suo posto:
+    se il PC si spegne qui, il giro dopo la ritrova e finisce."""
+    prima_copia = operazione.get("sostituito")
+    s["fatti"].pop(operazione["da"], None)
+    if operazione["da"] not in s["ignorati"]:
+        s["ignorati"].append(operazione["da"])
+    if prima_copia:
         salva_stato(s)
-        prima_copia = operazione.get("sostituito")
-        if prima_copia:   # la copia nuova è tornata nei download: rimetto quella di prima
-            try:
-                qualita.rimetti(prima_copia["cartella"])
-            except (OSError, ValueError, KeyError, TypeError):
-                logging.exception("Raccolta: copia precedente non ripristinata")
-                return "La copia di prima è ancora in quarantena: ripristinala da Impostazioni › Pulizia e spazio."
+        try:
+            qualita.rimetti(prima_copia["cartella"])
+        except (OSError, ValueError, KeyError, TypeError):
+            logging.exception("Raccolta: copia precedente non ripristinata")
+            return "La copia di prima è ancora in quarantena: ripristinala da Impostazioni › Pulizia e spazio."   # resta nello storico: ci riprova il giro dopo
+    s["storico"] = [o for o in s["storico"] if o != operazione]
+    salva_stato(s)
     return ""
+
+
+def _annullato_a_meta(o):
+    return bool(o.get("sostituito") and not os.path.lexists(o["a"]) and os.path.isfile(o["da"]) and os.path.getsize(o["da"]) == o["identita"][2]
+                and qualita.in_quarantena(o["sostituito"].get("cartella")))
+
+
+def _recupera_annullamenti(log=print):
+    """Annullamenti rimasti a metà: il film nuovo è nei download, quello di prima in quarantena e nella libreria non c'è niente."""
+    with _blocco:
+        s = stato(strict=True)
+        for o in [o for o in s.get("storico") or [] if o.get("sostituito")]:
+            try:
+                if _annullato_a_meta(o) and not _chiudi_annullamento(s, o):
+                    log(f"Annullamento completato: {os.path.basename(o['a'])}")
+            except (OSError, KeyError, TypeError, IndexError):
+                logging.exception("Raccolta: annullamento da completare")
 
 
 # --------------------------------------------------------------------------- «da controllare» sul telefono

@@ -211,6 +211,12 @@
     <string name="keep_ready_on">Prossimi %1$d episodi sempre pronti</string>
     <string name="add_missing">Aggiungi i %1$d che mancano a Da recuperare</string>
     <string name="added">Aggiunto a Da recuperare</string>
+    <string name="rest_of_season">Da %1$s a fine stagione (%2$d episodi)</string>
+    <string name="cancel_download">Annulla lo scaricamento</string>
+    <string name="cancel_all_downloads">Annulla tutti (%1$d)</string>
+    <string name="keep_downloading">Continua a scaricare</string>
+    <string name="download_cancelled">Scaricamento annullato: %1$s</string>
+    <string name="downloads_cancelled">Scaricamenti annullati</string>
     <string name="download_started">Scarico %1$s</string>
     <string name="no_space">Sul telefono non c’è abbastanza spazio.</string>
     <string name="offline_home">Intanto puoi guardare i video scaricati.</string>

@@ -756,6 +756,7 @@ window.addEventListener("load", async () => {
                                        encoding="utf-8", errors="replace", timeout=90)
         self.assertIn('id="esito">ESITO', risultato.stdout, risultato.stdout[-1500:] + risultato.stderr[-1500:])
         esiti = json.loads(risultato.stdout.split('id="esito">ESITO')[1].split("FINE</pre>")[0])
+        self.maxDiff = None
         self.assertEqual(esiti, {str(n): [] for n in larghezze})
 
     def test_righe_home_aggiornate_senza_ricreare_schede_dom_reale(self):
@@ -772,7 +773,7 @@ window.addEventListener("load", async () => {
             return app[a:app.index(fine, a)]
         codice = (pezzo("const ICONE = {", "\n// colore di ripiego") + pezzo("function statoVisione(", "// ------------------------------------------------------------------ home")
                   + pezzo("function filaContinuaHome(", "async function aggiornaHomeSilenziosa")
-                  + pezzo("function collegaFile(", "\n}\n") + "\n}\n")
+                  + pezzo("function copertineIntere(", "\n}\nfunction collegaFile") + "\n}\n" + pezzo("function collegaFile(", "\n}\n") + "\n}\n")
         pagina = '<!doctype html><meta charset="utf-8"><style>' + (web / "app.css").read_text(encoding="utf-8") + """</style>
 <div id="contenuto"><div class="pagina"><div style="height:500px"></div><div id="continua-home" tabindex="-1"></div><div id="nuovi-home" tabindex="-1"></div><div style="height:1500px"></div></div></div><pre id="esito">NON ESEGUITO</pre><script>
 const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.querySelectorAll(s)];
@@ -833,7 +834,7 @@ window.addEventListener("load", async () => { try {
   verifica(schede(nuovi)[0] === uno && ripiego.isConnected && $(".avanz", uno), "copertina di ripiego persa");
   verifica($("img", schede(nuovi)[2]).getAttribute("src").endsWith("#nuova"), "copertina nuova non mostrata");
   // Arrows keep exactly one listener after many updates and never leave a dark band.
-  let passi = 0; $(".scorri", nuovi).scrollBy = () => passi++;
+  let passi = 0; $(".scorri", nuovi).scrollTo = () => passi++;
   const dx = $(".freccia.dx", nuovi); dx.disabled = false; dx.click();
   verifica(passi === 1, "freccia collegata piu volte: " + passi);
   verifica(getComputedStyle(dx).backgroundImage === "none", "fascia scura della freccia");
@@ -873,7 +874,7 @@ window.addEventListener("load", async () => { try {
         codice = (pezzo("const ICONE = {", "\n// colore di ripiego") + pezzo("function cardContinua(", "// ------------------------------------------------------------------ home")
                   + pezzo("function filaContinuaHome(", "async function aggiornaHomeSilenziosa")
                   + pezzo("let MENU_SCHEDA = null;", "function collegaFile(")
-                  + pezzo("function collegaFile(", "\n}\n") + "\n}\n")
+                  + pezzo("function copertineIntere(", "\n}\nfunction collegaFile") + "\n}\n" + pezzo("function collegaFile(", "\n}\n") + "\n}\n")
         self.assertEqual(codice.count("const ATTESA_VISTO = 8000;"), 1)
         codice = codice.replace("const ATTESA_VISTO = 8000;", "const ATTESA_VISTO = 150;")
         pagina = '<!doctype html><meta charset="utf-8"><style>' + (web / "app.css").read_text(encoding="utf-8") + """</style>
@@ -997,6 +998,11 @@ window.addEventListener("load", async () => { try {
         codice += app[app.index("let VISIONI_CHIUSE"):app.index("async function aggiornaStato(")]
         pic = app.index("const PIC = {")
         codice += app[pic:app.index("\n};", pic) + 3] + "\nvar api = async () => ({ ok: true }), aggiornaStato = () => {}, avviso = () => {};"
+        fila = app.index("function copertineIntere(")
+        codice += "\n" + app[fila:app.index("\n}\n", app.index("function collegaFile(", fila)) + 3] + "\nconst ICONE = {}, applicaStatoFila = () => {}, sfondoApp = () => {};"
+        pagine = (web / "pagine.js").read_text(encoding="utf-8")
+        seguono = pagine.index("window.avvisiSeguono")
+        codice += "\nvar " + pagine[seguono + len("window."):pagine.index("\n};", seguono) + 3]
         interno = (web / "index.html").read_text(encoding="utf-8")
         interno = interno.replace('<link rel="stylesheet" href="/app.css">', "<style>" + (web / "app.css").read_text(encoding="utf-8") + "</style>")
         self.assertEqual(interno.count('<script src="/app.js"></script>'), 1)
@@ -1083,6 +1089,37 @@ window.addEventListener("load", async () => {
       mostraVisione([{ ...ep, prima: false, dopo: false, pausa: false }]); if (tasti() !== "pausa") errori.push("comandi del film: " + tasti());
     }
     mostraVisione([]); if ($("#visione").innerHTML) errori.push("resta a visione finita");
+    // On the PC every row shows whole posters only (owner, 25 Dec), at the start, after an arrow and at the end.
+    if (innerWidth > 640) {
+      document.body.insertAdjacentHTML("beforeend", `<div class="fila" id="riga-intera" style="position:fixed;left:0;right:0;top:0"><div class="scorri senza-animazione">${'<div class="card"><div class="imm"></div></div>'.repeat(40)}</div></div>`);
+      collegaFile();
+      const r = $("#riga-intera .scorri"); r.style.scrollBehavior = "auto";
+      const interi = (quando) => {
+        const f = r.getBoundingClientRect(), viste = $$(".card", r).map(x => x.getBoundingClientRect()).filter(x => x.right > f.left + 1 && x.left < f.right - 1);
+        if (viste.length < 3 || viste.some(x => x.left < f.left - 1 || x.right > f.right + 1)) errori.push("copertine tagliate " + quando);
+        return viste.length;
+      };
+      const n = interi("all'inizio");
+      r.scrollLeft = r.clientWidth + 2; await attesa(); interi("dopo una pagina");
+      if (Math.round($$(".card", r)[n].getBoundingClientRect().left - r.getBoundingClientRect().left) !== 7) errori.push("la freccia salta delle copertine");
+      // The arrow moves a whole block, and two quick clicks two blocks (owner, 25 Dec: «not one title at a time»).
+      const mete = [], freccia = $("#riga-intera .freccia.dx"), blocco = r.clientWidth + 2, max = r.scrollWidth - r.clientWidth;
+      r.scrollLeft = 0; await attesa();
+      r.scrollTo = ({ left }) => mete.push(left);   // still moving: the second click counts from where the first one is going
+      freccia.click(); freccia.click();
+      delete r.scrollTo;
+      if (Math.abs(mete[0] - blocco) > 1 || Math.abs(mete[1] - Math.min(2 * blocco, max)) > 1) errori.push(`frecce a blocchi: ${mete} invece di ${blocco}`);
+      r.scrollLeft = 1e6; await attesa(); interi("in fondo");
+      $("#riga-intera").remove();
+    }
+    // The row on the Home stayed at the minute it had when the Home was opened (owner, 25 Dec: TV at 12:39, row at minute 2).
+    let riletti = 0;
+    window.avvisiHome = () => { riletti++; };
+    document.body.insertAdjacentHTML("beforeend", `<div id="avvisi-home"><small data-minuto="mc:tv|Dan da Dan S01E09">2</small></div>`);
+    const riga = $("[data-minuto]"), tv = { titolo: "Dan da Dan S01E09", dove: "TV", sessione: "mc:tv", pos: 759 };
+    avvisiSeguono([tv]); if (!/12/.test(riga.textContent) || riletti) errori.push("minuto fermo: " + riga.textContent + " " + riletti);
+    avvisiSeguono([{ ...tv, titolo: "Dan da Dan S01E10" }]); if (riletti !== 1) errori.push("episodio cambiato, riga di prima");
+    avvisiSeguono([]); if (riletti !== 2) errori.push("visione finita, la riga resta");
   } catch (e) { errori.push(String(e)); }
   parent.postMessage({larghezza: innerWidth, errori}, "*");
 });
@@ -1104,6 +1141,7 @@ window.addEventListener("load", async () => {
                                        encoding="utf-8", errors="replace", timeout=90)
         self.assertIn('id="esito">ESITO', risultato.stdout, risultato.stdout[-800:] + risultato.stderr[-800:])
         esiti = json.loads(risultato.stdout.split('id="esito">ESITO')[1].split("FINE</pre>")[0])
+        self.maxDiff = None
         self.assertEqual(esiti, {str(n): [] for n in larghezze})
 
     def test_scheda_serie_archiviata_mostra_episodi_senza_comandi_non_disponibili(self):

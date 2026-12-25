@@ -463,11 +463,16 @@ struct PaginaScaricati: View {
         Pagina1(titolo: tr("Scaricati", "Downloads")) {
             Vuoto(tr("Occupati \(peso(s.occupati)) · liberi \(peso(s.libero))", "Used \(peso(s.occupati)) · free \(peso(s.libero))"))
             if s.elenco.isEmpty { Vuoto(tr("Qui trovi i video tenuti sul telefono: si guardano anche senza PC e senza rete. Usa «Scarica» nella scheda di un film o di un episodio.", "Videos kept on this phone: watch them without the PC and without a network. Use “Download” on a movie or episode.")) }
+            let aperti = s.elenco.filter(\.aperto).count
+            if aperti > 1 { Button(tr("Annulla tutti (\(aperti))", "Cancel all (\(aperti))")) { s.annullaTutti(stato.pc) }.buttonStyle(Pieno(principale: false)).padding(.horizontal, 18) }
             ForEach(s.elenco) { x in
                 let barra = x.fase == .pronto ? (x.visto || x.durata <= 0 ? 0 : Int(x.posizione * 100 / x.durata)) : x.pct
                 HStack(spacing: 0) {
                     Button { tocca(x) } label: { Riga(poster: x.poster, titolo: x.titolo, sotto: [x.sotto, PaginaScaricati.stato(x)].filter { !$0.isEmpty }.joined(separator: "\n"), barra: barra) }.buttonStyle(.plain)
-                    Croce(nome: tr("Togli dal telefono ", "Remove from the phone ") + x.titolo + " " + x.sotto) { s.cancella(x.cosa, stato.pc) }.padding(.trailing, 12)
+                    if x.aperto {
+                        Button(tr("Annulla", "Cancel")) { s.cancella(x.cosa, stato.pc) }.font(.subheadline.weight(.bold)).foregroundColor(Colori.accento).frame(minWidth: 44, minHeight: 44).padding(.trailing, 14)
+                            .accessibilityLabel(tr("Annulla lo scaricamento di ", "Cancel the download of ") + x.titolo + " " + x.sotto)
+                    } else { Croce(nome: tr("Togli dal telefono ", "Remove from the phone ") + x.titolo + " " + x.sotto) { s.cancella(x.cosa, stato.pc) }.padding(.trailing, 12) }
                 }
             }
             if !s.seguite.isEmpty {
@@ -545,19 +550,25 @@ struct ScegliScarico: View {
     let stagione: Stagione
     var episodio: Episodio?
     private func cosa(_ e: Episodio) -> Cosa { .episodio(serie: serie.base.id, st: e.st, ep: e.ep) }
+    private func inFila(_ quali: [Episodio]) {
+        chiudi()
+        guard let pc = stato.pc else { return }
+        let giro = s.annullati
+        Task { for e in quali where giro == s.annullati { if let no = await s.scarica(pc, cosa(e), serie.base.titolo, Scarichi.sotto(e), serie.base.poster) { stato.di(no); return } } }
+    }
     private func prendi(_ e: Episodio) { stato.scarica(cosa(e), serie.base.titolo, Scarichi.sotto(e), serie.base.poster) }
     var body: some View {
         let mancano = stagione.episodi.filter { $0.hai && !$0.arrivo && s.di(cosa($0)) == nil }
+        let daQui = RegoleScarichi.daQui(serie, stagione).filter { s.di(cosa($0)) == nil }
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text(serie.base.titolo).font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader)
                 if let e = episodio { Button(tr("Solo questo, ", "Only this one, ") + sigla(stagione.n, e.n)) { chiudi(); prendi(e) }.buttonStyle(Pieno()) }
+                if let primo = daQui.first, daQui.count < mancano.count {
+                    Button(tr("Da \(sigla(stagione.n, primo.n)) a fine stagione (\(daQui.count) episodi)", "From \(sigla(stagione.n, primo.n)) to the end of the season (\(daQui.count) episodes)")) { inFila(daQui) }.buttonStyle(Pieno(principale: false))
+                }
                 if !mancano.isEmpty {
-                    Button(tr("Tutta la stagione (\(mancano.count) episodi)", "The whole season (\(mancano.count) episodes)")) {
-                        chiudi()
-                        guard let pc = stato.pc else { return }
-                        Task { for e in mancano { if let no = await s.scarica(pc, cosa(e), serie.base.titolo, Scarichi.sotto(e), serie.base.poster) { stato.di(no); return } } }
-                    }.buttonStyle(Pieno(principale: false))
+                    Button(tr("Tutta la stagione (\(mancano.count) episodi)", "The whole season (\(mancano.count) episodes)")) { inFila(mancano) }.buttonStyle(Pieno(principale: false))
                 }
                 if serie.daVedere != nil {
                     Text(tr("Tieni pronti i prossimi episodi", "Keep the next episodes ready")).font(.subheadline.weight(.semibold)).padding(.top, 6)

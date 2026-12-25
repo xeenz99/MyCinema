@@ -358,7 +358,7 @@ window.avvisiHome = async function () {
   }
   for (const x of d.in_onda || []) {
     parti.push(`<div class="avviso-home live"><span class="ic-riga">${IC.live}</span><div class="corpo">
-      <b>${tr("page.in_riproduzione_su", "Playing on {device}").replace("{device}", esc(x.dove))}</b>: ${esc(x.titolo)}<small>${tr("page.al_minuto", "at minute {minute}").replace("{minute}", x.minuto)}</small></div>
+      <b>${tr("page.in_riproduzione_su", "Playing on {device}").replace("{device}", esc(x.dove))}</b>: ${esc(x.titolo)}<small data-minuto="${esc(x.sessione + "|" + x.titolo)}">${tr("page.al_minuto", "at minute {minute}").replace("{minute}", x.minuto)}</small></div>
       ${bp(tr("page.sposta_su", "Move to…"), `data-sposta="${esc(x.sessione)}" data-titolo="${esc(x.titolo)}"`)}</div>`);
   }
   el.innerHTML = parti.join("");
@@ -366,6 +366,17 @@ window.avvisiHome = async function () {
   $$("[data-sonno-ignora]", el).forEach((b) => b.onclick = () => fai("sonno_ignora", { quando: +b.dataset.sonnoIgnora }).then(() => avvisiHome()));
   $$("[data-sposta]", el).forEach((b) => b.onclick = () => spostaSu(b.dataset.sposta, b.dataset.titolo));
   $$("[data-esito-letto]", el).forEach((b) => b.onclick = () => fai("esito_riavvio_letto").then(() => avvisiHome()));
+};
+/** Il riquadro «In riproduzione su…» segue il video: restava al minuto di quando si era aperta la Home. */
+window.avvisiSeguono = function (voci) {
+  const el = $("#avvisi-home");
+  if (!el) return;
+  const chiave = (v) => (v.sessione || "") + "|" + v.titolo, righe = $$("[data-minuto]", el);
+  if (righe.map((r) => r.dataset.minuto).sort().join("\n") !== voci.map(chiave).sort().join("\n")) { avvisiHome(); return; }   // cominciato, finito o un altro episodio
+  righe.forEach((r) => {
+    const testo = tr("page.al_minuto", "at minute {minute}").replace("{minute}", Math.floor((voci.find((v) => chiave(v) === r.dataset.minuto).pos || 0) / 60));
+    if (r.textContent !== testo) r.textContent = testo;
+  });
 };
 async function spostaSu(sessione, titolo) {
   const o = await pagina("streaming_ora");

@@ -22,6 +22,8 @@ data class Scaricato(
 ) {
     enum class Stato { PREPARO, IN_CODA, IN_CORSO, IN_ATTESA_WIFI, PRONTO, FALLITO }
     val cosa get() = Cosa.da(chiave)
+    /** Ancora da finire: si può annullare. */
+    val aperto get() = stato != Stato.PRONTO && stato != Stato.FALLITO
     val percentuale get() = if (stato == Stato.PREPARO) (frazione * 100).toInt().coerceIn(0, 99) else if (totale > 0) (byte * 100 / totale).toInt().coerceIn(0, 100) else 0
 
     fun json(): JSONObject = JSONObject().put("chiave", chiave).put("titolo", titolo).put("sotto", sotto).put("poster", poster ?: "").put("file", file)
@@ -51,8 +53,9 @@ enum class EliminaVisti { MAI, AUTOMATICI, TUTTI }
 
 /** Le regole degli scaricamenti, senza Android. */
 object RegoleScarichi {
-    /** Fino a qui un video si considera visto. */
-    fun finito(posizione: Double, durata: Double) = durata > 0 && posizione >= durata * .9
+    /** Come sul PC: dai titoli di coda se si conoscono, altrimenti il 90% ma non prima degli ultimi 10 minuti. */
+    fun finito(posizione: Double, durata: Double, segmenti: List<Segmento> = emptyList()) =
+        durata > 0 && posizione >= maxOf(durata * .9, segmenti.filter { it.tipo == "coda" && it.inizio > durata / 2 }.minOfOrNull { it.inizio } ?: (durata - 600))
 
     /** Le copie adattate sono HEVC a 10 bit: chi non le legge scarica l'originale. */
     val sannoHevc10: Boolean by lazy {
@@ -65,6 +68,13 @@ object RegoleScarichi {
         adesso.second?.let { add(Taglia(Qualita.ADATTA, adesso.first, it.optLong("byte"))) }
         massimo.second?.let { if (it.optInt("larghezza") > (adesso.second?.optInt("larghezza") ?: 0) * 1.1) add(Taglia(Qualita.MASSIMA, massimo.first, it.optLong("byte"))) }
         add(Taglia(Qualita.ORIGINALE, 0, byte))
+    }
+
+    /** Da dove si è arrivati alla fine della stagione aperta; vuoto se il prossimo da vedere è in un'altra stagione. */
+    fun daQui(serie: SchedaSerie, stagione: Stagione): List<Episodio> {
+        val d = serie.daVedere ?: return emptyList()
+        val da = stagione.episodi.indexOfFirst { it.st == d.stFile && it.ep == d.epFile }
+        return if (da < 0) emptyList() else stagione.episodi.drop(da).filter { it.hai && !it.arrivo }
     }
 
     /** I video già visti da togliere dal telefono. Quelli scelti a mano aspettano mezza giornata: il finale si può voler rivedere. */

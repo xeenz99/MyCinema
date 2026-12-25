@@ -377,6 +377,18 @@ class App(Prova):
         self.premi("stop")
         self.attendi("!Player.aperto")
 
+    def punto_senza_pc(self):
+        """The PC does not take the point (off, restarting): it stays on the TV and goes with the next request."""
+        self.b.js("""window.VERO=Pc.chiedi;window.GIU=true;Pc.chiedi=function(p,c){return GIU&&p==='/api/posizioni'?Promise.reject(new Errore('assente')):VERO.apply(this,arguments)};
+          Memoria.scrivi('punti','');Player.apri({film:'thor2011'},'Thor',{da:90})""")
+        self.attendi("Player.pronto&&Player.pos>91")
+        self.premi("stop")
+        self.attendi("!Player.aperto")
+        self.verifica(self.b.js("return Object.values(Punti.leggi()).some((v)=>v.film==='thor2011'&&v.pos>90)"), "kept on the TV")
+        self.b.js("GIU=false;App.riletti()")
+        self.verifica(self.punto("Thor", 90) < 100, "arrived on the PC")
+        self.attendi("!Object.keys(Punti.leggi()).length", "nothing left to send")
+
     def scelte_del_pc(self):
         """Jump length, countdown and intros follow what was chosen on the PC."""
         r = json.loads(self.b.js("""const v=Player.video,c={salto:30,prossimo_dopo:0,salta_sigle:true},p=Object.create(Player),fatto=[];
@@ -611,7 +623,7 @@ class App(Prova):
         try:
             for nome, passo in (("PC found, code refused and then allowed", self.collegamento), ("second start without a code", self.riavvio), ("PC restarted with the app open", self.pc_riavviato), ("a movie from the PC", self.film),
                                 ("jumps, audio and subtitles", self.comandi), ("resume point and end of the movie", self.ripresa), ("black bars inside the video", self.bande), ("episodes one after the other", self.serie),
-                                ("an ended episode does not keep the PC awake", self.episodio_finito), ("a stream cut half way", self.flusso_interrotto), ("choices made on the PC", self.scelte_del_pc), ("credits of a film", self.titoli_del_film), ("file the TV cannot read", self.non_leggibile), ("orders from another device", self.ordini), ("search", self.ricerca), ("calendar", self.calendario), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
+                                ("an ended episode does not keep the PC awake", self.episodio_finito), ("a stream cut half way", self.flusso_interrotto), ("a point the PC could not take", self.punto_senza_pc), ("choices made on the PC", self.scelte_del_pc), ("credits of a film", self.titoli_del_film), ("file the TV cannot read", self.non_leggibile), ("orders from another device", self.ordini), ("search", self.ricerca), ("calendar", self.calendario), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
                 passo()
                 self.verifica(not self.b.errori, f"errors of the page: {self.b.errori[:3]}")
                 print("OK", nome, flush=True)

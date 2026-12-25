@@ -247,14 +247,17 @@ struct Lettura<D, C: View>: View {
 /// La freccia accanto a un episodio: scarica, mostra a che punto è, poi dice che è sul telefono.
 struct FrecciaEpisodio: View {
     let s: Scaricato?
+    var ferma: () -> Void = {}
     let premi: () -> Void
     var body: some View {
         Group {
             switch s?.fase {
             case .pronto?: Image(systemName: "arrow.down.circle.fill").foregroundColor(Colori.ok).accessibilityLabel(tr("Sul telefono", "On this phone"))
             case .corso?, .preparo?, .coda?:
-                ZStack { Circle().stroke(Colori.vetro, lineWidth: 3); Circle().trim(from: 0, to: max(0.03, CGFloat(s?.pct ?? 0) / 100)).stroke(Colori.accento, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90)) }
-                    .frame(width: 22, height: 22).accessibilityElement(children: .ignore).accessibilityLabel(s.map(PaginaScaricati.stato) ?? "")
+                Button(action: ferma) {   // il quadratino dentro il cerchio: toccandolo si ferma
+                    ZStack { RoundedRectangle(cornerRadius: 2).fill(Colori.testo).frame(width: 8, height: 8); Circle().stroke(Colori.vetro, lineWidth: 3); Circle().trim(from: 0, to: max(0.03, CGFloat(s?.pct ?? 0) / 100)).stroke(Colori.accento, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90)) }
+                        .frame(width: 22, height: 22).frame(width: 40, height: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel(tr("Annulla lo scaricamento", "Cancel the download")).accessibilityValue(s.map(PaginaScaricati.stato) ?? "")
             default: Button(action: premi) { Image(systemName: "arrow.down.circle").foregroundColor(Colori.testo).frame(width: 40, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel(tr("Scarica", "Download"))
             }
         }.font(.title2).frame(width: 40, height: 44)
@@ -263,13 +266,18 @@ struct FrecciaEpisodio: View {
 
 /// La freccia di un film o di un episodio: scarica, o porta a ciò che c'è già.
 struct BottoneScarico: View {
+    @EnvironmentObject var stato: Stato
     @ObservedObject var s = Scarichi.qui
     let cosa: Cosa
     let premi: () -> Void
     var body: some View {
-        if let x = s.di(cosa), x.fase != .fallito {
+        if let x = s.di(cosa), x.aperto {
+            Button { stato.daFermare = x } label: {
+                VStack(spacing: 7) { Image(systemName: "stop.circle").font(.title3); Text("\(x.pct)%").font(.caption.weight(.semibold)) }.frame(maxWidth: .infinity, minHeight: 56).contentShape(Rectangle())
+            }.buttonStyle(.plain).foregroundColor(Colori.accento).accessibilityLabel(tr("Annulla lo scaricamento", "Cancel the download")).accessibilityValue(PaginaScaricati.stato(x))
+        } else if s.di(cosa)?.fase == .pronto {
             NavigationLink(value: Pagina.scaricati) {
-                VStack(spacing: 7) { Image(systemName: x.fase == .pronto ? "iphone" : "arrow.down.circle").font(.title3); Text(x.fase == .pronto ? tr("Sul telefono", "On this phone") : "\(x.pct)%").font(.caption.weight(.semibold)) }.frame(maxWidth: .infinity, minHeight: 56)
+                VStack(spacing: 7) { Image(systemName: "iphone").font(.title3); Text(tr("Sul telefono", "On this phone")).font(.caption.weight(.semibold)) }.frame(maxWidth: .infinity, minHeight: 56)
             }.buttonStyle(.plain).foregroundColor(Colori.ok)
         } else { Azione(nome: tr("Scarica", "Download"), icona: "arrow.down", premi: premi) }
     }
@@ -417,7 +425,7 @@ struct ContenutoSerie: View {
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(!e.hai).opacity(e.hai ? 1 : 0.55)
             if e.hai {
-                FrecciaEpisodio(s: qui) { scarico = ScaricoDi(stagione: stagione, episodio: e) }
+                FrecciaEpisodio(s: qui, ferma: { stato.daFermare = qui }) { scarico = ScaricoDi(stagione: stagione, episodio: e) }
                 Menu {
                     Button { stato.segna([cosa(e)], !e.visto) } label: { Label(e.visto ? tr("Segna non visto", "Mark unwatched") : tr("Segna visto", "Mark watched"), systemImage: e.visto ? "arrow.uturn.backward" : "checkmark") }
                     Button { stato.guardaSu = cosa(e) } label: { Label(tr("Guarda su un altro dispositivo", "Watch on another device"), systemImage: "laptopcomputer.and.iphone") }

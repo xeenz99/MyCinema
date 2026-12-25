@@ -74,6 +74,10 @@ def _fmt_data(d):
     return f"{d.day} {mesi[d.month - 1]} {d.year}"
 
 
+class NonAncora(RuntimeError):
+    """Il PC non è pronto: chi chiede tiene quello che ha e riprova."""
+
+
 class RichiestaSbagliata(ValueError):
     """Dati di un tipo che nessuna app manda."""
 
@@ -351,6 +355,16 @@ class Dati:
         pos = self._ripresa_di(voce)
         return str(pos) if pos or riprese.di(voce) else ""
 
+    @staticmethod
+    def _coda_di(voce, durata):
+        """Quando cominciano i titoli di coda, se si conoscono; 0 altrimenti."""
+        from core import segmenti
+        try:
+            return min((s["inizio"] for s in segmenti.noti(voce.get("percorso") or "") or [] if s["tipo"] == "coda" and s["inizio"] > durata / 2), default=0)
+        except Exception:
+            logging.exception("titoli di coda non letti")
+            return 0
+
     def annota_punto(self, corpo, pos, durata, fine=False, fermo=False):
         """Dal player del PC e della web app, mentre si guarda e alla chiusura."""
         from core import riprese
@@ -361,7 +375,7 @@ class Dati:
             nota = riprese.di(voce)
             accettate = [nota] if nota and nota.get("dispositivo") == "MyCinema" else []
         else:
-            accettate = riprese.registra([dict(voce, posizione_s=pos, durata_s=durata, quando=time.time())], "MyCinema")
+            accettate = riprese.registra([dict(voce, posizione_s=pos, durata_s=durata, quando=time.time(), coda_s=self._coda_di(voce, durata))], "MyCinema")
         if fine:
             self._dopo_visione(accettate)
 
@@ -471,15 +485,21 @@ class Dati:
         scarto = ora - _numero(corpo.get("adesso"))   # l'orologio del dispositivo può essere sbagliato
         dispositivo = str(corpo.get("dispositivo") or "app")[:60]
         voci = []
-        for v in (corpo.get("voci") or [])[:200]:
+        if corpo.get("voci") and self.arc().analisi is None:
+            # MyCinema è appena partito e non sa ancora che titoli ha: rispondere «ok» farebbe buttare il punto al dispositivo.
+            riprese.segna_vivo(dispositivo, corpo.get("in_corso") is True, corpo.get("aperto") is True)
+            raise NonAncora("libreria in lettura")
+        for v in (corpo.get("voci") or [])[:2000]:
             if not isinstance(v, dict):
                 continue
             quale, pos, durata, quando = self._voce_ripresa(v), _numero(v.get("pos")), _numero(v.get("durata")), _numero(v.get("quando"))
             if quale and 0 <= pos <= 86400 and 0 <= durata <= 86400 and quando > 0:
-                voci.append(dict(quale, posizione_s=pos, durata_s=durata, quando=min(ora, quando + scarto), finito=v.get("finito") is True))
+                voci.append(dict(quale, posizione_s=pos, durata_s=durata, quando=min(ora, quando + scarto), finito=v.get("finito") is True, coda_s=self._coda_di(quale, durata)))
         riprese.segna_vivo(dispositivo, corpo.get("in_corso") is True, corpo.get("aperto") is True)
         accettate = riprese.registra(voci, dispositivo)
-        self._dopo_visione(accettate)
+        # Anche quelle già registrate la volta prima, se poi il segno non era riuscito: rimandate, si completano.
+        note = [(v, riprese.di(v)) for v in voci]
+        self._dopo_visione(accettate + [n for v, n in note if n and n not in accettate and abs(n["quando"] - v["quando"]) < 5])
         return {"ok": True, "adesso": ora, "accettate": len(accettate), "riprese": self.riprese()}
 
     def riproduci(self, corpo, dispositivo, lingua="", chi=""):
@@ -2019,6 +2039,8 @@ class Server:
                     if u.path == "/api/scatto":   # la velocità si misura per indirizzo, e quello lo sappiamo noi
                         corpo = dict(corpo, chi=self.client_address[0])
                     return self._manda(200, server.azione(u.path, corpo))
+                except NonAncora as exc:
+                    return self._manda(503, {"errore": str(exc)})
                 except RichiestaSbagliata:
                     return self._manda(400, {"errore": "Richiesta non valida"})
                 except Exception as exc:

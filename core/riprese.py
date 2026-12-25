@@ -11,7 +11,8 @@ from datetime import datetime, timezone
 
 from core import catalogo, percorsi_profili, profili, registri, visioni
 
-FINITO = 0.9          # oltre questa parte il titolo è visto
+FINITO = 0.9          # prima di questa parte il titolo non è mai visto
+CREDITI = 600         # in un film lungo il 90% cade ben prima della fine: senza titoli di coda conosciuti bastano gli ultimi 10 minuti
 MINIMO = 10           # secondi: con meno il video è stato solo aperto
 MASSIMO = 400         # voci tenute: le più recenti
 _blocco = threading.RLock()
@@ -65,6 +66,11 @@ def chiave(voce):
     return f"film|{catalogo.chiave(voce['titolo'])}|{voce.get('anno') or ''}"
 
 
+def soglia(durata, coda=0):
+    """Da che secondo il titolo è finito: dai titoli di coda, se si conoscono."""
+    return max(durata * FINITO, coda if coda < durata else 0) if coda else max(durata * FINITO, durata - CREDITI)
+
+
 def registra(voci, dispositivo=""):
     """voci: identità del titolo più posizione_s, durata_s e quando (secondi, orologio del PC).
 
@@ -79,11 +85,13 @@ def registra(voci, dispositivo=""):
             logging.exception("visioni: vecchi punti non recuperati")
         for v in voci:
             k = chiave(v)
-            if v["quando"] <= (registro.get(k) or {}).get("quando", 0):
-                continue
             prima = registro.get(k)
+            # Un'ora nel futuro viene da quando l'orologio del PC era sbagliato: non deve bloccare i punti veri.
+            if prima and v["quando"] <= prima["quando"] <= ora + 60:
+                continue
             durata = float(v.get("durata_s") or 0)
-            finito = bool(v.get("finito")) or durata > 0 and v["posizione_s"] >= durata * FINITO
+            # Decide il PC, uguale per tutti: un'app di prima dice «finito» anche a un quarto d'ora dalla fine.
+            finito = v["posizione_s"] >= soglia(durata, v.get("coda_s") or 0) if durata > 0 else bool(v.get("finito"))
             registro[k] = dict({c: v.get(c) for c in ("tipo", "titolo", "anno", "serie", "stagione", "episodio", "percorso")},
                                posizione_s=round(float(v["posizione_s"]), 1), durata_s=round(durata, 1), quando=v["quando"],
                                dispositivo=str(dispositivo)[:60], finito=finito)

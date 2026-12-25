@@ -31,6 +31,8 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
     @Published var guardaSu: Cosa?
     /// Adattato allo schermo o originale.
     @Published var taglia: Taglia?
+    /// Lo scaricamento che si sta per annullare.
+    @Published var daFermare: Scaricato?
     @Published var lingua = Lingua.codice { didSet { Lingua.codice = lingua } }
     @Published private(set) var avviso: String?
     private(set) var annulla: (() -> Void)?
@@ -243,6 +245,12 @@ struct Radice: View {
         .background(Colori.fondo.ignoresSafeArea()).foregroundColor(Colori.testo)
         .fullScreenCover(item: $stato.guarda) { g in if let pc = stato.pc { SchermoPlayer(pc: pc, primo: g).environmentObject(stato) } }
         .sheet(item: Binding(get: { stato.guardaSu.map(Scelta.init) }, set: { stato.guardaSu = $0?.id })) { s in GuardaSu(cosa: s.id).environmentObject(stato) }
+        .confirmationDialog(stato.daFermare.map { [$0.titolo, $0.sotto].filter { !$0.isEmpty }.joined(separator: " ") } ?? "", isPresented: Binding(get: { stato.daFermare != nil }, set: { if !$0 { stato.daFermare = nil } }), titleVisibility: .visible, presenting: stato.daFermare) { x in
+            let aperti = Scarichi.qui.elenco.filter(\.aperto).count
+            Button(tr("Annulla lo scaricamento", "Cancel the download"), role: .destructive) { if Scarichi.qui.di(x.cosa)?.aperto == true { Scarichi.qui.cancella(x.cosa, stato.pc) } }
+            if aperti > 1 { Button(tr("Annulla tutti (\(aperti))", "Cancel all (\(aperti))"), role: .destructive) { Scarichi.qui.annullaTutti(stato.pc) } }
+            Button(tr("Continua a scaricare", "Keep downloading"), role: .cancel) {}
+        }
         .confirmationDialog(stato.taglia.map { [$0.titolo, $0.sotto].filter { !$0.isEmpty }.joined(separator: " ") } ?? "", isPresented: Binding(get: { stato.taglia != nil }, set: { if !$0 { stato.taglia = nil } }), titleVisibility: .visible, presenting: stato.taglia) { t in
             Button(tr("Adatto a questo iPhone · circa ", "Fit for this iPhone · about ") + peso(t.adatta)) { stato.scegli(t, originale: false) }
             Button(tr("Originale · ", "Original · ") + peso(t.originale)) { stato.scegli(t, originale: true) }

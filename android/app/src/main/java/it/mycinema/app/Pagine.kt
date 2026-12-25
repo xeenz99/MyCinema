@@ -367,10 +367,12 @@ fun peso(byte: Long): String = if (byte >= 1_000_000_000) String.format(java.uti
 class ScelteScarichi(val elimina: EliminaVisti, val limite: Int, val cambiaElimina: (EliminaVisti) -> Unit, val cambiaLimite: (Int) -> Unit)
 
 @Composable
-fun SchermataScaricati(voci: List<Scaricato>, libero: Long, seguite: Map<String, Int>, nomi: Map<String, String>, indietro: (() -> Unit)?, guarda: (Scaricato) -> Unit, togli: (Scaricato) -> Unit, smetti: (String) -> Unit, scelte: ScelteScarichi? = null) =
+fun SchermataScaricati(voci: List<Scaricato>, libero: Long, seguite: Map<String, Int>, nomi: Map<String, String>, indietro: (() -> Unit)?, guarda: (Scaricato) -> Unit, togli: (Scaricato) -> Unit, smetti: (String) -> Unit, scelte: ScelteScarichi? = null, tutti: () -> Unit = {}) =
     PaginaElenco(stringResource(R.string.downloads), indietro) {
         item { Text(stringResource(R.string.space, peso(voci.sumOf { if (it.stato == Scaricato.Stato.PRONTO) it.totale else it.byte }), peso(libero)), Modifier.padding(horizontal = lato, vertical = 4.dp), color = Colori.debole, fontSize = 14.sp) }
         if (voci.isEmpty()) vuoto(R.string.downloads_empty)
+        val aperti = voci.count { it.aperto }
+        if (aperti > 1) item { Pulsante(stringResource(R.string.cancel_all_downloads, aperti), modifier = Modifier.padding(horizontal = lato, vertical = 6.dp), premi = tutti) }
         items(voci, key = { it.chiave }) { s ->
             val pronto = s.stato == Scaricato.Stato.PRONTO
             val stato = when (s.stato) {
@@ -383,7 +385,9 @@ fun SchermataScaricati(voci: List<Scaricato>, libero: Long, seguite: Map<String,
             }
             val barra = if (!pronto) s.percentuale else if (!s.visto && s.durata > 0) (s.posizione * 100 / s.durata).toInt() else 0
             RigaTitolo(s.poster, s.titolo, listOf(s.sotto, stato).filter { it.isNotEmpty() }.joinToString("\n"), if (pronto || s.stato == Scaricato.Stato.FALLITO) ({ guarda(s) }) else null, barra = barra) {
-                PulsanteIcona(R.drawable.ic_chiudi, stringResource(if (pronto) R.string.delete_download else R.string.stop_download, s.titolo + " " + s.sotto)) { togli(s) }
+                val nome = stringResource(if (pronto) R.string.delete_download else R.string.stop_download, s.titolo + " " + s.sotto)
+                if (s.aperto) Text(stringResource(R.string.cancel), Modifier.clip(RoundedCornerShape(999.dp)).clickable(role = Role.Button) { togli(s) }.semantics { contentDescription = nome }.padding(horizontal = 14.dp, vertical = 14.dp), color = Colori.accento, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                else PulsanteIcona(R.drawable.ic_chiudi, nome) { togli(s) }
             }
         }
         if (seguite.isNotEmpty()) {

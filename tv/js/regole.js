@@ -15,7 +15,8 @@ const Regole = {
   contoAllaRovescia: (segmenti, pos, finito) => finito || segmenti.some((s) => s.tipo === "coda" && pos >= s.inizio && pos < s.fine),
   scarto: (diretto, da, flusso, titolo) => !diretto && da > 0 && titolo > 0 && flusso > 0 && Math.abs(flusso - (titolo - da)) < Math.abs(flusso - titolo) ? da : 0,
   interrotto: (pos, durata) => durata > 0 && pos < durata * 0.9,
-  finito: (pos, durata) => durata > 0 && pos >= durata * 0.9,
+  /** Come sul PC: dai titoli di coda se si conoscono, altrimenti il 90% ma non prima degli ultimi 10 minuti. */
+  finito: (pos, durata, segmenti) => { const coda = (segmenti || []).filter((s) => s.tipo === "coda" && s.inizio > durata / 2).map((s) => s.inizio); return durata > 0 && pos >= Math.max(durata * 0.9, coda.length ? Math.min(...coda) : durata - 600); },
   /** Tenendo premuto si va più veloci: tre, poi sei volte tanto. */
   passo: (ripetizioni, salto = 10) => salto * (ripetizioni > 12 ? 6 : ripetizioni > 4 ? 3 : 1),
   nomeTraccia(info, numero) {

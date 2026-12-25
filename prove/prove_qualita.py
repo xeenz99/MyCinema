@@ -212,6 +212,54 @@ class ProveSostituzione(unittest.TestCase):
                 self.assertEqual(self.quarantena(), [])
                 os.remove(raccolta._file_stato())
 
+    def test_guasto_a_ogni_operazione(self):
+        """Replacing a film and undoing it, with the disk refusing or the PC dying at every single operation: neither copy may be lost."""
+        from prove.prove_raccolta_guasti import Guasto, Spento
+        pesi = {self.peso("grande"), self.peso("piccolo")}
+        contenuti = {self.peso(m): Path(self.modelli[m]).read_bytes() for m in ("grande", "piccolo")}
+
+        def interi():
+            """Sizes of the complete copies, wherever they are; partial copies have another name."""
+            return {len(b) for c in (self.sorg, self.lib) for p in Path(c).rglob("*.mkv") if (b := p.read_bytes()) == contenuti.get(len(b))}
+
+        def pubblica(da, a):
+            if os.path.lexists(a):
+                raise FileExistsError(a)
+            os.rename(da, a)
+            return True
+        self.pile.enter_context(patch.object(raccolta, "_pubblica_senza_sovrascrivere", pubblica))
+        self.pile.enter_context(patch.object(raccolta.time, "sleep"))
+        self.pile.enter_context(patch.object(qualita, "riproducibile", return_value=""))
+        for cosa, minimo in (("replace", 5), ("undo", 4)):
+            for tipo in ("rifiuto", "prima", "dopo"):
+                n = 0
+                while True:
+                    n += 1
+                    for c in (self.sorg, self.lib):
+                        shutil.rmtree(c)
+                    os.makedirs(self.sorg)
+                    os.makedirs(self.film)
+                    for f in (raccolta._file_stato(), pulizia_visti._file_stato()):
+                        if os.path.exists(f):
+                            os.remove(f)
+                    da, a = self.prepara()
+                    if cosa == "undo":
+                        self.assertEqual(len(self.giro()[0]), 1)
+                    with Guasto(os.path.dirname(self.lib), n, tipo) as g, patch("logging.exception"), patch("logging.warning"):
+                        try:
+                            self.giro() if cosa == "replace" else raccolta.annulla(raccolta.stato()["storico"][-1])
+                        except (Spento, OSError):
+                            pass
+                    caso = f"{cosa}, {tipo} at {n}: {g.dove}"
+                    self.assertEqual(interi(), pesi, f"a copy is lost: {caso}")
+                    if not g.dove:
+                        break
+                    self.giro()
+                    self.giro()
+                    self.assertEqual(interi(), pesi, f"a copy is lost afterwards: {caso}")
+                    self.assertTrue(os.path.isfile(a) and os.path.getsize(a) in pesi, f"the library is left without the film: {caso} {[str(p) for c in (self.sorg, self.lib) for p in Path(c).rglob('*')]}")
+                self.assertGreaterEqual(n, minimo, f"{cosa} {tipo}: too few operations seen")
+
     def test_spento_o_dubbio_restano_entrambe(self):
         for perche, nuovo, vecchio, acceso, esito in (
                 ("spento", "grande", "piccolo", False, qualita.MIGLIORE), ("peggiore", "piccolo", "grande", True, qualita.PEGGIORE),

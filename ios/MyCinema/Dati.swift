@@ -379,7 +379,11 @@ enum Regole {
     static func contoAllaRovescia(_ s: [Segmento], _ pos: Double, finito: Bool) -> Bool { finito || s.contains { $0.tipo == "coda" && pos >= $0.inizio && pos < $0.fine } }
     /// Il video si è fermato lontano dalla fine: non vale come visto.
     static func interrotto(_ pos: Double, _ durata: Double) -> Bool { durata > 0 && pos < durata * 0.9 }
-    static func finito(_ pos: Double, _ durata: Double) -> Bool { durata > 0 && pos >= durata * 0.9 }
+    /// Come sul PC: dai titoli di coda se si conoscono, altrimenti il 90% ma non prima degli ultimi 10 minuti.
+    static func finito(_ pos: Double, _ durata: Double, _ segmenti: [Segmento] = []) -> Bool {
+        let coda = segmenti.filter { $0.tipo == "coda" && $0.inizio > durata / 2 }.map(\.inizio).min()
+        return durata > 0 && pos >= max(durata * 0.9, coda ?? durata - 600)
+    }
     static func nomeTraccia(_ nome: String, _ lingua: String) -> String {
         let esteso = lingua.isEmpty || lingua == "und" ? nil : Lingua.locale.localizedString(forLanguageCode: lingua)?.capitalized
         guard let e = esteso else { return nome.isEmpty ? tr("Traccia", "Track") : nome }

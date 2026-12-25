@@ -7,6 +7,7 @@ const App = {
   // ---------------------------------------------------------------- dati
   async libreria() {
     if (this.home && Date.now() - this.home.quando < 60000) return this.home.dati;
+    await Punti.manda().catch(() => {});   // prima i punti rimasti qui, così la Home arriva già giusta
     const [d] = await Promise.all([Pc.chiedi("/api/home"), Pc.apri()]);   // il biglietto cambia se il PC si riavvia
     if (d.pronta) this.home = { quando: Date.now(), dati: d };
     return d;

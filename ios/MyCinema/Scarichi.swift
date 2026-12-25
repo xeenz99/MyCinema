@@ -19,6 +19,8 @@ struct Scaricato: Codable, Identifiable, Equatable {
     /// Copia adattata a uno schermo largo così; nil: il file com'è.
     var largo: Int?
     var id: Cosa { cosa }
+    /// Ancora da finire: si può annullare.
+    var aperto: Bool { fase != .pronto && fase != .fallito }
     var pct: Int { fase == .preparo ? Int(frazione * 100) : totale > 0 ? min(100, Int(byte * 100 / totale)) : 0 }
 }
 
@@ -34,6 +36,11 @@ enum RegoleScarichi {
             guard s.visto, s.fase == .pronto, !inAttesa.contains(s.cosa) else { return false }
             switch scelta { case .mai: return false; case .automatici: return s.automatico; case .tutti: return s.automatico || adesso - s.quando > 12 * 3600 }
         }
+    }
+    /// Da dove si è arrivati alla fine della stagione aperta; vuoto se il prossimo da vedere è in un'altra stagione.
+    static func daQui(_ s: SchedaSerie, _ stagione: Stagione) -> [Episodio] {
+        guard let d = s.daVedere, let da = stagione.episodi.firstIndex(where: { $0.st == d.stFile && $0.ep == d.epFile }) else { return [] }
+        return stagione.episodi[da...].filter { $0.hai && !$0.arrivo }
     }
     /// Per una serie seguita: gli episodi da avere pronti e quelli già visti da togliere (solo se li ha scaricati l'app).
     static func prossimi(_ s: SchedaSerie, _ quanti: Int, _ presenti: [Scaricato], inAttesa: Set<Cosa> = [], elimina: EliminaVisti = .automatici, rifiutati: Set<Cosa> = []) -> (nuovi: [Episodio], vecchi: [Scaricato]) {
@@ -126,9 +133,9 @@ enum RegoleScarichi {
     @discardableResult func scarica(_ pc: Pc, _ cosa: Cosa, _ titolo: String, _ sotto: String, _ poster: String?, automatico: Bool = false, largo: Int? = nil) async -> String? {
         if let p = di(cosa) { if p.fase != .fallito { return nil } }
         if pieno { return tr("Hai raggiunto il limite di \(limiteGb) GB per i video.", "You reached the \(limiteGb) GB limit for videos.") }
-        let voluto = largo ?? (originale ? 0 : Scarichi.schermo)
+        let voluto = largo ?? (originale ? 0 : Scarichi.schermo), giro = annullati
         guard let o = try? await pc.statoScarico(cosa, largo: voluto) else { return tr("Il PC non risponde.", "The PC does not answer.") }
-        if di(cosa).map({ $0.fase != .fallito }) == true { return nil }
+        if giro != annullati || di(cosa).map({ $0.fase != .fallito }) == true { return nil }   // annullato mentre il PC rispondeva
         let adatto = o.ogg("adatto"), peso = Int64(adatto?.num("byte") ?? o.num("byte"))   // se adattarlo non conviene si prende com'è
         if libero < peso + Scarichi.riserva { return tr("Sul telefono non c'è abbastanza spazio.", "Not enough space on the phone.") }
         let vecchio = di(cosa)
@@ -141,6 +148,7 @@ enum RegoleScarichi {
         s.posizione = vecchio?.posizione ?? 0; s.quando = vecchio?.quando ?? 0
         elenco.append(s); salva()
         if pc.biglietto.isEmpty { try? await pc.apri() }
+        if di(cosa)?.file != s.file { return nil }   // annullato intanto
         guard let u = pc.scarico(cosa, adatto: s.largo ?? 0) else { togli(cosa); return tr("Il PC non risponde.", "The PC does not answer.") }
         var r = URLRequest(url: u, timeoutInterval: Scarichi.attesa)
         // Il biglietto nell'indirizzo vale finché MyCinema resta aperto: se intanto il PC è ripartito, fa entrare la sessione.
@@ -164,6 +172,12 @@ enum RegoleScarichi {
     func cancella(_ cosa: Cosa, _ pc: Pc?) {
         if case .episodio(let s, _, _) = cosa, seguite[s] != nil { rifiutati.insert(cosa) }
         togli(cosa, pc)
+    }
+    /// Cresce a ogni «annulla tutti»: chi stava aggiungendo episodi smette.
+    private(set) var annullati = 0
+    func annullaTutti(_ pc: Pc?) {
+        annullati += 1
+        for s in elenco where s.aperto { cancella(s.cosa, pc) }
     }
     func togli(_ cosa: Cosa, _ pc: Pc? = nil) {
         guard let s = di(cosa) else { return }
@@ -211,13 +225,14 @@ enum RegoleScarichi {
         for s in RegoleScarichi.visti(elenco, elimina, Date().timeIntervalSince1970, inAttesa: attesa) { togli(s.cosa) }
         // Quelli fermati a metà dalla rete o dalla chiusura dell'app ripartono da dove erano.
         for s in daRiprovare() { _ = await riprova(s, pc) }
+        let giro = annullati
         for (id, quanti) in seguite {
             guard let s = try? await pc.serie(id) else { continue }
             let (nuovi, vecchi) = RegoleScarichi.prossimi(s, quanti, elenco, inAttesa: attesa, elimina: elimina, rifiutati: rifiutati)
             for v in vecchi { togli(v.cosa) }
             for e in nuovi {
                 let no = await scarica(pc, .episodio(serie: id, st: e.st, ep: e.ep), s.base.titolo, Scarichi.sotto(e), s.base.poster, automatico: true)
-                if no != nil { return }   // spazio finito o PC andato via
+                if no != nil || giro != annullati { return }   // spazio finito o PC andato via
             }
         }
         if elenco.contains(where: { $0.fase == .coda || $0.fase == .preparo }) { segui(pc) }

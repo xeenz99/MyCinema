@@ -99,6 +99,24 @@ class ProveSeiSveglio(Cartella):
         self.assertEqual(self.g.stato, {})
 
 
+class MinutoPrimaDiSpegnere(unittest.TestCase):
+    """Windows switches off one minute after the request: whoever arrives in that minute must stop it."""
+    def prova(self, guarda=False, telefono=None, fermo_da=9999.0):
+        ora = [1000.0]
+        with patch.object(compiti.time, "monotonic", side_effect=lambda: ora[0]), patch.object(compiti.time, "sleep", side_effect=lambda s: ora.__setitem__(0, ora[0] + s)), \
+                patch.object(compiti, "_player_protegge_riposo", side_effect=lambda _: guarda and ora[0] > 1020), \
+                patch.object(pc, "secondi_inattivo", return_value=fermo_da), patch.object(pc, "annulla_spegnimento", return_value=True) as annulla:
+            self.assertEqual(compiti._ripensaci(SimpleNamespace(ui=SimpleNamespace(ultimo_telefono=telefono or 0))), annulla.called)
+        return annulla.called
+
+    def test_chi_arriva_lo_annulla(self):
+        self.assertFalse(self.prova())
+        self.assertFalse(self.prova(telefono=900))   # used before, not now
+        self.assertTrue(self.prova(guarda=True))
+        self.assertTrue(self.prova(telefono=1002))
+        self.assertTrue(self.prova(fermo_da=1))
+
+
 class Guardiano(Cartella):
     """Runs the real minute loop: threads and timers executed in place, clock moved by the test."""
     def setUp(self):
@@ -112,6 +130,7 @@ class Guardiano(Cartella):
         self.applica(patch.object(compiti.time, "time", side_effect=lambda: self.ora))
         self.applica(patch.object(compiti, "archivio", return_value=self.app.archivio_media))
         self.guarda = self.applica(patch.object(compiti, "_player_protegge_riposo", return_value=False))
+        self.ripensa = self.applica(patch.object(compiti, "_ripensaci"))   # it waits a real minute
         self.s = SimpleNamespace()
         for nome, valore in dict(secondi_inattivo=0, schermo_intero_attivo=False, sospendi=None, tieni_sveglio=None).items():
             setattr(self.s, nome, self.applica(patch.object(pc, nome, return_value=valore)))

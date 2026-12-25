@@ -36,6 +36,11 @@ final class DatiProve: XCTestCase {
         XCTAssertEqual(normalizzaIndirizzo("https://pc.esempio.net/x"), "https://pc.esempio.net")
         for x in ["", "ftp://a", "http://u:p@a", "http://a:99999"] { XCTAssertNil(normalizzaIndirizzo(x), x) }
     }
+    func testQuandoEFinito() {
+        let film = 8475.0, coda = [Segmento(tipo: "coda", inizio: 8100, fine: 8400)]   // left a quarter of an hour before the end: not watched
+        XCTAssertFalse(Regole.finito(film * 0.905, film)); XCTAssertTrue(Regole.finito(film - 590, film)); XCTAssertTrue(Regole.finito(1300, 1440))
+        XCTAssertFalse(Regole.finito(8000, film, coda)); XCTAssertTrue(Regole.finito(8100, film, coda))
+    }
     func testRegole() {
         XCTAssertTrue(Regole.interrotto(3100, 8475)); XCTAssertFalse(Regole.interrotto(8000, 8475)); XCTAssertFalse(Regole.interrotto(10, 0))   // a film cut at 52 minutes was marked as watched
         let coda = [Segmento(tipo: "coda", inizio: 6000, fine: 6300), Segmento(tipo: "coda", inizio: 6360, fine: 6600)]
@@ -105,6 +110,7 @@ final class RegoleNuoveProve: XCTestCase {
         XCTAssertEqual(nuovi.map(\.ep), [d.epFile + 1, d.epFile + 2]); XCTAssertEqual(vecchi.map(\.sotto), ["S01E01"])
         XCTAssertEqual(RegoleScarichi.prossimi(s, 3, [], rifiutati: [scaricato(d.epFile + 1).cosa]).nuovi.map(\.ep), [d.epFile, d.epFile + 2])   // uno cancellato a mano
         XCTAssertTrue(RegoleScarichi.prossimi(s, 3, [scaricato(1, visto: true)], elimina: .mai).vecchi.isEmpty)
+        XCTAssertEqual(RegoleScarichi.daQui(s, s.stagioni[0]).map(\.ep), s.stagioni[0].episodi.filter { $0.hai && !$0.arrivo && $0.ep >= d.epFile }.map(\.ep))   // from where I am to the end of the season
         let tutti = [scaricato(1, visto: true), scaricato(2, visto: true, automatico: false, quando: 90_000), scaricato(3, visto: true, automatico: false), scaricato(4)]
         XCTAssertEqual(RegoleScarichi.visti(tutti, .tutti, 100_000).map(\.sotto), ["S01E01", "S01E03"])
         XCTAssertEqual(RegoleScarichi.visti(tutti, .automatici, 100_000).map(\.sotto), ["S01E01"])
@@ -123,6 +129,10 @@ final class RegoleNuoveProve: XCTestCase {
         b.aggiungi(no)   // it was never tried again
         XCTAssertEqual(b.daRiprovare().map(\.sotto), ["S01E03"]); XCTAssertTrue(b.daRiprovare().isEmpty); XCTAssertEqual(b.daRiprovare(Date(timeIntervalSinceNow: 4000)).count, 1)
         b.togli(no.cosa)
+        var corre = scaricato(4), aspetta = scaricato(5); corre.fase = .corso; aspetta.fase = .coda
+        b.aggiungi(corre); b.aggiungi(aspetta)
+        b.annullaTutti(nil)   // what is finished stays
+        XCTAssertEqual(b.elenco.map(\.sotto), ["S01E01", "S01E02"]); XCTAssertEqual(b.annullati, 1)
         b.togli(b.elenco[0].cosa)
         XCTAssertEqual(Scarichi(dove, rete: "").elenco.count, 1)
     }

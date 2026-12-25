@@ -94,6 +94,8 @@ class Gesti(
     val indietro: () -> Unit = {},
     val scarica: (Cosa, titolo: String, sotto: String, poster: String?) -> Unit = { _, _, _, _ -> },
     val scaricati: () -> Unit = {},
+    /** Uno scaricamento non ancora finito: chiede se fermarlo. */
+    val ferma: (Scaricato) -> Unit = {},
     /** La freccia di una serie: l'episodio toccato (null dalla testata) e la stagione aperta. */
     val scaricaSerie: (SchedaSerie, Episodio?, Stagione) -> Unit = { _, _, _ -> },
     /** Quanti episodi di una serie tenere pronti sul telefono; 0 per smettere. */
@@ -366,9 +368,18 @@ private fun RowScope.Azione(testo: String, nome: String, premi: () -> Unit, figu
 private fun RowScope.AzioneScarica(s: Scaricato?, gesti: Gesti, scarica: () -> Unit) = when (s?.stato) {
     null, Scaricato.Stato.FALLITO -> Azione(R.drawable.ic_scarica, stringResource(R.string.download), premi = scarica)
     Scaricato.Stato.PRONTO -> Azione(R.drawable.ic_scarica, stringResource(R.string.on_phone), colore = Colori.ok, premi = gesti.scaricati)
-    else -> Azione("${s.percentuale}%", stringResource(R.string.downloads), gesti.scaricati) {
+    else -> Azione("${s.percentuale}%", stringResource(R.string.stop_download, s.titolo), { gesti.ferma(s) }) {
         CircularProgressIndicator({ (s.percentuale / 100f).coerceAtLeast(.03f) }, Modifier.size(24.dp), color = Colori.accento, trackColor = Colori.vetro, strokeWidth = 3.dp)
     }
+}
+
+/** Fermare uno scaricamento, o tutti quelli non ancora finiti ([aperti] li conta). */
+@Composable
+fun FermaScarico(s: Scaricato, aperti: Int, uno: () -> Unit, tutti: () -> Unit, continua: () -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), Arrangement.spacedBy(12.dp)) {
+    Text(listOf(s.titolo, s.sotto).filter { it.isNotEmpty() }.joinToString(" "), Modifier.semantics { heading() }, color = Colori.testo, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+    Pulsante(stringResource(R.string.cancel_download), R.drawable.ic_chiudi, principale = true, modifier = Modifier.fillMaxWidth(), premi = uno)
+    if (aperti > 1) Pulsante(stringResource(R.string.cancel_all_downloads, aperti), modifier = Modifier.fillMaxWidth(), premi = tutti)
+    Pulsante(stringResource(R.string.keep_downloading), modifier = Modifier.fillMaxWidth(), premi = continua)
 }
 
 /** Una serie, l'episodio toccato (se c'è) e la stagione aperta: da qui si decide che cosa scaricare. */
@@ -387,10 +398,11 @@ fun ScegliTaglia(x: SceltaTaglia, scegli: (Taglia) -> Unit) = Column(Modifier.fi
 }
 
 @Composable
-fun ScegliScarico(x: SceltaScarico, mancano: Int, pronti: Int, uno: (Episodio) -> Unit, stagione: () -> Unit, segui: (Int) -> Unit, scaricati: () -> Unit) =
+fun ScegliScarico(x: SceltaScarico, mancano: Int, pronti: Int, uno: (Episodio) -> Unit, stagione: () -> Unit, segui: (Int) -> Unit, scaricati: () -> Unit, daQui: List<Episodio> = emptyList(), resto: () -> Unit = {}) =
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), Arrangement.spacedBy(12.dp)) {
         Text(x.serie.base.titolo, Modifier.semantics { heading() }, color = Colori.testo, fontSize = 19.sp, fontWeight = FontWeight.Bold)
         x.episodio?.let { e -> Pulsante(stringResource(R.string.only_this, sigla(x.stagione.n, e.n)), R.drawable.ic_scarica, principale = true, modifier = Modifier.fillMaxWidth()) { uno(e) } }
+        if (daQui.isNotEmpty() && daQui.size < mancano) Pulsante(stringResource(R.string.rest_of_season, sigla(x.stagione.n, daQui.first().n), daQui.size), R.drawable.ic_scarica, modifier = Modifier.fillMaxWidth(), premi = resto)
         if (mancano > 0) Pulsante(stringResource(R.string.whole_season, mancano), R.drawable.ic_scarica, modifier = Modifier.fillMaxWidth(), premi = stagione)
         if (x.serie.daVedere != null) {
             Text(stringResource(R.string.keep_ready), Modifier.padding(top = 6.dp), color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -497,7 +509,13 @@ private fun RigaEpisodio(e: Episodio, visto: Boolean, s: SchedaSerie, gesti: Ges
                 }
             }
             Scaricato.Stato.PRONTO -> Icon(painterResource(R.drawable.ic_scarica), stringResource(R.string.on_phone), Modifier.padding(10.dp).size(20.dp), tint = Colori.ok)
-            else -> CircularProgressIndicator({ (scarico.percentuale / 100f).coerceAtLeast(.03f) }, Modifier.padding(8.dp).size(24.dp), color = Colori.accento, trackColor = Colori.vetro, strokeWidth = 2.5.dp)
+            else -> {   // il quadratino dentro il cerchio: toccandolo si ferma
+                val azione = stringResource(R.string.stop_download, nome)
+                Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { gesti.ferma(scarico) }.semantics { contentDescription = azione }, Alignment.Center) {
+                    CircularProgressIndicator({ (scarico.percentuale / 100f).coerceAtLeast(.03f) }, Modifier.size(24.dp), color = Colori.accento, trackColor = Colori.vetro, strokeWidth = 2.5.dp)
+                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(Colori.testo))
+                }
+            }
         }
         if (!s.archiviata && !e.arrivo) {
             val azione = stringResource(if (visto) R.string.mark_unwatched else R.string.mark_watched) + ", " + nome

@@ -17,6 +17,19 @@ const Scelte = {
     Memoria.scrivi("scelte", JSON.stringify(Object.fromEntries(Object.entries(tutte).slice(-150))));
   },
 };
+/** I punti che il PC non ha ancora ricevuto: spento, riavviato o senza rete. Restano sulla TV finché non li prende. */
+const Punti = {
+  leggi() { try { return JSON.parse(Memoria.leggi("punti") || "{}"); } catch (e) { return {}; } },
+  tieni(voce) { const p = this.leggi(), k = JSON.stringify([voce.film, voce.serie, voce.st, voce.ep]); delete p[k]; p[k] = voce; Memoria.scrivi("punti", JSON.stringify(Object.fromEntries(Object.entries(p).slice(-100)))); },
+  async manda(stato) {
+    const mandati = this.leggi(), voci = Object.values(mandati);
+    if (!voci.length && !stato) return;
+    await Pc.chiedi("/api/posizioni", Object.assign({ adesso: Date.now() / 1000, dispositivo: Pc.nomeTv(), in_corso: false, aperto: false, voci }, stato));
+    const ora = this.leggi();   // ciò che è cambiato intanto resta da mandare
+    Object.keys(mandati).forEach((k) => { if (JSON.stringify(ora[k]) === JSON.stringify(mandati[k])) delete ora[k]; });
+    Memoria.scrivi("punti", Object.keys(ora).length ? JSON.stringify(ora) : "");
+  },
+};
 const Pc = {
   PORTA: 47672, indirizzo: Memoria.leggi("indirizzo"), sessione: Memoria.leggi("sessione"), biglietto: "",
   normalizza(testo) {

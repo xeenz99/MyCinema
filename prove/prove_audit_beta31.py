@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from core import conversione, da_vedere, impostazioni, media, player, pulizia_visti, riprese, scarico_iphone, ui_web, visioni, visti
 from prove.prove_difetti_beta27 import Base
+from prove.prove_riprese import Preparazione
 
 EP = {"tipo": "episodio", "serie": "Dark", "stagione": 1, "episodio": 1, "titolo": "", "percorso": ""}
 
@@ -147,6 +148,66 @@ class StessoTitolo(Base):
         mio = self.pagine._miei()
         self.assertIsNotNone(mio("film", 841, "Dune"))
         self.assertIsNone(mio("film", 438631, "Dune"))
+
+
+class PuntiCheNonSiPerdono(Preparazione):
+    """Owner, 25 Dec 00:27: what else can lose the point reached on the devices."""
+    def posizioni(self, **v):
+        ora = time.time()
+        return self.dati.posizioni({"adesso": ora, "dispositivo": "TV", "voci": [dict({"film": self.id, "pos": 3000, "durata": 6000, "quando": ora - 1}, **v)]})
+
+    def continua(self):
+        return {v["titolo"]: v["posizione_s"] for v in visti.voci_continua(self.dati._attivita())}
+
+    def visto(self):
+        return visti.film_visto(visti.carica(), "Prova", 2020)
+
+    def test_pc_appena_partito_non_lo_butta(self):
+        film, self.archivio.film, self.archivio.analisi = self.archivio.film, [], None
+        with self.assertRaises(ui_web.NonAncora):   # the devices keep it and send it again
+            self.posizioni()
+        self.archivio.film, self.archivio.analisi = film, []
+        self.posizioni()
+        self.assertEqual(self.continua(), {"Prova": 3000})
+
+    def test_orologio_del_pc_nel_futuro(self):
+        with patch("time.time", return_value=time.time() + 365 * 86400):
+            self.posizioni()
+        self.posizioni(pos=4000)
+        self.assertEqual(self.continua(), {"Prova": 4000})
+
+    def test_un_quarto_d_ora_prima_non_e_finito(self):
+        self.posizioni(pos=7670, durata=8475, finito=True)   # 90.5%, said by an app of beta.31
+        self.assertEqual((self.visto(), self.continua()), (False, {"Prova": 7670}))
+        with patch("core.segmenti.noti", return_value=[{"tipo": "coda", "inizio": 8100, "fine": 8400}]):
+            self.posizioni(pos=8000, durata=8475, quando=time.time() + 1)
+            self.assertFalse(self.visto())
+            time.sleep(.01)
+            self.posizioni(pos=8110, durata=8475, quando=time.time() + 2)
+        self.assertTrue(self.visto())
+
+    def test_segnato_a_mano_e_poi_riguardato(self):
+        for revisione in (0, 1):
+            with self.subTest(revisione):
+                visti.segna_film("Prova", True, 2020)
+                d = visti.carica()
+                if revisione:
+                    d["revisione_storico"] = 1
+                time.sleep(.01)
+                self.posizioni(pos=2000 + revisione, quando=time.time())
+                self.assertEqual([visti.ripresa_ammessa(v, d) for v in self.dati._attivita()["continua"]], [True])
+
+    def test_un_guasto_dopo_il_salvataggio_si_completa(self):
+        """The point was written but the mark failed: the same message sent again must finish the work."""
+        quando = time.time() - 5
+        with patch.object(visti, "segna_film", side_effect=OSError), self.assertRaises(OSError):
+            self.posizioni(pos=6000, quando=quando, **{"finito": True})
+        self.assertFalse(self.visto())
+        ora = time.time()
+        with patch("time.time", return_value=ora):
+            voce = riprese.tutte()[next(iter(riprese.tutte()))]
+            self.dati.posizioni({"adesso": ora, "dispositivo": "TV", "voci": [{"film": self.id, "pos": 6000, "durata": 6000, "quando": voce["quando"], "finito": True}]})
+        self.assertTrue(self.visto())
 
 
 class Sessioni(Base):

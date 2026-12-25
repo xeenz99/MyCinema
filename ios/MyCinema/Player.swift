@@ -72,6 +72,7 @@ import SwiftUI
         if inPausa == fermo { return }
         inPausa = fermo
         tendina()
+        salva(aperto: true)   // chi mette in pausa spesso poi chiude l'app
         if !fermo, iniziato, let d = domanda, chiesto { domanda = nil; d.fai() }
         Ascolto.qui.novita()
     }
@@ -185,10 +186,11 @@ import SwiftUI
             Task { if (try? await pc.battito(v.sessione, p, pausa: f, q)) == false, video?.sessione == v.sessione { apri(p, audio) } }
         }
     }
+    func salvaOra() { salva(aperto: true) }
     private func salva(aperto: Bool, fino: Double? = nil) {
         guard iniziato else { return }
-        let c = cosa, p = fino ?? pos, d = durata, f = aperto && !inPausa
-        Task { await Visioni.qui.annota(c, p, d); await Visioni.qui.sincronizza(pc, inCorso: f, aperto: aperto) }
+        let c = cosa, p = fino ?? pos, d = durata, f = aperto && !inPausa, finito = Regole.finito(p, d, video?.segmenti ?? [])
+        Task { await Visioni.qui.annota(c, p, d, finito: finito); await Visioni.qui.sincronizza(pc, inCorso: f, aperto: aperto) }
     }
     private func lasciaSessione(fino: Double? = nil) {
         salva(aperto: false, fino: fino)
@@ -237,7 +239,7 @@ import SwiftUI
     }
     /// Chiudere. Finito un film, il PC può averne uno collegato da proporre.
     func esci(fino: Double? = nil) {
-        guard case .film(let id) = cosa, iniziato, !locale, domanda == nil, Regole.finito(fino ?? pos, durata) else { return chiudi(fino: fino) }
+        guard case .film(let id) = cosa, iniziato, !locale, domanda == nil, Regole.finito(fino ?? pos, durata, video?.segmenti ?? []) else { return chiudi(fino: fino) }
         player.pause()
         lasciaSessione(fino: fino)
         iniziato = false; salta = nil; attesa = true
@@ -389,6 +391,7 @@ struct SchermoPlayer: View {
             UIApplication.shared.isIdleTimerDisabled = true
             m.avvia(primo.da)
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in m.salvaOra() }
         .onChange(of: m.inPausa) { UIApplication.shared.isIdleTimerDisabled = !$0 }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; m.chiudi(); Delegato.gira(UIDevice.current.userInterfaceIdiom == .pad ? .all : .allButUpsideDown); stato.rileggi() }
         .onChange(of: m.fine) { if $0 { stato.guarda = nil } }

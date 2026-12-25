@@ -98,7 +98,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     private lateinit var vista: PlayerView
     private var sessioneMedia: MediaSession? = null
     private var notifica: PlayerNotificationManager? = null
-    private val comandiSistema = ComandiSistema({ if (iniziato) vai(posizione() + it) }, { if (iniziato) vaiAlProssimo(finito = stato.prossimo != null || RegoleScarichi.finito(posizione(), durata())) })
+    private val comandiSistema = ComandiSistema({ if (iniziato) vai(posizione() + it) }, { if (iniziato) vaiAlProssimo(finito = stato.prossimo != null || RegoleScarichi.finito(posizione(), durata(), segmenti())) })
     private var pc: Pc? = null
 
     private var cosa: Cosa? = null
@@ -442,7 +442,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         val pos = fino ?: posizione()
         // Fermi sullo stesso punto non è una visione nuova: chi intanto è andato avanti altrove ha ragione lui.
         if (!dorme && annotato?.let { (chi, dove) -> chi == c.chiave && kotlin.math.abs(dove - pos) < .5 } != true) {
-            visioni.annota(c, pos, durata())
+            visioni.annota(c, pos, durata(), RegoleScarichi.finito(pos, durata(), segmenti()))
             annotato = c.chiave to pos
         }
         val p = pc ?: return
@@ -481,7 +481,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     private fun finisci() = esci(durata())
 
     private fun esci(fino: Double? = null) {
-        val film = (cosa as? Cosa.Film)?.id?.takeIf { iniziato && locale == null && RegoleScarichi.finito(fino ?: posizione(), durata()) }
+        val film = (cosa as? Cosa.Film)?.id?.takeIf { iniziato && locale == null && RegoleScarichi.finito(fino ?: posizione(), durata(), segmenti()) }
         val p = pc
         lascia(tieni = fino) { if (film == null || p == null) finish() else ambito.launch { proponi(runCatching { withTimeout(6000) { p.filmDopo(film) } }.getOrNull()) } }
     }

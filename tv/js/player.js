@@ -331,8 +331,8 @@ const Player = {
     if (this.dorme) return Promise.resolve();
     // Fermi sullo stesso punto non è una visione nuova: un film lasciato in pausa qui non copre chi intanto va avanti altrove.
     if (this.puntoDetto === undefined || Math.abs(this.puntoDetto - this.pos) >= .5) { this.puntoDetto = this.pos; this.quandoDetto = Date.now() / 1000; }
-    const ora = Date.now() / 1000;
-    return Pc.chiedi("/api/posizioni", { adesso: ora, dispositivo: Pc.nomeTv(), in_corso: aperto && this.inCorso(), aperto, voci: [Object.assign(corpo(this.cosa), { pos: this.pos, durata: this.durata(), quando: this.quandoDetto, finito: Regole.finito(this.pos, this.durata()) })] }).catch(() => {});
+    Punti.tieni(Object.assign(corpo(this.cosa), { pos: this.pos, durata: this.durata(), quando: this.quandoDetto, finito: Regole.finito(this.pos, this.durata(), this.video.segmenti) }));
+    return Punti.manda({ in_corso: aperto && this.inCorso(), aperto }).catch(() => {});
   },
   chiudiSessione(v, pos) { Pc.chiedi("/api/video/chiudi?sid=" + v.sessione + (pos === null ? "" : "&pos=" + pos.toFixed(1) + "&seq=" + (++this.sequenza)), {}).catch(() => {}); },
   ferma() { this.av("stop"); this.av("close"); },
@@ -345,7 +345,7 @@ const Player = {
   },
   async chiudi() {
     if (!this.aperto) return;
-    const finito = this.cosa.film && this.pronto && Regole.finito(this.pos, this.durata()) ? this.cosa.film : "";
+    const finito = this.cosa.film && this.pronto && Regole.finito(this.pos, this.durata(), this.video && this.video.segmenti) ? this.cosa.film : "";
     const fatto = this.termina();
     this.giro++; this.aperto = false; this.chiede = null;
     Ascolto.novita();

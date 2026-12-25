@@ -211,6 +211,12 @@
     <string name="keep_ready_on">Next %1$d episodes always ready</string>
     <string name="add_missing">Add the %1$d missing to To catch up</string>
     <string name="added">Added to To catch up</string>
+    <string name="rest_of_season">From %1$s to the end of the season (%2$d episodes)</string>
+    <string name="cancel_download">Cancel the download</string>
+    <string name="cancel_all_downloads">Cancel all (%1$d)</string>
+    <string name="keep_downloading">Keep downloading</string>
+    <string name="download_cancelled">Download cancelled: %1$s</string>
+    <string name="downloads_cancelled">Downloads cancelled</string>
     <string name="download_started">Downloading %1$s</string>
     <string name="no_space">Not enough space on the phone.</string>
     <string name="offline_home">Meanwhile you can watch the downloaded videos.</string>

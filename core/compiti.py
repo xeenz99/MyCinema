@@ -616,8 +616,25 @@ def _programma_sospensione(app, stop, spegni=False):
         # Playback may have started since the worker queued this UI callback.
         if not stop.is_set() and not _player_protegge_riposo(app):
             (pc.spegni if spegni else pc.sospendi)()
+            if spegni:
+                threading.Thread(target=_ripensaci, args=(app,), daemon=True, name="spegnimento").start()
 
     app.after(0, sospendi)
+
+
+def _ripensaci(app, secondi=55, ogni=3):
+    """Windows aspetta un minuto prima di spegnere: se intanto qualcuno apre un video, un'app o tocca il PC, si annulla."""
+    from core import pc
+    inizio = time.monotonic()
+    while time.monotonic() - inizio < secondi:
+        time.sleep(ogni)
+        passati = time.monotonic() - inizio
+        telefono = time.monotonic() - getattr(getattr(app, "ui", None), "ultimo_telefono", -1e9) < passati
+        if _player_protegge_riposo(app) or telefono or pc.secondi_inattivo() < passati - 1:
+            if pc.annulla_spegnimento():
+                logging.info("spegnimento annullato: qualcuno sta usando MyCinema o il PC")
+            return True
+    return False
 
 
 def avvia_guardiano_streaming(app, primo=30_000, stop=None):

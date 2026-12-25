@@ -406,7 +406,7 @@ def ripresa_ammessa(voce, d=None):
                     return False
                 if str(record["anno"]) != str(voce["anno"]):
                     continue
-                if record.get(campo) == DAL_TELEFONO:
+                if record.get(campo) in DA_MANO:   # senza l'ora; ma segnandolo il punto si azzera, quindi questo è venuto dopo
                     continue
                 visione = _istante(voce.get("ultima_visione"))
                 precedente = _istante(record.get(campo))
@@ -417,7 +417,7 @@ def ripresa_ammessa(voce, d=None):
                 _, nomi = _nomi_verificati(nome_serie(voce))
                 date = [(d["serie"].get(catalogo.chiave(n)) or {}).get("episodi", {}).get(_ep(st, ep))
                         for n in nomi]
-                date = [x for x in date if x not in (None, DAL_TELEFONO)]
+                date = [x for x in date if x is not None and x not in DA_MANO]
                 visione = _istante(voce.get("ultima_visione"))
                 if date and (visione is None or not all(_istante(x) is not None and visione > _istante(x) for x in date)):
                     return False

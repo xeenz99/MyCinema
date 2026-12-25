@@ -186,7 +186,7 @@ class Guardiano(Cartella):
         """Asleep in front of the TV: the PC rests, or switches off if chosen; by day it still waits."""
         impostazioni.imposta("riposo_min", "Mai")   # the night has its own rule
         spegni = self.applica(patch.object(spegnimento, "avvia"))   # it waits a real minute
-        ora = self.applica(patch.object(compiti.time, "localtime", return_value=SimpleNamespace(tm_hour=15, tm_min=0)))
+        ora = self.applica(patch.object(compiti.time, "localtime", return_value=SimpleNamespace(tm_hour=15, tm_min=0, tm_year=2026, tm_mon=12, tm_mday=25)))
         self.s.secondi_inattivo.return_value = 21 * 60
         self.minuti(12)
         self.s.sospendi.assert_not_called()

@@ -3087,6 +3087,35 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       await guardaSu(datiTv, nomeTv);
     }
   });
+  // Le immagini preparate dal PC: un riquadro sopra la barra, solo se per questo video ci sono già.
+  const riquadroAnteprima = document.createElement("div");
+  riquadroAnteprima.className = "player-anteprima";
+  riquadroAnteprima.hidden = true;
+  riquadroAnteprima.setAttribute("aria-hidden", "true");
+  riquadroAnteprima.innerHTML = "<i></i><b></b>";
+  root.appendChild(riquadroAnteprima);
+  const queryVideo = () => new URLSearchParams(Object.entries(stato.dati || {}).filter(([k, v]) => ["film", "serie", "st", "ep"].includes(k) && v !== undefined && v !== null)).toString();
+  function anteprimaBarra(quota) {
+    const durata = Number(stato.info?.durata_secondi) || 0, chi = queryVideo();
+    if (stato.anteprime?.chi !== chi) {
+      stato.anteprime = { chi, d: null };
+      if (!anteprima) api("/api/anteprima?" + chi).then((d) => { if (stato.anteprime?.chi === chi && d.fogli) stato.anteprime.d = d; }).catch(() => {});
+    }
+    const d = stato.anteprime.d;
+    if (quota === null || !d || !durata || stato.chiuso) { riquadroAnteprima.hidden = true; return; }
+    const n = Math.min(Math.floor(quota * durata / d.passo), d.fogli * d.colonne * d.righe - 1), foglio = Math.floor(n / (d.colonne * d.righe)), i = n % (d.colonne * d.righe);
+    const foto = $("i", riquadroAnteprima);
+    const url = `url("${conChiave("/api/anteprima?" + chi + "&n=" + foglio)}")`;
+    if (foto.dataset.url !== url) { foto.dataset.url = url; foto.style.backgroundImage = url; }
+    foto.style.width = d.largo + "px";
+    foto.style.height = d.alto + "px";
+    foto.style.backgroundPosition = `-${(i % d.colonne) * d.largo}px -${Math.floor(i / d.colonne) * d.alto}px`;
+    $("b", riquadroAnteprima).textContent = fmt(quota * durata);
+    riquadroAnteprima.hidden = false;
+    const r = barra.getBoundingClientRect(), base = root.getBoundingClientRect(), mezzo = riquadroAnteprima.offsetWidth / 2;
+    riquadroAnteprima.style.left = Math.max(mezzo + 8, Math.min(base.width - mezzo - 8, r.left - base.left + quota * r.width)) + "px";
+    riquadroAnteprima.style.bottom = (base.bottom - r.top + 8) + "px";
+  }
   const eventiSeek = new AbortController();
   const puntatoriSeek = new Set();
   let riprendiDopoSeek = null, sessioneSeek = null;
@@ -3147,35 +3176,6 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     if (durata) vaiAlSecondo(durata * Number(barra.value) / 1000);
     if (stato.inSeek && stato.seekInAttesa != null) { aggiornaTempo(); anteprimaBarra(Number(barra.value) / 1000); }
   });
-  // Le immagini preparate dal PC: un riquadro sopra la barra, solo se per questo video ci sono già.
-  const riquadroAnteprima = document.createElement("div");
-  riquadroAnteprima.className = "player-anteprima";
-  riquadroAnteprima.hidden = true;
-  riquadroAnteprima.setAttribute("aria-hidden", "true");
-  riquadroAnteprima.innerHTML = "<i></i><b></b>";
-  root.appendChild(riquadroAnteprima);
-  const queryVideo = () => new URLSearchParams(Object.entries(stato.dati || {}).filter(([k, v]) => ["film", "serie", "st", "ep"].includes(k) && v !== undefined && v !== null)).toString();
-  function anteprimaBarra(quota) {
-    const durata = Number(stato.info?.durata_secondi) || 0, chi = queryVideo();
-    if (stato.anteprime?.chi !== chi) {
-      stato.anteprime = { chi, d: null };
-      if (!anteprima) api("/api/anteprima?" + chi).then((d) => { if (stato.anteprime?.chi === chi && d.fogli) stato.anteprime.d = d; }).catch(() => {});
-    }
-    const d = stato.anteprime.d;
-    if (quota === null || !d || !durata || stato.chiuso) { riquadroAnteprima.hidden = true; return; }
-    const n = Math.min(Math.floor(quota * durata / d.passo), d.fogli * d.colonne * d.righe - 1), foglio = Math.floor(n / (d.colonne * d.righe)), i = n % (d.colonne * d.righe);
-    const foto = $("i", riquadroAnteprima);
-    const url = `url("${conChiave("/api/anteprima?" + chi + "&n=" + foglio)}")`;
-    if (foto.dataset.url !== url) { foto.dataset.url = url; foto.style.backgroundImage = url; }
-    foto.style.width = d.largo + "px";
-    foto.style.height = d.alto + "px";
-    foto.style.backgroundPosition = `-${(i % d.colonne) * d.largo}px -${Math.floor(i / d.colonne) * d.alto}px`;
-    $("b", riquadroAnteprima).textContent = fmt(quota * durata);
-    riquadroAnteprima.hidden = false;
-    const r = barra.getBoundingClientRect(), base = root.getBoundingClientRect(), mezzo = riquadroAnteprima.offsetWidth / 2;
-    riquadroAnteprima.style.left = Math.max(mezzo + 8, Math.min(base.width - mezzo - 8, r.left - base.left + quota * r.width)) + "px";
-    riquadroAnteprima.style.bottom = (base.bottom - r.top + 8) + "px";
-  }
   const volume = $('[data-azione="volume"]', root);
   if (!ANDROID) {
     try {

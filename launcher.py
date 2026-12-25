@@ -216,7 +216,7 @@ def eseguibile_versione(radice, versione):
 # --------------------------------------------------------------------------- dati leggibili dalla versione precedente
 # Stesso elenco di core/percorsi_profili.FILE_PERSONALI (lo verifica prove_launcher).
 FILE_PERSONALI = ("visti.json", "da_vedere.json", "pulizia_visti.json", "sonno.json", "tel_da_confermare.json",
-                  "preferenze.json", "raccolta.json", "sincronizza.json", "riprese.json", "visioni.json")
+                  "preferenze.json", "raccolta.json", "sincronizza.json", "riprese.json", "visioni.json", "coda.json", "giudizi.json")
 SEGNO_RITORNO = "ritorno_versione.json"
 
 

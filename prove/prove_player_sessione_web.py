@@ -1196,6 +1196,7 @@ const eventi = {}, finestra = {};
 const barra = {style: {setProperty() {}}, addEventListener: (n,f) => eventi[n] = f};
 const window = {addEventListener: (n,f) => finestra[n] = f};
 const stato = {sid:"a", offset:100, info:{modalita:"conversione",durata_secondi:300}};
+const anteprimaBarra = () => {};
 let riprese = 0, pause = 0, ping = 0, riavvii = [], spostamenti = [], posizione = 50;
 const pingaPosizione = () => { ping++; };
 const riavviaFlusso = (pos, play) => riavvii.push([pos, play]);

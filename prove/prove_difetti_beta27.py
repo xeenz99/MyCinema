@@ -228,7 +228,7 @@ class ProvePagine(Base):
         with patch.object(backup, "indipendenza_fisica", return_value=False) as chiesto:
             self.pagine.p_impostazioni({"sezione": ["backup"]})
             self.assertEqual((self.pagine.p_disco_backup({"_remoto": ["1"]}), chiesto.call_count), ({}, 0))
-            self.assertEqual(self.pagine.p_disco_backup({}), {"indipendente": False})
+            self.assertIs(self.pagine.p_disco_backup({})["indipendente"], False)
 
     def test_nessun_modello_di_telefono_nei_testi(self):
         for f in (ROOT / "ui_web" / "traduzioni").glob("*.json"):

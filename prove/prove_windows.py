@@ -459,12 +459,13 @@ def _cancellazione_automatica(pulizia_visti, visti):
     # film: visto ieri → va via; visto oggi → resta fino a domani
     import datetime as dt
     os.makedirs(os.path.join(d, "Film"))
-    for nome in ("Inception (2010).mkv", "Dune (2021).mkv"):
+    for nome in ("Inception (2010).mkv", "Dune (2021).mkv", "Solaris (2002).mkv"):
         with open(os.path.join(d, "Film", nome), "wb") as f:
             f.write(b"x" * 100)
     dati = visti.carica()
-    dati["film"]["inception"] = {"nome": "Inception", "data": (dt.date.today() - dt.timedelta(days=1)).isoformat()}
-    dati["film"]["dune"] = {"nome": "Dune", "data": dt.date.today().isoformat()}
+    dati["film"]["inception"] = {"nome": "Inception", "anno": 2010, "data": (dt.date.today() - dt.timedelta(days=1)).isoformat()}
+    dati["film"]["dune"] = {"nome": "Dune", "anno": 2021, "data": dt.date.today().isoformat()}
+    dati["film"]["solaris"] = {"nome": "Solaris", "data": dati["film"]["inception"]["data"]}
     visti.salva(dati)
     film = [v["titolo"] for v in pulizia_visti.da_cancellare_in_automatico(d) if v["serie"] == "Film"]
     assert film == ["Inception (2010)"], film

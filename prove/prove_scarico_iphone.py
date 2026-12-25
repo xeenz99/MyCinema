@@ -149,13 +149,23 @@ class Preparazione(unittest.TestCase):
                 self.s.file(file, info)
             except scarico_iphone.ErroreScarico as exc:
                 esito.append(str(exc))
-        t = threading.Thread(target=chiedi)
+        # Both requests belong to one device even if earlier tests left a session active.
+        from contextvars import copy_context
+        from core import impostazioni
+        token = impostazioni.dispositivo.set("phone-A")
+        self.addCleanup(impostazioni.dispositivo.reset, token)
+        t = threading.Thread(target=copy_context().run, args=(chiedi,))
         t.start()
         for _ in range(100):
             if self.s.stato(file)["stato"] == "preparo":
                 break
             time.sleep(.05)
         time.sleep(1)
+        altro = impostazioni.dispositivo.set("phone-B")
+        try:
+            self.assertFalse(self.s.annulla(file))
+        finally:
+            impostazioni.dispositivo.reset(altro)
         self.assertTrue(self.s.annulla(file))
         t.join(10)
         self.assertEqual(esito, ["Annullato"])

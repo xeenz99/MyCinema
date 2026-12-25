@@ -705,7 +705,7 @@ def consigliati_divisi(analisi, film=(), forza=False):
                                  "peso": peso_serie(s, (voce_visti.get("episodi") or {}).values()) if visto else 0.3})
                 gia.add(("tv", i["id"]))
             for percorso, f in getattr(analizza_libreria, "film_info", {}).items():
-                if not f.get("id"):
+                if f.get("id") is None:
                     continue
                 titolo = f.get("titolo") or ""
                 v = next((d["film"][k] for k in modulo_visti.chiavi_del_film(d.get("film") or {}, titolo, f.get("anno"))), None)

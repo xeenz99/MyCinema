@@ -248,7 +248,7 @@ def cura_quarantena(app, stop=None):
 
 def _cancella_in_automatico(app, stop=None):
     """Cancella i file maturi; interrompe prima di iniziare se MyCinema sta chiudendo."""
-    from core import identificazioni, pulizia_visti, visti, profili, backup, android
+    from core import identificazioni, pulizia_visti, visti, profili, backup
     from contextlib import contextmanager
     if stop is not None and stop.is_set():
         return
@@ -270,8 +270,8 @@ def _cancella_in_automatico(app, stop=None):
         storico = visti.carica(rigorosa=True)
         if storico.get("conflitto_inventario"):
             return
-        if backup.indipendenza_fisica(android.cartella_dati(), backup.destinazione()) is not True:
-            logging.warning("Pulizia automatica sospesa: disco backup non indipendente o non verificato")
+        if ostacolo := backup.ostacolo_pulizia():
+            logging.warning("Pulizia automatica sospesa: %s", "serve un backup recente" if ostacolo == "backup" else "disco backup non indipendente o non verificato")
             return
         avanti = max(1, min(5, int(imp.get("auto_cancella_dopo", 1))))
         voci = pulizia_visti.da_cancellare_in_automatico(cartella_media(), avanti,
@@ -390,7 +390,7 @@ def dopo_raccolta(app, fatti, avvisa=True):
 def avvia_raccolta_automatica(app, primo_s=90):
     """La Raccolta parte quando nelle cartelle arriva o finisce un file (avvisi di Windows, senza rileggere le
     cartelle di continuo), più un controllo completo ogni 2 ore. Mentre guardi va avanti con quello che al video non serve."""
-    from core import coordinatore, osserva, raccolta
+    from core import coordinatore, osserva, raccolta, tmdb
 
     def quali():
         if app._chiusura.is_set() or not impostazioni.carica().get("raccolta_auto", True):
@@ -414,7 +414,7 @@ def avvia_raccolta_automatica(app, primo_s=90):
             oss.ricontrolla_alle, oss.completo = time.time() + 30, completo   # appena si libera
             return
         try:
-            prima = len(raccolta.stato()["da_controllare"])
+            prima = sum(v.get("motivo") != tmdb.NON_RISPONDE for v in raccolta.stato()["da_controllare"].values())
             fatti, dubbi = raccolta.raccogli(dest, logging.info, stop=app._chiusura, app=app,
                                              dopo=lambda fatti: accoda_home_raccolta(app, fatti))
         except coordinatore.Occupato:
@@ -428,6 +428,14 @@ def avvia_raccolta_automatica(app, primo_s=90):
             return
         if fatti:
             app.after(0, lambda: dopo_raccolta(app, fatti))
+        in_attesa = [v for v in dubbi if v.get("motivo") == tmdb.NON_RISPONDE]
+        if in_attesa:   # nessuno deve fare niente: riprovo fra 5 minuti, poi sempre più di rado
+            senza_risposta[0] += 1
+            quando = time.time() + min(3600, 300 * 2 ** (senza_risposta[0] - 1))
+            oss.ricontrolla_alle, oss.completo = min(filter(None, (oss.ricontrolla_alle, quando))), True
+            dubbi = [v for v in dubbi if v not in in_attesa]
+        else:
+            senza_risposta[0] = 0
         if len(dubbi) > prima:
             app.after(0, lambda: app.notifica("Raccolta: da controllare",
                                               f"{len(dubbi) - prima} file nuovi aspettano una conferma"))
@@ -436,6 +444,7 @@ def avvia_raccolta_automatica(app, primo_s=90):
             except Exception:
                 logging.exception("raccolta: avviso sul telefono")
 
+    senza_risposta = [0]
     oss = osserva.Osservatore(quali, giro, primo_s=primo_s)
     app.osservatore_raccolta = oss
     if not app._chiusura.is_set():
@@ -608,33 +617,19 @@ def _player_protegge_riposo(app):
 
 
 def _programma_sospensione(app, stop, spegni=False):
-    from core import pc
+    from core import pc, spegnimento
     if stop.is_set() or _player_protegge_riposo(app):
+        return
+    if spegni:
+        spegnimento.avvia(app, stop=stop)
         return
 
     def sospendi():
         # Playback may have started since the worker queued this UI callback.
         if not stop.is_set() and not _player_protegge_riposo(app):
-            (pc.spegni if spegni else pc.sospendi)()
-            if spegni:
-                threading.Thread(target=_ripensaci, args=(app,), daemon=True, name="spegnimento").start()
+            pc.sospendi()
 
     app.after(0, sospendi)
-
-
-def _ripensaci(app, secondi=55, ogni=3):
-    """Windows aspetta un minuto prima di spegnere: se intanto qualcuno apre un video, un'app o tocca il PC, si annulla."""
-    from core import pc
-    inizio = time.monotonic()
-    while time.monotonic() - inizio < secondi:
-        time.sleep(ogni)
-        passati = time.monotonic() - inizio
-        telefono = time.monotonic() - getattr(getattr(app, "ui", None), "ultimo_telefono", -1e9) < passati
-        if _player_protegge_riposo(app) or telefono or pc.secondi_inattivo() < passati - 1:
-            if pc.annulla_spegnimento():
-                logging.info("spegnimento annullato: qualcuno sta usando MyCinema o il PC")
-            return True
-    return False
 
 
 def avvia_guardiano_streaming(app, primo=30_000, stop=None):

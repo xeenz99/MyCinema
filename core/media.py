@@ -982,6 +982,9 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None, 
                 requested.setdefault(match.group(2), {}).setdefault(int(match.group(4)), set()).update(
                     range(first, last + 1))
     voci = []
+    if tmdb.attivo():
+        analisi = (catalogo.analizza(orig.get(rel, rel)) for rel in percorsi)
+        tmdb.prepara_film([(a["titolo"], a["anno"]) for a in analisi if a["tipo"] == "film"], stop)
     for rel in sorted(percorsi):
         _controlla_stop(stop)
         sorgente = orig.get(rel, rel)
@@ -1073,10 +1076,16 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None, 
                 except RuntimeError:
                     _controlla_stop(stop)
                     f = None
+                simili = ()
+                if not f and collect and not manuale:
+                    # Solo nella Raccolta, che dopo confronta anche la durata del video.
+                    f, simili = tmdb.film_vicini(a["titolo"], a["anno"])
+                    if f:
+                        voce["vicino"] = f
                 if not f:
                     voce.update(stato=CONTROLLARE, motivo="film senza una corrispondenza TMDB univoca" if manuale else
-                                tmdb.motivo_film_incerto(a["titolo"], a["anno"]))
-                if f and f["titolo"] and (italiano() or manuale):
+                                tmdb.motivo_film_incerto(a["titolo"], a["anno"], simili))
+                if f and f["titolo"] and (italiano() or manuale or voce.get("vicino")):
                     nome = catalogo._sicuro(f"{f['titolo']} ({f.get('anno') or a['anno']})") + (f".{a['lingua']}" if a.get("lingua")
                                                                                  else "")
                     voce["nuovo"] = f"{catalogo.CARTELLA_FILM}/{nome}{a['est']}"

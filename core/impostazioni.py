@@ -32,6 +32,7 @@ PREDEFINITE = {
     "quarantena_giorni": 7,       # dopo quanti giorni un video in quarantena si elimina da solo: 1, 3, 7, 14 o 30
     "sonno_attivo": True,
     "sonno_film": True,
+    "spegni_forzato": False,      # lo spegnimento chiude anche i programmi aperti: un documento non salvato si perde
     "notte": "Sospendi",          # che cosa fa il PC di notte quando nessuno lo usa: "Sospendi", "Spegni" o "Come di giorno"
     "notte_min": "20 min",
     "notte_da": "23:00",

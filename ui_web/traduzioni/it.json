@@ -1217,5 +1217,16 @@
   "pin.non_disponibile": "Accesso temporaneamente non disponibile.",
   "pin.un_minuto": "Troppi tentativi: riprova fra 1 minuto.",
   "pin.minuti": "Troppi tentativi: riprova fra {n} minuti.",
-  "pin.sbagliato": "PIN sbagliato."
+  "pin.sbagliato": "PIN sbagliato.",
+  "settings.power_off": "Quando si spegne",
+  "settings.power_off_desc": "Vale per lo spegnimento di notte e per quello chiesto dal telefono o dalla TV. Prima c'è sempre un minuto per annullare. Se lo accendi, i documenti non salvati negli altri programmi si perdono.",
+  "streaming.comfort.force_off": "Chiudi anche i programmi rimasti aperti",
+  "settings.backup_one_disk": "Questo PC ha un solo disco: il backup protegge dagli errori, non da un guasto del disco. Meglio un disco USB o una chiavetta.",
+  "settings.cleanup_stopped_disco": "La pulizia automatica è ferma: il backup non è su un disco diverso da quello di MyCinema. Scegline un altro in Backup e versioni.",
+  "settings.cleanup_stopped_backup": "La pulizia automatica è ferma: manca un backup recente. Fallo in Backup e versioni, poi riparte da sola.",
+  "shutdown.watching": "Si sta guardando su {dove}: {titolo}",
+  "shutdown.collecting": "La Raccolta sta spostando dei file",
+  "shutdown.soon": "Il PC sta per spegnersi",
+  "shutdown.sleep_soon": "Il PC sta per andare a riposo",
+  "shutdown.how_to_stop": "Fra un minuto. Muovi il mouse per annullare."
 }

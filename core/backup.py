@@ -252,10 +252,44 @@ def _copia_cartella(da, a, salta_cartelle=(), solo=None, errori=None, stop=None,
     return n
 
 
+_un_disco = None   # (esito, quando): riconoscere i dischi può richiedere secondi
+
+
+def un_solo_disco():
+    """True se il PC ha un solo disco interno, False se ne ha altri, None se non si riesce a saperlo."""
+    global _un_disco
+    if os.name != "nt":
+        return None
+    if _un_disco is None or time.monotonic() - _un_disco[1] > 3600:
+        import ctypes
+        k = ctypes.windll.kernel32
+        lettere = [chr(65 + i) for i in range(26) if k.GetLogicalDrives() >> i & 1 and k.GetDriveTypeW(f"{chr(65 + i)}:\\") == 3]
+        dischi = {_disco_fisico_windows(f"{x}:\\") for x in lettere}
+        _un_disco = (None if not dischi or None in dischi else len(dischi) == 1, time.monotonic())
+    return _un_disco[0]
+
+
+def ostacolo_pulizia():
+    """Perché la pulizia automatica non può cancellare, "" se può. Con più dischi serve il backup su un altro; con uno solo basta
+    un backup recente: chiedere un disco che non c'è vorrebbe dire non pulire mai, senza che nessuno sappia perché."""
+    if indipendenza_fisica(android.cartella_dati(), destinazione()) is True:
+        return ""
+    if un_solo_disco() is not True:
+        return "disco"
+    try:
+        fatto = dt.datetime.strptime(str(impostazioni.carica().get("backup_ultimo") or "")[:10], "%Y-%m-%d")
+    except ValueError:
+        return "backup"
+    return "" if dt.datetime.now() - fatto < dt.timedelta(days=4) else "backup"
+
+
 def _valida_volume_backup_beta(base, dati):
-    """Le copie pre-beta devono stare su un volume diverso dai dati attivi."""
+    """Le copie pre-beta devono stare su un volume diverso dai dati attivi, se il PC ha un altro disco."""
     volume_backup = os.path.splitdrive(os.path.abspath(base))[0].casefold()
     volume_dati = os.path.splitdrive(os.path.abspath(dati))[0].casefold()
+    if volume_backup and volume_backup == volume_dati and un_solo_disco() is True:
+        logging.warning("backup pre-beta sullo stesso disco: il PC ne ha uno solo")
+        return
     if not volume_backup or not volume_dati or volume_backup == volume_dati:
         raise RuntimeError("Per una beta scegli un disco diverso da quello dei dati di MyCinema.")
 

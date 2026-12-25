@@ -5,6 +5,7 @@ Serve una chiave personale gratuita (themoviedb.org › Impostazioni › API). S
 """
 
 import datetime as dt
+import difflib
 import json
 import logging
 import os
@@ -109,6 +110,21 @@ def elimina_vecchi(stop=None):
     return tolte
 
 
+_FERMO_FINO = 0.0   # dopo un guasto che resiste ai tentativi, per un po' non si insiste: senza internet ogni pagina aspetterebbe
+
+
+def _ritenta(tentativo, voce):
+    """True dopo una breve attesa, se vale la pena richiedere. Con una risposta già in casa non si fa aspettare nessuno."""
+    global _FERMO_FINO
+    if voce or time.monotonic() < _FERMO_FINO:
+        return False
+    if tentativo >= 2:
+        _FERMO_FINO = time.monotonic() + 20
+        return False
+    time.sleep(.4 * (tentativo + 1))
+    return True
+
+
 def chiama(percorso, durata=DURATA, k=None, **parametri):
     """GET su TMDB in italiano, con cache. None se non trovato o senza internet (e senza cache)."""
     k = k or chiave()
@@ -138,8 +154,12 @@ def chiama(percorso, durata=DURATA, k=None, **parametri):
             if exc.code == 429:
                 time.sleep(1 + tentativo)
                 continue
+            if exc.code >= 500 and _ritenta(tentativo, voce):
+                continue
             return voce["d"] if voce else None
-        except Exception:
+        except Exception:   # tempo scaduto o collegamento caduto: una risposta persa non deve fermare un film
+            if _ritenta(tentativo, voce):
+                continue
             return voce["d"] if voce else None
     else:
         return voce["d"] if voce else None
@@ -639,15 +659,65 @@ def film_per_rinomina(titolo, anno):
     return None if esatti else _film_bilingue(titolo, anno)
 
 
-def motivo_film_incerto(titolo, anno):
+NON_RISPONDE = "TMDB non risponde: ci riprovo da solo fra qualche minuto"
+ARTICOLI = frozenset("the a an il lo la i gli le l un uno una".split())
+
+
+def _senza_articoli(nome):
+    testo = "".join(c for c in unicodedata.normalize("NFKD", str(nome or "")).casefold() if not unicodedata.combining(c))
+    return [p for p in re.findall(r"[^\W_]+", testo) if p not in ARTICOLI]
+
+
+def film_vicini(titolo, anno):
+    """(film, simili): il film dello stesso anno che si chiama così a parte gli articoli, se è l'unico, e gli altri titoli
+    simili di quell'anno. Un numero o una parola vera diversi non sono mai lo stesso film: «Vol. 2» e «Vol. 3»."""
+    parole = _senza_articoli(titolo)
+    chiave_film = "".join(parole)
+    if not anno or not chiave_film:
+        return None, []
+    trovati = {}
+    for testo in dict.fromkeys((str(titolo), " ".join(parole))):
+        for lingua in dict.fromkeys((lingua_tmdb(), "en-US", "it-IT")):
+            for r in (chiama("/search/movie", query=testo, language=lingua, year=anno) or {}).get("results") or []:
+                if type(r.get("id")) is int and (r.get("release_date") or "")[:4] == str(anno):
+                    voce = trovati.setdefault(r["id"], {"id": r["id"], "titolo": r.get("title") or r.get("original_title") or "",
+                                                        "anno": str(anno), "chiavi": set()})
+                    voce["chiavi"].update(filter(None, ("".join(_senza_articoli(r.get(c))) for c in ("title", "original_title"))))
+    uguali = [v for v in trovati.values() if chiave_film in v["chiavi"]]
+    corta = len(chiave_film) >= 4
+    simili = [v for v in trovati.values() if v not in uguali and any(
+        difflib.SequenceMatcher(None, chiave_film, k).ratio() >= .8 or corta and len(k) >= 4 and (chiave_film in k or k in chiave_film)
+        for k in v["chiavi"])]
+    return (uguali[0] if len(uguali) == 1 and not simili else None), uguali + simili
+
+
+def prepara_film(titoli, stop=None):
+    """Chiede insieme i film da riconoscere: poi il controllo, uno alla volta, trova le risposte già pronte."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def uno(x):
+        if stop is None or not stop.is_set():
+            try:
+                film_per_rinomina(*x)
+            except Exception:
+                logging.debug("TMDB: ricerca anticipata", exc_info=True)
+    titoli = list(dict.fromkeys(titoli))
+    if len(titoli) > 1:
+        with ThreadPoolExecutor(4) as gruppo:
+            list(gruppo.map(uno, titoli))
+
+
+def motivo_film_incerto(titolo, anno, simili=()):
     """Perché un film non è stato riconosciuto: chi conferma sa se riprovare, correggere il nome o scegliere."""
     if chiama("/search/movie", query=titolo, language=lingua_tmdb(), year=anno) is None:
-        return "TMDB non risponde: riprova più tardi"
+        return NON_RISPONDE
     k = _nome_identificazione(titolo)
     uguali = [v for v in risultati_identificazione("movie", titolo, anno, esatto=True)
               if k in v["nomi"] and v["anno"] == str(anno)]
     if len(uguali) > 1:
         return f"{len(uguali)} film con lo stesso nome e anno: scegli quello giusto"
+    if simili:
+        return f"film simili nel {anno}: " + ", ".join(f"«{v['titolo']}»" for v in simili[:4]) + ". Controlla il nome"
     return f"nessun film con questo nome nel {anno} su TMDB: controlla nome e anno"
 
 

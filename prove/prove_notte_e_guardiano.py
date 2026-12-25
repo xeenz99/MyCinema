@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core import compiti, impostazioni, notifiche_tel, raccolta, riepilogo, sonno, pc, visti  # noqa: E402
+from core import compiti, impostazioni, notifiche_tel, raccolta, riepilogo, sonno, spegnimento, pc, visti  # noqa: E402
 from prove.prove_sottotitoli_scaricati import Cartella  # noqa: E402
 
 TICK = sonno.TICK
@@ -99,22 +99,40 @@ class ProveSeiSveglio(Cartella):
         self.assertEqual(self.g.stato, {})
 
 
-class MinutoPrimaDiSpegnere(unittest.TestCase):
-    """Windows switches off one minute after the request: whoever arrives in that minute must stop it."""
-    def prova(self, guarda=False, telefono=None, fermo_da=9999.0):
+class MinutoPrimaDiSpegnere(Cartella):
+    """The minute is counted by MyCinema: «shutdown /t 60» would close the open programs by force (beta.32 did)."""
+    def prova(self, guarda=False, telefono=0, fermo_da=9999.0, chiesto=False, annulla=False, azione="spegni"):
         ora = [1000.0]
-        with patch.object(compiti.time, "monotonic", side_effect=lambda: ora[0]), patch.object(compiti.time, "sleep", side_effect=lambda s: ora.__setitem__(0, ora[0] + s)), \
+        app = SimpleNamespace(after=lambda _ms, f: f(), notifica=MagicMock(), ui=SimpleNamespace(ultimo_telefono=telefono))
+        with patch.object(spegnimento.time, "monotonic", side_effect=lambda: ora[0]), patch.object(spegnimento.threading, "Thread") as filo, \
                 patch.object(compiti, "_player_protegge_riposo", side_effect=lambda _: guarda and ora[0] > 1020), \
-                patch.object(pc, "secondi_inattivo", return_value=fermo_da), patch.object(pc, "annulla_spegnimento", return_value=True) as annulla:
-            self.assertEqual(compiti._ripensaci(SimpleNamespace(ui=SimpleNamespace(ultimo_telefono=telefono or 0))), annulla.called)
-        return annulla.called
+                patch.object(pc, "secondi_inattivo", return_value=fermo_da), patch.object(pc.subprocess, "Popen") as comando, patch.object(pc, "sospendi") as riposo:
+            self.assertTrue(spegnimento.avvia(app, azione, chiesto))
+            self.assertFalse(spegnimento.avvia(app))   # one at a time
+            self.assertEqual(spegnimento.in_corso(), {"azione": azione, "fra": 60})
+            app.notifica.assert_called_once()
+            args = filo.call_args.kwargs["args"]
+            args[1].annullato.wait = lambda s: ora.__setitem__(0, ora[0] + s) or annulla and spegnimento.annulla() and args[1].annullato.is_set()
+            spegnimento._attendi(*args)
+        self.assertIsNone(spegnimento.in_corso())
+        return comando.call_args.args[0] if comando.called else "riposo" if riposo.called else None
 
     def test_chi_arriva_lo_annulla(self):
-        self.assertFalse(self.prova())
-        self.assertFalse(self.prova(telefono=900))   # used before, not now
-        self.assertTrue(self.prova(guarda=True))
-        self.assertTrue(self.prova(telefono=1002))
-        self.assertTrue(self.prova(fermo_da=1))
+        self.assertEqual(self.prova(), ["shutdown", "/s", "/t", "0"])   # an unsaved document stops it
+        self.assertEqual(self.prova(telefono=900), ["shutdown", "/s", "/t", "0"])   # used before, not now
+        for caso in (dict(guarda=True), dict(telefono=1002), dict(fermo_da=1), dict(annulla=True), dict(chiesto=True, annulla=True), dict(chiesto=True, fermo_da=1)):
+            with self.subTest(caso):
+                self.assertIsNone(self.prova(**caso))
+        self.assertFalse(spegnimento.annulla())
+
+    def test_chiesto_dal_telefono_non_si_annulla_da_solo(self):
+        """Whoever asked keeps the app open: that alone must not stop the shutdown."""
+        self.assertEqual(self.prova(chiesto=True, telefono=1002), ["shutdown", "/s", "/t", "0"])
+        self.assertEqual(self.prova(chiesto=True, azione="sospendi"), "riposo")
+
+    def test_si_forza_solo_se_scelto(self):
+        impostazioni.imposta("spegni_forzato", True)
+        self.assertEqual(self.prova(), ["shutdown", "/s", "/f", "/t", "0"])
 
 
 class Guardiano(Cartella):
@@ -130,7 +148,6 @@ class Guardiano(Cartella):
         self.applica(patch.object(compiti.time, "time", side_effect=lambda: self.ora))
         self.applica(patch.object(compiti, "archivio", return_value=self.app.archivio_media))
         self.guarda = self.applica(patch.object(compiti, "_player_protegge_riposo", return_value=False))
-        self.ripensa = self.applica(patch.object(compiti, "_ripensaci"))   # it waits a real minute
         self.s = SimpleNamespace()
         for nome, valore in dict(secondi_inattivo=0, schermo_intero_attivo=False, sospendi=None, tieni_sveglio=None).items():
             setattr(self.s, nome, self.applica(patch.object(pc, nome, return_value=valore)))
@@ -168,7 +185,7 @@ class Guardiano(Cartella):
     def test_di_notte_bastano_venti_minuti(self):
         """Asleep in front of the TV: the PC rests, or switches off if chosen; by day it still waits."""
         impostazioni.imposta("riposo_min", "Mai")   # the night has its own rule
-        spegni = self.applica(patch.object(pc, "spegni"))
+        spegni = self.applica(patch.object(spegnimento, "avvia"))   # it waits a real minute
         ora = self.applica(patch.object(compiti.time, "localtime", return_value=SimpleNamespace(tm_hour=15, tm_min=0)))
         self.s.secondi_inattivo.return_value = 21 * 60
         self.minuti(12)
@@ -178,7 +195,7 @@ class Guardiano(Cartella):
         self.s.sospendi.assert_called_once_with()
         impostazioni.imposta("notte", "Spegni")
         self.minuti(25)
-        spegni.assert_called_once_with()
+        spegni.assert_called_once()
         impostazioni.imposta("notte", "Come di giorno")
         self.minuti(25)
         self.assertEqual((self.s.sospendi.call_count, spegni.call_count), (1, 1))

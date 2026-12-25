@@ -322,6 +322,7 @@ def esamina(destinazione, s=None, adesso=None, stop=None, app=None):
                         trovato = tmdb.cerca_film(a.get("titolo", ""), a.get("anno"))
                     except RuntimeError:
                         trovato = None
+                    trovato = trovato or v.get("vicino")
                 if not trovato:
                     voce.update(stato=media.CONTROLLARE, motivo="film non trovato online: controlla il titolo")
             if voce["stato"] == media.SICURO and not v.get("sottotitolo") and \
@@ -460,12 +461,25 @@ def _durata(minuti):
     return f"{m // 60}h {m % 60:02d}m" if m >= 60 else f"{m} min"
 
 
+def _dubbio_titolo_vicino(durata, vicino):
+    """Il titolo cambia solo per un articolo ed è l'unico simile dell'anno: basta che duri come il film ufficiale."""
+    try:
+        attesa = tmdb.dettagli_film(vicino["id"]).get("durata")
+    except Exception:
+        attesa = None
+    if durata and attesa and .9 <= durata / attesa <= 1.15:
+        return ""
+    return f"titolo quasi uguale a «{vicino['titolo']}» ma la durata non lo conferma: controlla"
+
+
 def controlla_contenuto(percorso, voce, v, film_tmdb=None):
     """Guarda dentro il video: durata giusta? anime davvero animato? Restituisce il motivo del dubbio o ""."""
     try:
         durata = analisi_video.durata_minuti(percorso)
     except Exception:
         durata = None
+    if v.get("vicino") and (dubbio := _dubbio_titolo_vicino(durata, v["vicino"])):
+        return dubbio
     if durata is not None:
         if v["tipo"] == "episodio":
             attesa = v.get("durata_attesa")

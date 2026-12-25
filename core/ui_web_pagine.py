@@ -1735,7 +1735,8 @@ class Pagine:
         from core import android, backup
         if q.get("_remoto"):
             return {}
-        return {"indipendente": backup.indipendenza_fisica(android.cartella_dati(), backup.destinazione())}
+        return {"indipendente": backup.indipendenza_fisica(android.cartella_dati(), backup.destinazione()),
+                "un_disco": backup.un_solo_disco(), "pulizia": backup.ostacolo_pulizia()}
 
     def _impostazioni(self, q):
         from core import aggiornamenti, android, backup, notifiche_tel, sfondo, tmdb
@@ -1781,6 +1782,7 @@ class Pagine:
                 "giorno": [si_no("sospendi_da_solo", "auto_sleep"), scelta("riposo_min", "sleep_after", ["15 min", "30 min", "60 min", "Mai"], "30 min", **minuti),
                            si_no("sveglio_streaming", "keep_awake"), si_no("torna_a_dormire", "sleep_if_idle"),
                            scelta("torna_a_dormire_min", "sleep_again_after", ["3 min", "5 min", "10 min"], "5 min")],
+                "spegni": [dict(si_no("spegni_forzato", "force_off"), valore=bool(imp.get("spegni_forzato")))],
                 "sonno": [scelta("sonno_quando", "awake_when", ["notte", "sempre"], "notte", [t("streaming.comfort.awake_night"), t("streaming.comfort.awake_always")]),
                           si_no("sonno_attivo", "awake_prompt"), si_no("sonno_film", "movie_prompt")]}
 
@@ -2019,7 +2021,7 @@ class Pagine:
                     "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi",
                     "aggiorna_da_solo", "cancella_finiti", "mentre_guardi",
                     "streaming_scheda", "uscite_extra", "lingua",
-                    "riposo_min", "impianto", "scorta", "sottotitoli_extra", "sonno_quando", "notte", "notte_min", "notte_da", "notte_a",
+                    "riposo_min", "impianto", "scorta", "sottotitoli_extra", "sonno_quando", "notte", "notte_min", "spegni_forzato", "notte_da", "notte_a",
                     "salta_sigle", "riquadro_visione", "consigli_altro", "barra_1", "barra_2", *impostazioni.SCELTE}
         k, v = c.get("chiave"), c.get("valore")
         if k not in permesse:

@@ -1217,5 +1217,16 @@
   "pin.non_disponibile": "Access is not available right now.",
   "pin.un_minuto": "Too many attempts: try again in 1 minute.",
   "pin.minuti": "Too many attempts: try again in {n} minutes.",
-  "pin.sbagliato": "Wrong PIN."
+  "pin.sbagliato": "Wrong PIN.",
+  "settings.power_off": "When it shuts down",
+  "settings.power_off_desc": "For the shutdown at night and for the one asked from the phone or the TV. There is always one minute to cancel. If you turn this on, unsaved documents in other programs are lost.",
+  "streaming.comfort.force_off": "Close the programs still open too",
+  "settings.backup_one_disk": "This PC has a single disk: the backup protects from mistakes, not from a broken disk. A USB disk or stick is better.",
+  "settings.cleanup_stopped_disco": "Automatic cleanup is stopped: the backup is not on a disk other than the one of MyCinema. Choose another in Backup and versions.",
+  "settings.cleanup_stopped_backup": "Automatic cleanup is stopped: there is no recent backup. Make one in Backup and versions, then it starts again by itself.",
+  "shutdown.watching": "Someone is watching on {dove}: {titolo}",
+  "shutdown.collecting": "The Collection is moving files",
+  "shutdown.soon": "The PC is about to shut down",
+  "shutdown.sleep_soon": "The PC is about to sleep",
+  "shutdown.how_to_stop": "In one minute. Move the mouse to cancel."
 }

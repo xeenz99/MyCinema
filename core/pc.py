@@ -209,21 +209,14 @@ def sospendi():
         return False
 
 
-def spegni():
-    """Spegne il PC come da Start, senza forzare: un documento non salvato ferma lo spegnimento."""
+def spegni(forzato=False):
+    """Spegne il PC adesso. Senza «forzato» un documento non salvato lo ferma, come da Start: con un ritardo maggiore di zero
+    Windows forzerebbe sempre, perciò il preavviso lo conta core.spegnimento."""
     try:
-        subprocess.Popen(["shutdown", "/s", "/t", "60", "/c", "MyCinema: nessuno usa il PC, buonanotte."], creationflags=NO_WINDOW)
+        subprocess.Popen(["shutdown", "/s", *(["/f"] if forzato else []), "/t", "0"], creationflags=NO_WINDOW)
         return True
     except Exception:
-        return False
-
-
-def annulla_spegnimento():
-    """Nel minuto di preavviso è arrivato qualcuno."""
-    try:
-        return subprocess.run(["shutdown", "/a"], capture_output=True, timeout=10, creationflags=NO_WINDOW).returncode == 0
-    except Exception:
-        logging.exception("spegnimento non annullato")
+        logging.exception("spegnimento")
         return False
 
 

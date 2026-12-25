@@ -1384,13 +1384,14 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const notte = opzioni(d.riposo.notte);
   const addormentato = sez(tr("settings.asleep"), `<p class="spiega">${tr("settings.asleep_desc")}</p>${opzioni(d.riposo.sonno).join("")}${numeri(tr("settings.awake_wait", "Time to answer"), tr("settings.awake_wait_desc"), "sonno_attesa_s", [45, 75, 120, 180], secondi)}`);
   const riposo = notte.length ? sez(tr("settings.night"), `<p class="spiega">${tr("settings.night_desc")}</p>${opzioni(d.riposo.ore).join("")}${notte[0]}<div id="notte-dettagli" ${d.riposo.notte[0].valore === "Come di giorno" ? "hidden" : ""}>${notte.slice(1).join("")}</div>`)
-    + addormentato + sez(tr("settings.day"), opzioni(d.riposo.giorno).join("")) : addormentato;
+    + addormentato + sez(tr("settings.day"), opzioni(d.riposo.giorno).join(""))
+    + (d.riposo.spegni ? sez(tr("settings.power_off"), `<p class="spiega">${tr("settings.power_off_desc")}</p>${opzioni(d.riposo.spegni).join("")}`) : "") : addormentato;
   const pulizia = sez(tr("settings.pulizia_auto","Pulizia automatica"),
     interr("auto_cancella", d.auto_cancella, tr("settings.auto_cancella","Cancella da solo quello che hai già visto"), tr("settings.auto_cancella_desc","Episodi: quando hai visto anche il successivo. Serie finita: anche l'ultimo. Mai quelli che hai scelto di tenere, né gli episodi andati avanti mentre dormivi."))
     + numeri(tr("settings.keep_behind", "Watched episodes to keep"), tr("settings.keep_behind_desc"), "auto_cancella_dopo", [1, 2, 3, 5], (n) => n === 1 ? tr("settings.keep_one", "The last one") : tr("settings.keep_n", "The last {n}").replace("{n}", n))
     + selettore(tr("settings.film_finiti","Film finiti e finale di una serie"), tr("settings.film_finiti_desc","Quando li cancello dopo che li hai finiti."), "cancella_finiti", d.cancella_finiti === "subito" ? "subito" : "giorno", [["subito",tr("settings.subito","Subito")],["giorno",tr("settings.giorno_dopo","Il giorno dopo")]])
     + `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${tr("settings.gia_visti","Già visti ancora sul disco")}</b><small id="pul-info">${tr("settings.controllo","Controllo…")}</small></span>${bp(IC.scopa + tr("settings.scegli_cancellare","Scegli cosa cancellare…"), 'id="b-pulizia" disabled', "piccolo")}</div>`
-    + interr("pulizia_cestino", d.pulizia_cestino, tr("settings.cestino","Quarantena recuperabile"), tr("settings.cestino_desc"))
+    + `<p class="spiega" id="pul-ferma" hidden></p>` + interr("pulizia_cestino", d.pulizia_cestino, tr("settings.cestino","Quarantena recuperabile"), tr("settings.cestino_desc"))
     + numeri(tr("settings.quarantine_days", "Empty the quarantine after"), tr("settings.quarantine_days_desc"), "quarantena_giorni", [1, 3, 7, 14, 30], (n) => n === 1 ? tr("settings.one_day", "1 day") : tr("settings.n_days", "{n} days").replace("{n}", n))
     + (TELEFONO ? "" : voce(tr("settings.quarantine_manage","Gestisci quarantena"), tr("settings.quarantine_manage_desc","Restore or permanently delete the videos set aside, one at a time or all together."), bp(tr("settings.quarantine_manage","Gestisci quarantena"), 'id="b-quarantena"', "piccolo"))));
   const notificheWindows = sez(tr("settings.notifiche_windows","Notifiche di Windows"),
@@ -1448,14 +1449,16 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     const riga = $("#bk-disco");
     if (!riga || discoChiesto) return;
     discoChiesto = true;
-    let x = null;
-    try { x = (await pagina("disco_backup")).indipendente; } catch (e) { discoChiesto = false; }
-    if (riga.isConnected) riga.textContent = testoDisco(x);
+    let r = {};
+    try { r = await pagina("disco_backup"); } catch (e) { discoChiesto = false; }
+    if (riga.isConnected) riga.textContent = r.un_disco && r.indipendente !== true ? tr("settings.backup_one_disk") : testoDisco(r.indipendente ?? null);
+    const ferma = $("#pul-ferma");
+    if (ferma && r.pulizia) { ferma.hidden = false; ferma.textContent = tr("settings.cleanup_stopped_" + r.pulizia); }
   };
   const scegliSezione = (id, aggiornaUrl = false) => {
     if (!pannelli[id]) id = "generale";
     sezioneAperta = id;
-    if (id === "backup") controllaDiscoBackup();
+    if (id === "backup" || id === "pulizia") controllaDiscoBackup();
     for (const [k] of gruppi) {
       pannelli[k].hidden = k !== id;
       const b = menu.querySelector('[data-sezione="'+k+'"]');

@@ -6,6 +6,7 @@ Superseded checkpoint with full session 0 history: https://github.com/xeenz99/My
 - Branch `chatgpt/beta31`, scope closed by the owner on 25 Dec (11:03). Contents: `NOVITA.md`. Merge, complete run and release authorized by the owner on 25 Dec 2026 (11:17), before his acceptance; used only with green checks. The owner pushes the tag.
 - `pubblica-beta.yml`: only the new version added to the allowed list, gates unchanged.
 - One acceptance list for beta.32, beta.33 and the steps skipped before (owner, 10:41). Then corrections only, final security check and 1.8.0 stable; several profiles move to 1.9 (owner, 11:15).
+- Before the merge: 1166 tests green locally; iPhone [51767112941](https://github.com/xeenz99/MyCinema/actions/runs/51767112941) green; Android [51767116558](https://github.com/xeenz99/MyCinema/actions/runs/51767116558): phone 28 green, phone 34 stopped at the new «Download on these too» sheet (the reinstalled app was offered to itself; corrected), TV round green but the job ended by time after a 13-minute package download. The complete run repeats all of it.
 - Not verified on real devices: night shutdown from sleep, screen of the iPhone, waking the PC from the iPhone, remote on the real TV.
 
 ## Beta.32 (25 Dec 2026)

@@ -1,5 +1,6 @@
 """Fail-closed release gate regression using the real embedded workflow JS."""
 import json
+import re
 import hashlib
 import struct
 import sys
@@ -117,6 +118,18 @@ class ProveGatePubblicazione(unittest.TestCase):
 
     def test_partial_push_and_full_manual(self):
         self.assertEqual(self.invoke(), {"id": 20})
+
+    def test_the_notes_of_this_version_pass_the_release_check(self):
+        """The release stops after the tag when the notes miss a part: beta.33 had no check for the TV."""
+        versione = re.search(r'^VERSIONE = "(.+)"', (ROOT / "core/versione.py").read_text(encoding="utf-8"), re.M).group(1)
+        note = (ROOT / "NOVITA.md").read_text(encoding="utf-8")
+        self.assertEqual(note.splitlines()[0], "# Novità della versione " + versione)
+        corrente = re.split(r"^## Novità della ", note, flags=re.M)[0]
+        provare = re.split(r"^## ", re.split(r"^## COSA PROVARE$", corrente, flags=re.M)[1], flags=re.M)[0]
+        for dispositivo in ("PC", "Telefono", "TV"):
+            self.assertIn(f"**{dispositivo}**", provare)
+        self.assertRegex(corrente, r"(?m)^## Problemi noti$")
+        self.assertIn(f"'{versione}'", (ROOT / ".github/workflows/pubblica-beta.yml").read_text(encoding="utf-8"))
 
     def test_full_push_remains_eligible(self):
         self.assertEqual(self.invoke(fullPush=True, noManual=True), {"id": 10})

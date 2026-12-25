@@ -280,10 +280,21 @@ class Prova:
         self.collega(sbagliato=True)
         self.t.foto("home")
 
+    def in_verticale(self):
+        """Android 14 emulator: after the landscape step the screen can stay turned although the setting says portrait, and the swipes fall outside."""
+        for _ in range(10):
+            if re.search(r"mCurrentRotation=(ROTATION_)?0\b", adb("shell", "dumpsys window displays | grep mCurrentRotation")):
+                return
+            adb("shell", "settings", "put", "system", "user_rotation", "1")   # a value that does not change is not read again
+            adb("shell", "settings", "put", "system", "user_rotation", "0")
+            time.sleep(1)
+        print("--- the screen is still turned: " + adb("shell", "dumpsys window displays | grep -i rotation | head -20")[:1500])
+
     def da_capo(self, elenco, titolo):
         """Every step starts from a cold application, so one failure does not hide the next ones."""
         adb("shell", "cmd", "statusbar", "collapse")
         adb("shell", "am", "force-stop", APP)
+        self.in_verticale()
         self.t.avvia()
         self.t.attendi(TESTI["home"], secondi=60, esatto=True)
         self.t.tocca(TESTI[elenco], esatto=True, menu=True)

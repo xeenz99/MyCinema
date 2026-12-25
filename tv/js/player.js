@@ -164,6 +164,7 @@ const Player = {
   },
   /** Un file che la TV dichiarava di leggere e non legge: una volta sola si chiede la conversione. */
   guasto() {
+    Registro.scrivi("video: errore del lettore a " + Math.round(this.pos || 0) + " s, " + ((this.video && this.video.modalita) || ""));
     if (this.voci) return this.apri(this.cosa, this.nome, { da: this.pos, senzaVoci: true });
     if (this.taglio) return this.senzaTaglio({ da: this.pos });
     if (this.video && this.video.diretto && !this.convertito) return this.apri(this.cosa, this.nome, { da: this.pos, converti: true });
@@ -191,7 +192,19 @@ const Player = {
     this.offriProssimo = Boolean(p) && !this.annullato && Regole.mostraProssimo(segmenti, s, this.durata());
     this.aggiorna();
   },
+  /** Le immagini preparate dal PC per la barra; niente se per questo video non ci sono ancora. */
+  async leggiAnteprime(giro) {
+    this.anteprime = null;
+    try { const d = await Pc.chiedi("/api/anteprima?" + chi(this.cosa)); if (giro === this.giro && d.fogli) this.anteprime = Object.assign(d, { chi: chi(this.cosa) }); } catch (e) { /* si salta senza immagini */ }
+  },
+  immagine(pos) {
+    const d = this.anteprime;
+    if (!d || d.chi !== chi(this.cosa)) return "";
+    const x = Regole.anteprima(d, pos);
+    return `<i class="anteprima" style="width:${d.largo * 1.5}px;height:${d.alto * 1.5}px;background-size:${d.largo * d.colonne * 1.5}px auto;background-position:-${x.x * 1.5}px -${x.y * 1.5}px;background-image:url('${Pc.media("/api/anteprima?" + d.chi + "&n=" + x.foglio)}')"></i>`;
+  },
   battito(giro) {
+    this.leggiAnteprime(giro);
     clearInterval(this.orologio);
     let giri = 0;
     this.orologio = setInterval(() => {
@@ -211,12 +224,15 @@ const Player = {
   pausa(forza) {
     if (!this.pronto) return;
     const ferma = forza === undefined ? !this.inPausa : forza;
+    if (ferma && !this.inPausa) this.fermoDa = Date.now();
+    const indietro = !ferma && this.inPausa && this.fermoDa && this.scelte().torna_indietro !== false ? Regole.indietro((Date.now() - this.fermoDa) / 1000) : 0;
     this.av(ferma ? "pause" : "play");
     this.inPausa = ferma;
     this.veglia();
     this.mostra();
     this.salva(true);
     Ascolto.novita();
+    if (indietro && this.pos > indietro + this.scarto) this.vai(this.pos - indietro);
   },
   /** Le scelte fatte sul PC: arrivano insieme al video. */
   scelte() { return (this.video && this.video.comandi) || { salto: 10, prossimo_dopo: 10, salta_sigle: false }; },
@@ -419,7 +435,7 @@ const Player = {
     const fine = $("#p-fine"), resta = this.durata() - pos;
     if (fine) { const testo = resta > 0 ? tr("finisce_alle", Regole.ora(new Date(Date.now() + resta * 1000))) : ""; if (fine.textContent !== testo) fine.textContent = testo; }
     const salto = $("#p-salto"), scarto = this.cerca === null ? 0 : Math.round(this.cerca - this.saltoDa);
-    if (salto) { salto.hidden = this.cerca === null; if (this.cerca !== null) salto.innerHTML = `<b>${scarto < 0 ? "−" : "+"}${Math.abs(scarto) < 60 ? Math.abs(scarto) + " s" : orologio(Math.abs(scarto))}</b><span>${orologio(pos)}</span>`; }
+    if (salto) { salto.hidden = this.cerca === null; if (this.cerca !== null) salto.innerHTML = `${this.immagine(this.cerca)}<b>${scarto < 0 ? "−" : "+"}${Math.abs(scarto) < 60 ? Math.abs(scarto) + " s" : orologio(Math.abs(scarto))}</b><span>${orologio(pos)}</span>`; }
     if (sub) { sub.textContent = this.testoSub; sub.classList.toggle("alto", Boolean(this.comandi)); }
     if (attesa) attesa.hidden = !this.attesa;
     if (!offerta) return;

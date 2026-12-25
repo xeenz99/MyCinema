@@ -789,7 +789,7 @@ class Dati:
             if self.attori.get(x["id"]):
                 x["attori"] = self.attori[x["id"]]
         self._sfondi_film(evidenza + continua)
-        return {"pronta": True, "evidenza": evidenza[:6], "continua": continua[:12], "nuovi": nuovi[:20],
+        return {"pronta": True, "evidenza": evidenza[:6], "continua": continua[:12], "nuovi": nuovi[:20], "coda": self.coda()[:20],
                 "acquisizioni_pendenti": pendenti,
                 "uscita": uscita[:20], "da_finire": da_finire[:20],
                 "serie": sorted([s for s in serie if s["tipo"] == "serie"], key=lambda x: x["titolo"].lower()),

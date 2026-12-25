@@ -267,10 +267,10 @@ class OgnunoLeSue(Base):
 
     def test_la_scelta_di_uno_non_cambia_gli_altri(self):
         self.assertEqual([self.da(t)["salto"] for t in (self.tv, self.telefono)], [30, 30])   # they start like the PC
-        self.assertEqual(self.da(self.tv, salta_sigle=True, salto_s=5), {"salto": 5, "prossimo_dopo": 10, "salta_sigle": True})
+        self.assertEqual(self.da(self.tv, salta_sigle=True, salto_s=5), {"salto": 5, "prossimo_dopo": 10, "salta_sigle": True, "torna_indietro": True})
         self.da(None, salto_s=15, prossimo_dopo=0)
-        self.assertEqual(self.da(self.telefono), {"salto": 30, "prossimo_dopo": 10, "salta_sigle": False})
-        self.assertEqual(self.da(None), {"salto": 15, "prossimo_dopo": 0, "salta_sigle": False})
+        self.assertEqual(self.da(self.telefono), {"salto": 30, "prossimo_dopo": 10, "salta_sigle": False, "torna_indietro": True})
+        self.assertEqual(self.da(None), {"salto": 15, "prossimo_dopo": 0, "salta_sigle": False, "torna_indietro": True})
         self.assertEqual(self.da(self.tv)["salto"], 5)
 
     def test_valori_sbagliati_rifiutati(self):

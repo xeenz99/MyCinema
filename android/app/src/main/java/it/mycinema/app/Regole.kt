@@ -64,6 +64,9 @@ object Regole {
         if (!diretto && da > 0 && titolo > 0 && flusso > 0 && Math.abs(flusso - (titolo - da)) < Math.abs(flusso - titolo)) da else 0.0
 
     /** «Italian - Dolby Digital - 5.1 - Default» → «Italiano · Dolby Digital · 5.1», nella lingua dell'app. */
+    /** Dopo una pausa lunga si ricomincia qualche secondo prima: la stessa regola di core/riprese.py. */
+    fun indietro(fermo: Long) = when { fermo < 300 -> 0; fermo < 3600 -> 5; fermo < 86400 -> 10; else -> 20 }
+
     fun nomeTraccia(nome: String, lingua: String, locale: Locale, numero: Int, traccia: (Int) -> String): String {
         val codice = lingua.takeIf { it.isNotEmpty() && it != "und" }
         val esteso = codice?.let { Locale.forLanguageTag(it) }?.takeIf { it.language.isNotEmpty() }?.getDisplayLanguage(locale)

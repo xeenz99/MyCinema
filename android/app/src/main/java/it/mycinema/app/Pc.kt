@@ -53,9 +53,26 @@ object SessioneApp : Sessione {
 class MyCinemaApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        Registro.apri(this)
         SessioneApp.apri(this)
         Ascolto.apri(this)
     }
+}
+
+/** Le ultime cose andate storte: servono solo se si prepara una segnalazione, e restano sul telefono. */
+object Registro {
+    private val righe = ArrayDeque<String>()
+    private var guasto: java.io.File? = null
+
+    fun apri(app: Application) {
+        guasto = java.io.File(app.filesDir, "ultimo_guasto.txt")
+        val prima = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { filo, e -> runCatching { guasto?.writeText(ora() + " chiusa per un guasto: " + e.stackTraceToString().take(6000)) }; prima?.uncaughtException(filo, e) }
+    }
+
+    @Synchronized fun scrivi(testo: String) { righe.addLast(ora() + " " + testo.take(400)); while (righe.size > 150) righe.removeFirst() }
+    @Synchronized fun tutto(): List<String> = runCatching { guasto?.takeIf { it.isFile }?.readLines() }.getOrNull().orEmpty().take(60) + righe
+    private fun ora(): String = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
 }
 
 /** Le stesse interfacce della web app del telefono, con gli stessi permessi. Parla solo con l'indirizzo scelto. */
@@ -103,6 +120,13 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
     suspend fun avanzamento(sessione: String, posizione: Double, pausa: Boolean, sequenza: Long): Boolean = try {
         chiedi("/api/video/ping?sid=$sessione&pos=${secondi(posizione)}&pausa=${if (pausa) 1 else 0}&seq=$sequenza", JSONObject()).optBoolean("ok")
     } catch (e: RispostaInattesa) { false }
+
+    /** Le immagini per la barra, se il PC le ha già preparate. */
+    suspend fun anteprime(cosa: Cosa): Anteprime? = leggiAnteprime(chiedi("/api/anteprima?" + chi(cosa)), "/api/anteprima?" + chi(cosa) + "&n=")
+    /** Un ordine a un altro dispositivo; null se è andato, altrimenti il motivo. */
+    suspend fun comanda(sessione: String, comando: String, altro: JSONObject = JSONObject()): String? = chiedi("/api/comanda", altro.put("sessione", sessione).put("comando", comando)).let { if (it.optBoolean("ok")) null else it.testo("errore") }
+    /** Lo stesso titolo, da scaricare anche sugli altri telefoni scelti. */
+    fun voceScarico(cosa: Cosa, titolo: String, sotto: String, poster: String?): JSONObject = corpo(cosa).put("titolo", titolo).put("sotto", sotto).put("poster", poster ?: "")
 
     /** Ritorna quando la posizione è arrivata al PC. */
     suspend fun chiudiVideo(sessione: String, posizione: Double?, sequenza: Long): Boolean =
@@ -172,6 +196,7 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
         } catch (e: JSONException) {
             throw RispostaInattesa("JSON")
         } catch (e: IOException) {
+            if (percorso != COMANDI) Registro.scrivi("il PC non risponde a " + percorso.substringBefore('?') + ": " + e.javaClass.simpleName)
             throw PcAssente(e)
         }
     }

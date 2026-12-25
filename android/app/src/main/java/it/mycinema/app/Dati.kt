@@ -25,7 +25,7 @@ data class Ripresa(
 
 data class Home(
     val evidenza: List<Titolo>, val continua: List<Ripresa>, val uscita: List<Titolo>, val nuovi: List<Titolo>,
-    val serie: List<Titolo>, val anime: List<Titolo>, val film: List<Titolo>,
+    val serie: List<Titolo>, val anime: List<Titolo>, val film: List<Titolo>, /** I film in coda, nell'ordine scelto sul PC. */ val coda: List<Titolo> = emptyList(),
 ) { val vuota get() = serie.isEmpty() && anime.isEmpty() && film.isEmpty() }
 
 sealed interface EsitoHome {
@@ -40,7 +40,7 @@ data class Scopri(val consigliati: List<Titolo>, val online: List<Titolo>, val l
 data class ParteSaga(val titolo: String, val anno: String, val poster: String?, val hai: Boolean, val visto: Boolean, val questo: Boolean, val tmdb: Long?, val prossimo: Boolean = false, /** Dove si apre, già pronto: anche le serie hanno la loro pagina. */ val chiave: String? = null, val serie: Boolean = false,
     /** Come si mette in «Da recuperare», e se c'è già. */ val voce: JSONObject? = null, val inLista: Boolean = false)
 data class SchedaFilm(val base: Titolo, val durata: Int?, val saga: String?, val parti: List<ParteSaga>, /** Marvel, DC…: film e serie in ordine di uscita. */ val universo: String? = null, val collegati: List<ParteSaga> = emptyList(),
-    /** Le serie della stessa casa che raccontano altro. */ val nomeAltre: String? = null, val altre: List<ParteSaga> = emptyList())
+    /** Le serie della stessa casa che raccontano altro. */ val nomeAltre: String? = null, val altre: List<ParteSaga> = emptyList(), /** Pollice su (1), giù (-1) o niente. */ val giudizio: Int = 0, val inCoda: Boolean = false)
 
 data class Episodio(
     val n: Int, val st: Int, val ep: Int, val titolo: String, val data: String, val durata: Int?, val immagine: String?,
@@ -49,7 +49,7 @@ data class Episodio(
 data class Stagione(val n: Int, val visti: Int, val totale: Int, val episodi: List<Episodio>)
 /** st/ep: numeri da mostrare; stFile/epFile: quelli con cui il PC conosce il file. */
 data class DaVedere(val st: Int, val ep: Int, val stFile: Int, val epFile: Int, val aMeta: Boolean)
-data class SchedaSerie(val base: Titolo, val stagioni: List<Stagione>, val daVedere: DaVedere?, val archiviata: Boolean)
+data class SchedaSerie(val base: Titolo, val stagioni: List<Stagione>, val daVedere: DaVedere?, val archiviata: Boolean, val giudizio: Int = 0, /** C'è una storia da ricordare. */ val storia: Boolean = false)
 
 class RispostaInattesa(messaggio: String) : Exception(messaggio)
 
@@ -100,7 +100,7 @@ fun leggiHome(o: JSONObject): EsitoHome {
             puoiGuardare = c.optBoolean("puoi_guardare"),
         )
     }.filter { it.film != null || it.serie != null }
-    return EsitoHome.Pronta(Home(titoli("evidenza"), continua, titoli("uscita"), titoli("nuovi"), titoli("serie"), titoli("anime"), titoli("film")))
+    return EsitoHome.Pronta(Home(titoli("evidenza"), continua, titoli("uscita"), titoli("nuovi"), titoli("serie"), titoli("anime"), titoli("film"), titoli("coda")))
 }
 
 fun leggiScopri(o: JSONObject): Scopri {
@@ -119,7 +119,7 @@ fun leggiFilm(o: JSONObject): SchedaFilm {
             p.optBoolean("questo"), tmdb, p.optBoolean("prossimo"), p.testoONull("serie")?.let { "serie/$it" } ?: tmdb?.let { "titolo/${if (serie) "serie" else "film"}-$it" }, serie, p.optJSONObject("voce"), p.optBoolean("in_lista"))
     }
     return SchedaFilm(leggiTitolo(o), o.intero("durata"), saga?.testo("nome"), parti(saga), universo?.testo("nome"), parti(universo),
-        o.optJSONObject("altre")?.testo("nome"), parti(o.optJSONObject("altre")))
+        o.optJSONObject("altre")?.testo("nome"), parti(o.optJSONObject("altre")), o.intero("giudizio") ?: 0, o.optBoolean("in_coda"))
 }
 
 fun leggiSerie(o: JSONObject): SchedaSerie {
@@ -142,7 +142,7 @@ fun leggiSerie(o: JSONObject): SchedaSerie {
     val st = p?.intero("st"); val ep = p?.intero("ep")
     val daVedere = if (p == null || st == null || ep == null) null
     else DaVedere(st, ep, p.intero("st_canonica") ?: st, p.intero("ep_canonico") ?: ep, p.optBoolean("a_meta"))
-    return SchedaSerie(leggiTitolo(o), stagioni, daVedere, o.optBoolean("ex"))
+    return SchedaSerie(leggiTitolo(o), stagioni, daVedere, o.optBoolean("ex"), o.intero("giudizio") ?: 0, o.optBoolean("storia"))
 }
 
 /** S01E04, come nel resto di MyCinema. */
@@ -168,7 +168,7 @@ data class Video(
     /** Le scelte fatte sul PC: secondi dei tasti, secondi prima dell'episodio dopo (0 = solo se lo si sceglie), sigle saltate da sole. */
     val salto: Int = 10, val prossimoDopo: Int = 10, val saltaSigle: Boolean = false,
     /** I sottotitoli in un file accanto al video, letti dal PC. */
-    val esterni: List<Traccia> = emptyList(),
+    val esterni: List<Traccia> = emptyList(), /** Dopo una pausa lunga si riprende qualche secondo prima. */ val tornaIndietro: Boolean = true,
 )
 
 fun leggiVideo(o: JSONObject): Video {
@@ -187,12 +187,28 @@ fun leggiVideo(o: JSONObject): Video {
         cartelli = o.optJSONArray("cartelli")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONArray(it)?.takeIf { x -> x.length() == 3 }?.let { x -> Triple(x.optDouble(0), x.optDouble(1), x.optDouble(2)) } } }.orEmpty(),
         banda = o.optDouble("banda", 0.0).takeIf { it > 0 } ?: 0.0, forzato = forzato, extraSottotitoli = o.intero("sottotitoli_extra") ?: 0,
         salto = o.optJSONObject("comandi")?.intero("salto") ?: 10, prossimoDopo = o.optJSONObject("comandi")?.intero("prossimo_dopo") ?: 10, saltaSigle = o.optJSONObject("comandi")?.optBoolean("salta_sigle") ?: false,
+        tornaIndietro = o.optJSONObject("comandi")?.optBoolean("torna_indietro", true) ?: true,
         sessione = o.testo("sessione"), flusso = flusso, diretto = o.testo("modalita") == "diretta", durata = o.optDouble("durata_secondi", 0.0),
         posizione = o.optDouble("posizione_secondi", 0.0), audio = tracce("audio"), audioScelto = o.intero("audio_selezionato"),
         sottotitoli = if (completo.isEmpty()) tracce("sottotitoli").filter { it.url != null } else emptyList(),
         segmenti = leggiSegmenti(o),
         prossimo = p?.intero("st")?.let { st -> p.intero("ep")?.let { ProssimoVideo(st, it) } }, copertina = o.testoONull("copertina"),
     )
+}
+
+/** Le immagini sopra la barra del video: fogli da [colonne]×[righe], una ogni [passo] secondi. */
+data class Anteprime(val passo: Int, val largo: Int, val alto: Int, val colonne: Int, val righe: Int, val fogli: Int, val url: String) {
+    data class Punto(val foglio: Int, val x: Int, val y: Int)
+    fun punto(secondi: Double): Punto {
+        val quante = colonne * righe
+        val n = (secondi / passo).toInt().coerceIn(0, fogli * quante - 1)
+        return Punto(n / quante, n % quante % colonne * largo, n % quante / colonne * alto)
+    }
+}
+
+fun leggiAnteprime(o: JSONObject, url: String): Anteprime? {
+    val v = listOf("passo", "largo", "alto", "colonne", "righe", "fogli").map { o.intero(it) ?: 0 }
+    return if (v.any { it <= 0 }) null else Anteprime(v[0], v[1], v[2], v[3], v[4], v[5], url)
 }
 
 fun leggiSegmenti(o: JSONObject) = o.oggetti("segmenti").map { Segmento(it.testo("tipo"), it.optDouble("inizio"), it.optDouble("fine")) }.filter { it.fine > it.inizio }

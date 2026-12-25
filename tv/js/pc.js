@@ -5,6 +5,12 @@ const Memoria = {
   leggi(k) { try { return localStorage.getItem("mycinema." + k) || ""; } catch (e) { return ""; } },
   scrivi(k, v) { try { v ? localStorage.setItem("mycinema." + k, v) : localStorage.removeItem("mycinema." + k); } catch (e) { /* si ricomincia al prossimo avvio */ } },
 };
+/** Le ultime cose andate storte su questa TV: servono solo se si prepara una segnalazione. */
+const Registro = {
+  righe: [],
+  scrivi(testo) { this.righe.push(new Date().toISOString() + " " + String(testo).slice(0, 300)); if (this.righe.length > 120) this.righe.shift(); },
+};
+window.addEventListener("error", (e) => Registro.scrivi("errore: " + e.message + " " + (e.filename || "").split("/").pop() + ":" + e.lineno));
 /** I sottotitoli scelti a mano, per film o serie. L'audio riparte sempre nella lingua del programma. */
 const Scelte = {
   leggi(cosa) { try { return JSON.parse(Memoria.leggi("scelte") || "{}")[cosa.film || cosa.serie] || {}; } catch (e) { return {}; } },

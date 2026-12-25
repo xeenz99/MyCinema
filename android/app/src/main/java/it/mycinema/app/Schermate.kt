@@ -106,6 +106,8 @@ class Gesti(
     val inLista: (ParteSaga) -> Boolean = { it.inLista },
     val arrivato: (Cosa.Episodio, sigla: String) -> Unit = { _, _ -> },
     val url: (String) -> Unit = {},
+    /** Pollice su (1), giù (-1) o tolto (0). */ val giudica: (Titolo, Int) -> Unit = { _, _ -> },
+    val coda: (id: String, dentro: Boolean) -> Unit = { _, _ -> },
 )
 
 /** Ciò che arriva dopo la scheda, da internet. */
@@ -128,6 +130,7 @@ fun SchermataHome(home: Home, scopri: Scopri?, gesti: Gesti, nonAggiornata: Bool
                 items(home.continua, key = { it.film ?: "s" + it.serie }) { SchedaRipresa(it, gesti) }
             }
         }
+        filaTitoli("coda", R.string.queue, home.coda, gesti)
         scopri?.let { s ->
             filaTitoli("consigliati", R.string.for_you, s.consigliati, gesti, "consigliati")
             filaTitoli("online", R.string.popular_online, s.online, gesti)
@@ -306,6 +309,10 @@ fun SchermataFilm(f: SchedaFilm, visto: Boolean, punto: Int, gesti: Gesti, extra
                     extra.trailer?.let { Azione(R.drawable.ic_play, stringResource(R.string.trailer)) { gesti.url(it) } }
                     Azione(R.drawable.ic_dispositivi, stringResource(R.string.on_other), stringResource(R.string.watch_on)) { gesti.guardaSu(cosa) }
                 }
+                Row(Modifier.fillMaxWidth()) {
+                    Azione(R.drawable.ic_coda, stringResource(R.string.queue_add), stringResource(if (f.inCoda) R.string.queue_remove_name else R.string.queue_add_name), if (f.inCoda) Colori.accento else Colori.testo) { gesti.coda(f.base.id, !f.inCoda) }
+                    Pollici(f.base, f.giudizio, gesti)
+                }
             }
         }
         item { Dove(extra.dove) }
@@ -364,6 +371,15 @@ private fun RowScope.Azione(testo: String, nome: String, premi: () -> Unit, figu
         Text(testo, Modifier.clearAndSetSemantics { }, color = Colori.tenue, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
     }
 
+/** Serve ai consigli. Di nuovo sullo stesso pollice: si toglie. */
+@Composable
+private fun RowScope.Pollici(t: Titolo, giudizio: Int, gesti: Gesti) {
+    if (t.tmdb == null) return
+    listOf(Triple(1, R.drawable.ic_pollice_su, R.string.like), Triple(-1, R.drawable.ic_pollice_giu, R.string.dislike)).forEach { (v, icona, nome) ->
+        Azione(icona, stringResource(nome), colore = if (giudizio == v) Colori.accento else Colori.testo) { gesti.giudica(t, if (giudizio == v) 0 else v) }
+    }
+}
+
 @Composable
 private fun RowScope.AzioneScarica(s: Scaricato?, gesti: Gesti, scarica: () -> Unit) = when (s?.stato) {
     null, Scaricato.Stato.FALLITO -> Azione(R.drawable.ic_scarica, stringResource(R.string.download), premi = scarica)
@@ -387,23 +403,42 @@ class SceltaScarico(val serie: SchedaSerie, val episodio: Episodio?, val stagion
     fun sotto(e: Episodio) = sigla(stagione.n.takeIf { e in stagione.episodi } ?: e.st, e.n) + if (e.titolo.isEmpty()) "" else " · " + e.titolo
 }
 
+/** Spegnere il PC o metterlo a riposo: la domanda, i motivi per cui è occupato, o il minuto già partito. */
 @Composable
-fun ScegliTaglia(x: SceltaTaglia, scegli: (Taglia) -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), Arrangement.spacedBy(12.dp)) {
+fun ChiediArresto(titolo: String, motivi: List<String>, si: String, fai: () -> Unit, no: String, chiudi: () -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), Arrangement.spacedBy(12.dp)) {
+    Text(titolo, Modifier.semantics { heading() }, color = Colori.testo, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+    motivi.forEach { Text(it, color = Colori.tenue, fontSize = 15.sp, lineHeight = 21.sp) }
+    Pulsante(si, principale = motivi.isEmpty(), modifier = Modifier.fillMaxWidth(), premi = fai)
+    Pulsante(no, modifier = Modifier.fillMaxWidth(), premi = chiudi)
+}
+
+/** Gli altri telefoni di casa: lo stesso scaricamento parte anche lì. */
+@Composable
+fun AncheSu(telefoni: List<Pair<String, String>>, scelti: Set<String>, cambia: (Set<String>) -> Unit) {
+    if (telefoni.isEmpty()) return
+    Text(stringResource(R.string.also_download), Modifier.padding(top = 4.dp), color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    Riga(Modifier.horizontalScroll(rememberScrollState())) { telefoni.forEach { (id, nome) -> Pastiglia(nome, id in scelti) { cambia(if (id in scelti) scelti - id else scelti + id) } } }
+}
+
+@Composable
+fun ScegliTaglia(x: SceltaTaglia, altri: @Composable () -> Unit = {}, scegli: (Taglia) -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), Arrangement.spacedBy(12.dp)) {
     Text(listOf(x.titolo, x.sotto).filter { it.isNotEmpty() }.joinToString(" "), Modifier.semantics { heading() }, color = Colori.testo, fontSize = 19.sp, fontWeight = FontWeight.Bold)
     x.taglie.forEachIndexed { n, t ->
         val nome = stringResource(when (t.qualita) { Qualita.ADATTA -> R.string.size_fit; Qualita.MASSIMA -> R.string.size_max; Qualita.ORIGINALE -> R.string.size_original })
         Pulsante(nome + " · " + (if (t.largo > 0) stringResource(R.string.about, peso(t.byte)) else peso(t.byte)), if (n == 0) R.drawable.ic_scarica else null, principale = n == 0, modifier = Modifier.fillMaxWidth()) { scegli(t) }
     }
+    altri()
     Text(stringResource(R.string.size_help), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp)
 }
 
 @Composable
-fun ScegliScarico(x: SceltaScarico, mancano: Int, pronti: Int, uno: (Episodio) -> Unit, stagione: () -> Unit, segui: (Int) -> Unit, scaricati: () -> Unit, daQui: List<Episodio> = emptyList(), resto: () -> Unit = {}) =
+fun ScegliScarico(x: SceltaScarico, mancano: Int, pronti: Int, uno: (Episodio) -> Unit, stagione: () -> Unit, segui: (Int) -> Unit, scaricati: () -> Unit, daQui: List<Episodio> = emptyList(), altri: @Composable () -> Unit = {}, resto: () -> Unit = {}) =
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), Arrangement.spacedBy(12.dp)) {
         Text(x.serie.base.titolo, Modifier.semantics { heading() }, color = Colori.testo, fontSize = 19.sp, fontWeight = FontWeight.Bold)
         x.episodio?.let { e -> Pulsante(stringResource(R.string.only_this, sigla(x.stagione.n, e.n)), R.drawable.ic_scarica, principale = true, modifier = Modifier.fillMaxWidth()) { uno(e) } }
         if (daQui.isNotEmpty() && daQui.size < mancano) Pulsante(stringResource(R.string.rest_of_season, sigla(x.stagione.n, daQui.first().n), daQui.size), R.drawable.ic_scarica, modifier = Modifier.fillMaxWidth(), premi = resto)
         if (mancano > 0) Pulsante(stringResource(R.string.whole_season, mancano), R.drawable.ic_scarica, modifier = Modifier.fillMaxWidth(), premi = stagione)
+        altri()
         if (x.serie.daVedere != null) {
             Text(stringResource(R.string.keep_ready), Modifier.padding(top = 6.dp), color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.keep_ready_help), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp)
@@ -435,6 +470,10 @@ fun SchermataSerie(s: SchedaSerie, punto: (st: Int, ep: Int) -> Int, visto: (Epi
                     if (!s.archiviata && usciti.isNotEmpty()) Azione(R.drawable.ic_spunta, stringResource(R.string.season_watched), stringResource(if (tuttaVista) R.string.unmark_season else R.string.mark_season), if (tuttaVista) Colori.ok else Colori.testo) { segna(usciti, !tuttaVista) }
                     extra.trailer?.let { Azione(R.drawable.ic_play, stringResource(R.string.trailer)) { gesti.url(it) } }
                     s.daVedere?.let { d -> Azione(R.drawable.ic_dispositivi, stringResource(R.string.on_other), stringResource(R.string.watch_on)) { gesti.guardaSu(Cosa.Episodio(s.base.id, d.stFile, d.epFile)) } }
+                }
+                if (s.storia || s.base.tmdb != null) Row(Modifier.fillMaxWidth()) {
+                    if (s.storia) Azione(R.drawable.ic_storia, stringResource(R.string.story_short), stringResource(R.string.story)) { gesti.vai("storia/" + s.base.id) }
+                    Pollici(s.base, s.giudizio, gesti)
                 }
             }
         }
@@ -621,7 +660,7 @@ fun MenuBasso(attiva: Scheda, scegli: (Scheda) -> Unit) = Row(Modifier.fillMaxWi
     }
 }
 
-val VOCI_ALTRO = listOf(Triple(R.string.downloads, R.drawable.ic_scarica, "scaricati"), Triple(R.string.calendar, R.drawable.ic_calendario, "calendario"), Triple(R.string.catch_up, R.drawable.ic_lista, "recuperare"),
+val VOCI_ALTRO = listOf(Triple(R.string.remote, R.drawable.ic_telecomando, "telecomando"), Triple(R.string.downloads, R.drawable.ic_scarica, "scaricati"), Triple(R.string.calendar, R.drawable.ic_calendario, "calendario"), Triple(R.string.catch_up, R.drawable.ic_lista, "recuperare"),
     Triple(R.string.for_you, R.drawable.ic_stella, "consigliati"), Triple(R.string.statistics, R.drawable.ic_grafico, "statistiche"), Triple(R.string.collection, R.drawable.ic_raccolta, "raccolta"),
     Triple(R.string.activity, R.drawable.ic_attivita, "attivita"), Triple(R.string.notifications, R.drawable.ic_campana, "notifiche"), Triple(R.string.settings, R.drawable.ic_impostazioni, "impostazioni"))
 

@@ -240,7 +240,7 @@ class Pacchetto(unittest.TestCase):
         self.assertEqual(chiavi(it), chiavi(en))
         usate = set()
         for f in (ROOT / "tv" / "js").glob("*.js"):
-            usate |= set(re.findall(r'\btr\("(\w+)"', f.read_text(encoding="utf-8")))
+            usate |= set(re.findall(r'\btr\("(\w+)"[,)]', f.read_text(encoding="utf-8")))
         self.assertGreater(len(usate), 40)
         self.assertEqual(usate - set(chiavi(it)), set())
 

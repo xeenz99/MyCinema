@@ -37,6 +37,13 @@
             android:name=".AvvisiJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.condivisi"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/condivisi" />
+        </provider>
         <!-- Il PC, con il cavo e il debug USB: DUMP ce l'ha solo ADB, nessun'altra app può chiamarlo. -->
         <receiver
             android:name=".CavoCollegato"

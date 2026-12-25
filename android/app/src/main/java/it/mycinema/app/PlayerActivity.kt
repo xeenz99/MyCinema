@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -133,7 +134,9 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         Ascolto.player(this)
         ContextCompat.registerReceiver(this, dalRiquadro, IntentFilter(RIQUADRO), ContextCompat.RECEIVER_NOT_EXPORTED)
         setContent {
-            Tema {
+            val immagini = remember { caricatore(this, pc) }
+            @Suppress("DEPRECATION")
+            Tema { CompositionLocalProvider(coil.compose.LocalImageLoader provides immagini, LocalImmagine provides { percorso -> pc?.immagine(percorso) }) {
                 BackHandler { if (stato.pannello != null) stato = stato.copy(pannello = null) else if (stato.bloccato) mostraComandi() else esci() }
                 val foro = WindowInsets.displayCutout
                 val densita = LocalDensity.current
@@ -146,7 +149,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
                     if (inRiquadro) chiesta?.let { DomandaRiquadro(it) }
                     if (!inRiquadro) ComandiPlayer(stato.copy(foroFuori = foroFuori.takeIf { bordi != Bordi() }), gesti)
                 }
-            }
+            } }
         }
         val quale = savedInstanceState ?: intent.extras
         apriDa(quale?.getString(COSA), quale?.getString(NOME).orEmpty(), quale?.getDouble(POSIZIONE, -1.0)?.takeIf { it >= 0 })
@@ -238,6 +241,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         override fun onPlayWhenReadyChanged(avviato: Boolean, motivo: Int) { if (iniziato) mostraComandi() }
         override fun onIsPlayingChanged(inCorso: Boolean) {
             vista.keepScreenOn = inCorso
+            if (inCorso) fermoDa = 0L else if (iniziato && fermoDa == 0L) fermoDa = android.os.SystemClock.elapsedRealtime()
             aggiorna()
             if (iniziato) { manda(); Ascolto.novita() }
             if (inCorso) mostraComandi()
@@ -254,6 +258,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         override fun onTracksChanged(t: androidx.media3.common.Tracks) { accendiForzati(); aggiornaTracce() }
         override fun onPlayerError(e: PlaybackException) {
             val qui = if (iniziato) posizione() else video?.posizione
+            Registro.scrivi("video: " + e.errorCodeName + " a " + (qui ?: 0.0).toInt() + " s, " + (if (locale != null) "sul telefono" else if (video?.diretto == true) "diretto" else "preparato dal PC"))
             // Un colpo solo in automatico: rete caduta, sessione scaduta o file non leggibile come dichiarato.
             if (!riprovato && locale == null) {
                 riprovato = true
@@ -322,11 +327,12 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
                 val v = p.video(c, dispositivo, lato(), da, audio, soloConversione, linguaAudio, qualita(), ridotta)
                 video = v
                 // Le scelte del PC valgono anche per i video scaricati. Le sigle: qui può essere stato deciso altro.
-                prefs.edit().putInt("pc_salto", v.salto).putInt("pc_prossimo_dopo", v.prossimoDopo).putBoolean("pc_salta_sigle", v.saltaSigle).apply()
+                prefs.edit().putInt("pc_salto", v.salto).putInt("pc_prossimo_dopo", v.prossimoDopo).putBoolean("pc_salta_sigle", v.saltaSigle).putBoolean("pc_torna_indietro", v.tornaIndietro).apply()
                 stato = stato.copy(salto = v.salto, saltaDaSolo = prefs.getBoolean("player_salta_sigle", v.saltaSigle))
                 if (v.diretto) prefs.edit().putInt("sottotitoli_extra", v.extraSottotitoli).apply()   // vale anche per i video scaricati
                 if (v.segmenti.isEmpty()) launch { val s = runCatching { p.segmenti(c) }.getOrNull().orEmpty(); if (s.isNotEmpty() && video === v) video = v.copy(segmenti = s) }
                 caricaCopertina(p, v.copertina)
+                launch { val a = runCatching { p.anteprime(c) }.getOrNull(); if (video?.flusso == v.flusso) stato = stato.copy(anteprime = a) }
                 val m = MediaItem.Builder().setUri(p.origine + v.flusso).setMediaMetadata(dati())
                 if (!v.diretto) {
                     m.setMimeType(MimeTypes.APPLICATION_M3U8)
@@ -675,9 +681,15 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         vista.resizeMode = when (stato.formato) { 1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM; 2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL; else -> AspectRatioFrameLayout.RESIZE_MODE_FIT }
     }
 
+    /** Da quando è fermo: dopo una pausa lunga si riprende qualche secondo prima. */
+    private var fermoDa = 0L
+    private fun tornaIndietro() = video?.tornaIndietro ?: prefs.getBoolean("pc_torna_indietro", true)
+
     private fun pausa() {
         sessioneScaduta?.let { da -> sessioneScaduta = null; return apri(da, audioScelto) }
         if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
+        val indietro = if (player.playWhenReady || fermoDa == 0L || !tornaIndietro()) 0 else Regole.indietro((android.os.SystemClock.elapsedRealtime() - fermoDa) / 1000)
+        if (indietro > 0 && iniziato && posizione() - indietro > scarto) vai((posizione() - indietro).coerceAtLeast(0.0))
         player.playWhenReady = !player.playWhenReady
         mostraComandi()
         aggiorna()

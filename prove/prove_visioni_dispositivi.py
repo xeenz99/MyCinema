@@ -104,9 +104,9 @@ class Dispositivi(Base):
         from core.ui_web_pagine import Pagine
         p = SimpleNamespace(app=SimpleNamespace())
         prova = lambda k, v: Pagine.a_imposta(p, {"chiave": k, "valore": v})["ok"]   # noqa: E731
-        self.assertEqual(impostazioni.comandi_player(), {"salto": 10, "prossimo_dopo": 10, "salta_sigle": False})
+        self.assertEqual(impostazioni.comandi_player(), {"salto": 10, "prossimo_dopo": 10, "salta_sigle": False, "torna_indietro": True})
         self.assertTrue(all((prova("salto_s", "30"), prova("prossimo_dopo", "0"), prova("salta_sigle", True), prova("barra_1", "raccolta"), prova("barra_2", ""))))
-        self.assertEqual(impostazioni.comandi_player(), {"salto": 30, "prossimo_dopo": 0, "salta_sigle": True})
+        self.assertEqual(impostazioni.comandi_player(), {"salto": 30, "prossimo_dopo": 0, "salta_sigle": True, "torna_indietro": True})
         self.assertEqual((impostazioni.carica()["barra_1"], impostazioni.carica()["barra_2"]), ("raccolta", ""))
         for k, v in (("salto_s", "7"), ("salto_s", None), ("prossimo_dopo", "-1"), ("sonno_attesa_s", "1"), ("auto_cancella_dopo", "0"), ("barra_1", "home"), ("barra_2", "<b>")):
             self.assertFalse(prova(k, v), (k, v))

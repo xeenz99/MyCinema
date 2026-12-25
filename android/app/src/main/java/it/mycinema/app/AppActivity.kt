@@ -42,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import coil.ImageLoader
 import coil.compose.LocalImageLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -54,7 +53,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -113,6 +111,11 @@ class AppActivity : ComponentActivity() {
     /** Cresce a ogni «annulla tutti»: chi stava aggiungendo episodi smette. */
     private var annullati = 0
     private var sceltaTaglia by mutableStateOf<SceltaTaglia?>(null)
+    /** Gli altri telefoni di casa (codice e nome) e quelli su cui scaricare la stessa cosa. */
+    private var altri by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    private var ancheSu by mutableStateOf<Set<String>>(emptySet())
+    /** «spegni» o «sospendi»: si chiede prima; con i motivi se il PC è occupato, con [true] se il minuto è già partito. */
+    private var arresto by mutableStateOf<Arresto?>(null)
     private val avvisi = SnackbarHostState()
     private var inSospeso: (() -> Unit)? = null
     private var fermataDa = 0L
@@ -212,7 +215,9 @@ class AppActivity : ComponentActivity() {
             delay(2000)
         }
         if ((home as? Lettura.Pronto)?.vecchio != false) return
+        chiestiQui(p)
         preparaEpisodi(p)
+        diciLingua(p)
         runCatching { p.pagina("notifiche").oggetti("voci") }.getOrNull()?.let { voci ->
             notificheNuove = voci.count { !it.optBoolean("letta") }
             Avvisi.visti(this, voci.maxOfOrNull { it.optLong("id") } ?: 0)
@@ -249,6 +254,76 @@ class AppActivity : ComponentActivity() {
         if (ora != null) scarichi.suCavo(p, ora) else if (staccato) scarichi.senzaCavo(p)
     }
 
+    /** La lingua di questo telefono vale anche per i testi che scrive il PC; quella del PC non cambia. */
+    private suspend fun diciLingua(p: Pc) {
+        val l = if (resources.configuration.locales[0].language == "it") "it" else "en"
+        if (prefs.getString("lingua_detta", null) == l) return
+        if (runCatching { p.fai("imposta", JSONObject().put("chiave", "lingua").put("valore", l)).optBoolean("ok") }.getOrDefault(false)) prefs.edit().putString("lingua_detta", l).apply()
+    }
+
+    /** Ciò che un altro telefono ha chiesto di scaricare anche qui. */
+    private suspend fun chiestiQui(p: Pc) {
+        val io = Ascolto.identificativo(this)
+        val voci = runCatching { p.pagina("altri_telefoni", "dispositivo" to io).oggetti("per_me") }.getOrNull().orEmpty()
+        val presi = JSONArray()
+        for (v in voci) {
+            val cosa = if (v.testo("film").isNotEmpty()) Cosa.Film(v.testo("film")) else Cosa.Episodio(v.testo("serie"), v.intero("st") ?: continue, v.intero("ep") ?: continue)
+            if (scarichi.di(cosa) == null) {
+                if (scarichi.spazioLibero() < RISERVA || scarichi.pieno) { avviso(getString(R.string.no_space)); break }
+                try { prendiComeSempre(p, cosa, v.testo("titolo"), v.testo("sotto"), v.testoONull("poster")) } catch (e: CancellationException) { throw e } catch (e: Exception) { break }
+            }
+            presi.put(v)
+        }
+        if (presi.length() > 0) runCatching { p.fai("scarichi_presi", JSONObject().put("dispositivo", io).put("voci", presi)) }
+    }
+
+    private fun cercaAltri() {
+        val p = pc ?: return
+        ambito.launch {
+            altri = runCatching { p.pagina("altri_telefoni", "dispositivo" to Ascolto.identificativo(this@AppActivity)).oggetti("telefoni").map { it.testo("id") to it.testo("nome") } }.getOrDefault(altri)
+            ancheSu = ancheSu.intersect(altri.map { it.first }.toSet())
+        }
+    }
+
+    /** Lo stesso scaricamento sugli altri telefoni scelti: partono da soli quando MyCinema è aperto lì. */
+    private fun mandaAgliAltri(p: Pc, voci: List<JSONObject>) {
+        val scelti = ancheSu
+        if (scelti.isEmpty() || voci.isEmpty()) return
+        ambito.launch {
+            val r = runCatching { p.fai("scarica_su", JSONObject().put("telefoni", JSONArray(scelti.toList())).put("voci", JSONArray(voci))) }.getOrNull()
+            avviso(if (r?.optBoolean("ok") == true) getString(R.string.also_download_done, altri.filter { it.first in scelti }.joinToString(", ") { it.second }) else r?.testo("errore")?.ifEmpty { null } ?: getString(R.string.not_saved))
+        }
+    }
+
+    private class Arresto(val scelta: String, val motivi: List<String> = emptyList(), val partito: Boolean = false)
+
+    private fun mandaArresto(scelta: String, loStesso: Boolean) {
+        val p = pc ?: return
+        arresto = null
+        ambito.launch {
+            val r = try { p.fai("arresto", JSONObject().put("scelta", scelta).put("lo_stesso", loStesso)) } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch avviso(getString(R.string.offline_title)) }
+            if (scelta == "annulla") return@launch avviso(if (r.optBoolean("ok")) getString(R.string.pc_off_undone) else getString(R.string.not_saved))
+            if (r.optBoolean("ok")) arresto = Arresto(scelta, partito = true)
+            else if (r.testi("motivi").isNotEmpty()) arresto = Arresto(scelta, r.testi("motivi"))
+            else avviso(r.testo("errore"))
+        }
+    }
+
+    /** Un file da allegare: quello del PC se risponde, con dentro il registro del telefono; altrimenti solo questo. */
+    private fun segnala() {
+        ambito.launch {
+            val io = JSONObject().put("app", "MyCinema per Android").put("versione", versioneApp()).put("sistema", "Android " + android.os.Build.VERSION.RELEASE).put("modello", android.os.Build.MODEL).put("registro", JSONArray(Registro.tutto()))
+            val r = runCatching { pc?.fai("segnala", JSONObject().put("cosa", "").put("dispositivo", io)) }.getOrNull()
+            val nome = r?.testo("nome").orEmpty().ifEmpty { "MyCinema-segnalazione.txt" }.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val testo = r?.testo("contenuto").orEmpty().ifEmpty { io.keys().asSequence().filter { it != "registro" }.joinToString("\n") { it + ": " + io.testo(it) } + "\n\n" + Registro.tutto().joinToString("\n") }
+            try {
+                val file = withContext(Dispatchers.IO) { java.io.File(cacheDir, "segnalazioni").run { deleteRecursively(); mkdirs(); resolve(nome).also { it.writeText(testo) } } }
+                val uri = androidx.core.content.FileProvider.getUriForFile(this@AppActivity, "$packageName.condivisi", file)
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, nome).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), getString(R.string.report)))
+            } catch (e: Exception) { Registro.scrivi("segnalazione: " + e.javaClass.simpleName); avviso(getString(R.string.not_saved)) }
+        }
+    }
+
     /** Le serie da tenere pronte: scarica i prossimi episodi e toglie quelli già visti che aveva scaricato l'app. */
     private suspend fun preparaEpisodi(p: Pc) {
         val prima = scarichi.elenco.size
@@ -279,6 +354,8 @@ class AppActivity : ComponentActivity() {
                 "titolo" -> leggiOnline(p.pagina("titolo", "id" to id), id)
                 "persona" -> leggiPersona(p.pagina("persona", "id" to id))
                 "calendario" -> leggiCalendario(p.pagina("uscite", "extra" to "1"))
+                "storia" -> p.pagina("storia", "serie" to id)
+                "telecomando" -> p.pagina("telecomando", "dispositivo" to Ascolto.identificativo(this))
                 "recuperare" -> Elenco(leggiDaRecuperare(p.pagina("da_recuperare")))
                 else -> p.pagina(tipo)
             }
@@ -288,8 +365,8 @@ class AppActivity : ComponentActivity() {
         val dati = (esito as? Lettura.Pronto)?.dati
         if (tipo == "notifiche" && esito is Lettura.Pronto && !esito.vecchio) { notificheNuove = 0; (dati as? JSONObject)?.oggetti("voci")?.maxOfOrNull { it.optLong("id") }?.let { fino -> Avvisi.visti(this, fino); runCatching { p.fai("notifiche_lette", JSONObject().put("fino", fino)) } } }
         // Statistiche e consigli si calcolano in sottofondo: si riguarda finché sono pronti.
-        if (dati is JSONObject && (tipo == "statistiche" && !dati.optBoolean("pronta") || tipo == "consigliati" && dati.optBoolean("calcolo") || tipo in listOf("attivita", "raccolta"))) {
-            delay(if (tipo == "attivita") 2000 else 3000)
+        if (dati is JSONObject && (tipo == "statistiche" && !dati.optBoolean("pronta") || tipo == "consigliati" && dati.optBoolean("calcolo") || tipo in listOf("attivita", "raccolta", "telecomando"))) {
+            delay(if (tipo == "telecomando") 1500 else if (tipo == "attivita") 2000 else 3000)
             if (visibile && pila.lastOrNull() == chiave && p === pc) leggiPagina(p, chiave)
             return
         }
@@ -301,6 +378,12 @@ class AppActivity : ComponentActivity() {
         val altro = runCatching { p.extra(genere, tmdb) }.getOrNull()
         val dove = altro?.optJSONObject("dove")?.let { d -> listOf("abbonamento", "gratis").flatMap { k -> d.optJSONArray(k)?.let { a -> (0 until a.length()).map(a::optString) }.orEmpty() } }.orEmpty()
         extra[chiave] = Extra(cast, altro?.testoONull("trailer")?.takeIf { it.startsWith("https://") }, dove.distinct().take(6))
+    }
+
+    /** Dopo un ordine si vede subito com'è cambiato, senza un secondo giro continuo. */
+    private suspend fun leggiVeloce(p: Pc, chiave: String) {
+        val r = runCatching { p.pagina("telecomando", "dispositivo" to Ascolto.identificativo(this)) }.getOrNull() ?: return
+        if (p === pc) pagine[chiave] = Lettura.Pronto(r)
     }
 
     // ------------------------------------------------------------ navigazione
@@ -319,9 +402,11 @@ class AppActivity : ComponentActivity() {
         apri = { t -> t.chiave?.let(::vai) }, vai = ::vai, indietro = ::indietro, url = ::apriUrl,
         guardaFilm = { id, nome -> guarda(Cosa.Film(id), nome) },
         guardaEpisodio = { serie, st, ep, nome -> guarda(Cosa.Episodio(serie, st, ep), nome + " · " + sigla(st, ep)) },
-        scarica = { cosa, titolo, sotto, poster -> scarica(cosa, titolo, sotto, poster) }, scaricati = { vai("scaricati") }, ferma = { daFermare = it }, scaricaSerie = { s, e, st -> sceltaScarico = SceltaScarico(s, e, st) },
+        scarica = { cosa, titolo, sotto, poster -> scarica(cosa, titolo, sotto, poster) }, scaricati = { vai("scaricati") }, ferma = { daFermare = it }, scaricaSerie = { s, e, st -> sceltaScarico = SceltaScarico(s, e, st); cercaAltri() },
         segui = { serie, quanti -> scarichi.segui(serie, quanti); pc?.let { p -> ambito.launch { preparaEpisodi(p) } } },
         arrivato = ::arrivato,
+        giudica = { t, voto -> fai("giudica", JSONObject().put(if (t.film) "film" else "serie", t.id).put("voto", voto)) },
+        coda = { id, dentro -> fai("coda", JSONObject().put("cosa", if (dentro) "aggiungi" else "togli").put("film", id)); pc?.let { p -> ambito.launch { delay(600); leggiHome(p) } } },
         lista = { x, si -> x.voce?.let { lista(it, si, x.chiave ?: x.titolo) } }, inLista = { segni["lista/" + (it.chiave ?: it.titolo)] ?: it.inLista },
         guardaSu = { cosa -> guardaSu = cosa; dispositivi = null; pc?.let { p -> ambito.launch { dispositivi = runCatching { p.dispositivi() }.getOrDefault(emptyList()) } } },
     )
@@ -345,7 +430,8 @@ class AppActivity : ComponentActivity() {
         if (scarichi.pieno) return avviso(getString(R.string.limit_reached, scarichi.limiteGb))
         ambito.launch {
             val taglie = try { taglie(p, cosa) } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch avviso(getString(R.string.offline_title)) }
-            if (taglie.size > 1) sceltaTaglia = SceltaTaglia(cosa, titolo, sotto, poster, taglie) else prendi(p, cosa, titolo, sotto, poster, taglie.first())
+            cercaAltri()
+            if (taglie.size > 1 || altri.isNotEmpty()) sceltaTaglia = SceltaTaglia(cosa, titolo, sotto, poster, taglie) else prendi(p, cosa, titolo, sotto, poster, taglie.first())
         }
     }
 
@@ -456,16 +542,7 @@ class AppActivity : ComponentActivity() {
     @Composable
     private fun App() {
         val p = pc
-        val caricatore = remember(p) {
-            ImageLoader.Builder(applicationContext).crossfade(true).okHttpClient {
-                // La sessione va solo al PC scelto, mai a un altro indirizzo.
-                OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).addInterceptor { catena ->
-                    val richiesta = catena.request()
-                    val cookie = if (p != null && richiesta.url.toString().startsWith(p.origine + "/")) p.cookie() else null
-                    catena.proceed(if (cookie == null) richiesta else richiesta.newBuilder().header("Cookie", cookie).build())
-                }.build()
-            }.build()
-        }
+        val caricatore = remember(p) { caricatore(this, p) }
         @Suppress("DEPRECATION")
         CompositionLocalProvider(LocalImageLoader provides caricatore, LocalImmagine provides { percorso -> p?.immagine(percorso) }) {
             // In orizzontale i tasti di Android o la fotocamera stanno di lato: non devono coprire i pulsanti.
@@ -485,6 +562,7 @@ class AppActivity : ComponentActivity() {
                     val daQui = RegoleScarichi.daQui(x.serie, x.stagione).filter { it in mancano }
                     val inFilaTutti = { quali: List<Episodio> ->
                         sceltaScarico = null
+                        p?.let { pc -> mandaAgliAltri(pc, quali.map { pc.voceScarico(Cosa.Episodio(id, it.st, it.ep), x.serie.base.titolo, x.sotto(it), x.serie.base.poster) }) }
                         p?.let { pc -> inFila = ambito.launch {
                             try { for (e in quali) {
                                 if (scarichi.spazioLibero() < RISERVA) return@launch avviso(getString(R.string.no_space))
@@ -496,7 +574,7 @@ class AppActivity : ComponentActivity() {
                     }
                     ScegliScarico(x, mancano.size, scarichi.seguite[id] ?: 0, { sceltaScarico = null; scaricaEpisodio(it) }, { inFilaTutti(mancano) },
                         { n -> gesti.segui(id, n); sceltaScarico = null; avviso(if (n > 0) getString(R.string.keep_ready_on, n) else getString(R.string.keep_ready_off)) }, { sceltaScarico = null; vai("scaricati") },
-                        daQui) { inFilaTutti(daQui) }
+                        daQui, { AncheSu(altri, ancheSu) { ancheSu = it } }) { inFilaTutti(daQui) }
                 }
             }
             daFermare?.let { x ->
@@ -508,11 +586,19 @@ class AppActivity : ComponentActivity() {
             }
             sceltaTaglia?.let { x ->
                 ModalBottomSheet(onDismissRequest = { sceltaTaglia = null }, containerColor = Colori.pannello) {
-                    ScegliTaglia(x) { t ->
+                    ScegliTaglia(x, { AncheSu(altri, ancheSu) { ancheSu = it } }) { t ->
                         sceltaTaglia = null
                         scarichi.qualita = t.qualita
-                        p?.let { pc -> ambito.launch { try { prendi(pc, x.cosa, x.titolo, x.sotto, x.poster, t) } catch (e: CancellationException) { throw e } catch (e: Exception) { avviso(getString(R.string.offline_title)) } } }
+                        p?.let { pc -> ambito.launch { mandaAgliAltri(pc, listOf(pc.voceScarico(x.cosa, x.titolo, x.sotto, x.poster))); try { prendi(pc, x.cosa, x.titolo, x.sotto, x.poster, t) } catch (e: CancellationException) { throw e } catch (e: Exception) { avviso(getString(R.string.offline_title)) } } }
                     }
+                }
+            }
+            arresto?.let { a ->
+                val spegni = a.scelta == "spegni"
+                ModalBottomSheet(onDismissRequest = { arresto = null }, containerColor = Colori.pannello) {
+                    ChiediArresto(getString(if (a.partito) (if (spegni) R.string.pc_off_done else R.string.pc_sleep_done) else if (a.motivi.isNotEmpty()) R.string.pc_busy else if (spegni) R.string.pc_off_ask else R.string.pc_sleep_ask), a.motivi,
+                        getString(if (a.partito) R.string.cancel else if (a.motivi.isNotEmpty()) R.string.anyway else if (spegni) R.string.pc_off else R.string.pc_sleep),
+                        { if (a.partito) mandaArresto("annulla", false) else mandaArresto(a.scelta, a.motivi.isNotEmpty()) }, getString(if (a.partito) R.string.close else R.string.cancel)) { arresto = null }
                 }
             }
             guardaSu?.let { cosa ->
@@ -526,6 +612,8 @@ class AppActivity : ComponentActivity() {
         }
         // Dal riquadro il player si chiude senza passare da qui.
         LaunchedEffect(Unit) { PlayerActivity.chiusure.drop(1).collect { if (visibile) { segnaFinite(); rileggi() } } }
+        // Un altro telefono ha chiesto di scaricare qualcosa qui, con l'app già aperta.
+        LaunchedEffect(p) { Ascolto.scarichi.drop(1).collect { p?.let { chiestiQui(it) } } }
         LaunchedEffect(ritorni) { if (ritorni > 1) { delay(2500); rileggi() } }   // l'ultimo punto del video arriva un attimo dopo la chiusura
         LaunchedEffect(p) {
             // Un altro dispositivo ha guardato o segnato qualcosa: la Home si aggiorna da sola.
@@ -650,12 +738,17 @@ class AppActivity : ComponentActivity() {
                         val voci = gruppo.map { JSONObject().put("sorgente", it.testo("sorgente")).put("revisione", it.opt("revisione")) }
                         if (voci.size > 1) fai("raccolta_conferma_gruppo", JSONObject().put("voci", JSONArray(voci))) else fai("raccolta_conferma", voci[0])
                     }) { v -> fai("raccolta_ignora", JSONObject().put("sorgente", v.testo("sorgente")).put("revisione", v.opt("revisione"))) }
+                    "telecomando" -> SchermataTelecomando(dati, ::indietro) { sessione, comando, corpo -> ambito.launch {
+                        val errore = try { p.comanda(sessione, comando, corpo) } catch (e: CancellationException) { throw e } catch (e: Exception) { getString(R.string.offline_title) }
+                        if (errore != null) avviso(errore) else if (comando != "tasto") { delay(350); if (p === pc) leggiVeloce(p, "telecomando") }
+                    } }
                     "attivita" -> SchermataAttivita(dati, ::indietro)
                     "notifiche" -> SchermataNotifiche(dati, ::indietro) { id ->
                         val fino = dati.oggetti("voci").maxOfOrNull { it.optLong("id") } ?: 0
                         fai("notifiche_cancella", if (id != null) JSONObject().put("id", id) else JSONObject().put("fino", fino))
                         Avvisi.togli(this, id)
                     }
+                    "storia/" + chiave.substringAfter('/') -> SchermataStoria(dati, ::indietro)
                     "consigliati" -> SchermataConsigliati(dati, ::indietro, ::vai) { k -> fai("consigli_scarta", JSONObject().put("chiave", k)) }
                 }
             }
@@ -679,10 +772,10 @@ class AppActivity : ComponentActivity() {
         preferenze   // rilegge gli interruttori dopo ogni cambio
         SchermataImpostazioni(versioneApp(), p.indirizzo, Avvisi.accesi(this), scarichi.soloWifi, prefs.getBoolean("player_salta_sigle", dati?.optBoolean("salta_sigle") ?: false), if (lingua == "it") "it" else "en", dati, ::indietro, GestiImpostazioni(
             lingua = { l ->
-                prefs.edit().putString("lingua_interfaccia", l).apply()
-                SCRITTURE.launch { runCatching { p.fai("imposta", JSONObject().put("chiave", "lingua").put("valore", l)) } }
+                prefs.edit().putString("lingua_interfaccia", l).remove("lingua_detta").apply()   // il PC lo sa alla prossima lettura: vale per questo telefono soltanto
                 recreate()
             },
+            arresto = { arresto = Arresto(it) }, segnala = ::segnala,
             avvisi = { si ->
                 Avvisi.accendi(this, si); preferenze++
                 if (si) { prefs.edit().putBoolean("avvisi_chiesto", false).apply(); permessoAvvisi() }

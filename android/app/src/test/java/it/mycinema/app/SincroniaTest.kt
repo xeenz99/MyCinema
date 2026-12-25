@@ -47,6 +47,16 @@ class SincroniaTest {
     private fun inviato() = JSONObject(server.takeRequest().body.readUtf8()).getJSONArray("voci")
 
     /** Beta 30: finito un episodio e passati al dopo, uscendo il primo non risultava ancora visto. */
+    /** The picture shown over the bar comes from the right sheet and the right place. */
+    @Test fun immaginiDellaBarra() {
+        val a = leggiAnteprime(JSONObject("""{"passo":10,"largo":240,"alto":100,"colonne":10,"righe":10,"fogli":2}"""), "/x&n=")!!
+        assertEquals(Anteprime.Punto(0, 0, 0), a.punto(0.0))
+        assertEquals(Anteprime.Punto(1, 720, 200), a.punto(1235.0))
+        assertEquals(Anteprime.Punto(1, 2160, 900), a.punto(99999.0))
+        assertEquals(null, leggiAnteprime(JSONObject(), ""))
+        assertEquals(listOf(0, 0, 5, 10, 20), listOf(0L, 299L, 300L, 3600L, 86400L).map(Regole::indietro))
+    }
+
     @Test fun quelCheFinisceQuiSiSaSubito() {
         val ep = Cosa.Episodio("dandadan", 1, 6)
         visioni.annota(ep, 1480.0, 1483.0, finito = true)

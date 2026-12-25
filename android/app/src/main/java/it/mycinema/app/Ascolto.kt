@@ -35,6 +35,8 @@ object Ascolto : Application.ActivityLifecycleCallbacks {
     private var senzaOrdini: String? = null      // un MyCinema di prima, che non li conosce
     private var player = WeakReference<PlayerInAscolto>(null)
     @Volatile var sveglio = false
+    /** Cresce quando un altro telefono ha chiesto di scaricare qualcosa qui. */
+    val scarichi = kotlinx.coroutines.flow.MutableStateFlow(0)
 
     fun apri(app: Application) {
         contesto = app
@@ -50,7 +52,7 @@ object Ascolto : Application.ActivityLifecycleCallbacks {
         return if (indirizzo == senzaOrdini) null else runCatching { Pc(indirizzo, c.versioneApp()) }.getOrNull()?.takeIf { it.cookie() != null }
     }
 
-    private fun identificativo(c: Context): String {
+    fun identificativo(c: Context): String {
         val prefs = c.getSharedPreferences(Preferenze.FILE, Context.MODE_PRIVATE)
         return prefs.getString("dispositivo", null) ?: ("tel-" + UUID.randomUUID().toString().replace("-", "")).also { prefs.edit().putString("dispositivo", it).apply() }
     }
@@ -94,6 +96,7 @@ object Ascolto : Application.ActivityLifecycleCallbacks {
     }
 
     private fun esegui(o: JSONObject) {
+        if (o.optString("ordine") == "scarichi") { scarichi.value++; return }
         if (o.optString("ordine") != "guarda") { player.get()?.ordine(o); return }
         val film = o.optString("film")
         val cosa = if (film.isNotEmpty()) Cosa.Film(film) else Cosa.Episodio(o.optString("serie").ifEmpty { return }, o.optInt("st", -1), o.optInt("ep", -1))

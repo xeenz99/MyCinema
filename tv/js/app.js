@@ -128,6 +128,28 @@ const App = {
     this.dopo = p;
     this.finestra(`<h2>${tr("prossimo_vedere")}</h2><p>${esc(p.titolo)} · ${esc(p.anno)}</p><p class="nota">${esc(p.gruppo)}</p><div class="azioni" data-riga>${pulsante(segno("play") + tr("guarda"), 'data-fatto="guardaDopo"', "pieno")}${pulsante(tr("chiudi"), 'data-fatto="via"')}</div>`);
   },
+  /** Un'azione già scritta nel pulsante (coda, pollici): poi la pagina si rilegge. */
+  async manda(e) {
+    try { const r = await Pc.chiedi("/api/fai", JSON.parse(e.dataset.manda)); if (!r.ok) this.avviso(r.errore || tr("non_salvato")); } catch (x) { return this.avviso(tr("non_salvato")); }
+    this.riletti();
+  },
+  /** La lingua di questa TV soltanto: i testi si rileggono ripartendo. */
+  async lingua(e) {
+    if (e.dataset.scelta === LINGUA) return;
+    Memoria.scrivi("lingua", e.dataset.scelta);
+    await Pc.chiedi("/api/fai", { azione: "imposta", chiave: "lingua", valore: e.dataset.scelta }).catch(() => {});
+    location.reload();
+  },
+  /** Da una TV non si allega niente: il file lo salva il PC, nella sua cartella Download. */
+  async segnala() {
+    let modello = "";
+    try { modello = tizen.systeminfo.getCapability("http://tizen.org/feature/platform.version"); } catch (x) { /* resta vuoto */ }
+    try {
+      const r = await Pc.chiedi("/api/fai", { azione: "segnala", salva: true, cosa: "", dispositivo: { app: "MyCinema per TV", versione: this.versione(), sistema: "Tizen " + modello, modello: Pc.nomeTv(), registro: Registro.righe } });
+      if (!r.ok) return this.avviso(r.errore || tr("errore"));
+      this.finestra(`<h2>${tr("segnala")}</h2><p>${esc(tr("segnalato", r.nome))}</p><div class="azioni">${pulsante(tr("chiudi"), 'data-fatto="via"', "pieno")}</div>`);
+    } catch (x) { this.avviso(tr("pc_spento")); }
+  },
   /** Spegnere il PC o mandarlo a riposo: prima si chiede, e se qualcuno guarda o c'è una copia in corso lo si dice. */
   arresto(e) { this.spegne = e.dataset.scelta; this.finestra(`<h2>${tr("chiedi_" + this.spegne)}</h2><div class="azioni" data-riga>${pulsante(tr("si"), 'data-fatto="arrestoSi"', "pieno")}${pulsante(tr("no"), 'data-fatto="via"')}</div>`); },
   arrestoSi() { return this.arrestoManda(false); },

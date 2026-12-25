@@ -178,3 +178,11 @@ dt { color: var(--debole); }
 /* Ricerca: la libreria, poi ciò che si trova online. */
 .griglia.corta { padding-bottom: 24px; }
 #online .riga, #online .gruppo { margin-top: 28px; }
+
+#p-salto .anteprima { display: block; margin: 0 auto 16px; border-radius: 14px; background-color: #15151e; background-repeat: no-repeat; }
+.pollice.giu svg { transform: rotate(180deg); }
+.pollice.si { background: var(--accento); color: #14100e; }
+.storia { width: 1500px; }
+.storia .f { display: block; width: 100%; padding: 20px 28px; border-radius: 20px; text-align: left; font-size: 28px; line-height: 1.5; color: var(--tenue); }
+.storia b { display: block; color: var(--testo); font-size: 30px; }
+.storia .f:focus { background: var(--pannello); }

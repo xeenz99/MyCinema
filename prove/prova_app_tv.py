@@ -325,7 +325,7 @@ class App(Prova):
         self.b.js("SIM.durata=20000")
         self.premi("ok")
         self.attendi("SIM.stato==='PLAYING'")
-        self.verifica(self.b.js("return JSON.stringify(Player.video.comandi)") == '{"salto":10,"prossimo_dopo":10,"salta_sigle":false}', "the PC's choices come with the video")
+        self.verifica(self.b.js("return JSON.stringify(Player.video.comandi)") == '{"salto":10,"prossimo_dopo":10,"salta_sigle":false,"torna_indietro":true}', "the PC's choices come with the video")
         self.attendi("document.querySelector('[data-p=\"vai-prossimo\"]')", "next episode offered near the end")
         self.foto("10-prossimo")
         self.b.js("SIM.durata=120000")
@@ -541,6 +541,40 @@ class App(Prova):
         self.testo("Cancelled: the PC stays on.")
         self.b.js("App.pila=['home','elenco/film','elenco/serie'];App.disegna()")
 
+    def beta33(self):
+        def vai(posto):
+            self.b.js(f"Fuoco.metti(document.querySelector('[data-posto=\"{posto}\"]'))")
+            self.premi("ok")
+        self.b.js("App.pila=['home','film/ironman32013'];App.disegna()")
+        self.testo("Add to the queue")
+        vai("coda")
+        self.testo("In the queue")
+        self.attendi("document.activeElement.dataset.posto==='coda'", "the focus stays on the button")
+        vai("pollice1")
+        self.attendi("document.querySelector('[data-posto=\"pollice1\"]').getAttribute('aria-pressed')==='true'", "thumb up")
+        self.foto("18-film-coda-pollici")
+        self.b.js("App.home=null;App.pila=['home'];App.disegna()")
+        self.testo("Your queue")
+        # The plots come from TMDB, which the test does not have.
+        self.b.js("window.P_=Pc.pagina;Pc.pagina=function(n){return n==='storia'?Promise.resolve({titolo:'Dark',fino:{st:1,ep:3},stagioni:[{n:1,episodi:[1,2,3].map(n=>({n,titolo:'Episode '+n,trama:'Something happens in Winden. '.repeat(8)}))}]}):P_.apply(Pc,arguments)};App.pila=['home','storia/dark'];App.disegna()")
+        self.testo("Up to S01E03")
+        self.attendi("/^3/.test(document.activeElement.innerText)", "it opens on the last one watched")
+        self.foto("19-storia")
+        self.b.js("Pc.pagina=P_;App.pila=['home'];App.disegna()")
+        r = json.loads(self.b.js("""const d={passo:10,largo:240,alto:100,colonne:10,righe:10,fogli:2};
+          return JSON.stringify([Regole.anteprima(d,0),Regole.anteprima(d,1235),Regole.anteprima(d,99999),[0,299,300,3600,86400].map(Regole.indietro)])"""))
+        self.verifica(r == [{"foglio": 0, "x": 0, "y": 0}, {"foglio": 1, "x": 720, "y": 200}, {"foglio": 1, "x": 2160, "y": 900}, [0, 0, 5, 10, 20]], f"pictures and long pauses: {r}")
+        self.b.js("App.pila=['impostazioni'];App.disegna()")
+        self.testo("Report a problem")
+        vai("segnala")
+        self.testo("is in the Downloads folder of the PC")
+        self.b.js("App.via()")
+        vai("lingua-it")
+        self.testo("Impostazioni")
+        self.b.js("Memoria.scrivi('lingua','');location.reload()")
+        self.testo("Settings")
+        self.attendi("App.pila[0]==='home'&&document.querySelector('.riga')", "home again")
+
     def ricerca(self):
         self.premi("indietro", "indietro")
         self.attendi("App.pila[0]==='home'&&document.querySelector('.riga')")
@@ -653,7 +687,7 @@ class App(Prova):
         try:
             for nome, passo in (("PC found, code refused and then allowed", self.collegamento), ("second start without a code", self.riavvio), ("PC restarted with the app open", self.pc_riavviato), ("a movie from the PC", self.film),
                                 ("jumps, audio and subtitles", self.comandi), ("resume point and end of the movie", self.ripresa), ("black bars inside the video", self.bande), ("episodes one after the other", self.serie),
-                                ("an ended episode does not keep the PC awake", self.episodio_finito), ("a stream cut half way", self.flusso_interrotto), ("a point the PC could not take", self.punto_senza_pc), ("choices made on the PC", self.scelte_del_pc), ("credits of a film", self.titoli_del_film), ("file the TV cannot read", self.non_leggibile), ("orders from another device", self.ordini), ("the phone as remote control", self.telecomando), ("search", self.ricerca), ("calendar", self.calendario), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
+                                ("an ended episode does not keep the PC awake", self.episodio_finito), ("a stream cut half way", self.flusso_interrotto), ("a point the PC could not take", self.punto_senza_pc), ("choices made on the PC", self.scelte_del_pc), ("credits of a film", self.titoli_del_film), ("file the TV cannot read", self.non_leggibile), ("orders from another device", self.ordini), ("the phone as remote control", self.telecomando), ("queue, thumbs, story, language, report", self.beta33), ("search", self.ricerca), ("calendar", self.calendario), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
                 passo()
                 self.verifica(not self.b.errori, f"errors of the page: {self.b.errori[:3]}")
                 print("OK", nome, flush=True)

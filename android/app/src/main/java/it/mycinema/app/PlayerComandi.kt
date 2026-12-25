@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -48,6 +49,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -125,6 +129,7 @@ data class StatoPlayer(
     val saltaDaSolo: Boolean = false, val salto: Int = 10, val orizzontale: Boolean = true, val pip: Boolean = true, /** Vuoto se lo schermo non ha il foro della fotocamera. */ val foroFuori: Boolean? = null, val bloccato: Boolean = false, val comandi: Boolean = true, val pannello: Pannello? = null,
     val indicatore: Pair<Boolean, Float>? = null, /** «Finisce alle 23:45». */ val finisce: String? = null,
     /** La scelta (null per un video sul telefono) e i Mbit/s di adesso, se la rete non regge l'originale. */ val qualita: String? = null, val banda: Double = 0.0,
+    val anteprime: Anteprime? = null,
 )
 
 class GestiPlayer(
@@ -237,6 +242,17 @@ private fun Grande(icona: Int, nome: String, lato: Int, premi: () -> Unit) =
         Icon(painterResource(icona), null, Modifier.size((lato * .62f).dp), tint = Color.White)
     }
 
+/** Un pezzo del foglio preparato dal PC. I fogli restano in memoria: spostarsi avanti e indietro non li richiede. */
+@Composable
+private fun ImmagineBarra(a: Anteprime, secondi: Double) {
+    val p = a.punto(secondi)
+    val foglio = coil.compose.rememberAsyncImagePainter(coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(LocalImmagine.current(a.url + p.foglio)).size(coil.size.Size.ORIGINAL).build())
+    Box(Modifier.size(a.largo.dp, a.alto.dp).clip(RoundedCornerShape(10.dp)).background(Colori.pannello).drawWithContent {
+        val k = size.width / a.largo
+        translate(-p.x * k, -p.y * k) { with(foglio) { draw(androidx.compose.ui.geometry.Size(a.largo * a.colonne * k, foglio.intrinsicSize.takeIf { it.isSpecified }?.let { it.height * k } ?: (a.alto * a.righe * k))) } }
+    })
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BarraTempo(s: StatoPlayer, g: GestiPlayer, modifier: Modifier) {
@@ -247,6 +263,14 @@ private fun BarraTempo(s: StatoPlayer, g: GestiPlayer, modifier: Modifier) {
     val nome = stringResource(R.string.position)
     val colori = SliderDefaults.colors(thumbColor = Colori.accento, activeTrackColor = Colori.accento, inactiveTrackColor = Color.White.copy(alpha = .3f))
     val tocchi = remember { MutableInteractionSource() }
+    if (trascina && s.anteprime != null) BoxWithConstraints(modifier) {
+        val largo = s.anteprime.largo.dp
+        val x = ((maxWidth - 130.dp) * (scelta / durata) + 65.dp - largo / 2).coerceIn(0.dp, (maxWidth - largo).coerceAtLeast(0.dp))
+        Column(Modifier.offset(x = x).padding(bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            ImmagineBarra(s.anteprime, scelta.toDouble())
+            Text(orologio(scelta.toInt()), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+    }
     Row(modifier, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Text(orologio(valore.toInt()), color = Color.White, fontSize = 13.sp)
         Slider(value = valore, onValueChange = { trascina = true; scelta = it }, onValueChangeFinished = { g.vai(scelta.toDouble()); trascina = false }, valueRange = 0f..durata,

@@ -77,6 +77,15 @@ fun Tema(contenuto: @Composable () -> Unit) = MaterialTheme(
     content = { CompositionLocalProvider(LocalTextStyle provides TextStyle.Default, content = contenuto) },
 )
 
+/** Le immagini del PC. La sessione va solo al PC scelto, mai a un altro indirizzo. */
+fun caricatore(contesto: android.content.Context, p: Pc?): coil.ImageLoader = coil.ImageLoader.Builder(contesto.applicationContext).crossfade(true).okHttpClient {
+    okhttp3.OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).addInterceptor { catena ->
+        val richiesta = catena.request()
+        val cookie = if (p != null && richiesta.url.toString().startsWith(p.origine + "/")) p.cookie() else null
+        catena.proceed(if (cookie == null) richiesta else richiesta.newBuilder().header("Cookie", cookie).build())
+    }.build()
+}.build()
+
 /** Dal percorso dato dal PC all'indirizzo completo; null dove le immagini non servono (prove). */
 val LocalImmagine = staticCompositionLocalOf<(String?) -> String?> { { null } }
 

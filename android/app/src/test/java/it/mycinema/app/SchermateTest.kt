@@ -231,6 +231,54 @@ class SchermateTest {
         assertEquals(listOf("cancella 5", "cancella null"), fatti)
     }
 
+    @Test fun telecomando() {
+        val ordini = mutableListOf<String>()
+        val o = JSONObject("""{"salto_s":10,"voci":[{"sessione":"mc:pc","nome":"PC","app":"MyCinema","tasti":false,"volume":false},
+            {"sessione":"mc:tv","nome":"TV del salotto","app":"MyCinema per TV","tasti":true,"volume":false,"video":{"titolo":"Le città di nebbia S01E04","pos":1017,"durata":2900,"pausa":false,"prima":true,"dopo":true}}]}""")
+        mostra { SchermataTelecomando(o, gesti.indietro) { s, c, x -> ordini += "$s $c $x" } }
+        foto("17-telecomando")
+        for (n in listOf("Pausa", "Avanti di 10 secondi", "Episodio successivo", "Su")) pagina.onNodeWithContentDescription(n).performClick()
+        val elenco = pagina.onNode(hasScrollToNodeAction())
+        elenco.performScrollToNode(hasText("OK"))
+        pagina.onNodeWithText("OK").performClick()
+        assertEquals(listOf("mc:tv pausa {}", "mc:tv salta {\"di\":10}", "mc:tv dopo {}", "mc:tv tasto {\"tasto\":\"su\"}", "mc:tv tasto {\"tasto\":\"ok\"}"), ordini)
+    }
+
+    @Test fun storiaFinQui() {
+        val o = JSONObject("""{"titolo":"Le città di nebbia","fino":{"st":2,"ep":1},"stagioni":[{"n":1,"episodi":[{"n":1,"titolo":"L'arrivo","trama":"Ada trova il molo vuoto."}]},{"n":2,"episodi":[{"n":1,"titolo":"Alta marea","trama":"Il faro si riaccende."}]}]}""")
+        mostra { SchermataStoria(o, gesti.indietro) }
+        foto("18-storia")
+        pagina.onNodeWithText("Fino a S02E01", substring = true).assertExists()
+        val alto = { t: String -> pagina.onNodeWithText(t).fetchSemanticsNode().boundsInRoot.top }
+        assertTrue(alto("Il faro si riaccende.") < alto("Ada trova il molo vuoto."))
+    }
+
+    @Test fun pollici() {
+        val f = leggiFilm(Esempi.di("film").put("tmdb", 5).put("giudizio", 1).put("in_coda", true))
+        val g = Gesti(giudica = { _, v -> fatti += "voto $v" }, coda = { id, si -> fatti += "coda $id $si" })
+        mostra { SchermataFilm(f, false, 0, g) {} }
+        pagina.onNodeWithContentDescription("Mi piace").performClick()   // again on the same thumb: taken away
+        pagina.onNodeWithContentDescription("Non fa per me").performClick()
+        pagina.onNodeWithContentDescription("Togli dalla coda").performClick()
+        assertEquals(listOf("voto 0", "voto -1", "coda ilfaro false"), fatti)
+    }
+
+    @Test fun ancheSugliAltriTelefoni() {
+        var scelti = setOf<String>()
+        mostra { ScegliTaglia(SceltaTaglia(Cosa.Film("ilfaro"), "Il faro di mezzanotte", "", null, listOf(Taglia(Qualita.ORIGINALE, 0, 38_000_000_000))), { AncheSu(listOf("iph-1" to "iPhone", "tel-2" to "Tablet"), scelti) { scelti = it } }) { fatti += "scarica" } }
+        foto("19-anche-su")
+        pagina.onNodeWithText("iPhone").performClick()
+        assertEquals(setOf("iph-1"), scelti)
+    }
+
+    @Test fun spegnereIlPc() {
+        mostra { ChiediArresto("Adesso il PC è occupato", listOf("Si sta guardando su TV: Dark S01E04"), "Fallo lo stesso", { fatti += "si" }, "Annulla") { fatti += "no" } }
+        pagina.onNodeWithText("Si sta guardando su TV: Dark S01E04").assertExists()
+        pagina.onNodeWithText("Annulla").performClick()
+        pagina.onNodeWithText("Fallo lo stesso").performClick()
+        assertEquals(listOf("no", "si"), fatti)
+    }
+
     @Test fun impostazioni() {
         mostra { SchermataImpostazioni("1.8.0", "http://192.168.1.10:47672/", true, true, false, "it", JSONObject("""{"versione":"1.8.0","recupera_nuovi":true}"""), gesti.indietro,
             GestiImpostazioni(avvisi = { fatti += "avvisi $it" }, soloWifi = { fatti += "wifi $it" }, pc = { k, v -> fatti += "$k $v" }, sveglia = {})) }

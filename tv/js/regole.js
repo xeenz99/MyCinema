@@ -26,6 +26,13 @@ const Regole = {
     const canali = { 1: "Mono", 2: "Stereo", 6: "5.1", 8: "7.1" }[Number(x.channels)];
     return [nome || tr("traccia", numero), canali].filter(Boolean).join(" · ");
   },
+  /** Dopo una pausa lunga si ricomincia qualche secondo prima: la stessa regola di core/riprese.py. */
+  indietro(fermo) { return fermo < 300 ? 0 : fermo < 3600 ? 5 : fermo < 86400 ? 10 : 20; },
+  /** Quale foglio, e dove, per un punto del video. */
+  anteprima(d, pos) {
+    const quante = d.colonne * d.righe, n = Math.max(0, Math.min(Math.floor(pos / d.passo), d.fogli * quante - 1)), i = n % quante;
+    return { foglio: Math.floor(n / quante), x: (i % d.colonne) * d.largo, y: Math.floor(i / d.colonne) * d.alto };
+  },
   lingua(codice) {
     if (!codice || /^(und|notset|unknown)$/i.test(codice)) return "";
     let nome;

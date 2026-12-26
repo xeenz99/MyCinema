@@ -339,17 +339,31 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             self.assertEqual(coordinatore.occupato(app), "")
 
     def test_backup_automatico_ricontrolla_streaming_e_necessita(self):
+        from core import coordinatore
         app, ciclo_vita = self._backup_automatico_simulato()
         with (mock.patch.object(backup, "da_fare", return_value=True) as dovuto,
               mock.patch.object(backup, "fai") as fai,
               mock.patch.object(ciclo_vita, "avvia_thread") as avvia,
-              mock.patch.object(ciclo_vita, "programma") as programma):
+              mock.patch.object(ciclo_vita, "programma") as programma,
+              mock.patch.object(coordinatore, "basso_regime", return_value=True) as adattivo,
+              mock.patch("core.peso.in_affanno", return_value=False)):
             app._backup_del_giorno()
             app.guardando = True  # playback began after scheduling
             avvia.call_args.args[2]()
+            fai.assert_called_once()
+            limite = fai.call_args.kwargs["limite"]
+            self.assertEqual(limite(), coordinatore.VELOCITA_BACKUP)
+            app.guardando = False
+            self.assertIsNone(limite())
+            programma.assert_called_once_with(app, app._chiusura, 3 * 3600 * 1000, app._backup_del_giorno)
+
+            app.guardando = True
+            adattivo.return_value = False
+            programma.reset_mock(); fai.reset_mock()
+            app._backup_del_giorno()
+            avvia.call_args.args[2]()
             fai.assert_not_called()
-            programma.assert_called_once_with(app, app._chiusura, 20 * 60 * 1000,
-                                               app._backup_del_giorno)
+            programma.assert_called_once_with(app, app._chiusura, 20 * 60 * 1000, app._backup_del_giorno)
 
             app.guardando = False
             programma.reset_mock()
@@ -357,8 +371,7 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             dovuto.return_value = False  # a manual backup just completed
             avvia.call_args.args[2]()
             fai.assert_not_called()
-            programma.assert_called_once_with(app, app._chiusura, 3 * 3600 * 1000,
-                                               app._backup_del_giorno)
+            programma.assert_called_once_with(app, app._chiusura, 3 * 3600 * 1000, app._backup_del_giorno)
 
     def test_backup_non_gira_in_modalita_sfondo(self):
         from core import attivita

@@ -333,6 +333,22 @@ def prova_ritmo_adattivo_carico_e_riproduzione():
         assert len(attese) == 3 and ritmo.pressione is None
 
 
+def prova_blocchi_adattivi_preservano_controllo_zeri():
+    from types import SimpleNamespace
+    with tempfile.TemporaryDirectory() as d:
+        da = os.path.join(d, "video.mkv")
+        taglie = iter([256*1024, 512*1024, 256*1024, 256*1024, 512*1024] * 10)
+        ritmo = SimpleNamespace(prima=lambda: True, dopo=lambda *x: None, dimensione_blocco=lambda: next(taglie, 256*1024))
+        # Cross more than two small blocks, including several all-zero blocks.
+        for quanti in (1024*1024 - 1, 1024*1024, 1024*1024 + 128):
+            with open(da, "wb") as f:
+                f.write(b"A" * 123 + bytes(quanti) + b"B" * 123)
+            motivo = raccolta._verifica_preallocazione(da, raccolta._impronta(da), ritmo=ritmo)
+            assert bool(motivo) == (quanti >= 1024*1024), (quanti, motivo)
+            if motivo:
+                assert "zona di dati vuoti" in motivo
+
+
 def prova_ritmo_pausa_e_stop():
     from types import SimpleNamespace
     from core import coordinatore
@@ -367,12 +383,13 @@ def prova_trasferimento_e_verifica_usano_ritmo():
             f.write(contenuto)
         chiamate = []
         app = SimpleNamespace(guardando=False)
-        ritmo = SimpleNamespace(prima=lambda: True, dopo=lambda *x: chiamate.append(x))
+        ritmo = SimpleNamespace(prima=lambda: True, dopo=lambda *x: chiamate.append(x), dimensione_blocco=lambda: 512 * 1024)
         with patch.object(coordinatore, "RitmoRaccolta", return_value=ritmo) as crea, \
                 patch.object(raccolta, "_stesso_disco", return_value=False):
             assert raccolta.trasferisci(_voce(da, a), app=app)
         crea.assert_called_once_with(da, a, app, None)
         assert sum(x[0] for x in chiamate) == len(contenuto)*3  # preflight + copia + verifica
+        assert all(max(x[:3]) <= 512 * 1024 for x in chiamate)
         assert sum(x[1] for x in chiamate) == len(contenuto)
         assert sum(x[2] for x in chiamate) == len(contenuto)
         assert not os.path.exists(da)
@@ -848,18 +865,18 @@ def prova_ammissione_priorita_streaming():
     from core import coordinatore
     app = SimpleNamespace(guardando=True, gioco=False)
     with patch.object(coordinatore, "basso_regime", return_value=True):
-        for testo in ("Backup", "Aggiornamento", "Raccolta: annullamento"):
+        for testo in ("Aggiornamento", "Raccolta: annullamento"):
             try:
                 with coordinatore.lavoro(testo, app):
                     raise AssertionError("Operation admitted during playback: " + testo)
             except coordinatore.Occupato:
                 pass
-        for testo in ("Raccolta", "Telefono"):
+        for testo in ("Raccolta", "Telefono", "Backup"):
             with coordinatore.lavoro(testo, app):
                 pass
         assert coordinatore.limite_telefono(app) == coordinatore.VELOCITA_TELEFONO
     with patch.object(coordinatore, "basso_regime", return_value=False):
-        for testo in ("Raccolta", "Telefono"):
+        for testo in ("Raccolta", "Telefono", "Backup"):
             try:
                 with coordinatore.lavoro(testo, app):
                     raise AssertionError("Playback pause ignored")
@@ -1676,6 +1693,7 @@ if __name__ == "__main__":
         prova_collisione_durante_copia_e_sorgente_mutata()
         prova_collisione_diversa_finisce_da_controllare()
         prova_ritmo_adattivo_carico_e_riproduzione()
+        prova_blocchi_adattivi_preservano_controllo_zeri()
         prova_ritmo_pausa_e_stop()
         prova_trasferimento_e_verifica_usano_ritmo()
         prova_coda_salva_e_notifica_ogni_file()
@@ -1699,4 +1717,4 @@ if __name__ == "__main__":
         prova_raccolta_rispetta_prenotazione()
         prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
         prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
-        print("51 prove Raccolta superate; fixture tracce/edizioni: esito separato sopra")
+        print("Prove Raccolta superate; fixture tracce/edizioni: esito separato sopra")

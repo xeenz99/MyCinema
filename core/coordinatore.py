@@ -29,7 +29,10 @@ VELOCITA_BACKUP = 8 * 1024 * 1024   # backup chiesto da te mentre guardi o gioch
 
 def limite_backup(app):
     """Velocità massima del backup adesso (None = piena): si adatta se cominci o smetti di guardare."""
-    return VELOCITA_BACKUP if getattr(app, "guardando", False) or getattr(app, "gioco", False) else None
+    if not (getattr(app, "guardando", False) or getattr(app, "gioco", False)):
+        return None
+    from core import peso
+    return min(VELOCITA_BACKUP, 1024 * 1024) if peso.in_affanno() else VELOCITA_BACKUP
 
 
 BLOCCATO_DOPO_S = 90 * 60   # diagnostic threshold, never an ownership timeout
@@ -72,7 +75,7 @@ def occupato(app=None, ignora=""):
 
 def _motivo(app, ignora, manuale=False):
     if not manuale and app is not None and getattr(app, "guardando", False) and (
-            ignora.startswith(("Backup", "Aggiornamento", "Raccolta: annullamento")) or not basso_regime()):
+            ignora.startswith(("Aggiornamento", "Raccolta: annullamento")) or not basso_regime()):
         return "stai guardando qualcosa"
     # gioco a schermo intero: Raccolta e telefono continuano piano (modalità sfondo di Windows), il resto
     # (backup, sigle, aggiornamenti) aspetta che hai finito
@@ -210,6 +213,19 @@ def _contatori_dischi():
         return {}
 
 
+def _pressione_cpu():
+    """Non-blocking system CPU sample; unknown sensors never count as idle."""
+    try:
+        import psutil
+    except ImportError:
+        return None
+    try:
+        valore = psutil.cpu_percent(interval=None)
+        return valore / 100 if 0 <= valore <= 100 else None
+    except (psutil.Error, OSError, RuntimeError, ValueError, NotImplementedError):
+        return None
+
+
 class RitmoRaccolta:
     """Regolazione per blocco senza limite fisso di byte/s.
 
@@ -217,6 +233,10 @@ class RitmoRaccolta:
     della saturazione (cache, I/O sovrapposti). Stima la parte non spiegata
     dai byte del nostro lavoro; in riproduzione lascia più margine.
     """
+    BLOCCO_MAX = 8 * 1024 * 1024
+    BLOCCO_MIN = 256 * 1024
+    ATTESA_AFFANNO = 0.125
+
     def __init__(self, da, a, app, stop=None):
         import time
         self.app, self.stop = app, stop
@@ -230,6 +250,9 @@ class RitmoRaccolta:
         self.pressione, self.altri, self.completo = None, False, False
         self._pausa = False
         self._prossima_preferenza = 0
+        self.cpu = None
+        self._prossimo_cpu = 0
+        self.affanno = False
 
     def _attendi(self, secondi):
         if self.stop is not None:
@@ -237,26 +260,51 @@ class RitmoRaccolta:
         self.dormi(secondi)
         return True
 
+    def _priorita(self):
+        return self.affanno or getattr(self.app, "guardando", False) or getattr(self.app, "gioco", False)
+
     def prima(self):
         from core import peso
         attivita.sfondo(bool(getattr(self.app, "gioco", False)))
-        for _ in range(20):   # il video ha aspettato il disco: prima lui, noi fino a 5 secondi dopo
-            if not getattr(self.app, "guardando", False) or not peso.in_affanno():
-                break
-            if not self._attendi(0.25):
-                return False
+        # An explicitly selected pause remains a user preference. Adaptive mode
+        # does not wait in a loop for the player to become idle.
         while self.stop is None or not self.stop.is_set():
             if not getattr(self.app, "guardando", False):
                 self._prossima_preferenza = 0
-                return True
+                self._pausa = False
+                break
             if self.ora() >= self._prossima_preferenza:
                 self._pausa = not basso_regime()
                 self._prossima_preferenza = self.ora() + 0.5
             if not self._pausa:
-                return True
+                break
             if not self._attendi(0.25):
                 return False
-        return False
+        if self.stop is not None and self.stop.is_set():
+            return False
+        self.affanno = peso.in_affanno()
+        ora = self.ora()
+        if self._priorita() and ora >= self._prossimo_cpu:
+            self.cpu = _pressione_cpu()
+            self._prossimo_cpu = ora + 1
+        elif not self._priorita():
+            self.cpu = None
+            self._prossimo_cpu = 0
+        # Give the reader a bounded head start, then permit a small I/O block
+        # even when pressure persists. Never defer the entire transfer on this signal.
+        return not self.affanno or self._attendi(self.ATTESA_AFFANNO)
+
+    def dimensione_blocco(self):
+        """Limit uninterrupted I/O length; keep a positive block under pressure."""
+        if self.affanno:
+            return self.BLOCCO_MIN
+        if self._priorita():
+            if (self.pressione is not None and self.pressione >= .8) or (self.cpu is not None and self.cpu >= .85):
+                return 512 * 1024
+            if not self.completo or self.pressione is None or self.cpu is None or self.pressione >= .55 or self.cpu >= .7:
+                return 2 * 1024 * 1024
+            return 4 * 1024 * 1024
+        return self.BLOCCO_MAX
 
     def _misura(self, ora):
         trascorso = ora - self.ultimo
@@ -296,7 +344,7 @@ class RitmoRaccolta:
             self.propri[self.a][0] += letti_a
             self.propri[self.a][1] += scritti_a
         self._misura(self.ora())
-        priorita = getattr(self.app, "guardando", False) or getattr(self.app, "gioco", False)
+        priorita = self._priorita()
         if self.pressione is None or (priorita and not self.completo):
             # Telemetria non disponibile: priorità OS e cessione proporzionale solo durante la visione/gioco.
             quota = 1 if priorita else 0
@@ -306,5 +354,7 @@ class RitmoRaccolta:
             quota = max(0, (self.pressione - 0.75) / 0.25)
         else:
             quota = 0
+        if priorita and self.cpu is not None:
+            quota = max(quota, max(0, (self.cpu - .70) / .30))
         if quota:
             self._attendi(min(0.25, max(0, durata) * quota))

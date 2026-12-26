@@ -162,6 +162,21 @@ class Pesi(Base):
         with self.assertRaises(OSError):
             b"".join(peso.in_anticipo(Staccato(dati), 5_000_000, dopo=1_000_000))
 
+    def test_attesa_inizio_lettura_segnalata_senza_attese_artificiali(self):
+        dati = b"video" * 1000
+        clock = [10.0]
+        class Lento(io.BytesIO):
+            def read(self, n=-1):
+                clock[0] += .4
+                return super().read(n)
+        with patch.object(peso, "_affanno", -1e9), patch.object(peso.time, "monotonic", side_effect=lambda: clock[0]):
+            self.assertEqual(b"".join(peso.in_anticipo(io.BytesIO(dati), len(dati))), dati)
+            self.assertFalse(peso.in_affanno())
+            self.assertEqual(b"".join(peso.in_anticipo(Lento(dati), len(dati))), dati)
+            self.assertTrue(peso.in_affanno())
+            clock[0] += 4
+            self.assertFalse(peso.in_affanno())
+
     def test_disco(self):
         for vale, atteso in ((True, "ssd"), (False, "hdd"), (None, "")):
             with patch.object(peso, "_dischi", {}), patch.object(peso, "_ssd", return_value=vale):

@@ -184,7 +184,8 @@ class App(tk.Tk):
                     # Recheck after admission: a manual backup may have just finished.
                     if backup.da_fare():
                         backup.fai(logging.info, stop=self._chiusura, scadenza=backup.SCADENZA_AUTO,
-                                   avanzamento=lambda f, testo: attivita.dettaglio(i, testo, f))
+                                   avanzamento=lambda f, testo: attivita.dettaglio(i, testo, f),
+                                   limite=lambda: coordinatore.limite_backup(self))
             except coordinatore.Occupato as exc:
                 logging.info("backup rimandato di 20 minuti (%s)", exc)
                 prossimo = 20 * 60 * 1000

@@ -384,12 +384,21 @@ def in_affanno(secondi=3):
     return time.monotonic() - _affanno < secondi
 
 
+def segnala_lettura(durata):
+    """Only source read delay, never the time spent sending to the client."""
+    global _affanno
+    if durata > .3:
+        _affanno = time.monotonic()
+
+
 def in_anticipo(fh, resta, meccanico=True, pezzo=262_144, dopo=8_000_000, grande=2_097_152):
     """I pezzi di un file aperto. Dopo i primi MB (non una richiesta di pochi byte) un filo legge avanti
     (96 MB con un disco meccanico, 24 con un SSD): un disco lento non ferma il film."""
     letti = 0
     while resta > 0 and letti < dopo:
+        inizio = time.monotonic()
         blocco = fh.read(min(pezzo, resta))
+        segnala_lettura(time.monotonic() - inizio)
         if not blocco:
             return
         letti += len(blocco)
@@ -423,13 +432,11 @@ def in_anticipo(fh, resta, meccanico=True, pezzo=262_144, dopo=8_000_000, grande
             metti(exc)
     filo = threading.Thread(target=leggi, daemon=True, name="lettura-anticipata")
     filo.start()
-    global _affanno
     try:
         while True:
             chiesto = time.monotonic()
             x = pronti.get()
-            if time.monotonic() - chiesto > .3:
-                _affanno = time.monotonic()
+            segnala_lettura(time.monotonic() - chiesto)
             if x is None:
                 return
             if isinstance(x, Exception):

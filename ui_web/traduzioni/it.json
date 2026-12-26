@@ -90,7 +90,7 @@
   "settings.recupera_desc": "Solo per le serie che stai seguendo (ne hai visto almeno un episodio). Quando arrivano nella libreria spariscono da soli dalla lista.",
   "settings.durante_visione": "Durante la visione",
   "settings.mentre_guardi": "Mentre guardi qualcosa",
-  "settings.mentre_guardi_desc": "A basso regime Raccolta, anteprime e scansione continuano con la priorità più bassa e la copia sul telefono va piano (3 MB/s): la riproduzione ha sempre la precedenza. Se noti scatti, scegli la pausa. Il backup automatico aspetta; quello che avvii tu parte subito, ma piano.",
+  "settings.mentre_guardi_desc": "A basso regime Raccolta e backup continuano riducendo il loro ritmo quando serve; la copia sul telefono va piano (3 MB/s). La riproduzione ha la precedenza. Le analisi approfondite e le anteprime aspettano ancora il PC libero. Se preferisci fermare i lavori automatici mentre guardi, scegli la pausa.",
   "settings.lavori_basso": "Lavori a basso regime",
   "settings.lavori_pausa": "Lavori in pausa",
   "settings.pulizia_auto": "Pulizia automatica",

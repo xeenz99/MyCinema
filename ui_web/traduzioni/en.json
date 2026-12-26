@@ -90,7 +90,7 @@
   "settings.recupera_desc": "Only for shows you follow (you have watched at least one episode). Once they arrive in your library, they are automatically removed from the list.",
   "settings.durante_visione": "While watching",
   "settings.mentre_guardi": "While you’re watching",
-  "settings.mentre_guardi_desc": "At low priority, Collection, previews and scanning continue, while phone transfers slow down (3 MB/s): playback always comes first. If you notice stuttering, choose Pause. The automatic backup waits; one you start yourself runs right away, slowly.",
+  "settings.mentre_guardi_desc": "In low-resource mode, Collection and backups continue at a reduced rate when needed; phone transfers slow down (3 MB/s). Playback has priority. Deep analysis and previews still wait until the PC is idle. Choose Pause if you prefer automatic jobs to wait during playback.",
   "settings.lavori_basso": "Run background tasks at low priority",
   "settings.lavori_pausa": "Pause background tasks",
   "settings.pulizia_auto": "Automatic cleanup",

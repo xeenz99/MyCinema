@@ -94,12 +94,44 @@ class ProveCoordinatore(Base):
                 self.assertTrue(r.prima() and r.prima())
                 self.assertEqual(modi(), [attivita._SFONDO_INIZIO])
             self.assertEqual(modi(), [attivita._SFONDO_INIZIO, attivita._SFONDO_FINE])   # never left behind
-        # The video had to wait for the disk: the copy steps aside, then goes on.
+        # Persistent reader pressure must produce short positive blocks, not a
+        # five-second wait loop that starves Collection on every iteration.
         app.gioco, app.guardando, attese = False, True, []
         r.dormi = attese.append
-        with patch.object(peso, "in_affanno", side_effect=[True, True, False]):
+        with patch.object(peso, "in_affanno", return_value=True):
+            for _ in range(20):
+                self.assertTrue(r.prima())
+                self.assertEqual(r.dimensione_blocco(), r.BLOCCO_MIN)
+        self.assertEqual(attese, [r.ATTESA_AFFANNO] * 20)
+        with patch.object(peso, "in_affanno", return_value=False):
             self.assertTrue(r.prima())
-        self.assertEqual(len(attese), 2)
+            self.assertGreater(r.dimensione_blocco(), r.BLOCCO_MIN)
+
+    def test_equilibrio_cpu_disco_e_recupero_senza_attesa_bloccante(self):
+        from core import peso
+        app = SimpleNamespace(guardando=True, gioco=False)
+        clock = [1.0]
+        with patch.object(coordinatore, "_disco_windows", return_value=None), \
+             patch.object(coordinatore, "_pressione_cpu", side_effect=[.96, .20]) as cpu, \
+             patch.object(peso, "in_affanno", return_value=False):
+            r = coordinatore.RitmoRaccolta("a", "b", app)
+            r.ora = lambda: clock[0]
+            r.dormi = lambda _: self.fail("No extra sleep on block admission without player wait")
+            r.completo, r.pressione = True, .15
+            self.assertTrue(r.prima())
+            self.assertEqual(r.dimensione_blocco(), 512*1024)
+            self.assertTrue(r.prima())
+            self.assertEqual(cpu.call_count, 1)
+            clock[0] += 1.1
+            self.assertTrue(r.prima())
+            self.assertEqual(r.dimensione_blocco(), 4*1024*1024)
+            r.pressione = .95
+            self.assertEqual(r.dimensione_blocco(), 512*1024)
+            r.pressione = .6
+            self.assertEqual(r.dimensione_blocco(), 2*1024*1024)
+            app.guardando = False
+            self.assertTrue(r.prima())
+            self.assertEqual(r.dimensione_blocco(), r.BLOCCO_MAX)
 
     def test_limite_telefono(self):
         self.assertEqual(coordinatore.limite_telefono(SimpleNamespace(guardando=True)), coordinatore.VELOCITA_TELEFONO)

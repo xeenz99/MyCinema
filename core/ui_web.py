@@ -1881,14 +1881,18 @@ class Server:
                 try:
                     if corpo is not None: self.wfile.write(corpo)
                     elif risposta is not None:
+                        from core import peso
+                        pronto = intestazioni.get("Content-Length") is not None
                         inizio, byte = time.monotonic(), 0
                         while True:
+                            prima = time.monotonic() if pronto else 0
                             blocco = risposta.read(64 * 1024)
+                            if pronto:
+                                peso.segnala_lettura(time.monotonic() - prima)
                             if not blocco: break
                             self.wfile.write(blocco)
                             byte += len(blocco)
-                        if intestazioni.get("Content-Length") is not None:   # era già tutto pronto: il tempo è solo della rete
-                            from core import peso
+                        if pronto:   # era già tutto pronto: il tempo è solo della rete
                             peso.pezzo(self.client_address[0], byte, time.monotonic() - inizio)
                 except OSError: pass
                 finally:

@@ -17,9 +17,10 @@ Findings of the owner come before new features. Security, authentication, data i
 
 | Finding | Status / next action |
 |---|---|
-| Paused/preallocated arrival imported too early | Zero-run prepublication gate and persistent failure reasons passed CI 51967125879. Strict sampled FFmpeg decoding before publication now implemented; CI pending. Full-stream decoding coverage, resume/boot recheck and safe replacement of an already invalid copy still open. |
+| Paused/preallocated arrival imported too early | Zero-run prepublication gate and persistent failure reasons passed CI 51967125879. Strict sampled FFmpeg decoding before publication passed CI 51969828117. Full-stream decoding coverage, resume/boot recheck and safe replacement of an already invalid copy still open. |
 | Completed source still open | Copy instead of move when open; actual mode journaled. Windows CI 51938495161 passed; real Windows acceptance pending. |
 | Manual Collection request during background validation | Implemented: one shared manual request waits for admission, coalesces taps and respects shutdown and destination changes. PC/web CI 51967125879 passed; Android native validation pending. |
+| Adaptive background work during playback | Owner requirement: do not intentionally suspend either playback or adaptive background work merely because streaming is active; use bounded positive work units, reduce load when needed, recover speed when pressure falls, and preserve explicit Pause, shutdown and data safety. Collection block sizing/CPU-disk feedback and paced automatic backup implemented; CI pending. Extend measured resource control to deep analysis, previews and other eligible jobs; GPU/network telemetry and real Windows startup/throughput measurements remain open. No full integrity scan on player startup. |
 | Missing/corrupt media notification | Open: verify current detection, notify without repeated noise. |
 | Samsung TV discovery, launch and standby wake | Open: validate real TV capabilities and explicit pairing, never toggle power blindly. |
 | Continue watching | Open: 2 minutes actual viewing for film, 1 minute episode; hide with undo and reappear on new viewing, preserve resume/history across platforms. |

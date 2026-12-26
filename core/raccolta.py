@@ -544,6 +544,10 @@ def _ritmo(da, a, app, stop):
     return coordinatore.RitmoRaccolta(da, a, app, stop)
 
 
+def _blocco_io(ritmo):
+    return ritmo.dimensione_blocco() if ritmo is not None else 8 * 1024 * 1024
+
+
 def _file_identici(da, a, stop=None, ritmo=None, letti=None):
     """Confronta anche i byte, non solo il peso; fallisce se i file cambiano."""
     try:
@@ -555,8 +559,9 @@ def _file_identici(da, a, stop=None, ritmo=None, letti=None):
                 if ritmo is not None and not ritmo.prima():
                     return False
                 inizio = time.monotonic()
-                blocco = fi.read(8 * 1024 * 1024)
-                altro = fo.read(8 * 1024 * 1024)
+                taglia = _blocco_io(ritmo)
+                blocco = fi.read(taglia)
+                altro = fo.read(taglia)
                 if blocco != altro:
                     return False
                 if ritmo is not None and blocco:
@@ -688,15 +693,17 @@ def _verifica_preallocazione(percorso, originale, stop=None, ritmo=None, letti=N
                 if ritmo is not None and not ritmo.prima():
                     return "controllo interrotto"
                 inizio = time.monotonic()
-                blocco = f.read(8 * 1024 * 1024)
+                blocco = f.read(_blocco_io(ritmo))
                 if not blocco:
                     return "" if f.tell() == originale[2] and _immutato(percorso, originale) else "file cambiato durante il controllo"
                 if ritmo is not None:
                     ritmo.dopo(len(blocco), 0, 0, time.monotonic() - inizio)
-                testa = len(blocco) - len(blocco.lstrip(b"\0")) if coda else 0
+                testa = len(blocco) - len(blocco.lstrip(b"\0")) if blocco[0] == 0 else 0
                 if _ZERI in blocco or coda + testa >= _ZERI_LIMITE:
                     return "video incompleto: zona di dati vuoti, riprovo al prossimo giro"
-                coda = len(blocco) - len(blocco.rstrip(b"\0"))
+                # Adaptive I/O can be smaller than the zero-run threshold;
+                # consecutive all-zero blocks must accumulate, not reset it.
+                coda = coda + testa if testa == len(blocco) else len(blocco) - len(blocco.rstrip(b"\0"))
                 if letti:
                     letti(f.tell(), originale[2])
     except OSError:
@@ -854,7 +861,7 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
                         interrotto = True
                         break
                     inizio = time.monotonic()
-                    blocco = fi.read(8 * 1024 * 1024)
+                    blocco = fi.read(_blocco_io(ritmo))
                     if not blocco:
                         break
                     fo.write(blocco)

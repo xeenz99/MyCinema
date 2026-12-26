@@ -223,6 +223,44 @@ class ProvePlayer(unittest.TestCase):
         finally:
             server.chiudi()
 
+    def test_handler_segnala_attesa_lettura_solo_su_pezzo_pronto(self):
+        import io
+        from core import peso
+        from core.ui_web import Server
+        dati = b"fixture HLS segment"
+        class LetturaLenta(io.BytesIO):
+            def read(self, n=-1):
+                if self.tell() == 0:
+                    time.sleep(.35)
+                return super().read(n)
+        class PlayerFinto:
+            pronto = True
+            def apri(self, *args):
+                h = {"Content-Type": "video/mp2t"}
+                if self.pronto:
+                    h["Content-Length"] = len(dati)
+                return {"status": 200, "headers": h, "body": None, "response": LetturaLenta(dati)}
+            def chiudi_tutte(self):
+                pass
+        server = Server.__new__(Server)
+        server.chiave = "chiave-locale"
+        server.app = server.dati = server.pagine = object()
+        server.httpd = server.httpd_tel = server._thread_server = None
+        server.porta = server.finestra = None
+        server._player = PlayerFinto()
+        with patch("core.ui_web.impostazioni.carica", return_value={}):
+            server.avvia()
+        try:
+            url = f"http://127.0.0.1:{server.porta}/api/video/risorsa?sid={'a' * 32}&r=p0&t=chiave-locale"
+            for pronto in (True, False):
+                server._player.pronto = pronto
+                with patch.object(peso, "_affanno", -1e9):
+                    with urlopen(url, timeout=5) as r:
+                        self.assertEqual(r.read(), dati)
+                    self.assertEqual(peso.in_affanno(), pronto)
+        finally:
+            server.chiudi()
+
     def test_chiudi_via_post(self):
         from core.ui_web import Server
         ricevuti = []

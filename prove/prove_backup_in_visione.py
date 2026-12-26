@@ -49,15 +49,25 @@ class ProveAmmissione(Base):
             p.start()
             self.addCleanup(p.stop)
 
-    def test_manuale_parte_mentre_guardi_o_giochi_automatico_no(self):
-        for stato in ({"guardando": True}, {"gioco": True}):
-            app = SimpleNamespace(pagine={}, **stato)
-            with self.subTest(stato), self.assertRaises(coordinatore.Occupato):
-                with coordinatore.lavoro(BACKUP, app):
-                    self.fail("il backup automatico deve aspettare")
-            with self.subTest(stato), coordinatore.lavoro(BACKUP, app, manuale=True):
-                self.assertEqual(coordinatore.occupato(app), BACKUP)
+    def test_automatico_e_manuale_in_visione_ma_non_automatico_in_gioco_o_pausa(self):
+        from core import peso
+        app = SimpleNamespace(guardando=True, gioco=False, pagine={})
+        with patch.object(coordinatore, "basso_regime", return_value=True), patch.object(peso, "in_affanno", return_value=False):
+            for manuale in (False, True):
+                with coordinatore.lavoro(BACKUP, app, manuale=manuale):
+                    self.assertEqual(coordinatore.occupato(app), BACKUP)
+                    self.assertEqual(coordinatore.limite_backup(app), coordinatore.VELOCITA_BACKUP)
+                    with patch.object(peso, "in_affanno", return_value=True):
+                        self.assertEqual(coordinatore.limite_backup(app), 1024*1024)
+            app.guardando, app.gioco = False, True
+            with self.assertRaises(coordinatore.Occupato), coordinatore.lavoro(BACKUP, app):
+                pass
+            with coordinatore.lavoro(BACKUP, app, manuale=True):
                 self.assertEqual(coordinatore.limite_backup(app), coordinatore.VELOCITA_BACKUP)
+        app.guardando, app.gioco = True, False
+        with patch.object(coordinatore, "basso_regime", return_value=False):
+            with self.assertRaises(coordinatore.Occupato), coordinatore.lavoro(BACKUP, app):
+                pass
         self.assertIsNone(coordinatore.limite_backup(SimpleNamespace(guardando=False)))
 
     def test_manuale_non_si_accavalla_e_dice_quanto_manca(self):
@@ -85,7 +95,7 @@ class ProveAmmissione(Base):
             avanzamento(0.8, "4 MB di 5 MB")
             return "cartella"
         with patch.object(pag, "_job", side_effect=lambda _k, _t, fn: fn(lambda t, *_: testi.append(t))), \
-                patch.object(backup, "fai", side_effect=fai):
+                patch.object(backup, "fai", side_effect=fai), patch("core.peso.in_affanno", return_value=False):
             self.assertEqual(pag.a_backup_ora({}), "Backup fatto: cartella")
         self.assertEqual(limiti, [coordinatore.VELOCITA_BACKUP, None])
         self.assertIn("piano", testi[0])

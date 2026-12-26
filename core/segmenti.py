@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import threading
+from collections import OrderedDict
 
 from core import android, controllo_file
 
@@ -104,15 +105,22 @@ def leggi_capitoli(percorso):
     return _guarda(percorso)[0]
 
 
-def _guarda(percorso):
+def _guarda(percorso, stop=None, ritmo=None):
     """(segmenti scritti nei capitoli, durata in secondi)"""
     ffprobe = controllo_file._strumento("ffprobe")
     if not ffprobe:
         return [], 0.0
     try:
-        r = subprocess.run([ffprobe, "-v", "error", "-print_format", "json", "-show_chapters", "-show_format", percorso], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", timeout=40, creationflags=controllo_file.NO_WINDOW)
-        dati = json.loads(r.stdout or "{}")
+        comando = [ffprobe, "-v", "error", "-print_format", "json", "-show_chapters", "-show_format", percorso]
+        if stop is not None or ritmo is not None:
+            testo = _leggi_binario(comando, 40, stop, ritmo)
+            if testo is None:
+                return [], 0.0
+        else:  # Existing player chapter lookup; no background pacing on startup.
+            r = subprocess.run(comando, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=40, creationflags=controllo_file.NO_WINDOW)
+            testo = r.stdout
+        dati = json.loads(testo or "{}")
         voci, durata = dati.get("chapters") or [], float((dati.get("format") or {}).get("duration") or 0)
         return da_capitoli([((c.get("tags") or {}).get("title"), float(c["start_time"]), float(c["end_time"])) for c in voci]), durata
     except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
@@ -120,34 +128,68 @@ def _guarda(percorso):
 
 
 # --------------------------------------------------------------------------- impronte e confronto
-def impronta(percorso, da, quanto, stop=None):
+def _leggi_binario(comando, limite, stop=None, ritmo=None):
+    """Bounded decoder; explicit cancellation also wakes a blocked stdout read."""
+    from core import coordinatore
+    if stop is not None and stop.is_set():
+        return None
+    if ritmo is not None:
+        comando = ritmo.comando(comando)
+    try:
+        with subprocess.Popen(comando, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              creationflags=controllo_file.NO_WINDOW | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)) as p:
+            with coordinatore.sorveglia_analisi(p, stop, ritmo):
+                dati, _ = p.communicate(timeout=limite)
+                if p.returncode or (stop is not None and stop.is_set()):
+                    return None
+                return dati
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def impronta(percorso, da, quanto, stop=None, ritmo=None):
     """L'impronta dell'audio di un tratto, un numero ogni ~0,12 s; None se non si riesce."""
     import numpy as np
     ffmpeg = controllo_file._strumento("ffmpeg")
     if not ffmpeg:
         return None
+    dati = _leggi_binario([ffmpeg, "-v", "error", "-nostdin", "-threads", "1", "-filter_threads", "1",
+                         "-ss", f"{max(0, da):.2f}", "-t", f"{quanto:.2f}", "-i", percorso,
+                         "-map", "0:a:0", "-ac", "2", "-f", "chromaprint", "-fp_format", "raw", "-"], 300, stop, ritmo)
+    return None if dati is None else np.frombuffer(dati[:len(dati) // 4 * 4], dtype="<u4")
+
+
+def _firma_lavoro(p):
     try:
-        p = subprocess.Popen([ffmpeg, "-v", "error", "-nostdin", "-ss", f"{max(0, da):.2f}", "-t", f"{quanto:.2f}", "-i", percorso, "-map", "0:a:0", "-ac", "2", "-f", "chromaprint", "-fp_format", "raw", "-"],
-                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=controllo_file.NO_WINDOW | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
+        st = os.stat(p)
+        return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
     except OSError:
         return None
-    sorveglia = threading.Timer(300, p.kill)
-    sorveglia.start()
-    try:
-        dati = b""
-        while pezzo := p.stdout.read(65536):
-            dati += pezzo
-            if stop is not None and stop.is_set():
-                p.kill()
-                return None
-        if p.wait(10):
-            return None
-        return np.frombuffer(dati[:len(dati) // 4 * 4], dtype="<u4")
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    finally:
-        sorveglia.cancel()
-        p.stdout.close()
+
+
+class Impronte:
+    """Small in-memory LRU of completed extracts, across scheduler time slices.
+
+    At most 48 head/tail extracts (under 1 MiB at TESTA/PASSO), never persists audio or partial data.
+    Identity and extraction interval are part of the key.
+    """
+    LIMITE = 48
+
+    def __init__(self):
+        self.voci = OrderedDict()
+
+    def leggi(self, p, da, quanto, stop, ritmo):
+        firma = _firma_lavoro(p)
+        k = (p, firma, da, quanto)
+        if firma is not None and k in self.voci:
+            self.voci.move_to_end(k)
+            return self.voci[k]
+        dati = impronta(p, da, quanto, stop, ritmo)
+        if dati is not None and firma is not None and _firma_lavoro(p) == firma and not (stop is not None and stop.is_set()):
+            self.voci[k] = dati
+            while len(self.voci) > self.LIMITE:
+                self.voci.popitem(last=False)
+        return dati
 
 
 def comune(a, b):
@@ -199,24 +241,30 @@ def _accordo(trovati):
     return ordinati[len(ordinati) // 2]
 
 
-def analizza_stagione(file, durate, stop=None, avanzamento=None):
+def analizza_stagione(file, durate, stop=None, avanzamento=None, ritmo=None, cache=None, avanti=None):
     """[file] degli episodi in ordine: {percorso: [segmenti]} per quelli confrontati. Meno di due episodi non bastano."""
     fuori = {}
     file = [p for p in file if durate.get(p, 0) >= 300]
     if len(file) < 2:
         return fuori
     teste, code, inizio_coda = {}, {}, {}
+    cache = cache if cache is not None else Impronte()
+
+    def continua():
+        return not (stop is not None and stop.is_set()) and (avanti is None or avanti())
     for n, p in enumerate(file):
-        if stop is not None and stop.is_set():
-            return {}
+        if not continua():
+            return None
         if avanzamento:
             avanzamento(n, len(file))
-        teste[p] = impronta(p, 0, min(TESTA, durate[p] * .4), stop)
+        teste[p] = cache.leggi(p, 0, min(TESTA, durate[p] * .4), stop, ritmo)
+        if not continua():
+            return None
         inizio_coda[p] = max(durate[p] * .6, durate[p] - CODA)
-        code[p] = impronta(p, inizio_coda[p], CODA, stop)
+        code[p] = cache.leggi(p, inizio_coda[p], CODA, stop, ritmo)
     for n, p in enumerate(file):
         if stop is not None and stop.is_set():
-            return {}
+            return None
         vicini = sorted((x for x in file if x != p), key=lambda x: abs(file.index(x) - n))[:4]
         sigla = _accordo([(r[0], r[2]) for x in vicini if (r := comune(teste[p], teste[x]))])
         coda = _accordo([(r[0], r[2]) for x in vicini if (r := comune(code[p], code[x]))])
@@ -254,29 +302,45 @@ def da_fare(analisi):
     return [(nome, st, file) for _, nome, st, file in sorted(fuori, key=lambda x: -x[0])]
 
 
-def lavora(analisi, stop=None, avanzamento=None, massimo=None):
-    """Guarda le stagioni nuove, una alla volta; si può fermare in ogni momento e riprende dopo. Ritorna quante ne ha finite."""
+def lavora(analisi, stop=None, avanzamento=None, massimo=None, ritmo=None, cache=None, avanti=None):
+    """Guarda le stagioni nuove, un gruppo alla volta; il budget si verifica tra estrazioni."""
     fatte = 0
+
+    def continua():
+        return not (stop is not None and stop.is_set()) and (avanti is None or avanti())
+
     for nome, st, file in da_fare(analisi)[:massimo]:
-        if stop is not None and stop.is_set():
+        if not continua():
             break
         if avanzamento:
             avanzamento(nome, st)
-        durate = {}
-        for p in file:
-            c, durate[p] = _guarda(p)
-            if c and noti(p) is None:
-                ricorda(p, c, "capitoli")
-        # Con stagioni lunghissime si confronta a gruppi di episodi vicini.
+        # A known group needs neither a chapter probe nor another fingerprint.
         for n in range(0, len(file), 12):
             gruppo = file[n:n + 12] if len(file) - n > 1 or n == 0 else file[n - 1:]
             if all(noti(p) is not None for p in gruppo):
                 continue
-            esito = analizza_stagione(gruppo, durate, stop)
-            if stop is not None and stop.is_set():
-                return fatte
+            firme = {p: _firma_lavoro(p) for p in gruppo}
+            durate = {}
             for p in gruppo:
-                if noti(p) is None:
+                if not continua():
+                    return fatte
+                c, durate[p] = _guarda(p, stop, ritmo)
+                if stop is not None and stop.is_set():
+                    return fatte
+                if c and noti(p) is None and firme[p] is not None and _firma_lavoro(p) == firme[p]:
+                    ricorda(p, c, "capitoli")
+            if all(noti(p) is not None for p in gruppo):
+                continue
+            esito = analizza_stagione(gruppo, durate, stop, ritmo=ritmo, cache=cache, avanti=avanti)
+            if esito is None or (stop is not None and stop.is_set()):
+                return fatte
+            # Every comparison depends on its reference episodes as well.
+            if any(firme[p] is None or _firma_lavoro(p) != firme[p] for p in gruppo):
+                continue
+            for p in gruppo:
+                if stop is not None and stop.is_set():
+                    return fatte
+                if noti(p) is None and durate[p] > 0:
                     ricorda(p, esito.get(p, []), "audio")
         fatte += 1
     return fatte
@@ -288,37 +352,21 @@ LATO = (64, 36)
 FILA = 45                       # scritte su nero più brevi di così non sono titoli di coda
 
 
-def _immagini(percorso, da, stop=None):
-    """Una piccola immagine in grigio ogni [OGNI] secondi, senza le bande nere sopra e sotto. Legge solo i fotogrammi chiave: è leggero."""
+def _immagini(percorso, da, stop=None, ritmo=None):
+    """Una piccola immagine in grigio ogni [OGNI] secondi, senza le bande nere sopra e sotto. Legge solo i fotogrammi chiave."""
     import numpy as np
     ffmpeg = controllo_file._strumento("ffmpeg")
     if not ffmpeg:
         return None
     largo, alto = LATO
-    try:
-        p = subprocess.Popen([ffmpeg, "-v", "error", "-nostdin", "-threads", "2", "-skip_frame", "nokey", "-ss", f"{da:.2f}", "-i", percorso, "-map", "0:v:0", "-an", "-sn",
-                              "-vf", f"fps=1/{OGNI}:round=down,crop=iw:ih*0.7,scale={largo}:{alto}:flags=area,format=gray", "-f", "rawvideo", "-"],
-                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=controllo_file.NO_WINDOW | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
-    except OSError:
+    dati = _leggi_binario([ffmpeg, "-v", "error", "-nostdin", "-threads", "2", "-filter_threads", "1",
+                         "-skip_frame", "nokey", "-ss", f"{da:.2f}", "-i", percorso, "-map", "0:v:0", "-an", "-sn",
+                         "-vf", f"fps=1/{OGNI}:round=down,crop=iw:ih*0.7,scale={largo}:{alto}:flags=area,format=gray",
+                         "-f", "rawvideo", "-"], 600, stop, ritmo)
+    if dati is None:
         return None
-    sorveglia = threading.Timer(600, p.kill)
-    sorveglia.start()
-    try:
-        dati = b""
-        while pezzo := p.stdout.read(largo * alto * 8):
-            dati += pezzo
-            if stop is not None and stop.is_set():
-                p.kill()
-                return None
-        if p.wait(10):
-            return None
-        n = len(dati) // (largo * alto)
-        return np.frombuffer(dati[:n * largo * alto], dtype=np.uint8).reshape(n, alto, largo)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    finally:
-        sorveglia.cancel()
-        p.stdout.close()
+    n = len(dati) // (largo * alto)
+    return np.frombuffer(dati[:n * largo * alto], dtype=np.uint8).reshape(n, alto, largo)
 
 
 def titoli_su_nero(immagini, da, durata):
@@ -356,24 +404,35 @@ def film_da_fare(film):
     return sorted(file, key=os.path.getmtime, reverse=True)
 
 
-def lavora_film(film, stop=None, avanzamento=None, massimo=None):
+def lavora_film(film, stop=None, avanzamento=None, massimo=None, ritmo=None, avanti=None):
     """Cerca i titoli di coda dei film nuovi, uno alla volta. Ritorna quanti ne ha guardati."""
     fatti = 0
     for p in film_da_fare(film)[:massimo]:
-        if stop is not None and stop.is_set():
+        if (stop is not None and stop.is_set()) or (avanti is not None and not avanti()):
             break
         if avanzamento:
             avanzamento(os.path.splitext(os.path.basename(p))[0])
-        trovati, durata = _guarda(p)
+        firma = _firma_lavoro(p)
+        trovati, durata = _guarda(p, stop, ritmo)
+        if stop is not None and stop.is_set():
+            break
+        if durata <= 0:
+            continue
         fonte = "capitoli"
         if not any(s["tipo"] == "coda" for s in trovati):
             fonte = "immagini"
             if durata >= 20 * 60:
+                if avanti is not None and not avanti():
+                    break
                 da = durata - min(25 * 60, durata * .25)
-                immagini = _immagini(p, da, stop)
+                immagini = _immagini(p, da, stop, ritmo)
                 if stop is not None and stop.is_set():
                     break
+                if immagini is None:
+                    continue
                 trovati = trovati + titoli_su_nero(immagini, da, durata)
+        if firma is None or _firma_lavoro(p) != firma or (stop is not None and stop.is_set()):
+            continue
         ricorda(p, trovati, fonte)
         fatti += 1
     return fatti

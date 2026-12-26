@@ -385,7 +385,8 @@ class RitmoAnalisi:
             carico = _pressione_cpu()
             alto = peso.in_affanno() or carico is None or carico >= .8
             if "-threads" in cmd:
-                cmd[cmd.index("-threads") + 1] = "1" if alto else "2"
+                i = cmd.index("-threads") + 1
+                cmd[i] = str(min(int(cmd[i]), 1 if alto else 2))
             cmd[cmd.index("-i"):cmd.index("-i")] = ["-readrate", "4" if alto else "12"]
         return cmd
 

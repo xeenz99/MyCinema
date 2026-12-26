@@ -459,36 +459,70 @@ def avvia_raccolta_automatica(app, primo_s=90):
 
 
 def avvia_sigle(app, primo=6 * 60_000, ogni=10 * 60_000):
-    """Sigle e titoli di coda degli episodi nuovi, una stagione alla volta e mai mentre si guarda qualcosa."""
+    """Sigle e code con priorità al player e budget tra estrazioni."""
     from core import coordinatore, segmenti
+    cache = segmenti.Impronte()
+    prima_film = False
 
     def lavora():
+        nonlocal prima_film
+        fermo = threading.Event()
+        osservatore = None
         try:
             a = archivio(app)
-            if app._chiusura.is_set() or a.in_corso or in_visione_ovunque(app):
+            ritmo = coordinatore.RitmoAnalisi(fermo)
+
+            def aggiorna():
+                ritmo.guardando = in_visione_ovunque(app)
+                if app._chiusura.is_set() or getattr(app, "gioco", False) or (ritmo.guardando and not coordinatore.basso_regime()):
+                    fermo.set()
+                return not fermo.is_set()
+
+            if a.in_corso or not aggiorna() or (not ritmo.guardando and sta_per_riposare()):
                 return
             serie = a.analisi or []
             if not segmenti.da_fare(serie) and not segmenti.film_da_fare(a.film):
                 return
-            fermo = threading.Event()
 
             def sorveglia():
-                while not fermo.wait(3):
-                    if app._chiusura.is_set() or in_visione_ovunque(app):
-                        fermo.set()
-            threading.Thread(target=sorveglia, daemon=True, name="sigle-sorveglia").start()
-            try:
-                from core import attivita
-                with coordinatore.lavoro("Cerco sigle e titoli di coda", app, app._chiusura) as lav:
-                    segmenti.lavora(serie, fermo, lambda nome, st: attivita.dettaglio(lav, f"{nome} S{int(st):02d}"), massimo=3)
-                    segmenti.lavora_film(a.film, fermo, lambda nome: attivita.dettaglio(lav, nome), massimo=5)
+                while not fermo.wait(1):
+                    aggiorna()
+
+            from core import attivita
+            with coordinatore.lavoro("Cerco sigle e titoli di coda", app, app._chiusura) as lav:
+                if not aggiorna():
+                    return
+                osservatore = threading.Thread(target=sorveglia, daemon=True, name="sigle-sorveglia")
+                osservatore.start()
+                fine = time.monotonic() + 5 * 60
+
+                def avanti():
+                    return aggiorna() and time.monotonic() < fine and (ritmo.guardando or not sta_per_riposare())
+
+                def episodi():
+                    segmenti.lavora(serie, fermo, lambda nome, st: attivita.dettaglio(lav, f"{nome} S{int(st):02d}"),
+                                    massimo=3, ritmo=ritmo, cache=cache, avanti=avanti)
+
+                def film():
+                    segmenti.lavora_film(a.film, fermo, lambda nome: attivita.dettaglio(lav, nome),
+                                         massimo=5, ritmo=ritmo, avanti=avanti)
+
+                # Alternate who receives the first budget; never cancel a decoder merely for playback.
+                lavori = (film, episodi) if prima_film else (episodi, film)
+                prima_film = not prima_film
+                for lavoro in lavori:
+                    if avanti():
+                        lavoro()
+                if not fermo.is_set():
                     segmenti.togli_persi()
-            finally:
-                fermo.set()
         except (coordinatore.Occupato, InterruptedError):
             return
         except Exception:
             logging.exception("ricerca delle sigle")
+        finally:
+            fermo.set()
+            if osservatore is not None:
+                osservatore.join(2)
 
     def giro():
         if app._chiusura.is_set():

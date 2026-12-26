@@ -54,6 +54,114 @@ class Regole(unittest.TestCase):
         self.assertEqual(segmenti.togli_persi(), 0)
 
 
+class Sfondo(unittest.TestCase):
+    setUp = Regole.setUp
+
+    def test_budget_riprende_senza_rileggere_e_non_registra_parziali(self):
+        import numpy as np
+        b = self.file.with_name("b.mkv")
+        b.write_bytes(b"b" * 10)
+        file = [str(self.file), str(b)]
+        serie = [{"nome": "Prova", "locale": {1: dict(enumerate(file, 1))}}]
+        estratti = []
+        cache = segmenti.Impronte()
+
+        def impronta(p, da, quanto, stop, ritmo):
+            estratti.append((p, da, quanto))
+            return np.arange(600, dtype=np.uint32)
+
+        with patch.object(segmenti, "_guarda", return_value=([], 400)), patch.object(segmenti, "impronta", side_effect=impronta):
+            self.assertEqual(segmenti.lavora(serie, cache=cache, avanti=lambda: len(estratti) < 2), 0)
+            self.assertEqual(len(estratti), 2)
+            self.assertTrue(all(segmenti.noti(p) is None for p in file))
+            self.assertEqual(segmenti.lavora(serie, cache=cache), 1)
+            self.assertEqual(len(estratti), 4)
+            self.assertEqual(len(set(estratti)), 4)
+            self.assertTrue(all(segmenti.noti(p) is not None for p in file))
+
+    def test_cache_limitata_e_invalidata_anche_a_parita_di_dimensione(self):
+        import numpy as np
+        cache = segmenti.Impronte()
+        cache.LIMITE = 2
+        p = str(self.file)
+        with patch.object(segmenti, "impronta", return_value=np.arange(100, dtype=np.uint32)) as estrai:
+            cache.leggi(p, 0, 30, None, None)
+            cache.leggi(p, 0, 30, None, None)
+            self.assertEqual(estrai.call_count, 1)
+            prima = self.file.stat()
+            self.file.write_bytes(b"y" * 10)
+            os.utime(p, ns=(prima.st_atime_ns, prima.st_mtime_ns + 2_000_000_000))
+            cache.leggi(p, 0, 30, None, None)
+            cache.leggi(p, 20, 30, None, None)
+            self.assertEqual(estrai.call_count, 3)
+            self.assertEqual(len(cache.voci), 2)
+
+    def test_gruppo_gia_noto_non_viene_riaperto(self):
+        import numpy as np
+        file = []
+        for n in range(13):
+            p = self.file.with_name(f"{n}.mkv")
+            p.write_bytes(b"x")
+            file.append(str(p))
+        for p in file[:12]:
+            segmenti.ricorda(p, [], "audio")
+        serie = [{"nome": "Prova", "locale": {1: dict(enumerate(file, 1))}}]
+        with patch.object(segmenti, "_guarda", return_value=([], 400)) as guarda, patch.object(segmenti, "impronta", return_value=np.arange(600, dtype=np.uint32)):
+            self.assertEqual(segmenti.lavora(serie), 1)
+            self.assertEqual([c.args[0] for c in guarda.call_args_list], file[-2:])
+            self.assertIsNotNone(segmenti.noti(file[-1]))
+
+    def test_stop_sblocca_decoder_senza_output(self):
+        stop = threading.Event()
+        timer = threading.Timer(.2, stop.set)
+        timer.start()
+        self.addCleanup(timer.cancel)
+        self.assertIsNone(segmenti._leggi_binario([sys.executable, "-c", "import time; time.sleep(20)"], 5, stop))
+
+    def test_film_decoder_fallito_non_fissa_esito_vuoto(self):
+        film = [("Film", 2020, str(self.file))]
+        with patch.object(segmenti, "_guarda", return_value=([], 2000)), patch.object(segmenti, "_immagini", return_value=None):
+            self.assertEqual(segmenti.lavora_film(film), 0)
+            self.assertIsNone(segmenti.noti(str(self.file)))
+
+    def test_scheduler_streaming_pausa_e_alternanza(self):
+        from contextlib import nullcontext
+        from types import SimpleNamespace
+        from core import compiti, coordinatore
+        app = SimpleNamespace(_chiusura=threading.Event(), guardando=True, gioco=False)
+        callbacks, eseguiti = [], []
+        app.after = lambda ms, fn: callbacks.append(fn)
+        archivio = SimpleNamespace(in_corso=False, analisi=[{}], film=[("Film", 2020, str(self.file))])
+
+        def lavoro(tipo):
+            def esegui(*args, **kw):
+                self.assertTrue(kw["ritmo"].guardando)
+                self.assertTrue(kw["avanti"]())
+                self.assertFalse(args[1].is_set())
+                eseguiti.append(tipo)
+            return esegui
+
+        with (patch.object(compiti, "archivio", return_value=archivio),
+              patch.object(compiti, "in_visione_ovunque", side_effect=lambda app: app.guardando),
+              patch.object(compiti, "sta_per_riposare", return_value=True),
+              patch.object(compiti.ciclo_vita, "avvia_thread", side_effect=lambda app, stop, fn, **kw: fn()),
+              patch.object(coordinatore, "lavoro", return_value=nullcontext(None)),
+              patch.object(coordinatore, "basso_regime", return_value=True),
+              patch.object(segmenti, "da_fare", return_value=[1]),
+              patch.object(segmenti, "lavora", side_effect=lavoro("serie")),
+              patch.object(segmenti, "lavora_film", side_effect=lavoro("film")),
+              patch.object(segmenti, "togli_persi")):
+            compiti.avvia_sigle(app)
+            callbacks.pop(0)()
+            callbacks.pop(0)()
+            self.assertEqual(eseguiti, ["serie", "film", "film", "serie"])
+            with patch.object(coordinatore, "basso_regime", return_value=False):
+                callbacks.pop(0)()
+            app.gioco = True
+            callbacks.pop(0)()
+            self.assertEqual(len(eseguiti), 4)
+
+
 def chromaprint():
     r = shutil.which("ffmpeg") and subprocess.run(["ffmpeg", "-hide_banner", "-muxers"], capture_output=True, text=True)
     return bool(r) and "chromaprint" in r.stdout
@@ -111,6 +219,18 @@ class Suoni(Regole):
             self.assertAlmostEqual(trovati["coda"]["inizio"], coda, delta=2.5)
         self.assertEqual(segmenti.da_fare([{"nome": "Prova", "locale": {1: dict(enumerate(self.episodi, 1))}}]), [])
 
+    def test_impronta_adattiva_identica(self):
+        import numpy as np
+        from core import coordinatore, peso
+        stop = threading.Event()
+        p = self.episodi[0]
+        normale = segmenti.impronta(p, 12, 20)
+        with patch.object(peso, "in_affanno", return_value=False), patch.object(coordinatore, "_pressione_cpu", return_value=.2):
+            adattiva = segmenti.impronta(p, 12, 20, stop, coordinatore.RitmoAnalisi(stop, True))
+        self.assertIsNotNone(normale)
+        self.assertGreater(len(normale), 100)
+        np.testing.assert_array_equal(adattiva, normale)
+
     def test_niente_in_comune_niente_segmenti(self):
         a, b = (segmenti.impronta(p, 0, 7) for p in self.episodi[:2])
         self.assertIsNone(segmenti.comune(a, b))
@@ -155,6 +275,17 @@ class TitoliDeiFilm(unittest.TestCase):
             self.assertAlmostEqual(s["fine"], fine, delta=6)
         self.assertEqual(trovati[-1]["fine"], 1260)
         self.assertEqual((segmenti.film_da_fare(film), segmenti.lavora_film(film)), ([], 0))
+
+    def test_immagini_adattive_identiche(self):
+        import numpy as np
+        from core import coordinatore, peso
+        stop = threading.Event()
+        normale = segmenti._immagini(self.film, 1240)
+        with patch.object(peso, "in_affanno", return_value=False), patch.object(coordinatore, "_pressione_cpu", return_value=.2):
+            adattive = segmenti._immagini(self.film, 1240, stop, coordinatore.RitmoAnalisi(stop, True))
+        self.assertIsNotNone(normale)
+        self.assertGreater(len(normale), 2)
+        np.testing.assert_array_equal(adattive, normale)
 
     def test_si_ferma_senza_scrivere(self):
         stop = threading.Event()

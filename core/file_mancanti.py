@@ -3,11 +3,13 @@
 Reuse the ordinary local inventory; no extra traversal, decoding, or playback work.
 The registry is advisory only and never authorizes moving or deleting anything.
 """
+from itertools import count
 import logging
 import os
 import stat
 import threading
 import time
+import uuid
 
 from core import android, registri
 
@@ -18,6 +20,17 @@ _blocco = threading.RLock()
 consegna = threading.Lock()
 _ultime = {}
 _iniziali = {}
+# On Windows a coarse monotonic clock can assign the same tick to several inventories.
+# Order operations with a process-local counter; persisted marks from an earlier process
+# cannot refer to an inventory still in flight.
+_ordini = count(1)
+_sessione = uuid.uuid4().hex
+_ordine_blocco = threading.Lock()
+
+
+def _ordine():
+    with _ordine_blocco:
+        return next(_ordini)
 
 
 def chiave(p):
@@ -43,7 +56,7 @@ def _directory(p):
 
 
 def inizia(cartella, foto):
-    foto.update(radice=chiave(cartella), ordine=time.monotonic_ns(), inizio=time.time(),
+    foto.update(radice=chiave(cartella), ordine=_ordine(), sessione=_sessione,
                 completa=True, directory={}, video={}, nomi={}, riconosciuti=set())
     try:
         foto["id_radice"] = _directory(cartella)
@@ -130,10 +143,11 @@ def rimossi(voci):
                 if not f:
                     continue
                 k = chiave(p)
+                marca = {"firma": f, "ordine": _ordine(), "sessione": _sessione}
                 # A first scan may already be reading the old path. Until a baseline
                 # exists this needs no disk write, only a short-lived in-memory mark.
                 if not d.get("radice"):
-                    _iniziali.setdefault(_file(), {})[k] = {"firma": f, "quando": time.time()}
+                    _iniziali.setdefault(_file(), {})[k] = marca
                     continue
                 v = d["voci"].get(k)
                 if v and (v.get("firma") == f or not os.path.lexists(p)):
@@ -145,9 +159,9 @@ def rimossi(voci):
                     dentro = False
                 if not dentro:
                     # A different library may already be undergoing its first scan.
-                    _iniziali.setdefault(_file(), {})[k] = {"firma": f, "quando": time.time()}
+                    _iniziali.setdefault(_file(), {})[k] = marca
                     continue
-                d["rimossi"][k] = {"firma": f, "quando": time.time()}
+                d["rimossi"][k] = marca
                 modificato = True
             if modificato:
                 registri.scrivi(_file(), d)
@@ -157,7 +171,7 @@ def rimossi(voci):
 
 def aggiorna(foto, ora=None):
     """Return up to three pending warnings, after two trusted observations at least a minute apart."""
-    if not foto.get("completa") or not foto.get("id_radice"):
+    if not foto.get("completa") or not foto.get("id_radice") or foto.get("sessione") != _sessione:
         return []
     ora = time.time() if ora is None else ora
     with _blocco:
@@ -176,7 +190,7 @@ def aggiorna(foto, ora=None):
         # A scan begun before a removal may still contain the old path. A later scan
         # can safely forget the tombstone (including when the same file was restored).
         for p, r in {**d["rimossi"], **_iniziali.get(percorso, {})}.items():
-            if r["quando"] >= foto["inizio"]:
+            if r.get("sessione") == _sessione and r["ordine"] > foto["ordine"]:
                 rimaste[p] = r
         for p in foto["riconosciuti"]:
             f = present.get(p)

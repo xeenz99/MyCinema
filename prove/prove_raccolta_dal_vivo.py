@@ -453,6 +453,46 @@ class FileMancanti(unittest.TestCase):
             compiti._controlla_file_mancanti(app, str(self.lib), self.foto())
             app.notifica.assert_called_once()
 
+    def test_scansioni_nello_stesso_tick_e_marca_di_rimozione(self):
+        # Windows monotonic()/time() may share a tick between distinct disk inventories.
+        # Neither an earlier inventory nor a removal mark may hide a restored file.
+        p = self.video()
+        with patch.object(self.m.time, "monotonic_ns", return_value=12345), patch.object(self.m.time, "time", return_value=2000):
+            prima = self.foto()
+            self.assertEqual(self.m.aggiorna(prima, 2000), [])
+            vecchia = self.foto()
+            f = self.m.firma(p.stat())
+            p.unlink()
+            self.m.rimossi([(str(p), f)])
+            self.assertEqual(self.m.aggiorna(vecchia, 2001), [])
+            p = self.video()
+            ripristinata = self.foto()
+            self.assertGreater(ripristinata["ordine"], vecchia["ordine"])
+            self.assertEqual(self.m.aggiorna(ripristinata, 2002), [])
+            self.assertIn(self.m.chiave(p), self.m._carica()["voci"])
+            # A late older result cannot resurrect a stale warning or overwrite a newer scan.
+            self.assertEqual(self.m.aggiorna(prima, 2003), [])
+            p.unlink()
+            self.assertEqual(self.osserva(2004), [])
+            self.assertEqual(self.osserva(2063), [])
+            self.assertEqual(len(self.osserva(2064)), 1)
+
+    def test_marca_disco_di_processo_precedente_non_nasconde_ripristino(self):
+        from itertools import count
+        p = self.video()
+        self.osserva(1000)
+        f = self.m.firma(p.stat())
+        p.unlink()
+        self.m.rimossi([(str(p), f)])
+        p = self.video()
+        self.m._ultime.clear()
+        with patch.object(self.m, "_sessione", "nuovo-processo"), patch.object(self.m, "_ordini", count(1)):
+            self.assertEqual(self.osserva(1001), [])
+            self.assertIn(self.m.chiave(p), self.m._carica()["voci"])
+            p.unlink()
+            self.assertEqual(self.osserva(1002), [])
+            self.assertEqual(len(self.osserva(1062)), 1)
+
     def test_scansione_vecchia_non_reintroduce_rimozione(self):
         p = self.video()
         self.osserva(1000)

@@ -143,7 +143,9 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
     suspend fun avvisi(da: Long) = chiedi("/api/avvisi?dopo=$da")
     suspend fun fai(azione: String, dati: JSONObject = JSONObject()) = chiedi("/api/fai", dati.put("azione", azione))
     suspend fun extra(tipo: String, tmdb: Long) = chiedi("/api/extra?tipo=$tipo&id=$tmdb")
-    suspend fun dispositivi() = chiedi("/api/dispositivi").oggetti("dispositivi").map { Dispositivo(it.testo("sessione"), it.testo("nome"), it.testo("app"), it.testo("sta_guardando")) }
+    suspend fun dispositivi(io: String = "") = chiedi("/api/dispositivi" + if (io.isEmpty()) "" else "?io=" + Uri.encode(io))
+        .oggetti("dispositivi").map { Dispositivo(it.testo("sessione"), it.testo("nome"), it.testo("app"), it.testo("sta_guardando")) }
+        .filter { io.isEmpty() || it.sessione != "mc:$io" }
     suspend fun guardaSu(sessione: String, cosa: Cosa) = chiedi("/api/guarda", corpo(cosa).put("sessione", sessione)).let { if (it.optBoolean("ok")) null else it.testo("errore") }
 
     private fun corpo(cosa: Cosa) = when (cosa) {

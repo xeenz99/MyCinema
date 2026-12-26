@@ -85,6 +85,14 @@ class PcTest {
         assertEquals("https://pc.example.ts.net", Pc("https://pc.example.ts.net:443/", "1", sessione).origine)
     }
 
+    @Test fun guardaSuEscludeSoloQuestoDispositivo() = runBlocking {
+        risposta = Triple(200, """{"dispositivi":[{"sessione":"mc:tel-1","nome":"Telefono"},{"sessione":"mc:tel-2","nome":"Telefono"},{"sessione":"mc:tv-1","nome":"TV"}]}""", emptyMap())
+        assertEquals(listOf("mc:tel-2", "mc:tv-1"), pc.dispositivi("tel-1").map { it.sessione })
+        assertEquals("/api/dispositivi?io=tel-1", ricevute.last()["percorso"])
+        assertEquals(3, pc.dispositivi().size)
+        assertEquals("/api/dispositivi", ricevute.last()["percorso"])
+    }
+
     @Test fun idConCaratteriSpeciali() {
         risposta = Triple(200, """{"errore":"x"}""", emptyMap())
         assertThrows(RispostaInattesa::class.java) { runBlocking { pc.film("a&b=c/è") } }

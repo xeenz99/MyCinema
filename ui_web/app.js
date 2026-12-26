@@ -4068,9 +4068,12 @@ async function guardaSu(dati, nome) {
   $("#modale-titolo").textContent = tr("web.watch_on", "Watch on…");
   $("#modale-corpo").innerHTML = `<p class="nota">${esc(nome)}</p><div class="rotella" style="width:32px;height:32px"></div>`;
   m.hidden = false;
+  const attesa = $("#modale-corpo .rotella"), io = Ascolto.id();
   let r;
-  try { r = await api("/api/dispositivi?io=" + encodeURIComponent(Ascolto.id())); } catch (e) { r = { dispositivi: [], errore: e.message }; }
-  const disp = r.dispositivi || [];
+  try { r = await api("/api/dispositivi?io=" + encodeURIComponent(io)); } catch (e) { r = { dispositivi: [], errore: e.message }; }
+  // Una risposta vecchia non deve cambiare una finestra chiusa o aperta per un altro titolo.
+  if (m.hidden || !attesa || $("#modale-corpo .rotella") !== attesa) return;
+  const disp = (r.dispositivi || []).filter(d => d.sessione !== "mc:" + io);
   const icona = (n) => /tv|tizen|samsung|android tv|webos/i.test(n) ? ICONE.tv : (/iphone|android|mobile|swiftfin|findroid/i.test(n) ? ICONE.tel : ICONE.pc);
   $("#modale-corpo").innerHTML = `<p class="nota">${esc(nome)}</p>` + (disp.length ? disp.map((d, i) => `
       <button type="button" class="dispositivo" data-i="${i}"><span class="ic">${icona(d.nome + " " + (d.app || ""))}</span>

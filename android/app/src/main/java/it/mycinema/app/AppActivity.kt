@@ -99,7 +99,6 @@ class AppActivity : ComponentActivity() {
     private var ricercaInCorso by mutableStateOf(false)
     private var ricerca: Job? = null
     private var guardaSu by mutableStateOf<Cosa?>(null)
-    private var dispositivi by mutableStateOf<List<Dispositivo>?>(null)
     private var preferenze by mutableIntStateOf(0)
     private var cavo by mutableStateOf<String?>(null)
     /** Che cosa scaricare di una serie: si sceglie dopo aver toccato la freccia. */
@@ -416,7 +415,7 @@ class AppActivity : ComponentActivity() {
         giudica = { t, voto -> fai("giudica", JSONObject().put(if (t.film) "film" else "serie", t.id).put("voto", voto)) },
         coda = ::cambiaCoda,
         lista = { x, si -> x.voce?.let { lista(it, si, x.chiave ?: x.titolo) } }, inLista = { segni["lista/" + (it.chiave ?: it.titolo)] ?: it.inLista },
-        guardaSu = { cosa -> guardaSu = cosa; dispositivi = null; pc?.let { p -> ambito.launch { dispositivi = runCatching { p.dispositivi() }.getOrDefault(emptyList()) } } },
+        guardaSu = { cosa -> guardaSu = cosa },
     )
 
     /** Annulla ciò che non è finito, o cancella dal telefono ciò che c'è: se lo stava preparando il PC, smette anche lui. */
@@ -634,6 +633,12 @@ class AppActivity : ComponentActivity() {
                 }
             }
             guardaSu?.let { cosa ->
+                var dispositivi by remember(p, cosa) { mutableStateOf<List<Dispositivo>?>(null) }
+                LaunchedEffect(p, cosa) {
+                    dispositivi = try { p?.dispositivi(Ascolto.identificativo(this@AppActivity)).orEmpty() }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { emptyList() }
+                }
                 ModalBottomSheet(onDismissRequest = { guardaSu = null }, containerColor = Colori.pannello) {
                     SceltaDispositivo(dispositivi) { d ->
                         guardaSu = null

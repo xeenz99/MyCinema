@@ -70,6 +70,17 @@ class Dispositivi(Base):
     def apri(self, ident="tv-12345", video=None, app="MyCinema per TV", **k):
         return dispositivi.ascolta(ident, "TV", app, video, 0, **k)
 
+    def test_elenco_esclude_solo_il_dispositivo_richiedente(self):
+        from core.ui_web import Server
+        self.apri("tv-12345")
+        self.apri("tv-67890")
+        self.apri("tel-12345", app="MyCinema per Android")
+        server = Server.__new__(Server)
+        tutti = server.dispositivi()["dispositivi"]
+        self.assertEqual({d["sessione"] for d in tutti}, {"mc:tv-12345", "mc:tv-67890", "mc:tel-12345"})
+        altri = server.dispositivi("tv-12345")["dispositivi"]
+        self.assertEqual({d["sessione"] for d in altri}, {"mc:tv-67890", "mc:tel-12345"})
+
     def test_ordine_arriva_subito(self):
         fuori = []
         t = threading.Thread(target=lambda: fuori.extend(dispositivi.ascolta("tv-12345", "TV", "MyCinema per TV", None, 10)))

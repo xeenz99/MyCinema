@@ -7,6 +7,47 @@ from pathlib import Path
 
 
 class ProveSessioneWeb(unittest.TestCase):
+    def test_guarda_su_esclude_se_stesso_e_scarta_risposte_vecchie(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web" / "app.js").read_text(encoding="utf-8")
+        a = app.index("async function guardaSu(")
+        b = app.index("// ------------------------------------------------------------------ ordini dagli altri dispositivi", a)
+        script = """
+const assert = require("node:assert/strict");
+const m = {hidden:true}, titolo = {};
+let rotella, html;
+const corpo = {set innerHTML(s) {html=s; rotella=s.includes("rotella") ? {} : null;}};
+const $ = s => ({"#modale":m,"#modale-titolo":titolo,"#modale-corpo":corpo,"#modale-corpo .rotella":rotella})[s];
+const $$ = () => [];
+const tr = (k,f) => f, esc = String, ICONE = {tv:"tv",tel:"tel",pc:"pc"}, Ascolto = {id:()=>"web-1"};
+const richieste = [];
+const api = url => new Promise(resolve => richieste.push({url, resolve}));
+""" + app[a:b] + """
+(async () => {
+    const vecchia = guardaSu({film:"a"},"Primo");
+    const nuova = guardaSu({film:"b"},"Secondo");
+    assert.equal(richieste[1].url,"/api/dispositivi?io=web-1");
+    richieste[1].resolve({dispositivi:[{sessione:"mc:web-1",nome:"Self"},{sessione:"mc:tv-1",nome:"TV"}]});
+    await nuova;
+    assert.ok(html.includes("Secondo") && html.includes("TV") && !html.includes("Self"));
+    const prima = html;
+    richieste[0].resolve({dispositivi:[{sessione:"mc:pc-1",nome:"Vecchio"}]});
+    await vecchia;
+    assert.equal(html,prima);
+    const chiusa = guardaSu({film:"c"},"Terzo");
+    m.hidden=true; const attesa=html;
+    richieste[2].resolve({dispositivi:[]}); await chiusa;
+    assert.equal(html,attesa);
+    const sostituita = guardaSu({film:"d"},"Quarto");
+    corpo.innerHTML="Altra finestra"; richieste[3].resolve({dispositivi:[]}); await sostituita;
+    assert.equal(html,"Altra finestra");
+})().catch(err=>{console.error(err);process.exitCode=1;});
+"""
+        esito = subprocess.run([node, "-"], input=script, capture_output=True, text=True, timeout=15, encoding="utf-8")
+        self.assertEqual(esito.returncode, 0, esito.stderr)
+
     def test_volume_persistente_e_ripristinato_alla_riapertura(self):
         node = shutil.which("node")
         if not node:

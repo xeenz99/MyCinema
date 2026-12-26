@@ -352,6 +352,8 @@ final class RegoleNuoveProve: XCTestCase {
         var ci = false
         for _ in 0..<40 where !ci { ci = try await pc.dispositivi().contains { $0.testo("sessione") == io }; if !ci { try await Task.sleep(nanoseconds: 500_000_000) } }
         XCTAssertTrue(ci, "this phone is among the devices")
+        let altri = try await pc.dispositivi(escluso: Ascolto.dispositivo)
+        XCTAssertFalse(altri.contains { $0.testo("sessione") == io })
         let no = try await pc.guardaSu(io, .film(film.id))
         XCTAssertNil(no)
         try await finche("the order to watch arrives", 25) { s.guarda?.cosa == .film(film.id) }

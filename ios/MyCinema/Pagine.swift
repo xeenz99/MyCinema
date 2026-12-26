@@ -539,7 +539,7 @@ struct GuardaSu: View {
             }
         }
         .foregroundColor(Colori.testo).background(Colori.pannello.ignoresSafeArea()).presentationDetents([.medium])
-        .task { trovati = ((try? await stato.pc?.dispositivi()) ?? []).filter { $0.testo("sessione") != "mc:" + Ascolto.dispositivo } }
+        .task { trovati = (try? await stato.pc?.dispositivi(escluso: Ascolto.dispositivo)) ?? [] }
     }
     static func icona(_ nome: String) -> String {
         let n = nome.lowercased()

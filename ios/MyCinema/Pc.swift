@@ -115,7 +115,10 @@ final class Pc {
     func pagina(_ nome: String, _ q: [URLQueryItem] = []) async throws -> J { try await chiedi("/api/pagina", [URLQueryItem(name: "nome", value: nome)] + q) }
     @discardableResult func fai(_ azione: String, _ dati: [String: Any] = [:]) async throws -> J { try await chiedi("/api/fai", corpo: dati.merging(["azione": azione]) { _, b in b }) }
     func extra(_ tipo: String, _ tmdb: Int) async throws -> J { try await chiedi("/api/extra", [URLQueryItem(name: "tipo", value: tipo), URLQueryItem(name: "id", value: "\(tmdb)")]) }
-    func dispositivi() async throws -> [J] { try await chiedi("/api/dispositivi").lista("dispositivi") }
+    func dispositivi(escluso: String = "") async throws -> [J] {
+        let q = escluso.isEmpty ? [] : [URLQueryItem(name: "io", value: escluso)]
+        return try await chiedi("/api/dispositivi", q).lista("dispositivi").filter { escluso.isEmpty || $0.testo("sessione") != "mc:" + escluso }
+    }
     /// nil se è partito, altrimenti il messaggio del PC.
     func guardaSu(_ sessione: String, _ cosa: Cosa) async throws -> String? {
         let r = try await chiedi("/api/guarda", corpo: cosa.corpo.merging(["sessione": sessione]) { a, _ in a })

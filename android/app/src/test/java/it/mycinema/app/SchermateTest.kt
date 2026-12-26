@@ -53,6 +53,23 @@ class SchermateTest {
     private fun foto(nome: String) = pagina.onRoot().captureRoboImage("build/schermate/$nome.png",
         roborazziOptions = RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(resizeScale = .75)))
 
+    @Test fun vetrinaMostraImmagineIntera() {
+        val titolo = Esempi.home.evidenza.first().copy(sfondo = "wide", poster = "portrait")
+        assertEquals(listOf("wide", "portrait"), immaginiVetrina(titolo))
+        assertEquals(listOf("portrait"), immaginiVetrina(titolo.copy(sfondo = null)))
+        assertEquals(listOf("portrait"), immaginiVetrina(titolo.copy(sfondo = "portrait")))
+        assertTrue(immaginiVetrina(titolo.copy(sfondo = " ", poster = null)).isEmpty())
+        for (width in listOf(320f, 360f, 412f, 448f, 480f)) {
+            val area = androidx.compose.ui.geometry.Size(width, width * 9f / 16f)
+            for (image in listOf(androidx.compose.ui.geometry.Size(342f, 513f), androidx.compose.ui.geometry.Size(1280f, 720f))) {
+                val scale = scalaVetrina.computeScaleFactor(image, area)
+                assertEquals(scale.scaleX, scale.scaleY, 0.001f)
+                assertTrue(scale.scaleX > 0f && image.width * scale.scaleX <= area.width + 0.01f)
+                assertTrue(image.height * scale.scaleY <= area.height + 0.01f)
+            }
+        }
+    }
+
     @Test fun home() {
         mostra { val stato = androidx.compose.foundation.lazy.rememberLazyListState()
             Column { Box(Modifier.weight(1f)) { SchermataHome(Esempi.home, leggiScopri(Esempi.di("scopri")), gesti, stato = stato); BarraAlta(stato, 2, gesti.vai) }; MenuBasso(Scheda.HOME) { fatti += "tab ${it.name}" } } }

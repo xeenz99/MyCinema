@@ -63,6 +63,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -167,17 +169,35 @@ private fun Fila(nome: String, tutti: (() -> Unit)? = null, contenuto: androidx.
     }
 }
 
+internal fun immaginiVetrina(t: Titolo) =
+    listOfNotNull(t.sfondo, t.poster).filter { it.isNotBlank() }.distinct()
+
+internal val scalaVetrina = ContentScale.Fit
+
+@Composable
+private fun ImmagineVetrina(t: Titolo) {
+    val percorsi = immaginiVetrina(t)
+    var indice by remember(t.id, percorsi) { mutableIntStateOf(0) }
+    val corrente = indice
+    val url = percorsi.getOrNull(corrente)?.let { LocalImmagine.current(it) }
+    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Colori.fondo, Color(0xFF211F2B), Colori.fondo))),
+        contentAlignment = Alignment.Center) {
+        Box(Modifier.widthIn(max = 480.dp).fillMaxWidth().aspectRatio(16f / 9f)) {
+            if (url != null) AsyncImage(model = url, contentDescription = null, modifier = Modifier.fillMaxSize(),
+                contentScale = scalaVetrina, onError = { indice = corrente + 1 })
+        }
+    }
+}
+
 @Composable
 private fun Vetrina(titoli: List<Titolo>, continua: List<Ripresa>, gesti: Gesti) {
     val pagine = rememberPagerState { titoli.size }
     Box {
         HorizontalPager(pagine, Modifier.fillMaxWidth()) { i ->
             val t = titoli[i]
-            Box(Modifier.fillMaxWidth().height(500.dp).clickable { gesti.apri(t) }) {
-                Copertina(t.poster ?: t.sfondo, t.titolo, Modifier.fillMaxSize(), conTitolo = false)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Colori.fondo.copy(alpha = .55f), .25f to Color.Transparent,
-                    .5f to Colori.fondo.copy(alpha = .35f), .78f to Colori.fondo.copy(alpha = .94f), 1f to Colori.fondo)))
-                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 34.dp),
+            Column(Modifier.fillMaxWidth().clickable { gesti.apri(t) }.statusBarsPadding().padding(top = 60.dp)) {
+                ImmagineVetrina(t)
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 34.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     motivo(t.motivo)?.let { Text(stringResource(it).uppercase(), color = Colori.accento, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp) }
                     Text(t.titolo, Modifier.semantics { heading() }, color = Color.White, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -441,8 +441,8 @@ fun SchermataStatistiche(o: JSONObject, indietro: () -> Unit, ricalcola: () -> U
 fun SchermataRaccolta(o: JSONObject, indietro: () -> Unit, controlla: () -> Unit, conferma: (List<JSONObject>) -> Unit, ignora: (JSONObject) -> Unit) = PaginaElenco(stringResource(R.string.collection), indietro) {
     item {
         Riquadro {
-            Text(stringResource(if (o.optBoolean("in_corso")) R.string.collection_running else if (o.optBoolean("auto")) R.string.collection_auto else R.string.collection_manual), color = Colori.tenue, fontSize = 15.sp)
-            if (!o.optBoolean("in_corso")) Pulsante(stringResource(R.string.check_now), premi = controlla)
+            Text(stringResource(if (o.optBoolean("controllo_richiesto")) R.string.collection_check_requested else if (o.optBoolean("in_corso")) R.string.collection_running else if (o.optBoolean("auto")) R.string.collection_auto else R.string.collection_manual), color = Colori.tenue, fontSize = 15.sp)
+            if (!o.optBoolean("controllo_richiesto")) Pulsante(stringResource(R.string.check_now), premi = controlla)
         }
     }
     sezione(R.string.to_check)

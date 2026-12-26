@@ -1,4 +1,12 @@
-# Active checkpoint — film queue and direct library navigation
+# Active checkpoint — queued Collection check and integrity outcomes
+
+- Base `a34391a`, branch `lavoro/1.8`. [Development CI 51943281482](https://github.com/xeenz99/MyCinema/actions/runs/51943281482): 9 successful jobs, 5 skipped by scope; Windows, giro, five web groups and result aggregation passed. Local queue shortcuts/direct library navigation verified on PC/web. Native Android validation on the latest changes and physical acceptance remain pending.
+- A manual Collection check is now a single shared web job, waiting outside the coordinator's locks for safe admission. Multiple taps coalesce; shutdown cancels waiting and a changed/disconnected destination stops the request. Existing automatic checks, confirmations, transfer protections and job lifecycle remain. PC/web and Android show the request and keep Check now available during background Collection. Italian and English labels.
+- Integrity preflight failures persist as bounded diagnostic codes (empty regions, unreadable file or changed identity), with no full paths or exception text. This does not constitute a decode test or user notification.
+- Isolated checks: 81 page/lifecycle tests passed, including three queue regressions; preallocation/recovery regression now also checks the persistent reason. Python and JavaScript syntax checked. New DOM regression included for the queued-button state; browser and native checks on GitHub pending.
+- Next: verify current targeted CI; implement actual reproducibility checks and safe invalid-copy replacement before the remaining resume/player work. Keep the intermittent API 34 native playback crash open. No merge or release.
+
+## Previous checkpoint — film queue and direct library navigation
 
 - Follow-up on `lavoro/1.8` based on 28f74f5. [Android retry](https://github.com/xeenz99/MyCinema/actions/runs/51939821568) passed 4/4 on ab9ea27. The API 34 crash remains intermittent and the later queue changes still need native validation.
 - [Queue CI](https://github.com/xeenz99/MyCinema/actions/runs/51941859855) failed Windows and three web jobs. Fixed the undersized poster target (36 to 48 px), loaded real queue helpers and Home state in isolated DOM tests, checked focus on the actual local film link and required distinct film destinations in catalog tests. Local Python syntax and web session diagnostics passed (25 passed, 8 skipped, browser unavailable). Next verify the new Windows and web results. No merge or release.

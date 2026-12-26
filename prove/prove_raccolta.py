@@ -1591,6 +1591,13 @@ def prova_preallocazione_e_ripresa():
                 assert any("zona di dati vuoti" in m for m in messaggi)
                 assert os.path.isfile(da) and not os.path.lexists(a)
                 assert not os.path.lexists(a + ".dd_parziale")
+                with patch.object(raccolta, "_file_stato", return_value=os.path.join(d, "stato.json")), \
+                     patch.object(raccolta, "_pronto", return_value=True):
+                    assert raccolta.esegui([v], log=lambda _: None) == []
+                    evento = raccolta.stato()["diagnostica_trasferimenti"][-1]
+                    assert evento["motivo"] == "video_dati_vuoti" and evento["esito"] == "fallito"
+                    assert d not in str(evento)
+                    assert os.path.isfile(da) and not os.path.lexists(a)
                 with open(da, "r+b") as f:
                     f.seek(8 * 1024 * 1024 - 512 * 1024)
                     f.write(b"c" * 1024 * 1024)

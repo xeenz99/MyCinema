@@ -355,6 +355,8 @@
   "raccolta.description": "Downloads are added to your library automatically, already organised.",
   "raccolta.automatic": "Automatically",
   "raccolta.gathering": "Collecting…",
+  "raccolta.check_requested": "Check requested",
+  "raccolta.check_waiting": "Check queued: it will start when Collection is free.",
   "raccolta.collect_now": "Collect now",
   "raccolta.where_to": "Destination",
   "raccolta.destination_desc": "Episodes, anime and movies go here, in TV Shows, Anime and Movies.",

@@ -1610,7 +1610,8 @@ class Pagine:
                 "storico": [{"i": i, "nuovo": o.get("nuovo"), "quando": o.get("quando"), "modo": o.get("modo"),
                              "revisione": _revisione_storico_raccolta(o, contesto)}
                             for i, o in enumerate(storico)],
-                "in_corso": self.lavori.in_corso("raccolta") or raccolta.in_corso(),
+                "in_corso": self.lavori.in_corso("raccolta") or self.lavori.in_corso("raccolta_controllo") or raccolta.in_corso(),
+                "controllo_richiesto": self.lavori.in_corso("raccolta_controllo"),
                 "da_ricontrollare": bool(dubbi) and not raccolta.esaminata()}
 
     # ------------------------------------------------------------------ controllo file
@@ -2345,7 +2346,7 @@ class Pagine:
         from core import raccolta
         return raccolta.stato()["da_controllare"].get(sorgente)
 
-    def _raccogli(self, fn_core, titolo):
+    def _raccogli(self, fn_core, titolo, chiave="raccolta"):
         def fn(log):
             from core.compiti import accoda_home_raccolta
             fatti = fn_core(log, lambda voci: accoda_home_raccolta(self.app, voci)) or []
@@ -2354,16 +2355,43 @@ class Pagine:
                 self.app.after(0, lambda: dopo_raccolta(self.app, fatti, avvisa=False))
             return (f"Fatto: {len(fatti)} file portati nella cartella dei film." if fatti else
                     "Niente di nuovo da portare.")
-        return self._job("raccolta", titolo, fn)
+        return self._job(chiave, titolo, fn)
 
     def a_raccogli(self, c):
-        from core import raccolta
+        from core import coordinatore, raccolta
+        from core.lingua import t
         dest = raccolta.destinazione(cartella_media())
         if not dest or not os.path.isdir(dest):
             return {"ok": False, "errore": "Scegli prima la cartella di destinazione (Raccolta › Cambia)."}
-        if raccolta.in_corso():
-            return {"ok": False, "errore": "La Raccolta sta già lavorando"}
-        return self._raccogli(lambda log, dopo: raccolta.raccogli(dest, log, stop=getattr(self.app, "_chiusura", None), app=self.app, dopo=dopo)[0], "Raccolta: cerco file nuovi")
+        stop = getattr(self.app, "_chiusura", None)
+
+        def controlla(log, dopo):
+            # Admission is still in the core. Wait outside its locks and never
+            # retry an actual transfer failure as though it were contention.
+            attesa = False
+            while stop is None or not stop.is_set():
+                if not raccolta._stessa_destinazione(dest, raccolta.destinazione(cartella_media())) or not os.path.isdir(dest):
+                    raise OSError("Destinazione cambiata: avvia una nuova Raccolta")
+                try:
+                    return raccolta.raccogli(dest, log, stop=stop, app=self.app, dopo=dopo)[0]
+                except coordinatore.Occupato:
+                    if not attesa:
+                        log(t("raccolta.check_waiting"))
+                        attesa = True
+                    if stop is not None:
+                        stop.wait(1)
+                    else:
+                        time.sleep(1)
+            raise InterruptedError("Lavoro interrotto")
+
+        # One shared manual request, including repeated taps from another device.
+        chiave = "raccolta_controllo"
+        if self.lavori.in_corso(chiave):
+            return {"ok": True, "lavoro": chiave}
+        r = self._raccogli(controlla, "Raccolta: cerco file nuovi", chiave)
+        if not r.get("ok") and self.lavori.in_corso(chiave):
+            return {"ok": True, "lavoro": chiave}
+        return r
 
     def a_raccolta_aggiungi(self, c):
         from core import raccolta

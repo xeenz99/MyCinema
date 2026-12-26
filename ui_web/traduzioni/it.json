@@ -355,6 +355,8 @@
   "raccolta.description": "I download arrivano da soli nella libreria, già in ordine.",
   "raccolta.automatic": "In automatico",
   "raccolta.gathering": "Sto raccogliendo…",
+  "raccolta.check_requested": "Controllo richiesto",
+  "raccolta.check_waiting": "Controllo in attesa: parte appena si libera la Raccolta.",
   "raccolta.collect_now": "Raccogli ora",
   "raccolta.where_to": "Dove li porto",
   "raccolta.destination_desc": "Episodi, anime e film finiscono qui, dentro Serie TV, Anime e Film.",

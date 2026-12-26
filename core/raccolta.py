@@ -1647,8 +1647,13 @@ def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None, app=None, 
             _notifica_acquisizione(v, dopo, app)
         else:
             interrotto = _interrotto(stop)
+            codice = {
+                "video incompleto: zona di dati vuoti, riprovo al prossimo giro": "video_dati_vuoti",
+                "video non leggibile, riprovo al prossimo giro": "video_non_leggibile",
+                "file cambiato durante il controllo": "video_cambiato_durante_controllo",
+            }.get(motivo[0] if motivo else "", "trasferimento_non_completato")
             _salva_evento_trasferimento(v, "interrotto" if interrotto else "fallito",
-                                       "stop" if interrotto else "trasferimento_non_completato", diagnostica_id)
+                                       "stop" if interrotto else codice, diagnostica_id)
     if not _interrotto(stop):
         for sorg in {v["cartella"] for v in riuscite if v["modo"] == "sposta"}:
             _pulisci_cartelle(sorg)

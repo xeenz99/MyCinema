@@ -1526,14 +1526,23 @@ def verifica_impostazioni_dom():
             const sezioni = $$("[data-racc]").filter(e => e.getClientRects().length).map(e => e.dataset.racc);
             $('[data-racc-scheda="copie"]').click(); sezioni.push(...$$("[data-racc]").filter(e => e.getClientRects().length).map(e => e.dataset.racc));
             const larga = [...document.querySelectorAll("#copia-migliore, #acquisizioni-pendenti")].some(e => e.scrollWidth > e.clientWidth + 1);
-            return {arrivi, sezioni, spento, annullato, larga, inviate, sostituisci:$$("[data-sostituisci]").length, accetta:$$("[data-ok]").length,
-              copie:$$("[data-doppione]").length, tasti:[...$$("#copia-migliore button, #acquisizioni-pendenti button")].map(b => b.textContent.trim())};
+            const conti = {sostituisci:$$("[data-sostituisci]").length, accetta:$$("[data-ok]").length, copie:$$("[data-doppione]").length};
+            base.in_corso = true; base.controllo_richiesto = false;
+            await P.raccolta();
+            const puoChiedere = !$("#b-racc").disabled;
+            window.fai = fai = async (azione, dati) => { inviate.push([azione, dati]); base.controllo_richiesto = true; return {ok:true}; };
+            $("#b-racc").click(); await attendi(60);
+            const accodato = $("#b-racc").disabled;
+            $("#b-racc").click(); await attendi(60);
+            return {...conti, arrivi, sezioni, spento, annullato, larga, inviate, puoChiedere, accodato, tasti:[...$$("#copia-migliore button, #acquisizioni-pendenti button")].map(b => b.textContent.trim())};
+
           } finally { pagina = vera; window.fai = fai = veraFai; history.replaceState(history.state, "", hash); }
         })()""")
         assert esito_q["spento"] and esito_q["annullato"] and not esito_q["larga"], esito_q
         assert esito_q["arrivi"] == [6, 16] and esito_q["sezioni"] == ["arrivi", "copie"], esito_q
         assert (esito_q["sostituisci"], esito_q["accetta"], esito_q["copie"]) == (1, 1, 2), esito_q
-        assert [x[0] for x in esito_q["inviate"]] == ["imposta", "raccolta_sostituisci", "doppione_togli"], esito_q
+        assert esito_q["puoChiedere"] and esito_q["accodato"], esito_q
+        assert [x[0] for x in esito_q["inviate"]] == ["imposta", "raccolta_sostituisci", "doppione_togli", "raccogli"], esito_q
         assert esito_q["inviate"][0][1] == {"chiave": "raccolta_migliora", "valore": True}, esito_q
         assert esito_q["inviate"][1][1] == {"sorgente": "s1", "revisione": "r1", "conferma": True}, esito_q
         assert esito_q["inviate"][2][1]["identita"] == ["18446744073709551615", "B"] and esito_q["inviate"][2][1]["conferma"], esito_q

@@ -1007,7 +1007,7 @@ P.raccolta = () => apri(async () => {
   const d = await pagina("raccolta");
   if (!ancoraQui("raccolta")) return;
   const az = `<label class="opzione" style="border:0;padding:0;align-items:center"><span class="interr"><input type="checkbox" data-imposta="raccolta_auto" ${d.auto ? "checked" : ""}><i></i></span>
-      <span class="testo-op">${tr("raccolta.automatic", "Automatically")}</span></label>` + bp(d.in_corso ? '<span class="rotella" style="width:16px;height:16px;margin:0;border-width:2px"></span>' + tr("raccolta.gathering", "Collecting…")  : IC.giu + tr("raccolta.collect_now", "Collect now"), `id="b-racc" ${d.in_corso ? "disabled" : ""}`, "primario");
+      <span class="testo-op">${tr("raccolta.automatic", "Automatically")}</span></label>` + bp(d.controllo_richiesto ? '<span class="rotella" style="width:16px;height:16px;margin:0;border-width:2px"></span>' + tr("raccolta.check_requested") : IC.giu + tr("raccolta.collect_now", "Collect now"), `id="b-racc" ${d.controllo_richiesto ? "disabled" : ""}`, "primario") + (d.in_corso && !d.controllo_richiesto ? `<span class="spiega" role="status">${tr("raccolta.gathering")}</span>` : "");
   const schede = [["arrivi", tr("raccolta.tab_arrivals"), d.dubbi.length], ["cartelle", tr("raccolta.tab_folders"), d.cartelle.some((c) => !c.esiste) || d.destinazione && !d.dest_esiste ? "!" : 0],
     ...(TELEFONO ? [] : [["copie", tr("raccolta.tab_copies"), d.doppioni ? d.doppioni.length : 0]])];
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("raccolta.title", "Collection"), tr("raccolta.description", "Downloads are added to your library automatically, already organised."), `<div class="azioni" style="align-items:center;gap:18px">${az}</div>`, tr("menu.strumenti", "Tools"))}

@@ -47,6 +47,68 @@ class Dal(Azioni):
 
 
 class ProvePagina(Dal):
+    def _avvia_controllo_in_coda(self, annulla=False, cambia=False):
+        from core.ui_web_pagine import Pagine
+        self.pagine._job = Pagine._job.__get__(self.pagine)
+        worker = []
+        in_attesa = threading.Event()
+        stop = self.app._chiusura
+        vero_wait = stop.wait
+
+        def avvia(app, s, fn, **kw):
+            t = threading.Thread(target=fn, daemon=True)
+            worker.append(t)
+            t.start()
+            return t
+
+        def attende(secondi):
+            in_attesa.set()
+            return vero_wait(secondi)
+
+        nuovo = self.arriva("Dark.S01E01.mkv")
+        try:
+            with patch.object(ciclo_vita, "avvia_thread", side_effect=avvia), patch.object(stop, "wait", side_effect=attende):
+                with coordinatore.lavoro("Raccolta: controllo automatico"):
+                    r = self.pagine.a_raccogli({})
+                    self.assertTrue(r["ok"])
+                    self.assertTrue(in_attesa.wait(3))
+                    self.assertTrue(self.pagine.p_raccolta({})["controllo_richiesto"])
+                    for _ in range(3):
+                        self.assertEqual(self.pagine.a_raccogli({}), r)
+                    self.assertEqual(len(worker), 1)
+                    self.assertTrue(nuovo.exists())
+                    self.assertEqual(self.libreria(), [])
+                    if annulla:
+                        stop.set()
+                    if cambia:
+                        altra = self.radice / "altra"
+                        altra.mkdir()
+                        raccolta.imposta_destinazione(str(altra))
+                worker[0].join(5)
+                self.assertFalse(worker[0].is_alive())
+                self.assertFalse(self.pagine.p_raccolta({})["controllo_richiesto"])
+                if annulla or cambia:
+                    self.assertTrue(nuovo.exists())
+                    self.assertEqual(self.libreria(), [])
+                    self.assertIsNone(self.pagine.lavori.risultato(r["lavoro"]))
+                else:
+                    self.assertFalse(nuovo.exists())
+                    self.assertEqual(len(self.libreria()), 1)
+                    self.assertIn("1 file portati", self.pagine.lavori.risultato(r["lavoro"]))
+        finally:
+            stop.set()
+            for t in worker:
+                t.join(5)
+
+    def test_controllo_in_coda_unico_e_avviato_dopo_raccolta(self):
+        self._avvia_controllo_in_coda()
+
+    def test_controllo_in_coda_annullato_in_chiusura(self):
+        self._avvia_controllo_in_coda(annulla=True)
+
+    def test_controllo_in_coda_non_usa_destinazione_superata(self):
+        self._avvia_controllo_in_coda(cambia=True)
+
     def test_quello_sicuro_va_da_solo_gli_altri_aspettano(self):
         self.arriva("Dark.S01E01.1080p.mkv", b"uno")
         boh = self.arriva("Boh.S01E02.mkv")

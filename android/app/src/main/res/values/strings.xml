@@ -169,6 +169,7 @@
     <string name="stat_per_series">Per serie</string>
     <string name="stat_per_month">Per mese</string>
     <string name="stat_space_titles">Spazio per titolo</string>
+    <string name="collection_check_requested">Controllo richiesto: partirà appena possibile.</string>
     <string name="collection_running">MyCinema sta controllando i file.</string>
     <string name="collection_auto">I file nuovi vengono sistemati da soli.</string>
     <string name="collection_manual">I file nuovi si sistemano solo quando lo chiedi.</string>

@@ -39,7 +39,7 @@ const Schermate = {
     const primo = (h.evidenza || []).filter(online)[0];
     const c = (h.continua || []).filter((x) => x.puoi_guardare !== false);
     const vetrina = primo ? `<header class="vetrina">${img(primo.sfondo || primo.poster, "sfondo")}<div class="dentro"><h1>${esc(primo.titolo)}</h1>${dati(primo)}<p class="trama">${esc(primo.trama)}</p><div class="azioni" data-riga>${pulsante(tr("dettagli"), `data-vai="${esc(rotta(primo))}"`, "pieno")}</div></div></header>` : "";
-    const continua = c.map((x) => `<button class="f larga" data-guarda='${esc(JSON.stringify(x.film ? { film: x.film } : { serie: x.serie, st: x.st, ep: x.ep }))}' data-nome="${esc(x.titolo + (x.film ? "" : " · " + sigla(x.st, x.ep)))}" aria-label="${esc(tr("riprendi", x.titolo))}">${img(x.sfondo || x.poster, "panorama", x.titolo)}${barra(x.pct)}<span class="t">${esc(x.titolo)}</span><span class="s">${esc([x.film ? "" : sigla(x.st_visuale || x.st, x.ep_visuale || x.ep), x.resto ? tr("mancano", x.resto) : ""].filter(Boolean).join(" · "))}</span></button>`);
+    const continua = c.map((x) => `<button class="f larga" data-guarda='${esc(JSON.stringify(x.film ? { film: x.film } : { serie: x.serie, st: x.st, ep: x.ep }))}' ${h.riprese ? `data-altro='${esc(JSON.stringify({ continua: true, cosa: x.film ? { film: x.film } : { serie: x.serie, st: x.st, ep: x.ep }, sigla: x.titolo }))}'` : ""} data-nome="${esc(x.titolo + (x.film ? "" : " · " + sigla(x.st, x.ep)))}" aria-label="${esc(tr("riprendi", x.titolo))}">${img(x.sfondo || x.poster, "panorama", x.titolo)}${barra(x.pct)}<span class="t">${esc(x.titolo)}</span><span class="s">${esc([x.film ? "" : sigla(x.st_visuale || x.st, x.ep_visuale || x.ep), x.resto ? tr("mancano", x.resto) : ""].filter(Boolean).join(" · "))}</span></button>`);
     return { html: vetrina + riga(tr("continua"), continua) + riga(tr("coda"), (h.coda || []).map(scheda)) + riga(tr("nuovi"), (h.nuovi || []).filter(online).map(scheda)) + riga(tr("serie"), h.serie.slice(0, 20).map(scheda)) + riga(tr("anime"), h.anime.slice(0, 20).map(scheda)) + riga(tr("film"), h.film.slice(0, 20).map(scheda)), fuoco: c.length ? ".larga" : ".pulsante" };
   },
   async elenco(tipo) {
@@ -96,7 +96,7 @@ const Schermate = {
   },
   async film(id) {
     const [f, h] = await Promise.all([Pc.chiedi("/api/film?id=" + encodeURIComponent(id)), App.libreria()]);
-    const punto = ((h.continua || []).find((x) => x.film === id) || {}).punto_s || 0, c = esc(JSON.stringify({ film: id })), nome = esc(f.titolo);
+    const punto = ((h.riprese || h.continua || []).find((x) => x.film === id) || {}).punto_s || 0, c = esc(JSON.stringify({ film: id })), nome = esc(f.titolo);
     const saga = f.saga ? f.saga.parti.filter((p) => p.hai && !p.questo).map((p) => h.film.find((x) => x.titolo === p.titolo && String(x.anno) === String(p.anno))).filter(Boolean) : [];
     // Marvel, DC…: tutti in ordine di uscita, anche quelli che mancano; si parte da questo.
     const c2 = f.collegati ? f.collegati.parti : [], qui = c2.findIndex((p) => p.questo);
@@ -109,7 +109,7 @@ const Schermate = {
     const [grezza, h] = await Promise.all([Pc.chiedi("/api/serie?id=" + encodeURIComponent(id)), App.libreria()]);
     const s = Object.assign({}, grezza, grezza.visualizzazione_stagioni || {}), p = s.prossimo_da_vedere;
     const codici = (st, e) => ({ serie: id, st: e.st_canonica === undefined ? st : e.st_canonica, ep: e.ep_canonico === undefined ? e.n : e.ep_canonico });
-    const punto = (c) => ((h.continua || []).find((x) => x.serie === id && x.st === c.st && x.ep === c.ep) || {}).punto_s || 0;
+    const punto = (c) => ((h.riprese || h.continua || []).find((x) => x.serie === id && x.st === c.st && x.ep === c.ep) || {}).punto_s || 0;
     const attuale = s.stagioni.find((x) => String(x.n) === scelta) || s.stagioni.find((x) => p && x.n === p.st) || s.stagioni[0] || { n: 0, episodi: [] };
     const da = p && codici(p.st, { n: p.ep, st_canonica: p.st_canonica, ep_canonico: p.ep_canonico }), quando = da && punto(da);
     const stagioni = s.stagioni.length > 1 ? `<div class="stagioni" data-riga>${s.stagioni.map((x) => `<button class="f gettone ${x === attuale ? "si" : ""}" aria-pressed="${x === attuale}" data-stagione="${x.n}">${x.n ? tr("stagione", x.n) : tr("speciali")}</button>`).join("")}</div>` : "";

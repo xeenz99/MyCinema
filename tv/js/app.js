@@ -23,7 +23,7 @@ const App = {
     this.avviso(v.testo);
   },
   /** Dopo un video o un segno la pagina si rilegge, e il fuoco resta dov'era. */
-  riletti() { this.home = null; this.disegna(true); },
+  riletti() { this.home = null; return this.disegna(true); },
 
   // ---------------------------------------------------------------- schermate
   vai(rotta) { const a = Fuoco.attivo(); if (a) this.pila[this.pila.length - 1] = this.pila[this.pila.length - 1].split("#")[0] + "#" + this.nomeDi(a); this.pila.push(rotta); this.disegna(); },
@@ -114,8 +114,30 @@ const App = {
   /** Le altre scelte di un episodio, tenendo premuto OK. */
   altro(e) {
     const a = JSON.parse(e.dataset.altro);
+    if (a.continua) {
+      this.continuaDaNascondere = a.cosa;
+      return this.finestra(`<h2>${esc(a.sigla)}</h2><div class="azioni colonna">${pulsante(tr("nascondi_continua"), 'data-fatto="nascondiContinua"', "pieno")}${pulsante(tr("annulla"), 'data-fatto="via"')}</div>`);
+    }
     this.episodio = { c: { serie: a.serie, st: a.st, ep: a.ep }, visto: a.visto, sigla: a.sigla };
     this.finestra(`<h2>${esc(a.sigla)}</h2><div class="azioni colonna">${pulsante(tr("sono_qui"), 'data-fatto="sonoQui"', "pieno")}<p class="nota">${tr("sono_qui_spiega")}</p>${pulsante(tr(a.visto ? "segna_non_visto" : "segna_visto"), 'data-fatto="segnaEpisodio"')}${pulsante(tr("annulla"), 'data-fatto="via"')}</div>`);
+  },
+  async nascondiContinua() {
+    if (lungo) return;
+    const c = this.continuaDaNascondere;
+    this.via(); this.continuaDaNascondere = null;
+    try {
+      const r = await Pc.chiedi("/api/continua", c);
+      if (!r.ok || !r.annulla) return this.avviso(tr("non_salvato"));
+      await this.riletti();
+      this.annullaContinuaDati = { ...c, annulla: r.annulla };
+      this.finestra(`<h2>${tr("nascosto_continua")}</h2><div class="azioni" data-riga>${pulsante(tr("chiudi"), 'data-fatto="via"', "pieno")}${pulsante(tr("annulla"), 'data-fatto="annullaContinua"')}</div>`);
+    } catch { this.avviso(tr("non_salvato")); }
+  },
+  async annullaContinua() {
+    const c = this.annullaContinuaDati;
+    this.via(); this.annullaContinuaDati = null;
+    try { if (!(await Pc.chiedi("/api/continua", c)).ok) this.avviso(tr("non_salvato")); } catch { this.avviso(tr("non_salvato")); }
+    return this.riletti();
   },
   async sonoQui() {
     if (lungo) return;   // il dito è ancora sul tasto che ha aperto la finestra

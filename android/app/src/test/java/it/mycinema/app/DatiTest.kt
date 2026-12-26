@@ -31,6 +31,15 @@ class DatiTest {
         assertEquals(2, h.uscita[0].prossimo!!.st)
     }
 
+    @Test fun ripreseSeparataDallaRigaHome() {
+        val vecchia = Esempi.di("home")
+        val o = JSONObject(vecchia.toString()).put("riprese", vecchia.getJSONArray("continua")).put("continua", org.json.JSONArray())
+        val h = (leggiHome(o) as EsitoHome.Pronta).home
+        assertTrue(h.continua.isEmpty())
+        assertEquals(2899, h.punti.first().punto)
+        assertEquals(Esempi.home.continua, Esempi.home.punti)
+    }
+
     @Test fun homeNonPronta() {
         assertEquals(EsitoHome.DaConfigurare, leggiHome(JSONObject("""{"pronta":false,"primo_avvio":true}""")))
         assertEquals(EsitoHome.InLettura("Leggo"), leggiHome(JSONObject("""{"pronta":false,"messaggio":"Leggo","da":3}""")))

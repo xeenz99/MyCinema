@@ -27,7 +27,8 @@ data class Home(
     val evidenza: List<Titolo>, val continua: List<Ripresa>, val uscita: List<Titolo>, val nuovi: List<Titolo>,
     val serie: List<Titolo>, val anime: List<Titolo>, val film: List<Titolo>, /** I film in coda, nell'ordine scelto sul PC. */ val coda: List<Titolo> = emptyList(),
     val inCoda: Set<String> = coda.map { it.id }.toSet(),
-) { val vuota get() = serie.isEmpty() && anime.isEmpty() && film.isEmpty() }
+    val riprese: List<Ripresa>? = null,
+) { val punti get() = riprese ?: continua; val vuota get() = serie.isEmpty() && anime.isEmpty() && film.isEmpty() }
 
 sealed interface EsitoHome {
     data class Pronta(val home: Home) : EsitoHome
@@ -91,7 +92,7 @@ fun leggiHome(o: JSONObject): EsitoHome {
         else -> EsitoHome.InLettura(o.testo("messaggio"))
     }
     fun titoli(k: String) = o.oggetti(k).map(::leggiTitolo)
-    val continua = o.oggetti("continua").map { c ->
+    fun riprese(k: String) = o.oggetti(k).map { c ->
         val st = c.intero("st") ?: 0; val ep = c.intero("ep") ?: 0
         Ripresa(
             film = c.testoONull("film"), serie = c.testoONull("serie"), st = st, ep = ep,
@@ -101,9 +102,10 @@ fun leggiHome(o: JSONObject): EsitoHome {
             puoiGuardare = c.optBoolean("puoi_guardare"),
         )
     }.filter { it.film != null || it.serie != null }
+    val continua = riprese("continua")
     val coda = titoli("coda")
     return EsitoHome.Pronta(Home(titoli("evidenza"), continua, titoli("uscita"), titoli("nuovi"), titoli("serie"), titoli("anime"), titoli("film"), coda,
-        if (o.has("coda_ids")) o.testi("coda_ids").toSet() else coda.map { it.id }.toSet()))
+        if (o.has("coda_ids")) o.testi("coda_ids").toSet() else coda.map { it.id }.toSet(), if (o.has("riprese")) riprese("riprese") else null))
 }
 
 fun leggiScopri(o: JSONObject): Scopri {

@@ -85,6 +85,8 @@ struct Home {
     let continua: [Ripresa]
     /// I film in coda, nell'ordine scelto sul PC.
     var coda: [Titolo] = []
+    var riprese: [Ripresa]? = nil
+    var punti: [Ripresa] { riprese ?? continua }
     var vuota: Bool { serie.isEmpty && anime.isEmpty && film.isEmpty }
     var tutti: [Titolo] { serie + anime + film }
 }
@@ -97,7 +99,7 @@ enum EsitoHome {
             return
         }
         func t(_ k: String) -> [Titolo] { o.lista(k).map(Titolo.init) }
-        self = .pronta(Home(evidenza: t("evidenza"), uscita: t("uscita"), nuovi: t("nuovi"), serie: t("serie"), anime: t("anime"), film: t("film"), continua: o.lista("continua").compactMap(Ripresa.init), coda: t("coda")))
+        self = .pronta(Home(evidenza: t("evidenza"), uscita: t("uscita"), nuovi: t("nuovi"), serie: t("serie"), anime: t("anime"), film: t("film"), continua: o.lista("continua").compactMap(Ripresa.init), coda: t("coda"), riprese: o.d["riprese"] == nil ? nil : o.lista("riprese").compactMap(Ripresa.init)))
     }
 }
 

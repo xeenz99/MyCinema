@@ -97,6 +97,7 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
     /** «Sono arrivato qui»: prima visti, da qui in poi no. Ritorna il codice per annullare, null se non è riuscito. */
     suspend fun arrivato(cosa: Cosa.Episodio): String? =
         chiedi("/api/arrivato", JSONObject().put("serie", cosa.serie).put("st", cosa.st).put("ep", cosa.ep)).let { if (it.optBoolean("ok")) it.testo("annulla") else null }
+    suspend fun nascondiContinua(cosa: Cosa, annulla: String? = null): JSONObject = chiedi("/api/continua", corpo(cosa).apply { if (annulla != null) put("annulla", annulla) })
     suspend fun annullaArrivato(serie: String, codice: String): Boolean = chiedi("/api/arrivato", JSONObject().put("serie", serie).put("annulla", codice)).optBoolean("ok")
 
     /** Finito un film: il prossimo da vedere tra quelli collegati, se è sul PC. */

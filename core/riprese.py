@@ -4,6 +4,7 @@ Un registro per profilo, sul PC. Ogni titolo ha una voce sola e vale sempre la v
 dispositivo arrivi: un telefono rimasto senza rete manda più tardi quello che ha visto, con l'ora in cui l'ha visto.
 """
 import logging
+import secrets
 import os
 import threading
 import time
@@ -20,7 +21,7 @@ MASSIMO = 400         # voci tenute: le più recenti
 _blocco = threading.RLock()
 _vivi = {}            # dispositivo -> quando si è fatto sentire e quando stava riproducendo
 _revisione = 0
-_letto = (None, None, {})      # percorso, firma del file, voci
+_letto = (None, None, {}, {})      # percorso, firma del file, voci
 _elenco = (None, None)         # firma del registro, «Continua a guardare» già pronto
 
 
@@ -45,11 +46,13 @@ def _carica(modifica=False):
     firma = _firma(percorso)
     if _letto[0] != percorso or _letto[1] != firma or firma is None:
         try:
-            _letto = (percorso, firma, _voci(registri.per_modificare(percorso, dict)))
+            dati = registri.per_modificare(percorso, dict)
+            _letto = (percorso, firma, _voci(dati), _nascoste(dati))
         except registri.Illeggibile:
             if modifica:
                 raise
-            return _voci(registri.leggi(percorso, dict))
+            _letto = (percorso, None, _voci(registri.leggi(percorso, dict)), {})
+            return dict(_letto[2])
     return dict(_letto[2])
 
 
@@ -58,8 +61,44 @@ def _voci(d):
     return {k: v for k, v in voci.items() if isinstance(v, dict) and isinstance(v.get("quando"), (int, float))} if isinstance(voci, dict) else {}
 
 
-def _salva(voci):
-    registri.scrivi(_file(), {"versione": 1, "voci": voci})
+def _nascoste(d):
+    dati = d.get("nascoste_home")
+    return {k: v for k, v in dati.items()
+            if isinstance(v, dict) and isinstance(v.get("id"), str)
+            and type(v.get("quando")) in (float, int)} if isinstance(dati, dict) else {}
+
+
+def _nascoste_correnti():
+    return dict(_letto[3]) if _letto[0] == _file() and _letto[1] == _firma(_file()) else {}
+
+
+def _salva(voci, nascoste=None):
+    if nascoste is None:
+        nascoste = _nascoste_correnti()
+    registri.scrivi(_file(), {"versione": 1, "voci": voci, **({"nascoste_home": nascoste} if nascoste else {})})
+
+
+def nascondi_home(voce, annulla=None):
+    """Solo visibilità della Home; l'ID rende innocuo un annullamento ormai superato."""
+    global _revisione
+    with profili.mantieni_attivo(), _blocco:
+        registro = _carica(True)
+        nascoste = _nascoste_correnti()
+        k = chiave(voce)
+        if annulla is not None:
+            if nascoste.get(k, {}).get("id") != annulla:
+                return {"ok": False}
+            nascoste.pop(k)
+            risposta = {"ok": True}
+        else:
+            id_azione = secrets.token_hex(12)
+            nascoste[k] = {"id": id_azione, "quando": time.time(), "secondi": 0}
+            if len(nascoste) > MASSIMO:
+                nascoste = dict(sorted(nascoste.items(), key=lambda x: -x[1]["quando"])[:MASSIMO])
+            risposta = {"ok": True, "annulla": id_azione}
+        _salva(registro, nascoste)
+        _revisione += 1
+        return risposta
 
 
 def chiave(voce):
@@ -99,11 +138,15 @@ def _secondi_home(prima, dopo):
     base = _contatore_home(prima, limite if (prima.get("posizione_s") or 0) >= MINIMO else 0)
     if prima.get("dispositivo") != dopo["dispositivo"]:
         return base
+    return min(limite, round(base + _tempo_osservato(prima, dopo), 1))
+
+
+def _tempo_osservato(prima, dopo):
+    if not prima or prima.get("finito") or prima.get("dispositivo") != dopo["dispositivo"] or dopo["dispositivo"] in visioni.SENZA_VISIONE:
+        return 0
     passati = dopo["quando"] - prima["quando"]
     fatti = dopo["posizione_s"] - (prima.get("posizione_s") or 0)
-    if 0 < passati <= 60 and 0 < fatti <= passati * 2.1 + 6:
-        base += min(fatti, passati)
-    return min(limite, round(base, 1))
+    return min(fatti, passati) if 0 < passati <= 60 and 0 < fatti <= passati * 2.1 + 6 else 0
 
 
 def registra(voci, dispositivo="", *, ripristino=False):
@@ -114,6 +157,7 @@ def registra(voci, dispositivo="", *, ripristino=False):
     accettate, guardati, ora = [], [], time.time()
     with profili.mantieni_attivo(), _blocco:
         registro = _carica(True)
+        nascoste = _nascoste_correnti()
         try:
             visioni.recupera(list(registro.values()))
         except Exception:
@@ -132,13 +176,25 @@ def registra(voci, dispositivo="", *, ripristino=False):
                                dispositivo=str(dispositivo)[:60], finito=finito)
             registro[k]["secondi_home"] = (_contatore_home(v, soglia_home(v)) if ripristino
                                           else _secondi_home(prima, registro[k]))
+            nascosta = nascoste.get(k)
+            if nascosta and not ripristino and v["quando"] > nascosta["quando"]:
+                if finito or (dispositivo == "a mano" and not v["posizione_s"]):
+                    nascoste.pop(k)
+                elif prima and prima["quando"] >= nascosta["quando"]:
+                    secondi = nascosta.get("secondi", 0)
+                    secondi = secondi if type(secondi) in (float, int) else 0
+                    secondi += _tempo_osservato(prima, registro[k])
+                    if secondi >= soglia_home(v):
+                        nascoste.pop(k)
+                    else:
+                        nascoste[k] = dict(nascosta, secondi=secondi)
             accettate.append(registro[k])
             if dispositivo not in visioni.SENZA_VISIONE:
                 guardati.append((registro[k], visioni.da_avanzamento(prima, registro[k], ora)))
         if accettate:
             if len(registro) > MASSIMO:
                 registro = dict(sorted(registro.items(), key=lambda x: -x[1]["quando"])[:MASSIMO])
-            _salva(registro)
+            _salva(registro, nascoste)
             _revisione += 1
         for voce, secondi in guardati:
             try:
@@ -219,14 +275,16 @@ def _da_mostrare(v):
 def attivita():
     """{"continua": i titoli lasciati a metà, "finiti": gli episodi visti fino in fondo}, dalla visione più recente."""
     global _elenco
-    nostre = tutte()
-    # Finché non cambia niente l'elenco è lo stesso oggetto: chi lo usa più volte può riconoscerlo.
-    firma = (_letto[0], _letto[1])
-    if _elenco[1] is None or _elenco[0] != firma:
-        ordine = sorted(nostre.values(), key=lambda v: -v["quando"])
-        _elenco = (firma, {"continua": [_da_mostrare(v) for v in ordine if not v.get("finito") and (v.get("posizione_s") or 0) >= MINIMO],
-                           "finiti": [_da_mostrare(v) for v in ordine if v.get("finito") and v["tipo"] == "episodio"]})
-    return _elenco[1]
+    with profili.mantieni_attivo(), _blocco:
+        nostre = _carica()
+        # Finché non cambia niente l'elenco è lo stesso oggetto: chi lo usa più volte può riconoscerlo.
+        firma = (_letto[0], _letto[1])
+        if _elenco[1] is None or _elenco[0] != firma:
+            ordine = sorted(nostre.values(), key=lambda v: -v["quando"])
+            _elenco = (firma, {"continua": [_da_mostrare(v) for v in ordine if not v.get("finito") and (v.get("posizione_s") or 0) >= MINIMO],
+                               "finiti": [_da_mostrare(v) for v in ordine if v.get("finito") and v["tipo"] == "episodio"],
+                               "nascoste_home": frozenset(_letto[3] if _letto[0] == _file() else ())})
+        return _elenco[1]
 
 
 def sposta(mappa):

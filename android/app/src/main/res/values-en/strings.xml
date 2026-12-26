@@ -51,6 +51,8 @@
     <string name="unmark_season">Mark season as unwatched</string>
     <string name="marked">%1$s marked as watched</string>
     <string name="unmarked">%1$s is no longer watched</string>
+    <string name="hide_continue">Remove from Continue watching</string>
+    <string name="hidden_continue">Removed from Continue watching</string>
     <string name="undo">Undo</string>
     <string name="not_saved">Not saved: the PC is not responding.</string>
     <string name="not_on_pc">Not on your PC</string>

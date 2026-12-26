@@ -207,6 +207,20 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
             rileggi()
         }
     }
+    func nascondiContinua(_ cosa: Cosa) {
+        guard let pc else { return }
+        Task {
+            guard let r = try? await pc.nascondiContinua(cosa), r.si("ok"), let codice = r.opz("annulla") else { return nonSalvato() }
+            guard self.pc === pc else { return }
+            rileggi()
+            di(tr("Rimosso da Continua a guardare", "Removed from Continue watching")) { [weak self] in
+                Task {
+                    guard let self, self.pc === pc else { return }
+                    if (try? await pc.nascondiContinua(cosa, codice))?.si("ok") == true { self.rileggi() } else { self.nonSalvato() }
+                }
+            }
+        }
+    }
     func arrivato(_ cosa: Cosa, _ nome: String) {
         guard let pc, case .episodio(let serie, _, _) = cosa else { return }
         Task {

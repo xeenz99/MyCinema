@@ -278,7 +278,7 @@ class Dati:
         analisi, storico = (self.arc().analisi, visti.carica()) if note["finiti"] else (None, None)
         prima = getattr(self, "_seguito", None)
         if prima is None or prima[0] is not note or prima[1] is not analisi or prima[2] != storico:
-            prima = self._seguito = (note, analisi, storico, {"continua": note["continua"], "prossimi": self._prossimi(note["finiti"], analisi, storico)})
+            prima = self._seguito = (note, analisi, storico, {"continua": note["continua"], "prossimi": self._prossimi(note["finiti"], analisi, storico), **({"nascoste_home": note["nascoste_home"]} if note.get("nascoste_home") else {})})
         return prima[3]
 
     def _prossimi(self, finiti, analisi, d, giorni=60):
@@ -677,10 +677,11 @@ class Dati:
         serie = [self._serie_breve(s) for s in a.analisi]
         per_id = {x["id"]: x for x in serie}
         schede = archivio.carica()["film"]
-        film, film_per_chiave = [], {}
+        film, film_per_chiave, film_chiavi_ripresa = [], {}, {}
         for t, an, p, copie in self.film_uniti():
             film_breve = self._film_breve(t, an, p, info_film, d, schede, copie)
             film.append(film_breve)
+            film_chiavi_ripresa[film_breve["id"]] = riprese.chiave({"tipo": "film", "titolo": copie[0][0], "anno": copie[0][1]})
             for titolo, _, _ in copie:
                 film_per_chiave[catalogo.chiave(titolo)] = film_breve
             film_per_chiave.setdefault(catalogo.chiave(film_breve["titolo"]), film_breve)
@@ -690,6 +691,7 @@ class Dati:
         per_nome_serie = self._indice_serie_per_ripresa(a.analisi)
         voci = visti.voci_continua(att, d)
         scelte = self._scelte_ripresa_serie(per_nome_serie, att, voci)
+        nascoste_home = att.get("nascoste_home") or ()
         prossimi_home = {(id(self._serie_della_ripresa(per_nome_serie, v)), v["stagione"], v["episodio"])
                          for v in att.get("prossimi") or []}
         for v in voci:
@@ -707,7 +709,8 @@ class Dati:
                 b["in_riproduzione"] = bool(v.get("percentuale"))
                 vs, ve = media.coordinata_visuale(s, v["stagione"], v["episodio"])
                 continua.append({"tipo": "episodio", "serie": b["id"],
-                                 "_ammessa_home": riprese.ammessa_home(v) or (id(s), v["stagione"], v["episodio"]) in prossimi_home,
+                                 "_ammessa_home": (riprese.ammessa_home(v) or (id(s), v["stagione"], v["episodio"]) in prossimi_home)
+                                 and riprese.chiave(dict(v, serie=s["nome"])) not in nascoste_home,
                                  **({"st_visuale": vs, "ep_visuale": ve} if (vs, ve) != (v["stagione"], v["episodio"]) else {}), "titolo": b["titolo"], "st": v["stagione"],
                                  "ep": v["episodio"], "ep_titolo": v.get("titolo") or "", "sfondo": b["sfondo"],
                                  "poster": b["poster"], "pct": v.get("percentuale") or 0,
@@ -720,12 +723,13 @@ class Dati:
                 if f and ("f", f["id"]) not in gia:
                     gia.add(("f", f["id"]))
                     f["percentuale"] = v.get("percentuale") or 0
-                    continua.append({"tipo": "film", "film": f["id"], "_ammessa_home": riprese.ammessa_home(v), "titolo": f["titolo"], "poster": f["poster"],
+                    continua.append({"tipo": "film", "film": f["id"], "_ammessa_home": riprese.ammessa_home(v) and film_chiavi_ripresa[f["id"]] not in nascoste_home, "titolo": f["titolo"], "poster": f["poster"],
                                      "sfondo": f.get("sfondo") or f["poster"], "pct": v.get("percentuale") or 0,
                                      "resto": v.get("minuti_restanti"), "punto_s": int(v.get("posizione_s") or 0),
                                      "gruppo": "film", "puoi_guardare": True})
         riprese_vetrina = continua[:12]
         continua = [c for c in continua if c.pop("_ammessa_home")][:12]
+        riprese_punti = riprese_vetrina + [c for c in continua if c not in riprese_vetrina]
         from core import pulizia_visti
         tenuti = pulizia_visti.tenuti()
         for c in continua:
@@ -798,7 +802,7 @@ class Dati:
                 x["attori"] = self.attori[x["id"]]
         self._sfondi_film(evidenza + continua)
         in_coda = self.coda()
-        return {"pronta": True, "evidenza": evidenza[:6], "continua": continua[:12], "nuovi": nuovi[:20], "coda": in_coda[:20],
+        return {"pronta": True, "evidenza": evidenza[:6], "continua": continua[:12], "riprese": [{k: c[k] for k in ("tipo", "film", "serie", "st", "ep", "st_visuale", "ep_visuale", "titolo", "pct", "resto", "punto_s", "puoi_guardare") if k in c} for c in riprese_punti], "nuovi": nuovi[:20], "coda": in_coda[:20],
                 "coda_ids": [v["id"] for v in in_coda],
                 "acquisizioni_pendenti": pendenti,
                 "uscita": uscita[:20], "da_finire": da_finire[:20],
@@ -2448,6 +2452,15 @@ class Server:
         if percorso == "/api/scarica_annulla":
             p = d.percorso(corpo)
             return {"ok": bool(p and self.scarichi_iphone().annulla(p, _larghezza(corpo.get("adatto")) if "adatto" in corpo else None))}
+        if percorso == "/api/continua":
+            from core import riprese
+            voce = d._voce_ripresa(corpo)
+            annulla = corpo.get("annulla")
+            if not voce or (annulla is not None and type(annulla) is not str):
+                return {"ok": False}
+            if not voce.get("percorso") and not riprese.di(voce):
+                return {"ok": False}
+            return riprese.nascondi_home(voce, annulla)
         if percorso == "/api/arrivato":
             return d.arrivato_qui(corpo)
         if percorso == "/api/posizioni":

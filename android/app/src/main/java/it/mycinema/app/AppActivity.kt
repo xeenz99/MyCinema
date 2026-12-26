@@ -415,6 +415,7 @@ class AppActivity : ComponentActivity() {
         scarica = { cosa, titolo, sotto, poster -> scarica(cosa, titolo, sotto, poster) }, scaricati = { vai("scaricati") }, ferma = { daFermare = it }, scaricaSerie = { s, e, st -> sceltaScarico = SceltaScarico(s, e, st); cercaAltri() },
         segui = { serie, quanti -> scarichi.segui(serie, quanti); pc?.let { p -> ambito.launch { preparaEpisodi(p) } } },
         arrivato = ::arrivato,
+        nascondiContinua = ::nascondiContinua,
         giudica = { t, voto -> fai("giudica", JSONObject().put(if (t.film) "film" else "serie", t.id).put("voto", voto)) },
         coda = ::cambiaCoda,
         lista = { x, si -> x.voce?.let { lista(it, si, x.chiave ?: x.titolo) } }, inLista = { segni["lista/" + (it.chiave ?: it.titolo)] ?: it.inLista },
@@ -548,6 +549,20 @@ class AppActivity : ComponentActivity() {
                 inSospeso = null
                 chiavi.forEach { segni.remove(it) }
             } else conferma()
+        }
+    }
+
+    private fun nascondiContinua(cosa: Cosa) {
+        val p = pc ?: return
+        ambito.launch {
+            val r = runCatching { p.nascondiContinua(cosa) }.getOrNull()
+            val codice = r?.testo("annulla").orEmpty()
+            if (r?.optBoolean("ok") != true || codice.isEmpty()) return@launch avviso(getString(R.string.not_saved))
+            if (p !== pc) return@launch
+            launch { leggiHome(p) }
+            avvisi.currentSnackbarData?.dismiss()
+            if (avvisi.showSnackbar(getString(R.string.hidden_continue), getString(R.string.undo), duration = SnackbarDuration.Long) != SnackbarResult.ActionPerformed || p !== pc) return@launch
+            if (runCatching { p.nascondiContinua(cosa, codice).optBoolean("ok") }.getOrDefault(false)) leggiHome(p) else avviso(getString(R.string.not_saved))
         }
     }
 
@@ -742,7 +757,7 @@ class AppActivity : ComponentActivity() {
             "impostazioni" -> return Impostazioni(p)
         }
         Esito(p, pagine[chiave] ?: Lettura.InCorso, { ambito.launch { leggiPagina(p, chiave) } }) { dati, _ ->
-            val continua = libreria()?.continua.orEmpty()
+            val continua = libreria()?.punti.orEmpty()
             when (dati) {
                 is SchedaFilm -> {
                     val id = dati.base.id

@@ -110,6 +110,11 @@ final class Pc {
     func home() async throws -> EsitoHome { EsitoHome(try await chiedi("/api/home")) }
     func film(_ id: String) async throws -> SchedaFilm { try SchedaFilm(try await chiedi("/api/film", [URLQueryItem(name: "id", value: id)])) }
     func serie(_ id: String) async throws -> SchedaSerie { try SchedaSerie(try await chiedi("/api/serie", [URLQueryItem(name: "id", value: id)])) }
+    func nascondiContinua(_ cosa: Cosa, _ annulla: String? = nil) async throws -> J {
+        var corpo = cosa.corpo
+        if let annulla { corpo["annulla"] = annulla }
+        return try await chiedi("/api/continua", corpo: corpo)
+    }
     func segna(_ cosa: Cosa, _ visto: Bool) async throws -> Bool { try await chiedi("/api/visto", corpo: cosa.corpo.merging(["visto": visto]) { a, _ in a }).si("ok") }
 
     func pagina(_ nome: String, _ q: [URLQueryItem] = []) async throws -> J { try await chiedi("/api/pagina", [URLQueryItem(name: "nome", value: nome)] + q) }

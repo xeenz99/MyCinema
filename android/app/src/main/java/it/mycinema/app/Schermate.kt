@@ -110,6 +110,7 @@ class Gesti(
     val url: (String) -> Unit = {},
     /** Pollice su (1), giù (-1) o tolto (0). */ val giudica: (Titolo, Int) -> Unit = { _, _ -> },
     val coda: (id: String, dentro: Boolean) -> Unit = { _, _ -> },
+    val nascondiContinua: (Cosa) -> Unit = {},
 )
 
 /** Ciò che arriva dopo la scheda, da internet. */
@@ -122,14 +123,14 @@ private val bordoPagina = 16.dp
 fun SchermataHome(home: Home, scopri: Scopri?, gesti: Gesti, nonAggiornata: Boolean = false, stato: LazyListState = rememberLazyListState()) {
     LazyColumn(Modifier.fillMaxSize(), state = stato, contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "evidenza") {
-            if (home.evidenza.isEmpty()) Spacer(Modifier.height(96.dp)) else Vetrina(home.evidenza, home.continua, gesti)
+            if (home.evidenza.isEmpty()) Spacer(Modifier.height(96.dp)) else Vetrina(home.evidenza, home.punti, gesti)
         }
         if (nonAggiornata) item(key = "avviso") {
             Text(stringResource(R.string.stale), Modifier.padding(horizontal = bordoPagina, vertical = 10.dp), color = Colori.stella, fontSize = 14.sp)
         }
         if (home.continua.isNotEmpty()) item(key = "continua") {
             Fila(stringResource(R.string.continue_watching)) {
-                items(home.continua, key = { it.film ?: "s" + it.serie }) { SchedaRipresa(it, gesti) }
+                items(home.continua, key = { it.film ?: "s" + it.serie }) { SchedaRipresa(it, gesti, home.riprese != null) }
             }
         }
         filaTitoli("coda", R.string.queue, home.coda, gesti)
@@ -269,7 +270,8 @@ fun DatiTitolo(t: Titolo, durata: Int? = null) {
 }
 
 @Composable
-private fun SchedaRipresa(r: Ripresa, gesti: Gesti) {
+private fun SchedaRipresa(r: Ripresa, gesti: Gesti, gestibile: Boolean) {
+    var menu by remember(r.film, r.serie, r.st, r.ep) { mutableStateOf(false) }
     val guarda = {
         if (r.film != null) gesti.guardaFilm(r.film, r.titolo) else gesti.guardaEpisodio(r.serie!!, r.st, r.ep, r.titolo)
     }
@@ -282,6 +284,18 @@ private fun SchedaRipresa(r: Ripresa, gesti: Gesti) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to Color.Transparent, 1f to Color.Black.copy(alpha = .8f))))
             if (r.puoiGuardare) Box(Modifier.align(Alignment.Center).size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = .55f)).border(1.dp, Color.White.copy(alpha = .5f), CircleShape), Alignment.Center) {
                 Icon(painterResource(R.drawable.ic_play), descrizione, Modifier.size(24.dp), tint = Color.White)
+            }
+            if (gestibile) Box(Modifier.align(Alignment.TopStart).padding(6.dp)) {
+                Box(Modifier.size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha = .65f))
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.hide_continue)) { menu = true }, Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_altro), stringResource(R.string.hide_continue), Modifier.size(24.dp), tint = Color.White)
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.hide_continue)) }, onClick = {
+                        menu = false
+                        gesti.nascondiContinua(r.film?.let { Cosa.Film(it) } ?: Cosa.Episodio(r.serie!!, r.st, r.ep))
+                    })
+                }
             }
             if (r.puoiGuardare) TastoCoda(r.film, r.titolo, Modifier.align(Alignment.TopEnd))
             if (r.pct > 0) Barra(r.pct, Modifier.align(Alignment.BottomCenter).padding(10.dp))

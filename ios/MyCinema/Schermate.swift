@@ -102,7 +102,7 @@ struct PaginaHome: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     if stato.muto { VStack(spacing: 12) { Text(tr("Il PC non risponde: quello che vedi è di prima.", "The PC does not answer: this is what it said before.")).foregroundColor(Colori.stella); TastiSveglia() }.frame(maxWidth: .infinity).padding(18) }
-                    if let e = h.evidenza.first { Evidenza(t: e, ripresa: h.continua.first { $0.titolo == e.titolo }) }
+                    if let e = h.evidenza.first { Evidenza(t: e, ripresa: h.punti.first { $0.titolo == e.titolo }) }
                     if !h.continua.isEmpty {
                         Fila(nome: tr("Continua a guardare", "Continue watching")) {
                             ForEach(h.continua) { r in
@@ -114,6 +114,9 @@ struct PaginaHome: View {
                                         Text([r.sotto, r.resto > 0 ? tr("mancano \(r.resto) min", "\(r.resto) min left") : ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundColor(Colori.debole)
                                     }.frame(width: 220, alignment: .leading)
                                 }.buttonStyle(.plain).disabled(!r.puoiGuardare)
+                                .contextMenu {
+                                    if h.riprese != nil { Button { stato.nascondiContinua(r.cosa) } label: { Label(tr("Rimuovi da Continua a guardare", "Remove from Continue watching"), systemImage: "eye.slash") } }
+                                }
                             }
                         }
                     }
@@ -332,7 +335,7 @@ struct ContenutoFilm: View {
             }.padding(.bottom, 30)
         }.ignoresSafeArea(edges: .top)
     }
-    private func punto(_ c: Cosa) -> Int { if case .pronta(let h) = stato.home { return h.continua.first { $0.cosa == c }?.punto ?? 0 }; return 0 }
+    private func punto(_ c: Cosa) -> Int { if case .pronta(let h) = stato.home { return h.punti.first { $0.cosa == c }?.punto ?? 0 }; return 0 }
 }
 
 /// Dalla copertina di un film collegato: in «Da recuperare», o via da lì.

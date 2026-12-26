@@ -419,7 +419,7 @@ function cardContinua(c) {
     : `${sxey(c.st_visuale ?? c.st, c.ep_visuale ?? c.ep)}${c.ep_titolo ? " · " + c.ep_titolo : ""}`;
   const dati = c.tipo === "film" ? { film: c.film } : { serie: c.serie, st: c.st, ep: c.ep };
   const nome = c.tipo === "film" ? c.titolo : `${c.titolo} ${sxey(c.st_visuale ?? c.st, c.ep_visuale ?? c.ep)}`;
-  const menu = { dati, nome, titolo: c.titolo, link, puoi_guardare: !!c.puoi_guardare, successivo: c.successivo || null, protetto: !!c.protetto };
+  const menu = { dati, nome, titolo: c.titolo, link, dallaHome: true, puoi_guardare: !!c.puoi_guardare, successivo: c.successivo || null, protetto: !!c.protetto };
   const serie = c.serie_totale ? Math.min(100, Math.round(100 * (c.serie_visti || 0) / c.serie_totale)) : null;
   return `<div class="card card-larga card-continua" role="group" aria-label="${esc(c.titolo)}" data-gruppo="${esc(c.gruppo || "")}">
     <div class="cc-corpo"><div class="sovra"><a class="t" href="${link}">${esc(c.titolo)}</a><span class="s">${esc(s)}</span></div>
@@ -930,8 +930,27 @@ function vociMenuScheda(m) {
     prossimo && { icona: ICONE.m_prossimo, testo: tr("home.next_episode", "Next episode ({episode})").replace("{episode}", nomeProssimo),
       fai: () => apriPlayer({ serie: m.dati.serie, st: prossimo.st, ep: prossimo.ep }, `${m.titolo} ${nomeProssimo}`) },
     m.puoi_guardare && !TELEFONO && { icona: ICONE.m_scudo, testo: tr("home.keep", "Do not delete"), spunta: m.protetto, fai: () => proteggiTitolo(m) },
+    m.dallaHome && { icona: ICONE.altro, testo: tr("home.hide_continue", "Remove from Continue watching"), fai: () => nascondiContinua(m.dati) },
     { icona: ICONE.m_info, testo: tr("web.dettagli", "Details"), fai: () => { location.hash = m.link; } },
   ].filter(Boolean);
+}
+async function nascondiContinua(dati) {
+  const chiama = async (corpo) => { try { return await api("/api/continua", corpo); } catch { return { ok: false }; } };
+  const rileggi = async () => { REVISIONE_VISTI++; HOME_T = 0; if (rotta().pagina === "home") await aggiornaHomeSilenziosa(); };
+  const r = await chiama(dati);
+  if (!r.ok || !r.annulla) return avviso(tr("home.hide_failed", "Not saved, try again"), "errore");
+  const el = document.createElement("div");
+  el.className = "avviso ok avviso-annulla";
+  el.innerHTML = `${ICONE.ok}<span>${esc(tr("home.hidden_continue", "Removed from Continue watching"))}</span><button type="button">${esc(tr("home.undo", "Undo"))}</button>`;
+  const via = setTimeout(() => el.remove(), 12000);
+  $("button", el).onclick = async () => {
+    clearTimeout(via); el.remove();
+    const x = await chiama({ ...dati, annulla: r.annulla });
+    if (!x.ok) avviso(tr("home.hide_failed", "Not saved, try again"), "errore");
+    await rileggi();
+  };
+  $("#avvisi").appendChild(el);
+  await rileggi();
 }
 function apriMenuScheda(bottone) {
   const stesso = MENU_SCHEDA?.bottone === bottone;
@@ -1148,7 +1167,7 @@ async function puntoDaRiprendere(cerca, cosa = "", fresca = false) {
   let h;
   try { h = await (fresca ? api("/api/home") : homeFresca()); } catch (e) { return; }
   if (richiesta !== richiestaRipresa || azioni !== $(".scheda-info .azioni")) return;
-  mostraPuntoDaRiprendere(((h && h.continua) || []).find(cerca), cosa);
+  mostraPuntoDaRiprendere(((h && (h.riprese || h.continua)) || []).find(cerca), cosa);
 }
 function mostraPuntoDaRiprendere(c, cosa = "") {
   const azioni = $(".scheda-info .azioni");

@@ -27,6 +27,15 @@ final class DatiProve: XCTestCase {
         XCTAssertTrue(d.stagioni.flatMap(\.episodi).contains { e in d.stagioni.contains { $0.n != e.st && $0.episodi.contains { $0.id == e.id } } })
         XCTAssertThrowsError(try SchedaFilm(J(["errore": "non c'è"])))
     }
+    func testRipreseSeparataDallaRigaHome() {
+        var o = Esempi.di("home").d
+        o["riprese"] = o["continua"]
+        o["continua"] = []
+        guard case .pronta(let h) = EsitoHome(J(o)) else { return XCTFail("Home") }
+        XCTAssertTrue(h.continua.isEmpty)
+        XCTAssertEqual(h.punti.first?.punto, 2899)
+        XCTAssertEqual(Esempi.home.punti.first?.punto, Esempi.home.continua.first?.punto)
+    }
     func testCerca() {
         XCTAssertEqual(cercaTitoli(Esempi.home.tutti, "CITTA nebbia").first?.id, "nebbia")
         XCTAssertTrue(cercaTitoli(Esempi.home.tutti, "  ").isEmpty)

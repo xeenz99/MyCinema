@@ -404,6 +404,35 @@ assert.deepEqual(App.mostrati,["Manca A","Altro PC"]);
         self.assertEqual(r.returncode, 0, r.stderr)
 
 
+@unittest.skipUnless(shutil.which("node"), "needs Node")
+class ContinuaTV(unittest.TestCase):
+    def test_menu_nascondi_annulla_senza_scritture_storico(self):
+        app = (ROOT / "tv" / "js" / "app.js").read_text(encoding="utf-8")
+        a = app.index("  altro(e) {")
+        b = app.index("  async sonoQui()", a)
+        js = r"""
+const assert = require("node:assert/strict");
+let lungo = false;
+const richieste = [], Pc = {chiedi:async (url, corpo)=>{richieste.push([url,corpo]);return {ok:true,annulla:"token"};}};
+const tr = x=>x, esc=x=>x, pulsante=(x,y)=>x+y;
+const App = {finestra(x){this.menu=x;}, via(){}, async riletti(){this.aggiornata=true;}, avviso(x){throw Error(x);},
+""" + app[a:b] + r"""
+};
+(async()=>{
+const cosa = {film:"f"};
+App.altro({dataset:{altro:JSON.stringify({continua:true,cosa,sigla:"Film"})}});
+assert.match(App.menu,/nascondi_continua/);
+lungo=true; await App.nascondiContinua(); assert.equal(richieste.length,0);
+lungo=false; await App.nascondiContinua();
+assert.match(App.menu,/annullaContinua/); assert.equal(App.aggiornata,true);
+await App.annullaContinua();
+assert.deepEqual(richieste,[["/api/continua",{film:"f"}],["/api/continua",{film:"f",annulla:"token"}]]);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        r = subprocess.run([shutil.which("node"), "-"], input=js, capture_output=True, text=True, timeout=15, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+
 class Pacchetto(unittest.TestCase):
     def test_stesse_chiavi_nelle_due_lingue(self):
         testo = (ROOT / "tv" / "js" / "testi.js").read_text(encoding="utf-8")

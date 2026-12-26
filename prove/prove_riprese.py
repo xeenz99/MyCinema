@@ -171,6 +171,44 @@ class ProveRiprese(Preparazione):
         self.assertEqual(riprese.di(voce)["secondi_home"], 25)
         self.assertEqual(self.dati.home()["continua"], [])
 
+    def test_nascondi_home_senza_toccare_ripresa_e_storico(self):
+        cosa = {"film": self.id}
+        voce = self.dati._voce_ripresa(cosa)
+        nota = dict(voce, posizione_s=500, durata_s=6000, quando=self.ora - 300, dispositivo="TV", finito=False)
+        riprese._salva({riprese.chiave(voce): nota})
+        self.assertEqual(self.dati.home()["continua"][0]["punto_s"], 500)
+        prima, storico = riprese.tutte(), visti.carica()
+        with patch("core.riprese.time.time", return_value=self.ora - 200):
+            r = riprese.nascondi_home(voce)
+        h = self.dati.home()
+        self.assertEqual(h["continua"], [])
+        self.assertEqual(h["riprese"][0]["punto_s"], 500)
+        self.assertEqual((riprese.tutte(), visti.carica()), (prima, storico))
+        self.assertFalse(riprese.nascondi_home(voce, "errato")["ok"])
+        self.assertTrue(riprese.nascondi_home(voce, r["annulla"])["ok"])
+        self.assertEqual(self.dati.home()["continua"][0]["punto_s"], 500)
+        with patch("core.riprese.time.time", return_value=self.ora - 180):
+            nuovo = riprese.nascondi_home(voce)
+        self.assertFalse(riprese.nascondi_home(voce, r["annulla"])["ok"])
+        # Delayed old point and large jump do not bring back the card.
+        for pos, t in ((510, -190), (2500, -170), (2500, -160)):
+            riprese.registra([dict(nota, posizione_s=pos, quando=self.ora + t)], "TV")
+        self.assertEqual(self.dati.home()["continua"], [])
+        for t in range(10, 121, 10):
+            riprese.registra([dict(nota, posizione_s=2500+t, quando=self.ora - 160 + t)], "TV")
+        self.assertEqual(self.dati.home()["continua"][0]["punto_s"], 2620)
+        self.assertFalse(riprese.nascondi_home(voce, nuovo["annulla"])["ok"])
+
+    def test_nascondi_prossimo_episodio_non_perde_sequenza(self):
+        self.manda({"serie": "dark", "st": 1, "ep": 1, "pos": 2900, "durata": 3000, "quando": self.ora})
+        voce = self.dati._voce_ripresa({"serie": "dark", "st": 1, "ep": 2})
+        self.assertEqual(self.dati.home()["continua"][0]["ep"], 2)
+        r = riprese.nascondi_home(voce)
+        self.assertEqual(self.dati.home()["continua"], [])
+        self.assertEqual(self.dati._scelta_ripresa(self.archivio.analisi[0])[0]["episodio"], 2)
+        self.assertTrue(riprese.nascondi_home(voce, r["annulla"])["ok"])
+        self.assertEqual(self.dati.home()["continua"][0]["ep"], 2)
+
     def test_un_file_rinominato_tiene_il_punto(self):
         self.manda({"film": self.id, "pos": 600, "durata": 6000, "quando": self.ora - 100})
         nuovo = str(self.film) + ".nuovo.mkv"

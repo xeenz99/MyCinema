@@ -13,6 +13,22 @@ Separate documents: [tests](ROADMAP-PROVE.md), [security S1–S10](ROADMAP-SICUR
 
 Findings of the owner come before new features. Security, authentication, data isolation, history and backup take priority in every lot. No merge, tag or release without the owner.
 
+## Post-beta.34 — owner discussion follow-up
+
+| Finding | Status / next action |
+|---|---|
+| Paused/preallocated arrival imported too early | First gate implemented on branch; official CI pending. Full decoding checks, resume/boot recheck and safe replacement of an already invalid copy still open. |
+| Completed source still open | Copy instead of move when open; actual mode journaled; CI/real Windows check pending. |
+| Manual Collection request during background validation | Open: queue one request, preserve cancellation and shutdown rules. |
+| Missing/corrupt media notification | Open: verify current detection, notify without repeated noise. |
+| Samsung TV discovery, launch and standby wake | Open: validate real TV capabilities and explicit pairing, never toggle power blindly. |
+| Continue watching | Open: 2 minutes actual viewing for film, 1 minute episode; hide with undo and reappear on new viewing, preserve resume/history across platforms. |
+| Movie/episode card actions | Open: verify primary Watch/Resume, Watch on, queue, rating, trailer, watched badge, restart and secondary placement. |
+| Player | Open: subtitle preference between films and overlay overlap, Resume vs Watch, seek thumbnails delayed by background work. |
+| Devices and shutdown | Open: exclude current device in Watch on; check stale automatic shutdown cancellation on phone. |
+| Setup | Open: clarify purpose, steps, consequences of skip, backup and power instructions. |
+| Physical acceptance | Pending beta.32–34, PC/TV/Android/iPhone/night; verify on owner's devices without remote access. |
+
 ## Beta.31 (confirmed by the owner, 24 Dec 2026)
 - Calendar in every app: posters for older missing episodes, recommended releases by day. **Done on the branch.**
 - iPhone: pages no longer wider than the screen. **Done on the branch.** Other corrections from the beta.30 check.

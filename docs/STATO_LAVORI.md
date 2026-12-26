@@ -1,4 +1,13 @@
-# Active checkpoint — beta.34 published, owner acceptance pending
+# Active checkpoint — post-beta.34 owner findings, Collection first
+
+- Base: published beta.34 and its release checkpoint (5b6ed02). Work only on `lavoro/1.8`; no release, tag or integration authorized.
+- This lot: scan source video bytes before transfer, including zero runs crossing read boundaries; preserve original and destination on failure. Honor stop, adaptive disk pacing and source identity. A video with a contiguous 1 MiB zero region is held, not deleted. A confirmed open source is copied even when configured to move; record the actual copy mode, recheck before source removal, defer a late same-volume opening. Undo retains its original semantics.
+- Diagnostic checks: Python syntax, new paused/preallocated cross-boundary recovery tests on both transfer paths, actual-copy journal test, late opening during copy, and existing pacing regression passed on isolated Linux. GitHub CI and physical Windows acceptance pending.
+- Limits: zero-run screening is conservative, incurs one additional paced read and is not full media validation. The existing final byte comparison and identity guards remain. Complete prepublication decode/unreadable media checks, retry/backoff across boot/resume, safe invalid-copy replacement and durable actionable reasons remain open. Restart Manager cannot guarantee detection of every external handle.
+- Reconciliation against the shared owner discussion: beta.34 already includes TMDB edition recognition and confirmed film/episode quarantine (not the same as hiding a resume card); the release checkpoint confirms the full run and publication. Current resume selection admits positive positions, not yet the requested actual viewing thresholds. Subtitle memory is currently per series; the cross-film behavior remains to clarify/verify. The outstanding backlog is recorded in ROADMAP.md. Do not reopen the resolved Apple ID issue.
+- Next: verify CI, complete Collection safety and queued manual checks, then resume-card and device/player findings. Keep the existing combined physical acceptance; no direct access to owner devices.
+
+## Previous checkpoint — beta.34 published, owner acceptance pending
 
 - Published `v1.8.0-beta.34` at `e4ca3197ff5a90b3b1be6127ec78141c79e8c18b`: [release](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.34), [full validation](https://github.com/xeenz99/MyCinema/actions/runs/51871774881) (20/20 jobs green after rerunning only Android API 28; initial ADB startup timeout), [publication](https://github.com/xeenz99/MyCinema/actions/runs/51935083026) (2/2 jobs green, artifact digests and APK signing certificate verified by the workflow).
 - Owner confirmed a verified backup on a separate disk in chat and explicitly authorized publication; owner pushed the tag. Physical acceptance of the beta remains pending. No direct access to the owner's devices.

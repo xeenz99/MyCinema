@@ -673,6 +673,37 @@ def _temporaneo_interrotto(percorso):
     return False
 
 
+# Long runs of zero bytes are typical of preallocated, unfinished downloads.
+# This is a conservative integrity gate, not a proof of successful decoding.
+_ZERI_LIMITE = 1024 * 1024
+_ZERI = bytes(_ZERI_LIMITE)
+
+
+def _verifica_preallocazione(percorso, originale, stop=None, ritmo=None, letti=None):
+    """Read the whole candidate, including block boundaries, before publication."""
+    coda = 0
+    try:
+        with open(percorso, "rb") as f:
+            while not _interrotto(stop):
+                if ritmo is not None and not ritmo.prima():
+                    return "controllo interrotto"
+                inizio = time.monotonic()
+                blocco = f.read(8 * 1024 * 1024)
+                if not blocco:
+                    return "" if f.tell() == originale[2] and _immutato(percorso, originale) else "file cambiato durante il controllo"
+                if ritmo is not None:
+                    ritmo.dopo(len(blocco), 0, 0, time.monotonic() - inizio)
+                testa = len(blocco) - len(blocco.lstrip(b"\0")) if coda else 0
+                if _ZERI in blocco or coda + testa >= _ZERI_LIMITE:
+                    return "video incompleto: zona di dati vuoti, riprovo al prossimo giro"
+                coda = len(blocco) - len(blocco.rstrip(b"\0"))
+                if letti:
+                    letti(f.tell(), originale[2])
+    except OSError:
+        return "video non leggibile, riprovo al prossimo giro"
+    return "controllo interrotto"
+
+
 def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=None, identita_attesa=None, fase=None, libera=None):
     """Sposta o copia un file. In caso di stop preserva l'originale e il temporaneo."""
     da, a = voce["sorgente"], voce["destinazione"]
@@ -689,6 +720,11 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
         if not fatto and rimetti:
             rimetti()
         return fatto
+    def conserva_aperto():
+        if identita_attesa is None and voce["modo"] == "sposta" and in_uso.aperto(da) is True:
+            voce["modo"] = "copia"
+            log(f"  originale ancora in uso, lo conservo: {voce['rel']}")
+
     if _interrotto(stop):
         return False
     try:
@@ -701,6 +737,15 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
         return False
     ritmo = _ritmo(da, a, app, stop)
     if ritmo is not None and not ritmo.prima():
+        return False
+    if identita_attesa is None and os.path.splitext(da)[1].lower() in catalogo.VIDEO:
+        motivo = _verifica_preallocazione(da, originale, stop, ritmo,
+                                         (lambda f, t: fase("integrita", f, t)) if fase else None)
+        if motivo:
+            log(f"  {motivo}: {voce['rel']}")
+            return False
+    conserva_aperto()
+    if _interrotto(stop) or not _immutato(da, originale):
         return False
     if voce.get("gia_presente"):
         try:
@@ -717,11 +762,19 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
         if voce["modo"] == "sposta" and not _persisti_file(a, presente):
             log(f"  persistenza non confermata, conservato: {voce['rel']}")
             return False
+        conserva_aperto()
         if prepara:
             prepara(presente, originale)
         if _interrotto(stop) or not _immutato(da, originale) or not _immutato(a, presente):
             return False
         if voce["modo"] == "sposta":
+            conserva_aperto()
+            if _interrotto(stop) or not _immutato(da, originale) or not _immutato(a, presente):
+                return False
+            if voce["modo"] == "copia":
+                if prepara:
+                    prepara(presente, originale)
+                return True
             try:
                 os.remove(da)
             except OSError:
@@ -742,6 +795,11 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
                 return False
             if prepara:
                 prepara(originale, originale)
+            if _interrotto(stop) or not _immutato(da, originale):
+                return False
+            if in_uso.aperto(da) is True:
+                log(f"  originale aperto durante il controllo, riprovo: {voce['rel']}")
+                return False
             if _interrotto(stop) or not _immutato(da, originale):
                 return False
             return pubblica(da)
@@ -824,6 +882,7 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
     if pronto and not _persisti_file(tmp, verificata):
         log(f"  persistenza del temporaneo non confermata: {voce['rel']}")
         return False
+    conserva_aperto()
     if prepara:
         prepara(verificata, originale)
     if fase:
@@ -862,6 +921,13 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
             return False
         if _interrotto(stop) or not _immutato(da, originale) or finale[:4] != verificata[:4]:
             return False
+        conserva_aperto()
+        if _interrotto(stop) or not _immutato(da, originale) or not _immutato(a, finale):
+            return False
+        if voce["modo"] == "copia":
+            if prepara:
+                prepara(finale, originale)
+            return True
         try:
             os.remove(da)
         except OSError:
@@ -1513,6 +1579,8 @@ PASSI = {"copia": (0.0, 0.6, "copia"), "verifica": (0.6, 0.98, "controllo della 
 def _passo(nome, frazione):
     """(testo, avanzamento complessivo): i byte copiati non sono la fine, dopo c'è la rilettura di tutto il file.
     Il 100% non si mostra mai mentre il lavoro è aperto."""
+    if nome == "integrita":
+        return f"controllo del file: {max(0.0, min(1.0, frazione)):.0%}", 0.0
     da, a, testo = PASSI[nome]
     frazione = max(0.0, min(1.0, frazione))
     return (testo if da == a else f"{testo}: {frazione:.0%}"), da + (a - da) * frazione
@@ -1535,6 +1603,8 @@ def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None, app=None, 
         if not pronto:
             log("  file non più stabile, lo ricontrollo al prossimo giro")
             continue
+        if v["modo"] == "sposta" and in_uso.aperto(v["sorgente"]) is True:
+            v = dict(v, modo="copia")
         log(f"{'Sposto' if v['modo'] == 'sposta' else 'Copio'} {i} di {len(voci)}: {v['nuovo']}")
         diagnostica_id = _salva_evento_trasferimento(v, "in_corso", "avviato")
         with attivita.lavoro(f"Raccolta: {'sposto' if v['modo'] == 'sposta' else 'copio'} "

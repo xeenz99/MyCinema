@@ -372,7 +372,7 @@ def prova_trasferimento_e_verifica_usano_ritmo():
                 patch.object(raccolta, "_stesso_disco", return_value=False):
             assert raccolta.trasferisci(_voce(da, a), app=app)
         crea.assert_called_once_with(da, a, app, None)
-        assert sum(x[0] for x in chiamate) == len(contenuto)*2  # copia + verifica
+        assert sum(x[0] for x in chiamate) == len(contenuto)*3  # preflight + copia + verifica
         assert sum(x[1] for x in chiamate) == len(contenuto)
         assert sum(x[2] for x in chiamate) == len(contenuto)
         assert not os.path.exists(da)
@@ -1575,7 +1575,66 @@ def prova_f25_02_ripristino_registro_collisione_film():
         print("F25.02 restored journal: equal-size different files preserved twice", flush=True)
 
 
+def prova_preallocazione_e_ripresa():
+    # A full-size but paused file, with an empty region crossing the read boundary.
+    for stesso in (True, False):
+        with tempfile.TemporaryDirectory() as d:
+            da, a = os.path.join(d, "film.mkv"), os.path.join(d, "lib", "film.mkv")
+            dati = b"a" * (8 * 1024 * 1024 - 512 * 1024) + bytes(1024 * 1024) + b"b" * 512 * 1024
+            with open(da, "wb") as f:
+                f.write(dati)
+            v = _voce(da, a)
+            messaggi = []
+            with patch.object(raccolta, "_stesso_disco", return_value=stesso), patch.object(raccolta.in_uso, "aperto", return_value=False):
+                assert not raccolta.trasferisci(v, log=messaggi.append)
+                assert any("zona di dati vuoti" in m for m in messaggi)
+                assert os.path.isfile(da) and not os.path.lexists(a)
+                assert not os.path.lexists(a + ".dd_parziale")
+                with open(da, "r+b") as f:
+                    f.seek(8 * 1024 * 1024 - 512 * 1024)
+                    f.write(b"c" * 1024 * 1024)
+                assert raccolta.trasferisci(v)
+                assert not os.path.exists(da)
+                with open(a, "rb") as f:
+                    assert f.read() == dati.replace(bytes(1024 * 1024), b"c" * 1024 * 1024)
+
+
+def prova_originale_aperto_copia_registrata():
+    for stesso in (True, False):
+        with tempfile.TemporaryDirectory() as d:
+            _, _, (v,) = _voci_progresso(d, 1)
+            percorso = os.path.join(d, "stato.json")
+            with patch.object(raccolta, "_file_stato", return_value=percorso), \
+                 patch.object(raccolta, "_stesso_disco", return_value=stesso), \
+                 patch.object(raccolta.in_uso, "aperto", return_value=True):
+                risultati = raccolta.esegui([v], log=lambda _: None)
+                assert len(risultati) == 1 and risultati[0]["modo"] == "copia"
+                assert v["modo"] == "sposta"
+                assert raccolta.stato()["storico"][-1]["modo"] == "copia"
+                assert raccolta._file_identici(v["sorgente"], v["destinazione"])
+                assert not raccolta.stato()["in_attesa"]
+
+
+def prova_originale_aperto_durante_copia():
+    with tempfile.TemporaryDirectory() as d:
+        _, _, (v,) = _voci_progresso(d, 1)
+        aperto = False
+        registri = []
+        def prepara(*_):
+            nonlocal aperto
+            registri.append(v["modo"])
+            aperto = True
+        with patch.object(raccolta, "_stesso_disco", return_value=False), \
+             patch.object(raccolta.in_uso, "aperto", side_effect=lambda _: aperto):
+            assert raccolta.trasferisci(v, prepara=prepara)
+        assert v["modo"] == "copia" and registri == ["sposta", "copia"]
+        assert raccolta._file_identici(v["sorgente"], v["destinazione"])
+
+
 if __name__ == "__main__":
+    prova_preallocazione_e_ripresa()
+    prova_originale_aperto_copia_registrata()
+    prova_originale_aperto_durante_copia()
     prova_f25_02_ripristino_registro_collisione_film()
     prova_f25_02_tracce_edizioni_reali()
     prova_f25_02_dimensione_non_dimostra_qualita()

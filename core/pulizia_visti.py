@@ -502,7 +502,7 @@ def _pulisci_voce(cartella, origine=None):
         return False
 
 
-def _isola_windows(percorso, identita):
+def _isola_windows(percorso, identita, *, registra_rimozione=True):
     """Sposta il file verificato in quarantena, con gli antenati bloccati. Ritorna dov'è adesso."""
     percorso = os.path.abspath(percorso)
     with _quarantena, _antenati_bloccati_windows(os.path.dirname(percorso)):
@@ -512,10 +512,14 @@ def _isola_windows(percorso, identita):
         cartella, destinazione = _crea_voce(_base_quarantena(percorso), percorso, identita)
         try:
             with _antenati_bloccati_windows(cartella):
-                return _sposta_verificato_windows(percorso, identita, destinazione)
+                esito = _sposta_verificato_windows(percorso, identita, destinazione)
         except BaseException:
             _pulisci_voce(cartella)
             raise
+    if registra_rimozione:
+        from core import file_mancanti
+        file_mancanti.rimossi([(percorso, list(identita[:4]))])
+    return esito
 
 
 def _sposta_verificato_windows(percorso, identita, destinazione):
@@ -776,7 +780,7 @@ def _elimina_windows_verificato(percorso, identita):
 
 def cancella(voci, cestino=True, cartella=None, log=print, stop=None, verifica=None):
     """Cancella i file scelti; stop interrompe tra un file e l'altro, senza iniziarne altri."""
-    liberati, falliti = 0, []
+    liberati, falliti, rimossi = 0, [], []
     for v in voci:
         if stop is not None and stop.is_set():
             break
@@ -796,30 +800,41 @@ def cancella(voci, cestino=True, cartella=None, log=print, stop=None, verifica=N
                 if stop is not None and stop.is_set():
                     raise OSError("Arresto richiesto")
                 tutti = [percorso] + ([] if verifica else [x for x in _compagni(percorso) if os.path.exists(x)])
-                dim = sum(os.path.getsize(x) for x in tutti)
+                from core import file_mancanti
+                s = os.stat(percorso)
+                f = file_mancanti.firma(s)
+                dim = s.st_size + sum(os.path.getsize(x) for x in tutti[1:])
                 if verifica and v.get("identita_file") is not None and identita_file(percorso) != v["identita_file"]:
                     raise OSError("File sostituito: cancellazione sospesa")
                 # Una voce (video + sottotitoli) è una singola operazione: se la chiusura
                 # arriva durante l'operazione, completiamo questa voce e poi ci fermiamo.
                 if verifica and os.name == "nt":
                     if cestino is True:
-                        _isola_windows(percorso, v["identita_file"])
+                        _isola_windows(percorso, v["identita_file"], registra_rimozione=False)
+                        rimossi.append((percorso, f))
                         dim = 0  # isolamento sullo stesso disco: nessuno spazio liberato
                     elif cestino is False:
                         _elimina_windows_verificato(percorso, v["identita_file"])
+                        rimossi.append((percorso, f))
                     else:
                         raise OSError("Preferenza di cancellazione non valida")
                 elif cestino and os.name == "nt":
                     if not _nel_cestino(tutti):
                         raise OSError("il Cestino ha rifiutato il file (forse è aperto)")
+                    rimossi.append((percorso, f))
                 else:
                     for x in tutti:
                         os.remove(x)
+                        if x == percorso:
+                            rimossi.append((percorso, f))
             liberati += dim
             log(f"Cancellato: {v['titolo']}")
         except OSError as exc:
             falliti.append((v, str(exc)))
             log(f"Non cancellato ({exc}): {v['titolo']}")
+    if rimossi:
+        from core import file_mancanti
+        file_mancanti.rimossi(rimossi)
     if cartella and verifica is None and not (stop is not None and stop.is_set()):
         for radice, _, _ in os.walk(cartella, topdown=False):
             if stop is not None and stop.is_set():

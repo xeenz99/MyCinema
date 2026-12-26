@@ -19,6 +19,7 @@ _PAGINE = {
     "Raccolta: da controllare": "raccolta", "Pulizia automatica": "impostazioni/pulizia",
     "Già visti": "impostazioni/pulizia", "Visto dal telefono ✓": "",
     "TV e streaming pronto": "streaming", "Ti sei addormentato? 😴": "home",
+    "Un video non è più nella libreria": "controllo", "A video is no longer in the library": "controllo",
 }
 
 
@@ -101,6 +102,14 @@ def cancella(ident=None, fino=None):
         if len(restano) < len(voci):
             _salva(restano)
         return len(voci) - len(restano)
+
+
+def ultimo_file_mancante():
+    """For the TV's existing Home request; no additional polling, never send a path."""
+    ora = time.time()
+    return next(({k: v[k] for k in ("id", "testo")} for v in elenco()
+                 if v["titolo"] in ("Un video non è più nella libreria", "A video is no longer in the library") and not v["letta"]
+                 and 0 <= ora - v["quando"] <= 3600), None)
 
 
 def non_lette():

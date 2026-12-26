@@ -411,6 +411,8 @@
   "raccolta.series_name_question": "Come si chiama la serie?",
   "raccolta.undone": "Annullato: {name}",
   "files.title": "Controllo file",
+  "files.missing_title": "Un video non è più nella libreria",
+  "files.missing_body": "{nome}: il file non è più presente. Se non l’hai spostato o rimosso, controlla il disco.",
   "files.subtitle_account": "Account sottotitoli…",
   "files.sync_subtitles": "Sincronizza sottotitoli",
   "files.scan_library": "Controlla la libreria",

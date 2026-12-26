@@ -8,9 +8,19 @@ const App = {
   async libreria() {
     if (this.home && Date.now() - this.home.quando < 60000) return this.home.dati;
     await Punti.manda().catch(() => {});   // prima i punti rimasti qui, così la Home arriva già giusta
-    const [d] = await Promise.all([Pc.chiedi("/api/home"), Pc.apri()]);   // il biglietto cambia se il PC si riavvia
+    const [d] = await Promise.all([Pc.chiedi("/api/home?avviso_file=1"), Pc.apri()]);   // il biglietto cambia se il PC si riavvia
     if (d.pronta) this.home = { quando: Date.now(), dati: d };
+    if (!Player.aperto) this.avvisoFile(d.avviso_file);
     return d;
+  },
+  avvisoFile(v) {
+    if (!v || typeof v.id !== "number" || typeof v.testo !== "string") return;
+    const k = "ultimo_file_" + Pc.indirizzo;
+    this.avvisiFile = this.avvisiFile || Object.create(null);
+    if (v.id <= Math.max(this.avvisiFile[k] || 0, Number(Memoria.leggi(k) || 0))) return;
+    this.avvisiFile[k] = v.id;
+    Memoria.scrivi(k, String(v.id));
+    this.avviso(v.testo);
   },
   /** Dopo un video o un segno la pagina si rilegge, e il fuoco resta dov'era. */
   riletti() { this.home = null; this.disegna(true); },

@@ -60,9 +60,11 @@ class Archivio:
             try:
                 if stop is not None and stop.is_set():
                     return
-                self.analisi, self.film = media.analizza_libreria(cartella, avanz, forza)
+                foto = {}
+                self.analisi, self.film = media.analizza_libreria(cartella, avanz, forza, foto)
                 if stop is not None and stop.is_set():
                     return
+                _controlla_file_mancanti(self.app, cartella, foto)
                 self.quando = dt.datetime.now()
                 self.revisione_visione = max(getattr(self, 'revisione_visione', 0) + 1, time.monotonic_ns())
                 from core import da_vedere, raccolta
@@ -157,6 +159,43 @@ def archivio(app):
     return app.archivio_media
 
 
+def _controlla_file_mancanti(app, cartella, foto):
+    """Advisory warning through the existing common notification pipeline."""
+    from core import file_mancanti, lingua
+    stop = getattr(app, "_chiusura", None)
+    if (stop is not None and stop.is_set()) or file_mancanti.chiave(cartella) != file_mancanti.chiave(cartella_media()):
+        return
+    try:
+        avvisi = file_mancanti.aggiorna(foto)
+    except Exception:
+        logging.exception("controllo file mancanti")
+        return
+    if not avvisi:
+        return
+
+    def consegna():
+        consegnati = []
+        for avviso in avvisi:
+            if stop is not None and stop.is_set():
+                break
+            try:
+                if not file_mancanti.attuale(avviso, cartella_media()):
+                    continue
+                app.notifica(lingua.t("files.missing_title"), lingua.t("files.missing_body", nome=avviso[3]))
+                consegnati.append(avviso)
+            except Exception:
+                logging.exception("avviso file mancante")
+        try:
+            file_mancanti.conferma(consegnati)
+        except Exception:
+            logging.exception("conferma file mancanti")
+
+    # Both callers run in background workers; avoid registry/stat I/O on the UI thread.
+    # Serialize notification delivery to avoid two overlapping inventories announcing one absence.
+    with file_mancanti.consegna:
+        consegna()
+
+
 def aggiungi_nuovi_in_lista(analisi, nuove):
     """Episodi appena usciti delle serie che stai seguendo (ne hai visto almeno uno) → «Da recuperare».
     Spariscono da soli dalla lista quando arrivano nella libreria."""
@@ -190,7 +229,10 @@ def avvia_controllo_uscite(app, primo=120_000, ogni=6 * 3600 * 1000):
                 try:
                     if chiusa():
                         return
-                    analisi, film = media.analizza_libreria(cartella)
+                    foto = {}
+                    analisi, film = media.analizza_libreria(cartella, osservazione=foto)
+                    if not chiusa():
+                        _controlla_file_mancanti(app, cartella, foto)
                     if chiusa():
                         return
                     a = archivio(app)

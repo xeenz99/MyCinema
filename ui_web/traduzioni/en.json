@@ -411,6 +411,8 @@
   "raccolta.series_name_question": "What is the series called?",
   "raccolta.undone": "Undone: {name}",
   "files.title": "File check",
+  "files.missing_title": "A video is no longer in the library",
+  "files.missing_body": "{nome}: the file is no longer present. If you did not move or remove it, check the drive.",
   "files.subtitle_account": "Subtitle account…",
   "files.sync_subtitles": "Sync subtitles",
   "files.scan_library": "Scan library",

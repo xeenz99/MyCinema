@@ -379,6 +379,31 @@ const App = {spegne:"spegni",via(){},finestra(html){this.html=html;},avviso(t){t
         self.assertEqual(r.returncode, 0, r.stderr)
 
 
+@unittest.skipUnless(shutil.which("node"), "needs Node")
+class AvvisiFileTV(unittest.TestCase):
+    def test_solo_avviso_nuovo_per_pc(self):
+        app = (ROOT / "tv" / "js" / "app.js").read_text(encoding="utf-8")
+        a = app.index("  avvisoFile(")
+        b = app.index("  /** Dopo un video", a)
+        js = r"""
+const assert = require("node:assert/strict");
+const dati = new Map(), Pc = {indirizzo:"pc1"};
+const Memoria = {leggi:k=>dati.get(k),scrivi:(k,v)=>dati.set(k,v)};
+const App = {mostrati:[],avviso(t){this.mostrati.push(t);},
+""" + app[a:b] + r"""
+};
+App.avvisoFile(null);
+App.avvisoFile({id:12,testo:"Manca A"});
+App.avvisoFile({id:12,testo:"Manca A"});
+App.avvisoFile({id:11,testo:"Vecchio"});
+assert.deepEqual(App.mostrati,["Manca A"]);
+Pc.indirizzo="pc2"; App.avvisoFile({id:12,testo:"Altro PC"});
+assert.deepEqual(App.mostrati,["Manca A","Altro PC"]);
+"""
+        r = subprocess.run([shutil.which("node"), "-"], input=js, capture_output=True, text=True, timeout=15, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+
 class Pacchetto(unittest.TestCase):
     def test_stesse_chiavi_nelle_due_lingue(self):
         testo = (ROOT / "tv" / "js" / "testi.js").read_text(encoding="utf-8")

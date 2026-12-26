@@ -9,23 +9,44 @@ IGNORA = {"desktop.ini", "thumbs.db", ".ds_store", ".devicedesk_rinomina.json"}
 IN_ARRIVO = (".part", ".dd_parziale", ".!qb", ".crdownload", ".tmp", ".partial", ".download")
 
 
-def elenco_locale(cartella):
+def elenco_locale(cartella, osservazione=None):
     """{percorso_relativo_con_/: (dimensione, percorso_completo)}"""
     out = {}
-    for radice, dirs, nomi in os.walk(cartella):
+    if osservazione is not None:
+        from core import catalogo, file_mancanti
+        file_mancanti.inizia(cartella, osservazione)
+
+    def errore(_exc):
+        if osservazione is not None:
+            osservazione["completa"] = False
+
+    for radice, dirs, nomi in os.walk(cartella, onerror=errore):
         dirs[:] = [d for d in dirs if not d.casefold().startswith((".mycinema-quarantena-", ".mycinema-audio-"))]
         if any(p.casefold().startswith(".mycinema-quarantena-") for p in os.path.abspath(radice).replace("\\", "/").split("/")):
             dirs[:] = []
             continue
+        if osservazione is not None:
+            file_mancanti.directory(osservazione, radice)
         for n in nomi:
             if n.lower() in IGNORA or n.lower().endswith(IN_ARRIVO):   # file ancora in scaricamento o in copia
                 continue
             p = os.path.join(radice, n)
             rel = os.path.relpath(p, cartella).replace(os.sep, "/")
             try:
-                out[rel] = (os.path.getsize(p), p)
+                s = os.stat(p)
+                out[rel] = (s.st_size, p)
+                if osservazione is not None and os.path.splitext(n)[1].lower() in catalogo.VIDEO:
+                    f = file_mancanti.firma(s)
+                    if f:
+                        k = file_mancanti.chiave(p)
+                        osservazione["video"][k] = f
+                        osservazione["nomi"][k] = n
+                    else:
+                        osservazione["completa"] = False
             except OSError:
-                pass
+                errore(None)
+    if osservazione is not None:
+        file_mancanti.fine(osservazione)
     return out
 
 

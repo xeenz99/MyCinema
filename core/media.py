@@ -50,10 +50,10 @@ def _edizioni_acquisite(film):
     return film
 
 
-def libreria(cartella, online=False, inventario=None):
+def libreria(cartella, online=False, inventario=None, osservazione=None):
     """Serie e film nella cartella del PC.
     Restituisce ({serie: {stagione: {episodio: percorso}}}, [(titolo, anno, percorso)])."""
-    locali = elenco_locale(cartella)
+    locali = elenco_locale(cartella, osservazione) if osservazione is not None else elenco_locale(cartella)
     mappa = catalogo.nuovi_nomi_cartella(cartella, list(locali), True, online)
     serie, film = {}, []
     libreria.anime = set()
@@ -80,6 +80,14 @@ def libreria(cartella, online=False, inventario=None):
         m = RE_FILM_NUOVO.match(nuovo)
         if m:
             film.append((m.group(1), int(m.group(2)), locali[rel][1]))
+    if osservazione is not None:
+        from core.file_mancanti import chiave
+        percorsi = {p for _, _, p in film}
+        if inventario is not None:
+            percorsi.update(p for episodi in inventario.values() for copie in episodi.values() for p in copie)
+        else:
+            percorsi.update(p for stagioni in serie.values() for eps in stagioni.values() for p in eps.values())
+        osservazione["riconosciuti"] = {chiave(p) for p in percorsi}
     if film:
         film = _edizioni_acquisite(film)
     film.sort(key=lambda f: f[0].lower())
@@ -472,10 +480,10 @@ def riconcilia_serie(analisi):
     return sorted(indipendenti, key=lambda s: s["nome"].casefold())
 
 
-def analizza_libreria(cartella, avanzamento=None, forza=False):
+def analizza_libreria(cartella, avanzamento=None, forza=False, osservazione=None):
     """Libreria completa con il confronto online. [{nome, locale, info, stagioni, mancanti, trovata}], film."""
     inventario = {}
-    serie, film = libreria(cartella, inventario=inventario)
+    serie, film = libreria(cartella, inventario=inventario, osservazione=osservazione)
     cache = _carica_cache()
     out = []
     for i, (nome, stagioni) in enumerate(serie.items(), 1):

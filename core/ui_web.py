@@ -2226,7 +2226,11 @@ class Server:
                     from core import riprese
                     return self._manda(200, {"revisione": f'{getattr(archivio, "revisione_visione", 0)}-{riprese.revisione()}'})
                 if percorso == "/api/home":
-                    return self._manda(200, server.dati.home())
+                    dati_home = server.dati.home()
+                    if arg("avviso_file") == "1":
+                        from core import notifiche_recenti
+                        dati_home = dict(dati_home, avviso_file=notifiche_recenti.ultimo_file_mancante())
+                    return self._manda(200, dati_home)
                 if percorso == "/api/serie":
                     return self._manda(200, server.dati.serie(arg("id")))
                 if percorso == "/api/film":

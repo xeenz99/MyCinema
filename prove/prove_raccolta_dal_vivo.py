@@ -333,6 +333,154 @@ class ProveLibreria(Dal):
         self.assertEqual(len(self.avvisate), 1)
 
 
+class FileMancanti(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from core import file_mancanti
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.radice = Path(temp.name)
+        self.lib = self.radice / "Libreria"
+        self.lib.mkdir()
+        self.enterContext(patch.dict(os.environ, {"LOCALAPPDATA": temp.name}))
+        self.enterContext(patch.object(file_mancanti, "_ultime", {}))
+        self.enterContext(patch.object(file_mancanti, "_iniziali", {}))
+        self.m = file_mancanti
+
+    def video(self, nome="Film/A (2020).mkv"):
+        p = self.lib / nome
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b"fixture")
+        return p
+
+    def foto(self):
+        from core.sincronizza import elenco_locale
+        foto = {}
+        elenco_locale(str(self.lib), foto)
+        foto["riconosciuti"] = set(foto["video"])
+        return foto
+
+    def osserva(self, ora):
+        return self.m.aggiorna(self.foto(), ora)
+
+    def test_due_scansioni_e_conferma_unica_anche_dopo_riavvio(self):
+        p = self.video()
+        self.assertEqual(self.osserva(1000), [])
+        p.unlink()
+        self.assertEqual(self.osserva(1001), [])
+        self.assertEqual(self.osserva(1030), [])
+        self.m._ultime.clear()   # restart: persisted first missing observation remains
+        avvisi = self.osserva(1061)
+        self.assertEqual(len(avvisi), 1)
+        self.assertTrue(self.m.attuale(avvisi[0], str(self.lib)))
+        self.m.conferma(avvisi)
+        self.assertEqual(self.osserva(1200), [])
+        p = self.video()
+        self.osserva(1300)
+        p.unlink()
+        self.osserva(1301)
+        self.assertEqual(len(self.osserva(1361)), 1)
+
+    def test_rinomina_rimozione_volontaria_e_ripristino(self):
+        from core import pulizia_visti
+        p = self.video()
+        q = self.video("Film/B (2020).mkv")
+        r = self.video("Film/C (2020).mkv")
+        self.osserva(1000)
+        p.rename(p.with_name("A rinominato (2020).mkv"))
+        # Actual application deletion, not a mock of the advisory registry.
+        pulizia_visti.cancella([{"percorso": str(q), "titolo": "B"}], cestino=False)
+        self.assertFalse(q.exists())
+        firma = self.m.firma(r.stat())
+        r.unlink()
+        self.m.rimossi([(str(r), firma)])
+        self.assertEqual(self.osserva(1001), [])
+        self.assertEqual(self.osserva(1100), [])
+        self.video("Film/C (2020).mkv")
+        self.osserva(1101)
+        r.unlink()
+        self.osserva(1102)
+        avvisi = self.osserva(1162)
+        self.assertEqual([x[0] for x in avvisi], [self.m.chiave(r)])
+        self.video("Film/C (2020).mkv")
+        self.assertFalse(self.m.attuale(avvisi[0], str(self.lib)))
+
+    def test_cartella_intera_e_disco_sostituito_o_scansione_incompleta(self):
+        import shutil
+        p = self.video("Film/A (2020)/A (2020).mkv")
+        self.osserva(1000)
+        shutil.rmtree(p.parent)
+        incompleta = self.foto()
+        incompleta["completa"] = False
+        self.assertEqual(self.m.aggiorna(incompleta, 1001), [])
+        self.assertEqual(self.osserva(1100), [])
+        avvisi = self.osserva(1160)
+        self.assertEqual(len(avvisi), 1)
+        self.lib.rename(self.radice / "scollegata")
+        self.lib.mkdir()
+        self.assertFalse(self.m.attuale(avvisi[0], str(self.lib)))
+        self.assertEqual(self.osserva(1200), [])
+        self.assertEqual(self.osserva(1300), [])
+
+    def test_rimozione_dopo_sostituzione_non_avvisa(self):
+        from core import pulizia_visti
+        p = self.video()
+        self.osserva(1000)
+        vecchia = self.foto()
+        p.write_bytes(b"new replacement")
+        pulizia_visti.cancella([{"percorso": str(p), "titolo": "A"}], cestino=False)
+        self.assertFalse(p.exists())
+        self.assertEqual(self.m.aggiorna(vecchia, 1001), [])
+        self.assertEqual(self.osserva(1100), [])
+        self.assertEqual(self.osserva(1200), [])
+
+    def test_notifica_con_nome_originale_e_senza_doppione(self):
+        from core import compiti, lingua, notifiche_recenti
+        p = self.video("Film/Titolo Maiuscolo (2020).mkv")
+        self.osserva(1000)
+        p.unlink()
+        self.osserva(1001)
+        app = MagicMock()
+        app._chiusura = threading.Event()
+        with patch.object(compiti, "cartella_media", return_value=str(self.lib)), patch.object(self.m, "ATTESA", 0):
+            app.notifica.side_effect = notifiche_recenti.annota
+            compiti._controlla_file_mancanti(app, str(self.lib), self.foto())
+            app.notifica.assert_called_once()
+            titolo, testo = app.notifica.call_args.args
+            self.assertEqual(titolo, lingua.t("files.missing_title"))
+            self.assertIn(p.name, testo)
+            self.assertEqual(notifiche_recenti.ultimo_file_mancante()["testo"], testo)
+            compiti._controlla_file_mancanti(app, str(self.lib), self.foto())
+            app.notifica.assert_called_once()
+
+    def test_scansione_vecchia_non_reintroduce_rimozione(self):
+        p = self.video()
+        self.osserva(1000)
+        vecchia = self.foto()
+        f = self.m.firma(p.stat())
+        p.unlink()
+        self.m.rimossi([(str(p), f)])
+        self.assertEqual(self.m.aggiorna(vecchia, 1001), [])
+        self.assertEqual(self.osserva(1100), [])
+        self.assertEqual(self.osserva(1200), [])
+
+    def test_avvisi_limitati_conservati_e_senza_doppione(self):
+        for i in range(5):
+            self.video(f"Film/{i} (2020).mkv")
+        self.osserva(1000)
+        for p in (self.lib / "Film").iterdir():
+            p.unlink()
+        self.osserva(1001)
+        a = self.osserva(1061)
+        self.assertEqual(len(a), 3)
+        self.m.conferma(a)
+        b = self.osserva(1062)
+        self.assertEqual(len(b), 2)
+        self.assertFalse({x[0] for x in a} & {x[0] for x in b})
+        self.m.conferma(b)
+        self.assertEqual(self.osserva(1063), [])
+
+
 class ProveRisposteDalTelefono(Dal):
     def test_visto_dal_telefono(self):
         from core import visti

@@ -6,6 +6,7 @@ const Player = {
   async apri(cosa, nome, opzioni) {
     opzioni = opzioni || {};
     const giro = this.giro = (this.giro || 0) + 1;
+    this.annullaSalti();
     this.audioNumero = opzioni.audioNumero;
     if (chi(cosa) !== (this.bandeDi || {}).chiave) this.bandeDi = undefined;
     if (!this.aperto || chi(cosa) !== chi(this.cosa)) { this.linguaAudio = ""; this.ridotta = 0; }   // la lingua scelta a mano vale per questo video soltanto
@@ -58,8 +59,8 @@ const Player = {
       this.formato();
       webapis.avplay.setListener({
         onbufferingstart: qui(() => { this.attesa = true; this.scatto(); this.aggiorna(); }), onbufferingcomplete: qui(() => { this.attesa = false; this.aggiorna(); }),
-        oncurrentplaytime: qui((ms) => { if (this.cerca === null) this.tempo(this.scarto + Number(ms) / 1000); }),
-        onstreamcompleted: qui(() => { if (Regole.interrotto(this.pos, this.durata())) return this.interrotto(); this.finito = true; this.tempo(this.durata()); if (!this.haProssimo() || this.annullato) return this.chiudi(); this.veglia(); this.salva(true); }),
+        oncurrentplaytime: qui((ms) => this.tempoFlusso(ms)),
+        onstreamcompleted: qui(() => this.fineFlusso()),
         onsubtitlechange: qui((durata, testo) => this.sottotitolo(testo, Number(durata))),
         onerror: qui(() => this.guasto()),
       });
@@ -178,10 +179,28 @@ const Player = {
     this.sveglia = serve;
     this.av2(() => webapis.appcommon.setScreenSaver(webapis.appcommon.AppCommonScreenSaverState[serve ? "SCREEN_SAVER_OFF" : "SCREEN_SAVER_ON"]));
   },
-  fallito(chiave) { clearInterval(this.orologio); this.salva(false); this.ferma(); this.errore = chiave; this.veglia(); this.disegna(); Fuoco.primo(); },
+  fallito(chiave) { clearInterval(this.orologio); this.annullaSalti(); this.salva(false); this.errore = chiave; this.ferma(); this.veglia(); this.disegna(); Fuoco.primo(); },
 
   durata() { return (this.video && this.video.durata_secondi) || 0; },
   haProssimo() { return this.video && this.video.prossimo; },
+  tempoFlusso(ms) {
+    if (this.cerca !== null || this.finito || this.errore || ms === null || ms === undefined) return;
+    const secondi = Number(ms) / 1000;
+    if (!Number.isFinite(secondi) || secondi < 0) return;
+    // AVPlay can report a zero clock when it closes the stream. A deliberate seek
+    // to zero sets pos in its success callback, so it remains supported.
+    if (secondi <= 1 && this.durata() > 0 && !Regole.interrotto(this.pos, this.durata()) && this.pos > this.scarto + 5) return;
+    this.tempo(this.scarto + secondi);
+  },
+  fineFlusso() {
+    if (!this.aperto || this.finito || this.errore) return;
+    this.annullaSalti();
+    if (Regole.interrotto(this.pos, this.durata())) return this.interrotto();
+    this.finito = true;
+    this.tempo(this.durata());
+    if (!this.haProssimo() || this.annullato) return this.chiudi();
+    this.veglia(); this.salva(true);
+  },
   tempo(s) {
     this.pos = s;
     if (this.finito && !this.pos) this.pos = this.durata();
@@ -236,21 +255,64 @@ const Player = {
   },
   /** Le scelte fatte sul PC: arrivano insieme al video. */
   scelte() { return (this.video && this.video.comandi) || { salto: 10, prossimo_dopo: 10, salta_sigle: false }; },
-  /** Le pressioni ravvicinate si sommano: la TV salta una volta sola, dove ci si ferma. */
+  /** Keep AVPlay away from its exact end, also when the direct stream is shorter than metadata. */
+  limiteSalto() {
+    const durata = this.durata(), reale = this.video && this.video.diretto ? Number(this.av("getDuration")) / 1000 : 0;
+    return Math.max(0, (reale > 0 ? Math.min(durata, this.scarto + reale) : durata) - 5);
+  },
+  annullaSalti() {
+    clearTimeout(this.saltoFra);
+    this.saltoFra = null;
+    this.saltoInCorso = null;
+    this.cerca = null;
+  },
+  /** Le pressioni ravvicinate si sommano; anche durante un seek il prossimo punto resta in coda. */
   passo(secondi) {
-    if (!this.pronto) return;
+    if (!this.aperto || !this.pronto || this.errore || !Number.isFinite(secondi) || !secondi) return;
+    const base = this.cerca === null ? this.pos : this.cerca;
+    const s = Math.max(0, Math.min(this.limiteSalto(), base + secondi));
+    // At the last seconds a forward press is a no-op, never a backward jump.
+    if (secondi > 0 ? s <= base : s >= base) return;
     if (this.cerca === null) this.saltoDa = this.pos;
-    this.cerca = Math.max(0, Math.min(this.durata() - 5, (this.cerca === null ? this.pos : this.cerca) + secondi));
+    this.cerca = s;
     this.mostra();
     clearTimeout(this.saltoFra);
-    this.saltoFra = setTimeout(() => this.vai(this.cerca), 700);
+    const giro = this.giro, timer = setTimeout(() => {
+      if (giro !== this.giro || this.saltoFra !== timer) return;
+      this.saltoFra = null;
+      if (this.cerca !== null) this.vai(this.cerca);
+    }, 700);
+    this.saltoFra = timer;
   },
   sullaBarra() { const a = Fuoco.attivo(); return Boolean(a && a.dataset.p === "barra"); },
   vai(s) {
-    const giro = this.giro, fatto = () => { if (giro !== this.giro) return; this.mosso = Date.now(); this.cerca = null; this.tempo(s); this.salva(true); };
+    if (!this.aperto || !this.pronto || this.errore || !Number.isFinite(s) || (this.finito && s >= this.pos)) return;
+    s = Math.max(0, Math.min(this.limiteSalto(), s));
+    clearTimeout(this.saltoFra);
+    this.saltoFra = null;
+    if (this.cerca === null) this.saltoDa = this.pos;
+    this.cerca = s;
+    if (this.saltoInCorso) return;  // AVPlay accepts just one seek at a time.
     this.conto = 0; this.finito = false; this.annullato = false;
-    if (s < this.scarto) return this.apri(this.cosa, this.nome, Object.assign({ da: s, converti: this.convertito }, this.disegnati()));   // prima dell'inizio del flusso convertito
-    try { webapis.avplay.seekTo(Math.round((s - this.scarto) * 1000), fatto, () => { this.cerca = null; }); } catch (e) { this.cerca = null; }
+    if (s < this.scarto) {
+      const opzioni = Object.assign({ da: s, converti: this.convertito }, this.disegnati());
+      this.termina();
+      return this.apri(this.cosa, this.nome, opzioni);
+    }
+    const giro = this.giro, salto = this.saltoInCorso = {};
+    const fine = (ok) => {
+      if (giro !== this.giro || this.saltoInCorso !== salto || !this.aperto) return;
+      this.saltoInCorso = null;
+      if (ok) { this.mosso = Date.now(); this.pos = s; }
+      // A newer key press is not cleared by the callback of an older seek.
+      if (this.cerca !== null && this.cerca !== s) {
+        if (this.saltoFra === null) this.vai(this.cerca);
+        return;
+      }
+      this.annullaSalti();
+      if (ok) { this.tempo(s); this.salva(true); } else this.aggiorna();
+    };
+    try { webapis.avplay.seekTo(Math.round((s - this.scarto) * 1000), () => fine(true), () => fine(false)); } catch (e) { fine(false); }
   },
   prossimo() { const p = this.haProssimo(); if (!p) return; const c = { serie: this.cosa.serie, st: p.st, ep: p.ep }, nome = this.nome.replace(/ · S\d+E\d+.*$/, "") + " · " + sigla(p.st, p.ep); if (this.offriProssimo) this.pos = this.durata();   /* lasciato ai titoli di coda è finito */ this.termina(); this.apri(c, nome); },
 
@@ -353,7 +415,7 @@ const Player = {
   chiudiSessione(v, pos) { Pc.chiedi("/api/video/chiudi?sid=" + v.sessione + (pos === null ? "" : "&pos=" + pos.toFixed(1) + "&seq=" + (++this.sequenza)), {}).catch(() => {}); },
   ferma() { this.av("stop"); this.av("close"); },
   termina() {
-    clearInterval(this.orologio); clearTimeout(this.saltoFra); clearTimeout(this.viaComandi); clearTimeout(this.viaSub);
+    clearInterval(this.orologio); this.annullaSalti(); clearTimeout(this.viaComandi); clearTimeout(this.viaSub);
     const fatto = this.salva(false);
     if (this.video && this.video.sessione) this.chiudiSessione(this.video, this.pos);
     this.ferma();
@@ -455,7 +517,7 @@ const Player = {
     if (chiave === "riprova") return this.apri(this.cosa, this.nome, { da: this.pos || undefined });
     if (chiave === "chiudi") return this.chiudi();
     if (chiave === "pausa" || chiave === "play") return this.pausa();
-    if (chiave === "barra") { if (this.cerca === null) return this.pausa(); clearTimeout(this.saltoFra); return this.vai(this.cerca); }
+    if (chiave === "barra") { if (this.cerca === null) return this.pausa(); return this.vai(this.cerca); }
     if (chiave === "indietro") return this.passo(-this.scelte().salto);
     if (chiave === "avanti") return this.passo(this.scelte().salto);
     if (chiave === "tracce" || chiave === "formato") { this.pannello = chiave; if (chiave === "formato") this.leggiBande().then(() => { this.disegnato = ""; this.disegna(); }); return this.mostra(); }

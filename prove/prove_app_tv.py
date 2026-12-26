@@ -232,6 +232,115 @@ class Sottotitoli(unittest.TestCase):
         self.assertEqual(self.nomi(tv, None), [(3, "Traccia 1"), (4, "Inglese")])
 
 
+@unittest.skipUnless(shutil.which("node"), "needs Node")
+class SaltiTV(unittest.TestCase):
+    """Run the actual TV player with deterministic timers and delayed AVPlay callbacks."""
+    def prova(self, codice):
+        ambiente = r"""
+const assert = require("node:assert/strict");
+let prossimoTimer = 0, timers = new Map(), chiamate = [], attivi = [];
+globalThis.setTimeout = (f) => { timers.set(++prossimoTimer, f); return prossimoTimer; };
+globalThis.clearTimeout = (id) => timers.delete(id);
+globalThis.webapis = {avplay:{
+  getDuration:()=>1000000,
+  seekTo(ms, ok, no) {
+    assert.equal(attivi.length, 0, "overlapping AVPlay seek");
+    assert.ok(Number.isFinite(ms) && ms >= 0);
+    chiamate.push(ms); attivi.push({ok,no});
+  }
+}};
+function timer(p) {const id=p.saltoFra,f=timers.get(id); assert.ok(f,"missing timer");timers.delete(id);f();}
+function risposta(ok=true) {const a=attivi.shift();assert.ok(a,"missing seek");(ok?a.ok:a.no)();return a;}
+function player(pos=950) {
+  const p=Object.create(Player);
+  Object.assign(p,{aperto:true,pronto:true,finito:false,errore:"",giro:1,pos,scarto:0,cerca:null,saltoFra:null,saltoInCorso:null,
+    video:{diretto:true,durata_secondi:1000,segmenti:[],comandi:{salto:10}},
+    salvati:[],chiusure:0,riaperture:0,mostra(){},aggiorna(){},veglia(){},
+    salva(){this.salvati.push(this.pos);},chiudi(){this.chiusure++;this.aperto=false;},
+    interrotto(){this.riaperture++;}});
+  return p;
+}
+"""
+        js = ambiente + "\n" + "\n".join((ROOT / "tv/js" / f).read_text(encoding="utf-8") for f in ("regole.js", "player.js")) + "\n" + codice
+        r = subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", timeout=15)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_pressioni_durante_seek_callback_prima_del_timer(self):
+        self.prova(r"""
+const p=player();
+p.passo(10);timer(p);assert.deepEqual(chiamate,[960000]);
+p.passo(10);assert.equal(p.cerca,970);
+risposta();assert.equal(p.cerca,970);assert.equal(p.pos,960);
+timer(p);risposta();
+assert.deepEqual(chiamate,[960000,970000]);assert.equal(p.pos,970);
+assert.equal(p.cerca,null);assert.deepEqual(p.salvati,[970]);
+""")
+
+    def test_timer_prima_del_callback_e_callback_duplicato(self):
+        self.prova(r"""
+const p=player();
+p.passo(10);timer(p);
+p.passo(10);timer(p);assert.deepEqual(chiamate,[960000]);
+const vecchio=risposta();assert.deepEqual(chiamate,[960000,970000]);
+vecchio.ok();assert.equal(p.cerca,970);assert.equal(p.pos,960);
+risposta();assert.equal(p.pos,970);
+assert.equal(p.cerca,null);assert.deepEqual(p.salvati,[970]);
+""")
+
+    def test_fine_film_piu_pressioni_non_riavviano(self):
+        self.prova(r"""
+const p=player(980);
+p.passo(10);timer(p);
+p.passo(10);risposta();timer(p);
+p.passo(10);p.passo(10);risposta();
+assert.deepEqual(chiamate,[990000,995000]);
+p.tempoFlusso(998000);p.passo(10);p.passo(10);
+assert.equal(p.cerca,null);assert.equal(timers.size,0);
+p.tempoFlusso(0);assert.equal(p.pos,998);
+p.fineFlusso();assert.equal(p.pos,1000);assert.equal(p.chiusure,1);assert.equal(p.riaperture,0);
+assert.deepEqual(chiamate,[990000,995000]);
+""")
+
+    def test_fine_con_salto_pendente_e_nuovo_video(self):
+        self.prova(r"""
+const p=player(980);
+p.passo(10);timer(p);p.passo(10);
+const t=timers.get(p.saltoFra);
+p.fineFlusso();risposta();t();
+assert.equal(p.pos,1000);assert.equal(p.chiusure,1);assert.equal(p.riaperture,0);
+assert.deepEqual(chiamate,[990000]);
+const q=player(500);
+q.passo(10);timer(q);q.passo(10);const u=timers.get(q.saltoFra);
+q.annullaSalti();q.giro++;q.pos=30;
+risposta();u();
+assert.equal(q.pos,30);assert.equal(q.cerca,null);
+assert.deepEqual(chiamate,[990000,510000]);
+""")
+
+    def test_zero_voluto_valori_non_validi_ed_errore_seek(self):
+        self.prova(r"""
+const p=player(990);
+for(const s of [null,undefined,NaN,Infinity,"0"]) p.vai(s);
+assert.deepEqual(chiamate,[]);
+p.vai(0);risposta();p.tempoFlusso(0);
+assert.deepEqual(chiamate,[0]);assert.equal(p.pos,0);
+p.passo(10);timer(p);p.passo(10);timer(p);risposta(false);
+assert.deepEqual(chiamate,[0,10000,20000]);risposta();
+assert.equal(p.pos,20);assert.equal(p.cerca,null);
+""")
+
+    def test_durata_avplay_e_fine_episodio(self):
+        self.prova(r"""
+const p=player(970);webapis.avplay.getDuration=()=>980000;
+p.passo(10);timer(p);risposta();assert.deepEqual(chiamate,[975000]);
+p.tempoFlusso(978000);p.passo(10);assert.equal(timers.size,0);
+p.video.prossimo={st:1,ep:2};p.fineFlusso();p.fineFlusso();
+assert.equal(p.finito,true);assert.equal(p.chiusure,0);assert.equal(p.offriProssimo,true);
+assert.equal(p.pos,1000);assert.deepEqual(p.salvati,[975,1000]);
+const q=player(500);q.fineFlusso();assert.equal(q.riaperture,1);assert.equal(q.chiusure,0);
+""")
+
+
 class Pacchetto(unittest.TestCase):
     def test_stesse_chiavi_nelle_due_lingue(self):
         testo = (ROOT / "tv" / "js" / "testi.js").read_text(encoding="utf-8")

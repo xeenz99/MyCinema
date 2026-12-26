@@ -1574,7 +1574,7 @@ def verifica_impostazioni_dom():
                         const r = c.getBoundingClientRect();
                         return r.width>0 && r.height>0 && r.left>=gr.left-1 && r.right<=gr.right+1;
                       }),
-                      unici:new Set(cards.map(c=>c.getAttribute("href"))).size};
+                      unici:new Set(cards.map(c => (c.matches("a") ? c : c.querySelector("a.card-link")).getAttribute("href")).filter(h => h && h.startsWith("#/film/"))).size};
                   };
                   try {
                     history.replaceState(history.state, "", "#/elenco/film");

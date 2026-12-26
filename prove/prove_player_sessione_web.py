@@ -481,7 +481,8 @@ assert.equal(eroe.slide,3);
         if not browser:
             self.skipTest("Browser Chromium non disponibile")
         app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
-        card = app[app.index("function cardContinua("):app.index("function fila(")]
+        card = (app[app.index("function idsCodaHome("):app.index("function cardTitolo(")]
+                + app[app.index("function cardContinua("):app.index("function fila(")])
         inizio = app.index("function filaContinuaHome(")
         fine = app.index("async function aggiornaHomeSilenziosa", inizio)
         pagina = """
@@ -497,7 +498,7 @@ assert.equal(eroe.slide,3);
 <pre id="esito">NON ESEGUITO</pre><script>
 const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.querySelectorAll(s)];
 const contenuto = $("#contenuto"), hero = $("#hero"), altra = $("#altra");
-let pulizie = 0;
+let pulizie = 0, HOME = {coda_ids: []}, HOME_T = 0;
 const tr = (k, fallback) => fallback;
 const cardTitolo = e => '<a class="card" href="#/serie/'+e.id+'">'+e.ep+'</a>';
 const esc = x => String(x), sxey = (s,e) => "S"+s+"E"+e, ICONE = {play:"▶"};
@@ -778,6 +779,7 @@ window.addEventListener("load", async () => {
 <div id="contenuto"><div class="pagina"><div style="height:500px"></div><div id="continua-home" tabindex="-1"></div><div id="nuovi-home" tabindex="-1"></div><div style="height:1500px"></div></div></div><pre id="esito">NON ESEGUITO</pre><script>
 const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.querySelectorAll(s)];
 const tr = (k,f) => f, esc = x => String(x ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+let HOME = {coda_ids: []}, HOME_T = 0;
 const sxey = (s,e) => "S"+s+"E"+e, contenuto = $("#contenuto"), linkTitolo = () => "#", sfondoApp = () => {};
 const GIF = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const immagine = u => `<img alt="" src="${u}">`;
@@ -794,16 +796,18 @@ window.addEventListener("load", async () => { try {
   const prima = schede(nuovi), immagini = prima.map(c => $("img", c)), riga = $(".fila", nuovi);
   const scorri = $(".scorri", nuovi);
   scorri.scrollTo({left:300, behavior:"instant"});
-  prima[3].focus({preventScroll:true});
+  const linkFilm = $("a.card-link", prima[3]);
+  verifica(linkFilm?.getAttribute("href") === "#/film/f3", "collegamento film");
+  linkFilm.focus({preventScroll:true});
   contenuto.scrollTo({top:260, behavior:"instant"});
   const x0 = scorri.scrollLeft, y0 = contenuto.scrollTop;   // scroll snapping may adjust the requested values
-  verifica(x0 > 100 && y0 > 100 && document.activeElement === prima[3], "condizioni iniziali: " + [x0, y0]);
+  verifica(x0 > 100 && y0 > 100 && document.activeElement === linkFilm, "condizioni iniziali: " + [x0, y0]);
   let mutazioni = 0;
   const spia = new MutationObserver(m => mutazioni += m.filter(x => [...x.addedNodes, ...x.removedNodes].some(n => n.nodeName === "IMG" || n.classList?.contains("card"))).length);
   spia.observe(document.body, {childList:true, subtree:true});
   const intatto = m => {
     verifica($(".fila", nuovi) === riga && schede(nuovi).filter(c => prima.includes(c)).length >= 13, m + ": schede ricreate");
-    verifica(document.activeElement === prima[3], m + ": fuoco perso");
+    verifica(document.activeElement === linkFilm, m + ": fuoco perso");
     verifica(Math.abs(scorri.scrollLeft - x0) <= 2 && contenuto.scrollTop === y0, m + ": posizione persa " + [x0, scorri.scrollLeft, y0, contenuto.scrollTop]);
     verifica(schede(nuovi).every(c => getComputedStyle(c).animationName === "none"), m + ": animazione riavviata");
   };
@@ -823,7 +827,7 @@ window.addEventListener("load", async () => { try {
   elenco = [film(99), ...elenco.slice(0, 13)];
   aggiornaFilaHome(nuovi, "nuovi", elenco);
   verifica(schede(nuovi).length === 14 && schede(nuovi)[0].textContent.includes("Film 99") && schede(nuovi)[4] === prima[3] && !prima[13].isConnected, "arrivo e uscita errati");
-  verifica(document.activeElement === prima[3] && contenuto.scrollTop === y0, "arrivo: fuoco o pagina persi");
+  verifica(document.activeElement === linkFilm && contenuto.scrollTop === y0, "arrivo: fuoco o pagina persi");
   verifica(getComputedStyle(schede(nuovi)[5]).animationName === "none", "arrivo: animazione riavviata");
   aggiornaFilaHome(nuovi, "nuovi", [elenco[2], elenco[0], elenco[1]]);
   verifica(schede(nuovi).map(c => $(".titolo", c).textContent).join() === "Film 1,Film 99,Film 0" && $(".conta", nuovi).textContent === "3", "ordine o conteggio errati");
@@ -871,7 +875,9 @@ window.addEventListener("load", async () => { try {
         def pezzo(inizio, fine):
             a = app.index(inizio)
             return app[a:app.index(fine, a)]
-        codice = (pezzo("const ICONE = {", "\n// colore di ripiego") + pezzo("function cardContinua(", "// ------------------------------------------------------------------ home")
+        codice = (pezzo("const ICONE = {", "\n// colore di ripiego")
+                  + pezzo("function idsCodaHome(", "function cardTitolo(")
+                  + pezzo("function cardContinua(", "// ------------------------------------------------------------------ home")
                   + pezzo("function filaContinuaHome(", "async function aggiornaHomeSilenziosa")
                   + pezzo("let MENU_SCHEDA = null;", "function collegaFile(")
                   + pezzo("function copertineIntere(", "\n}\nfunction collegaFile") + "\n}\n" + pezzo("function collegaFile(", "\n}\n") + "\n}\n")
@@ -883,7 +889,7 @@ const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.que
 const tr = (k,f) => f, esc = x => String(x ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sxey = (s,e) => "S"+s+"E"+e, immagine = () => "", conChiave = x => x, TELEFONO = false, contenuto = $("#contenuto");
 const linkTitolo = () => "#", cardTitolo = () => "";
-let HOME_T = 1, rete = true;
+let HOME = {coda_ids: ["f"]}, HOME_T = 1, rete = true;
 const lettori = [], tv = [], azioni = [], richieste = [], messaggi = [];
 const apriPlayer = (...a) => lettori.push(a), guardaSu = (...a) => tv.push(a);
 const fai = async (...a) => { azioni.push(a); return {ok:true}; }, avviso = t => messaggi.push(t);
@@ -900,6 +906,7 @@ window.addEventListener("load", async () => { try {
   const disegna = v => aggiornaFilaHome(radice, "continua", v);
   disegna(voci);
   const [serie, film] = $$(".card-continua");
+  verifica(!$(".coda-rapida", serie) && $(".coda-rapida", film)?.getAttribute("aria-pressed") === "true", "stato coda film");
   verifica($(".cc-etichetta",serie).textContent === "Resume 14:32" && $(".cc-etichetta",film).textContent === "Resume 1:02:03", "minuto di ripresa errato");
   verifica($(".cc-ep b",serie).textContent === "60%" && $(".cc-serie b",serie).textContent === "34%" && !$(".cc-serie",film), "avanzamenti errati");
   verifica(!$(".t b",serie), "titolo non protetto");

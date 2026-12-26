@@ -2546,7 +2546,8 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
 /* Film queue controls share the existing poster action style. */
 .card > .card-link { display: block; color: inherit; text-decoration: none; }
 .card .coda-poster { z-index: 3; }
-.card .coda-poster .tondo-lista { bottom: 14px; }
+.card .coda-poster .tondo-lista { bottom: 14px; width: 48px; height: 48px; }
+.card .coda-poster .tondo-lista::after { inset: 0; }
 .coda-rapida { width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center; border-radius: 50%; border: 1px solid #ffffff55; color: white; background: #000a; cursor: pointer; }
 .coda-rapida svg { width: 21px; height: 21px; }
 .coda-rapida[aria-pressed="true"] { background: #43d29a; color: #06231a; }

@@ -17,6 +17,8 @@ from prove.prove_azioni_pagine import Azioni  # noqa: E402
 class Dal(Azioni):
     def setUp(self):
         super().setUp()
+        # Raw byte fixtures exercise the actual Collection and disk operations.
+        self.applica(patch.object(raccolta.qualita, "riproducibile", return_value=""))
         self.arrivi = self.radice / "arrivi"
         self.arrivi.mkdir()
         self.applica(patch.object(compiti, "cartella_media", return_value=str(self.lib)))

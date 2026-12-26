@@ -744,6 +744,19 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
         if motivo:
             log(f"  {motivo}: {voce['rel']}")
             return False
+        if _interrotto(stop) or not _immutato(da, originale):
+            return False
+        if fase:
+            fase("decodifica", 0, 1)
+        motivo = qualita.riproducibile(da, stop=stop, prima=ritmo.prima if ritmo is not None else None)
+        if motivo:
+            log(f"  {motivo}: {voce['rel']}")
+            return False
+        if _interrotto(stop):
+            return False
+        if not _immutato(da, originale):
+            log(f"  file cambiato durante il controllo: {voce['rel']}")
+            return False
     conserva_aperto()
     if _interrotto(stop) or not _immutato(da, originale):
         return False
@@ -1581,6 +1594,8 @@ def _passo(nome, frazione):
     Il 100% non si mostra mai mentre il lavoro è aperto."""
     if nome == "integrita":
         return f"controllo del file: {max(0.0, min(1.0, frazione)):.0%}", 0.0
+    if nome == "decodifica":
+        return "prova di riproduzione", 0.0
     da, a, testo = PASSI[nome]
     frazione = max(0.0, min(1.0, frazione))
     return (testo if da == a else f"{testo}: {frazione:.0%}"), da + (a - da) * frazione
@@ -1651,6 +1666,11 @@ def esegui(voci, log=print, avanzamento=None, stop=None, adesso=None, app=None, 
                 "video incompleto: zona di dati vuoti, riprovo al prossimo giro": "video_dati_vuoti",
                 "video non leggibile, riprovo al prossimo giro": "video_non_leggibile",
                 "file cambiato durante il controllo": "video_cambiato_durante_controllo",
+                qualita.DECODE_STRUMENTI: "strumenti_video_mancanti",
+                qualita.DECODE_DURATA: "video_metadati_non_leggibili",
+                qualita.DECODE_ERRORE: "video_non_riproducibile",
+                qualita.DECODE_TEMPO: "verifica_video_non_completata",
+                qualita.DECODE_STOP: "verifica_video_interrotta",
             }.get(motivo[0] if motivo else "", "trasferimento_non_completato")
             _salva_evento_trasferimento(v, "interrotto" if interrotto else "fallito",
                                        "stop" if interrotto else codice, diagnostica_id)

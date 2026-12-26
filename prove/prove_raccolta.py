@@ -1306,7 +1306,7 @@ def prova_avanzamento_reale_non_finisce_prima_della_pubblicazione():
             assert raccolta.esegui([v], log=lambda _: None) == [v]
             frazioni = [f for _, f in passi]
             assert frazioni == sorted(frazioni) and frazioni[-1] < 1, passi
-            assert [t.split(":")[0] for t, _ in passi] == ["controllo del file", "copia", "controllo della copia", "concludo"], passi
+            assert [t.split(":")[0] for t, _ in passi] == ["controllo del file", "prova di riproduzione", "copia", "controllo della copia", "concludo"], passi
             assert frazioni[0] == 0.0, passi
             assert [x["esito"] for x in attivita.adesso()[1]] == ["ok"]
 
@@ -1366,7 +1366,7 @@ def avanzamento(fatti, totale):
 def prepara(*args):
     if fase == "prepubblicazione":
         os._exit(73)
-with patch.object(raccolta, "_stesso_disco", return_value=False):
+with patch.object(raccolta, "_stesso_disco", return_value=False), patch.object(raccolta.qualita, "riproducibile", return_value=""):
     raccolta.trasferisci(voce, avanzamento=avanzamento, prepara=prepara)
 sys.exit(74)
 """
@@ -1415,7 +1415,8 @@ def arresto(s):
     salva(s)
 with patch.object(raccolta, "_file_stato", return_value=stato), \
         patch.object(raccolta, "_stesso_disco", return_value=stesso), \
-        patch.object(raccolta, "salva_stato", side_effect=arresto):
+        patch.object(raccolta, "salva_stato", side_effect=arresto), \
+        patch.object(raccolta.qualita, "riproducibile", return_value=""):
     raccolta.esegui([voce], log=lambda _: None)
 sys.exit(74)
 """
@@ -1640,58 +1641,62 @@ def prova_originale_aperto_durante_copia():
 
 
 if __name__ == "__main__":
-    prova_preallocazione_e_ripresa()
-    prova_originale_aperto_copia_registrata()
-    prova_originale_aperto_durante_copia()
-    prova_f25_02_ripristino_registro_collisione_film()
     prova_f25_02_tracce_edizioni_reali()
-    prova_f25_02_dimensione_non_dimostra_qualita()
-    prova_arresto_improvviso_dopo_pubblicazione()
-    prova_arresto_improvviso_copia_e_prepubblicazione()
-    prova_snapshot_finalizzazione_attivita()
-    prova_avanzamento_reale_non_finisce_prima_della_pubblicazione()
-    prova_attivita_una_riga_errori_e_lavori_indipendenti()
-    prova_conferme_simultanee()
-    prova_finalizzazione_errore_riprova_e_duplicato()
-    prova_stato_corrotto_blocca_mutazioni_e_trasferimenti()
-    prova_corruzione_dopo_verifica_preserva_originale()
-    prova_diagnostica_esiti_e_limite()
-    prova_diagnostica_arresto_prima_del_journal()
-    prova_persistenza_spostamento_stesso_disco()
-    prova_persistenza_identita_handle()
-    prova_persistenza_file_riutilizzati()
-    prova_pubblicazione_windows_write_through()
-    prova_conferma_rispetta_stop()
-    prova_stop_prima_dello_spostamento()
-    prova_stop_durante_copia_preserva_originale_e_parziale()
-    prova_file_completo_rilevato_durante_altro_download()
-    prova_ricontrollo_stabilita_prima_del_trasferimento()
-    prova_collisione_stessa_dimensione_non_elimina_originale()
-    prova_temporaneo_completo_ma_diverso_viene_ricopiato()
-    prova_collisione_durante_copia_e_sorgente_mutata()
-    prova_collisione_diversa_finisce_da_controllare()
-    prova_ritmo_adattivo_carico_e_riproduzione()
-    prova_ritmo_pausa_e_stop()
-    prova_trasferimento_e_verifica_usano_ritmo()
-    prova_coda_salva_e_notifica_ogni_file()
-    prova_arresto_durante_seconda_acquisizione()
-    prova_recupero_dopo_pubblicazione()
-    prova_recupero_non_riconosce_destinazione_diversa()
-    prova_alias_non_elimina_file()
-    prova_temporaneo_collegato_non_sovrascrive_file()
-    prova_temporaneo_comparso_durante_apertura()
-    prova_annulla_preserva_file_e_storico()
-    prova_annulla_spostamento_collisione()
-    prova_annulla_identita_storica()
-    prova_trasferimento_identita_attesa()
-    prova_coordinatore_attivita_lunga()
-    prova_progressi_telefono_coordinatore()
-    prova_ammissione_atomica()
-    prova_prenotazione_stop_errore_e_stallo()
-    prova_registro_legacy_fermo_non_autorizza()
-    prova_ammissione_priorita_streaming()
-    prova_ammissione_priorita_gioco()
-    prova_raccolta_rispetta_prenotazione()
-    prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
-    prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
-    print("51 prove Raccolta superate; fixture tracce/edizioni: esito separato sopra")
+    # These are byte/journal/fault fixtures, not encoded media. Keep the actual
+    # byte screening, identity checks and all publication assertions; only the
+    # decoder boundary is simulated here. Real media is tested in prove_qualita.
+    with patch.object(raccolta.qualita, "riproducibile", return_value=""):
+        prova_preallocazione_e_ripresa()
+        prova_originale_aperto_copia_registrata()
+        prova_originale_aperto_durante_copia()
+        prova_f25_02_ripristino_registro_collisione_film()
+        prova_f25_02_dimensione_non_dimostra_qualita()
+        prova_arresto_improvviso_dopo_pubblicazione()
+        prova_arresto_improvviso_copia_e_prepubblicazione()
+        prova_snapshot_finalizzazione_attivita()
+        prova_avanzamento_reale_non_finisce_prima_della_pubblicazione()
+        prova_attivita_una_riga_errori_e_lavori_indipendenti()
+        prova_conferme_simultanee()
+        prova_finalizzazione_errore_riprova_e_duplicato()
+        prova_stato_corrotto_blocca_mutazioni_e_trasferimenti()
+        prova_corruzione_dopo_verifica_preserva_originale()
+        prova_diagnostica_esiti_e_limite()
+        prova_diagnostica_arresto_prima_del_journal()
+        prova_persistenza_spostamento_stesso_disco()
+        prova_persistenza_identita_handle()
+        prova_persistenza_file_riutilizzati()
+        prova_pubblicazione_windows_write_through()
+        prova_conferma_rispetta_stop()
+        prova_stop_prima_dello_spostamento()
+        prova_stop_durante_copia_preserva_originale_e_parziale()
+        prova_file_completo_rilevato_durante_altro_download()
+        prova_ricontrollo_stabilita_prima_del_trasferimento()
+        prova_collisione_stessa_dimensione_non_elimina_originale()
+        prova_temporaneo_completo_ma_diverso_viene_ricopiato()
+        prova_collisione_durante_copia_e_sorgente_mutata()
+        prova_collisione_diversa_finisce_da_controllare()
+        prova_ritmo_adattivo_carico_e_riproduzione()
+        prova_ritmo_pausa_e_stop()
+        prova_trasferimento_e_verifica_usano_ritmo()
+        prova_coda_salva_e_notifica_ogni_file()
+        prova_arresto_durante_seconda_acquisizione()
+        prova_recupero_dopo_pubblicazione()
+        prova_recupero_non_riconosce_destinazione_diversa()
+        prova_alias_non_elimina_file()
+        prova_temporaneo_collegato_non_sovrascrive_file()
+        prova_temporaneo_comparso_durante_apertura()
+        prova_annulla_preserva_file_e_storico()
+        prova_annulla_spostamento_collisione()
+        prova_annulla_identita_storica()
+        prova_trasferimento_identita_attesa()
+        prova_coordinatore_attivita_lunga()
+        prova_progressi_telefono_coordinatore()
+        prova_ammissione_atomica()
+        prova_prenotazione_stop_errore_e_stallo()
+        prova_registro_legacy_fermo_non_autorizza()
+        prova_ammissione_priorita_streaming()
+        prova_ammissione_priorita_gioco()
+        prova_raccolta_rispetta_prenotazione()
+        prova_cambio_destinazione_conserva_pendenti_e_rifiuta_conferme_vecchie()
+        prova_cambio_destinazione_non_interferisce_con_raccolta_attiva()
+        print("51 prove Raccolta superate; fixture tracce/edizioni: esito separato sopra")

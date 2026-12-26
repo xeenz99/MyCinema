@@ -3,10 +3,13 @@
 Una copia è «migliore» solo se lo è in modo netto e non fa perdere niente (lingue, canali, sottotitoli, HDR).
 In ogni altro caso il verdetto è «dubbio» e si tengono tutte e due: decide la persona.
 La copia superata non si cancella: va nella quarantena, da cui si può ripristinare."""
+import json
 import logging
+import math
 import os
 import re
 import subprocess
+import time
 
 from core import catalogo, controllo_file
 
@@ -185,32 +188,90 @@ def confronta(nuovo, vecchio):
     return MIGLIORE, [f"{descrivi(nuovo)} al posto di {descrivi(vecchio)}"]
 
 
-def riproducibile(percorso, durata=None, stop=None):
-    """Decodifica davvero qualche secondo all'inizio, a metà e in fondo: un file troncato o rovinato non passa.
-    Ritorna "" se va bene, altrimenti il motivo."""
-    ffmpeg = controllo_file._strumento("ffmpeg")
-    if not ffmpeg:
-        return "manca ffmpeg: reinstalla MyCinema"
-    if durata is None:
+DECODE_STRUMENTI = "manca ffmpeg o ffprobe: reinstalla MyCinema"
+DECODE_DURATA = "durata o traccia video non leggibile"
+DECODE_ERRORE = "il video non si riproduce fino in fondo: può essere incompleto o rovinato"
+DECODE_TEMPO = "la prova di riproduzione non è finita"
+DECODE_STOP = "controllo interrotto"
+
+
+def _prova_processo(cmd, stop, timeout):
+    """Bound the probe/decoder and reap it before releasing Collection ownership."""
+    flags = controllo_file.NO_WINDOW | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+    with subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          text=True, encoding="utf-8", errors="replace", creationflags=flags) as p:
+        scadenza = time.monotonic() + timeout
         try:
-            durata = controllo_file.leggi(percorso).get("durata")
-        except Exception:
-            durata = None
-    if not durata:
-        return "durata non leggibile"
-    secondi = durata * 60
-    for punto in (0, secondi / 2, max(0, secondi - 8)):
-        if stop is not None and stop.is_set():
-            return "controllo interrotto"
-        try:
-            r = subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-ss", f"{punto:.2f}", "-i", percorso, "-t", "2", "-map", "0:v:0",
-                                "-map", "0:a:0?", "-f", "null", "-progress", "pipe:1", "-"], capture_output=True, text=True,
-                               encoding="utf-8", errors="replace", timeout=180, creationflags=controllo_file.NO_WINDOW)
-        except (OSError, subprocess.TimeoutExpired):
-            return "la prova di riproduzione non è finita"
-        fotogrammi = [int(x) for x in re.findall(r"^frame=\s*(\d+)", r.stdout or "", re.M)]
-        if r.returncode or not fotogrammi or fotogrammi[-1] < 5:
-            return "il video non si riproduce fino in fondo: può essere incompleto o rovinato"
+            while True:
+                if stop is not None and stop.is_set():
+                    raise InterruptedError(DECODE_STOP)
+                resta = scadenza - time.monotonic()
+                if resta <= 0:
+                    raise subprocess.TimeoutExpired(cmd[0], timeout)
+                try:
+                    out, err = p.communicate(timeout=min(0.5, resta))
+                    if stop is not None and stop.is_set():
+                        raise InterruptedError(DECODE_STOP)
+                    return p.returncode, out, err
+                except subprocess.TimeoutExpired:
+                    continue
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.communicate()
+
+
+def riproducibile(percorso, durata=None, stop=None, prima=None):
+    """Strict sampled decode at start/middle/tail, not a full-stream integrity proof."""
+    ffmpeg, ffprobe = controllo_file._strumento("ffmpeg"), controllo_file._strumento("ffprobe")
+    if not ffmpeg or not ffprobe:
+        return DECODE_STRUMENTI
+
+    def verifica_stop():
+        if (stop is not None and stop.is_set()) or (prima is not None and not prima()):
+            raise InterruptedError(DECODE_STOP)
+
+    try:
+        verifica_stop()
+        if durata is None:
+            code, out, err = _prova_processo([ffprobe, "-v", "error", "-select_streams", "V:0", "-show_entries",
+                                             "stream=duration:format=duration", "-of", "json", percorso], stop, 60)
+            if code or err.strip():
+                return DECODE_DURATA
+            dati = json.loads(out)
+            if not dati.get("streams"):
+                return DECODE_DURATA
+            durate = (dati["streams"][0].get("duration"), dati.get("format", {}).get("duration"))
+            secondi = 0
+            for n in durate:
+                try:
+                    valore = float(n)
+                except (ValueError, TypeError):
+                    continue
+                if math.isfinite(valore) and valore > 0:
+                    secondi = valore
+                    break
+        else:
+            secondi = float(durata) * 60
+        if not math.isfinite(secondi) or secondi <= 0:
+            return DECODE_DURATA
+        # Short/low-FPS videos need only one decoded frame per window. Seek
+        # close to the actual tail while leaving room for slow frame cadence.
+        punti = {0: 2, max(0, secondi / 2 - 1): 2, max(0, secondi - 3): 3}
+        for punto, finestra in punti.items():
+            verifica_stop()
+            code, out, err = _prova_processo([ffmpeg, "-nostdin", "-v", "error", "-xerror", "-threads", "2",
+                                              "-ss", f"{punto:.3f}", "-i", percorso, "-t", str(finestra), "-map", "0:V:0",
+                                              "-map", "0:a:0?", "-f", "null", "-progress", "pipe:1", "-"], stop, 180)
+            fotogrammi = [int(x) for x in re.findall(r"^frame=\s*(\d+)", out or "", re.M)]
+            if code or err.strip() or not fotogrammi or fotogrammi[-1] < 1:
+                return DECODE_ERRORE
+    except InterruptedError:
+        return DECODE_STOP
+    except (ValueError, TypeError, KeyError, IndexError):
+        return DECODE_DURATA
+    except (OSError, subprocess.TimeoutExpired):
+        return DECODE_TEMPO
     return ""
 
 

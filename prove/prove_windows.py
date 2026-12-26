@@ -267,7 +267,11 @@ def _():
     os.utime(arrivo + ".dd_parziale", (vecchio, vecchio))
     voce = {"sorgente": sorgente, "destinazione": arrivo, "modo": "sposta", "dimensione": 5000, "rel": "film.mkv"}
     raccolta._stesso_disco = lambda a, b: False   # come tra due dischi
-    assert raccolta.trasferisci(voce, print) and os.path.exists(arrivo) and not os.path.exists(sorgente)
+    from unittest.mock import patch
+    # The second fixture is deliberately raw bytes; the first real video above
+    # already exercises decoding, confirmation and undo on Windows.
+    with patch.object(raccolta.qualita, "riproducibile", return_value=""):
+        assert raccolta.trasferisci(voce, print) and os.path.exists(arrivo) and not os.path.exists(sorgente)
     return {"motivo": dubbi[0]["motivo"], "nuovo": dubbi[0]["nuovo"]}
 
 

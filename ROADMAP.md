@@ -17,9 +17,9 @@ Findings of the owner come before new features. Security, authentication, data i
 
 | Finding | Status / next action |
 |---|---|
-| Paused/preallocated arrival imported too early | Zero-run prepublication gate passed Windows CI 51938495161; failure reason persisted in next lot. Full decoding checks, resume/boot recheck and safe replacement of an already invalid copy still open. |
+| Paused/preallocated arrival imported too early | Zero-run prepublication gate and persistent failure reasons passed CI 51967125879. Strict sampled FFmpeg decoding before publication now implemented; CI pending. Full-stream decoding coverage, resume/boot recheck and safe replacement of an already invalid copy still open. |
 | Completed source still open | Copy instead of move when open; actual mode journaled. Windows CI 51938495161 passed; real Windows acceptance pending. |
-| Manual Collection request during background validation | Implemented: one shared manual request waits for admission, coalesces taps and respects shutdown and destination changes. PC/web and Android UI updated; CI/native validation pending. |
+| Manual Collection request during background validation | Implemented: one shared manual request waits for admission, coalesces taps and respects shutdown and destination changes. PC/web CI 51967125879 passed; Android native validation pending. |
 | Missing/corrupt media notification | Open: verify current detection, notify without repeated noise. |
 | Samsung TV discovery, launch and standby wake | Open: validate real TV capabilities and explicit pairing, never toggle power blindly. |
 | Continue watching | Open: 2 minutes actual viewing for film, 1 minute episode; hide with undo and reappear on new viewing, preserve resume/history across platforms. |

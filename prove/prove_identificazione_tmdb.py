@@ -386,6 +386,7 @@ class ProveIdentificazione(unittest.TestCase):
               patch.object(raccolta, "_file_stato", return_value=str(self.radice / "raccolta.json")),
               patch.object(raccolta, "cartelle", return_value=[{"percorso": str(source), "modo": "sposta"}]),
               patch.object(raccolta, "controlla_contenuto", return_value=""),
+              patch.object(raccolta.qualita, "riproducibile", return_value=""),
               patch.object(media.impostazioni, "carica", return_value={"nomi_italiani": True}),
               patch.object(tmdb, "attivo", return_value=True),
               patch.object(tmdb, "lingua_tmdb", return_value="it-IT"),

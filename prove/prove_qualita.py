@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from contextlib import ExitStack
@@ -292,6 +293,71 @@ class ProveSostituzione(unittest.TestCase):
         self.assertEqual(fatti, [])
         self.assertTrue(any("stai guardando" in r for r in righe), righe)
         self.assertEqual((os.path.getsize(da), os.path.getsize(a)), (self.peso("grande"), self.peso("piccolo")))
+
+    def test_acquisizione_video_illeggibile_non_pubblica_ne_cancella(self):
+        for stesso_disco, modo in ((True, "sposta"), (False, "sposta"), (False, "copia")):
+            with self.subTest(stesso_disco=stesso_disco, modo=modo), patch.object(raccolta, "_stesso_disco", return_value=stesso_disco):
+                da = os.path.join(self.sorg, "Film.Prova.2008.mkv")
+                a = os.path.join(self.film, self.TITOLO + ".mkv")
+                dati = b"not an encoded video" * 2048
+                Path(da).write_bytes(dati)
+                os.utime(da, (time.time() - 3600,) * 2)
+                v = {"sorgente": da, "destinazione": a, "modo": modo, "dimensione": len(dati),
+                     "rel": os.path.basename(da), "nuovo": os.path.basename(a), "cartella": self.sorg, "tipo": "film"}
+                self.assertEqual(raccolta.esegui([v], log=lambda _: None, app=self.app), [])
+                self.assertEqual(Path(da).read_bytes(), dati)
+                self.assertFalse(os.path.lexists(a) or os.path.lexists(a + ".dd_parziale"))
+                stato = raccolta.stato()
+                self.assertFalse(stato["fatti"] or stato["in_attesa"] or stato["storico"])
+                self.assertEqual(stato["diagnostica_trasferimenti"][-1]["motivo"], "video_metadati_non_leggibili")
+                # A completed, decodable retry of the same name is accepted.
+                self.metti("piccolo", da)
+                v["dimensione"] = os.path.getsize(da)
+                self.assertEqual(len(raccolta.esegui([v], log=lambda _: None, app=self.app)), 1)
+                self.assertEqual(Path(a).read_bytes(), Path(self.modelli["piccolo"]).read_bytes())
+                if modo == "copia":
+                    self.assertTrue(os.path.isfile(da))
+                    os.remove(da)
+                else:
+                    self.assertFalse(os.path.exists(da))
+                os.remove(a)
+                raccolta.salva_stato(dict(raccolta.stato(), fatti={}, storico=[]))
+
+    def test_video_breve_lento_e_assenza_strumenti(self):
+        da = os.path.join(self.sorg, "short.mkv")
+        subprocess.run([FFMPEG, "-nostdin", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=160x90:r=1:d=2",
+                        "-c:v", "mpeg4", da], check=True, capture_output=True, timeout=30)
+        self.assertEqual(qualita.riproducibile(da), "")
+        a = os.path.join(self.film, "short.mkv")
+        v = {"sorgente": da, "destinazione": a, "modo": "sposta", "dimensione": os.path.getsize(da), "rel": "short.mkv"}
+        with patch.object(controllo_file, "_strumento", return_value=None):
+            self.assertFalse(raccolta.trasferisci(v, log=lambda _: None))
+        self.assertTrue(os.path.isfile(da) and not os.path.lexists(a))
+        # A source mutated during decoding must never make it to publication.
+        def modifica(*args, **kwargs):
+            with open(da, "ab") as f:
+                f.write(b"changed")
+            return ""
+        messaggi = []
+        with patch.object(qualita, "riproducibile", side_effect=modifica):
+            self.assertFalse(raccolta.trasferisci(v, log=messaggi.append))
+        self.assertTrue(any("file cambiato durante il controllo" in m for m in messaggi))
+        self.assertTrue(os.path.isfile(da) and not os.path.lexists(a))
+
+    def test_stop_interrompe_e_riassorbe_processo_di_verifica(self):
+        stop = threading.Event()
+        processi = []
+        avvia = subprocess.Popen
+        def traccia(*args, **kwargs):
+            p = avvia(*args, **kwargs)
+            processi.append(p)
+            stop.set()
+            return p
+        with patch.object(qualita.subprocess, "Popen", side_effect=traccia):
+            with self.assertRaises(InterruptedError):
+                qualita._prova_processo([sys.executable, "-c", "import time; time.sleep(20)"], stop, 30)
+        self.assertEqual(len(processi), 1)
+        self.assertIsNotNone(processi[0].poll())
 
     def test_file_troncato_non_sostituisce(self):
         da, a = self.prepara()

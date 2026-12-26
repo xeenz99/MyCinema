@@ -1306,7 +1306,8 @@ def prova_avanzamento_reale_non_finisce_prima_della_pubblicazione():
             assert raccolta.esegui([v], log=lambda _: None) == [v]
             frazioni = [f for _, f in passi]
             assert frazioni == sorted(frazioni) and frazioni[-1] < 1, passi
-            assert [t.split(":")[0] for t, _ in passi] == ["copia", "controllo della copia", "concludo"], passi
+            assert [t.split(":")[0] for t, _ in passi] == ["controllo del file", "copia", "controllo della copia", "concludo"], passi
+            assert frazioni[0] == 0.0, passi
             assert [x["esito"] for x in attivita.adesso()[1]] == ["ok"]
 
 

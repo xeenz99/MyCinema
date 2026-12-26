@@ -125,8 +125,8 @@ class ArchivioFinto:
         self.analisi, self.film = media.analizza_libreria(cart)
         from core import riprese
         ora = time.time()   # two episodes left half way
-        riprese.registra([dict(self._episodio(s, 1, n), posizione_s=p, durata_s=2820, quando=ora - d) for s, n, p, d in
-                          (("Breaking Bad", 5, 1140, 60), ("Stranger Things", 1, 420, 120))], "TV")
+        riprese.registra([dict(self._episodio(s, 1, n), posizione_s=p - 60 + t, durata_s=2820, quando=ora - d - 60 + t) for s, n, p, d in
+                          (("Breaking Bad", 5, 1140, 60), ("Stranger Things", 1, 420, 120)) for t in range(0, 61, 10)], "TV")
 
     def _episodio(self, nome, st, ep):
         s = next(x for x in self.analisi if x["nome"] == nome)

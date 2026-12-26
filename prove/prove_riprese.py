@@ -120,7 +120,9 @@ class ProveRiprese(Preparazione):
         ep = {"serie": "dark", "st": 1, "ep": 1}
         for vecchio in (False, True):
             for cosa in ({"film": self.id}, ep):
-                self.manda(dict(cosa, pos=5900, durata=6000, quando=self.ora - 300), dict(cosa, pos=3000, durata=6000, quando=self.ora - 200))
+                self.manda(dict(cosa, pos=5900, durata=6000, quando=self.ora - 300),
+                           *(dict(cosa, pos=2880 + t, durata=6000, quando=self.ora - 200 + t)
+                             for t in range(0, 121, 30)))
             if vecchio:   # as beta.30 wrote it
                 d = visti.carica()
                 visti.segna_film("Prova", True, 2020, data="telefono")
@@ -130,6 +132,44 @@ class ProveRiprese(Preparazione):
             self.assertEqual({(v["tipo"], v["posizione_s"]) for v in voci if "posizione_s" in v}, {("film", 3000), ("episodio", 3000)}, vecchio)
         home = {c.get("film") or c["serie"]: c["punto_s"] for c in self.dati.home()["continua"]}
         self.assertEqual(home, {self.id: 3000, "dark": 3000})
+
+    def test_soglia_home_non_perde_ripresa_e_non_conta_salti(self):
+        def punto(cosa, pos, t, dispositivo="TV"):
+            self.manda(dict(cosa, pos=pos, durata=6000, quando=self.ora - 1000 + t), dispositivo=dispositivo)
+
+        film, ep = {"film": self.id}, {"serie": "dark", "st": 1, "ep": 1}
+        for cosa, limite in ((film, 120), (ep, 60)):
+            punto(cosa, 1200, 0)  # primo punto molto avanti, anche se arrivato offline
+            punto(cosa, 2400, 10)  # salto
+            punto(cosa, 2400, 20)  # pausa
+            punto(cosa, 2400, 200)  # lunga disconnessione
+            punto(cosa, 2410, 210, "S24")  # cambio dispositivo
+            self.assertEqual(riprese.di(self.dati._voce_ripresa(cosa))["posizione_s"], 2410)
+            self.assertEqual(self.dati.punto_avvio(cosa), "2405.0")
+            for t in range(10, limite, 10):
+                punto(cosa, 2410 + t, 210 + t, "S24")
+            self.assertFalse(any(c.get("film") == self.id if cosa == film else c.get("serie") == "dark"
+                                 for c in self.dati.home()["continua"]))
+            punto(cosa, 2410 + limite, 210 + limite, "S24")
+            self.assertTrue(any(c.get("film") == self.id if cosa == film else c.get("serie") == "dark"
+                                for c in self.dati.home()["continua"]))
+            # Tornare indietro non cancella il tempo guardato; un reset volontario sì.
+            punto(cosa, 300, 400, "TV")
+            self.assertTrue(riprese.ammessa_home(riprese.di(self.dati._voce_ripresa(cosa))))
+            riprese.dimentica([self.dati._voce_ripresa(cosa)], False)
+            self.assertFalse(riprese.ammessa_home(riprese.di(self.dati._voce_ripresa(cosa))))
+
+    def test_soglia_home_legacy_e_annulla(self):
+        voce = self.dati._voce_ripresa({"film": self.id})
+        nota = dict(voce, posizione_s=500, durata_s=6000, quando=self.ora - 30, dispositivo="TV", finito=False)
+        riprese._salva({riprese.chiave(voce): nota})
+        self.assertEqual(self.dati.home()["continua"][0]["punto_s"], 500)
+        riprese.registra([dict(nota, posizione_s=510, quando=self.ora - 20)], "TV")
+        self.assertTrue(riprese.ammessa_home(riprese.di(voce)))
+        riprese.dimentica([voce], False)
+        riprese.registra([dict(nota, secondi_home=25, quando=time.time() + .01)], "TV", ripristino=True)
+        self.assertEqual(riprese.di(voce)["secondi_home"], 25)
+        self.assertEqual(self.dati.home()["continua"], [])
 
     def test_un_file_rinominato_tiene_il_punto(self):
         self.manda({"film": self.id, "pos": 600, "durata": 6000, "quando": self.ora - 100})

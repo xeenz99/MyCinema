@@ -448,7 +448,7 @@ class Dati:
         if corpo.get("annulla") and punti:
             ora = time.time()
             for p in punti:
-                riprese.registra([dict(p, quando=ora)], p.get("dispositivo") or "")
+                riprese.registra([dict(p, quando=ora)], p.get("dispositivo") or "", ripristino=True)
         self.app.after(0, lambda: self.arc().dopo_segna())
         return {"ok": True, **({} if corpo.get("annulla") else {"annulla": ident})}
 
@@ -661,7 +661,7 @@ class Dati:
         return out
 
     def home(self):
-        from core import archivio, media, raccolta, visti
+        from core import archivio, media, raccolta, riprese, visti
         a = self.arc()
         if a.analisi is None:
             from core.compiti import cartella_media
@@ -690,6 +690,8 @@ class Dati:
         per_nome_serie = self._indice_serie_per_ripresa(a.analisi)
         voci = visti.voci_continua(att, d)
         scelte = self._scelte_ripresa_serie(per_nome_serie, att, voci)
+        prossimi_home = {(id(self._serie_della_ripresa(per_nome_serie, v)), v["stagione"], v["episodio"])
+                         for v in att.get("prossimi") or []}
         for v in voci:
             if v["tipo"] == "episodio":
                 s = self._serie_della_ripresa(per_nome_serie, v)
@@ -705,6 +707,7 @@ class Dati:
                 b["in_riproduzione"] = bool(v.get("percentuale"))
                 vs, ve = media.coordinata_visuale(s, v["stagione"], v["episodio"])
                 continua.append({"tipo": "episodio", "serie": b["id"],
+                                 "_ammessa_home": riprese.ammessa_home(v) or (id(s), v["stagione"], v["episodio"]) in prossimi_home,
                                  **({"st_visuale": vs, "ep_visuale": ve} if (vs, ve) != (v["stagione"], v["episodio"]) else {}), "titolo": b["titolo"], "st": v["stagione"],
                                  "ep": v["episodio"], "ep_titolo": v.get("titolo") or "", "sfondo": b["sfondo"],
                                  "poster": b["poster"], "pct": v.get("percentuale") or 0,
@@ -717,11 +720,12 @@ class Dati:
                 if f and ("f", f["id"]) not in gia:
                     gia.add(("f", f["id"]))
                     f["percentuale"] = v.get("percentuale") or 0
-                    continua.append({"tipo": "film", "film": f["id"], "titolo": f["titolo"], "poster": f["poster"],
+                    continua.append({"tipo": "film", "film": f["id"], "_ammessa_home": riprese.ammessa_home(v), "titolo": f["titolo"], "poster": f["poster"],
                                      "sfondo": f.get("sfondo") or f["poster"], "pct": v.get("percentuale") or 0,
                                      "resto": v.get("minuti_restanti"), "punto_s": int(v.get("posizione_s") or 0),
                                      "gruppo": "film", "puoi_guardare": True})
-        continua = continua[:12]
+        riprese_vetrina = continua[:12]
+        continua = [c for c in continua if c.pop("_ammessa_home")][:12]
         from core import pulizia_visti
         tenuti = pulizia_visti.tenuti()
         for c in continua:
@@ -754,7 +758,7 @@ class Dati:
         uscita = sorted((s for s in serie if s["prossimo"] and s["prossimo"]["data"] and
                          oggi <= s["prossimo"]["data"] <= tra), key=lambda s: s["prossimo"]["data"])
         # in evidenza: quello che stai guardando, i titoli del momento, poi i nuovi e i migliori con uno sfondo
-        momento = self._titoli_del_momento(serie, film, continua)
+        momento = self._titoli_del_momento(serie, film, riprese_vetrina)
         evidenza, presi = [], set()
         for c in continua[:2] if momento else continua:
             k = c.get("serie") or c.get("film")

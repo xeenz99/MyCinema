@@ -14,6 +14,8 @@ from core import catalogo, percorsi_profili, profili, registri, visioni
 FINITO = 0.9          # prima di questa parte il titolo non è mai visto
 CREDITI = 600         # in un film lungo il 90% cade ben prima della fine: senza titoli di coda conosciuti bastano gli ultimi 10 minuti
 MINIMO = 10           # secondi: con meno il video è stato solo aperto
+SOGLIA_HOME_FILM = 120
+SOGLIA_HOME_EPISODIO = 60
 MASSIMO = 400         # voci tenute: le più recenti
 _blocco = threading.RLock()
 _vivi = {}            # dispositivo -> quando si è fatto sentire e quando stava riproducendo
@@ -71,7 +73,40 @@ def soglia(durata, coda=0):
     return max(durata * FINITO, coda if coda < durata else 0) if coda else max(durata * FINITO, durata - CREDITI)
 
 
-def registra(voci, dispositivo=""):
+def soglia_home(voce):
+    return SOGLIA_HOME_EPISODIO if voce.get("tipo") == "episodio" else SOGLIA_HOME_FILM
+
+
+def ammessa_home(voce):
+    """I vecchi punti e i prossimi episodi restano visibili; la soglia riguarda le nuove visioni."""
+    return _contatore_home(voce, soglia_home(voce)) >= soglia_home(voce)
+
+
+def _contatore_home(voce, predefinito):
+    valore = voce.get("secondi_home", predefinito)
+    return min(soglia_home(voce), max(0, valore)) if type(valore) in (int, float) else predefinito
+
+
+def _secondi_home(prima, dopo):
+    """Stima conservativa dai ping esistenti, indipendente dal punto di ripresa e dalle statistiche."""
+    limite = soglia_home(dopo)
+    if dopo["finito"] or (dopo["dispositivo"] in visioni.SENZA_VISIONE and not dopo["posizione_s"]):
+        return 0
+    if dopo["dispositivo"] in visioni.SENZA_VISIONE:
+        return limite  # punto scelto esplicitamente, ad esempio dopo il timer sonno
+    if not prima or prima.get("finito"):
+        return 0
+    base = _contatore_home(prima, limite if (prima.get("posizione_s") or 0) >= MINIMO else 0)
+    if prima.get("dispositivo") != dopo["dispositivo"]:
+        return base
+    passati = dopo["quando"] - prima["quando"]
+    fatti = dopo["posizione_s"] - (prima.get("posizione_s") or 0)
+    if 0 < passati <= 60 and 0 < fatti <= passati * 2.1 + 6:
+        base += min(fatti, passati)
+    return min(limite, round(base, 1))
+
+
+def registra(voci, dispositivo="", *, ripristino=False):
     """voci: identità del titolo più posizione_s, durata_s e quando (secondi, orologio del PC).
 
     Ritorna quelle accettate: una visione più vecchia di quella già nota non cambia niente."""
@@ -95,6 +130,8 @@ def registra(voci, dispositivo=""):
             registro[k] = dict({c: v.get(c) for c in ("tipo", "titolo", "anno", "serie", "stagione", "episodio", "percorso")},
                                posizione_s=round(float(v["posizione_s"]), 1), durata_s=round(durata, 1), quando=v["quando"],
                                dispositivo=str(dispositivo)[:60], finito=finito)
+            registro[k]["secondi_home"] = (_contatore_home(v, soglia_home(v)) if ripristino
+                                          else _secondi_home(prima, registro[k]))
             accettate.append(registro[k])
             if dispositivo not in visioni.SENZA_VISIONE:
                 guardati.append((registro[k], visioni.da_avanzamento(prima, registro[k], ora)))
@@ -175,7 +212,8 @@ def _da_mostrare(v):
             "percentuale": max(1, round(100 * posizione / durata)) if durata and posizione else 0,   # anche un minuto di un film lungo si vede
             "durata_min": round(durata / 60) if durata else None,
             "volte": 0, "id": None, "posizione_s": posizione, "durata_s": durata,
-            "minuti_restanti": round((durata - posizione) / 60) if durata else None}
+            "minuti_restanti": round((durata - posizione) / 60) if durata else None,
+            **({"secondi_home": v["secondi_home"]} if "secondi_home" in v else {})}
 
 
 def attivita():

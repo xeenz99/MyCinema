@@ -208,6 +208,33 @@ class Sottotitoli(unittest.TestCase):
         self.assertEqual(self.nomi(tv, [file("ita"), file("eng", immagine=True), file("fra")]), [(4, "Italiano"), (6, "Francese")])
         self.assertEqual(self.nomi(tv, [file("ita"), file("eng"), file("fra"), file("ita", immagine=True)]), [(4, "Italiano"), (5, "Inglese"), (6, "Francese")])
 
+    def test_preferenza_film_comune_e_serie_separate(self):
+        pc = (ROOT / "tv/js/pc.js").read_text(encoding="utf-8")
+        scelte = pc[pc.index("const Scelte = {"):pc.index("/** I punti che il PC")]
+        regole = (ROOT / "tv/js/regole.js").read_text(encoding="utf-8")
+        js = r"""
+const assert = require("node:assert/strict"), dati = new Map();
+const Memoria = {leggi:k=>dati.get(k)||"",scrivi:(k,v)=>dati.set(k,v)};
+""" + scelte + regole + r"""
+dati.set("scelte", JSON.stringify({a:{sub:"legacy"},s:{sub:"serie"}}));
+assert.equal(Scelte.leggi({film:"a"}).sub,"legacy");
+Scelte.scrivi({film:"a"},{sub:""});
+assert.equal(Scelte.leggi({film:"b"}).sub,"");
+assert.equal(Scelte.leggi({serie:"s"}).sub,"serie");
+const brani=[{nome:"Italiano · Forzati",lingua:"ita",forzati:true,predefinito:true},{nome:"Italiano · Full",lingua:"ita",forzati:false}];
+Scelte.scrivi({film:"b"},{sub:{nome:"Italiano",lingua:"ita",forzati:false}});
+assert.equal(Regole.scegliSottotitoli(brani,Scelte.leggi({film:"c"}).sub),1);
+assert.equal(Regole.scegliSottotitoli(brani,""),-1);
+assert.equal(Regole.scegliSottotitoli(brani,undefined),0);
+Scelte.scrivi({film:"b"},{sub:{nome:"Traccia 1",lingua:""}});
+assert.equal(Scelte.leggi({film:"b"}).sub.soloFilm,"b");
+assert.equal(Scelte.leggi({film:"c"}).sub,undefined);
+assert.equal(Regole.scegliSottotitoli(brani,{nome:"Francese",lingua:"fra",forzati:false}),-1);
+assert.equal(Regole.scegliSottotitoli([{...brani[1],disegna:4}],{nome:"Italiano · Full",lingua:"ita",forzati:false}),-1);
+"""
+        r = subprocess.run([shutil.which("node"), "-"], input=js, capture_output=True, text=True, timeout=15, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_durata_dei_sottotitoli(self):
         def d(*a):
             testo = (ROOT / "tv/js/regole.js").read_text(encoding="utf-8") + f"console.log(Regole.durataSottotitolo({','.join(map(json.dumps, a))}))"

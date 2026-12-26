@@ -340,7 +340,9 @@ import SwiftUI
     }
     /// La scelta fatta a mano: vale anche per gli episodi dopo.
     func scegliSottotitolo(_ indice: Int?) async {
-        ricorda("sottotitoli", indice.flatMap { n in video?.sottotitoli.first { $0.indice == n }?.lingua } ?? "")
+        let lingua = indice.flatMap { n in video?.sottotitoli.first { $0.indice == n }?.lingua }
+        if indice == nil { ricorda("sottotitoli", "") }
+        else if let lingua, !lingua.isEmpty, lingua.lowercased() != "und" { ricorda("sottotitoli", lingua) }
         await mostraSottotitolo(indice)
     }
     private func mostraSottotitolo(_ indice: Int?) async {
@@ -363,8 +365,14 @@ import SwiftUI
     private func chiaveTracce(_ tipo: String) -> String {
         switch cosa { case .film(let id): return "tracce_\(tipo)_film_" + id; case .episodio(let s, _, _): return "tracce_\(tipo)_" + s }
     }
-    private func ricordata(_ tipo: String) -> String? { UserDefaults.standard.string(forKey: chiaveTracce(tipo)) }
-    private func ricorda(_ tipo: String, _ lingua: String) { UserDefaults.standard.set(lingua, forKey: chiaveTracce(tipo)) }
+    private func chiaveFilm(_ tipo: String) -> String? {
+        if tipo == "sottotitoli", case .film = cosa { return "preferenza_sottotitoli_film" }
+        return nil
+    }
+    private func ricordata(_ tipo: String) -> String? {
+        chiaveFilm(tipo).flatMap { UserDefaults.standard.string(forKey: $0) } ?? UserDefaults.standard.string(forKey: chiaveTracce(tipo))
+    }
+    private func ricorda(_ tipo: String, _ lingua: String) { UserDefaults.standard.set(lingua, forKey: chiaveFilm(tipo) ?? chiaveTracce(tipo)) }
 
     func chiudi(fino: Double? = nil) {
         guard !chiuso else { return }

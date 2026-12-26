@@ -585,8 +585,12 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     // ------------------------------------------------------------ tracce
     private fun preferenzeTracce() = player.trackSelectionParameters.buildUpon().clearOverrides()
         .setPreferredAudioLanguages(*(listOfNotNull(linguaAudio) + resources.configuration.locales[0].language).distinct().toTypedArray())
-        .setPreferredTextLanguage(prefs.getString(chiaveTracce("sottotitoli"), null)?.ifEmpty { null })
-        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, prefs.getString(chiaveTracce("sottotitoli"), null).isNullOrEmpty()).build()
+        .setPreferredTextLanguage(preferenzaSottotitoli()?.ifEmpty { null })
+        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, preferenzaSottotitoli().isNullOrEmpty()).build()
+    /** Scelta dei film comune, senza cambiare quella delle serie o i vecchi valori finché non si sceglie di nuovo. */
+    private fun preferenzaSottotitoli(): String? =
+        if (cosa is Cosa.Film) prefs.getString("preferenza_sottotitoli_film", null) ?: prefs.getString(chiaveTracce("sottotitoli"), null)
+        else prefs.getString(chiaveTracce("sottotitoli"), null)
     /** Per le serie i sottotitoli scelti valgono per tutti gli episodi. */
     private fun chiaveTracce(tipo: String) = "tracce_${tipo}_" + ((cosa as? Cosa.Episodio)?.serie ?: cosa?.chiave)
 
@@ -610,7 +614,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     /** Le scene in lingua straniera: accesi da soli, finché non si sceglie altro. Il PC dice quali sono, contando le tracce del file. */
     private fun accendiForzati() {
         val (quale, quanti) = video?.forzato ?: return
-        if (prefs.contains(chiaveTracce("sottotitoli"))) return
+        if (preferenzaSottotitoli() != null) return
         val testi = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
         val gruppo = testi.getOrNull(quale)?.takeIf { testi.size == quanti && it.isTrackSupported(0) && !it.isTrackSelected(0) } ?: return
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
@@ -647,7 +651,10 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
             .setOverrideForType(TrackSelectionOverride(gruppo.mediaTrackGroup, i)).build()
         aggiornaTracce()
     }
-    private fun salvaTraccia(tipo: String, lingua: String?) = prefs.edit().putString(chiaveTracce(tipo), lingua).apply()
+    private fun salvaTraccia(tipo: String, lingua: String?) {
+        if (tipo == "sottotitoli" && cosa is Cosa.Film && (lingua == null || lingua.equals("und", true))) return
+        prefs.edit().putString(if (tipo == "sottotitoli" && cosa is Cosa.Film) "preferenza_sottotitoli_film" else chiaveTracce(tipo), lingua).apply()
+    }
 
     // ------------------------------------------------------------ telefono
     private fun dispositivo(): String {

@@ -904,6 +904,27 @@ window.addEventListener("load", async () => { try {
         self.assertIn('<pre id="esito">SUPERATO</pre>', risultato.stdout,
                       risultato.stdout[risultato.stdout.find('<pre id="esito"'):][:600] + risultato.stderr[-800:])
 
+    def test_preferenza_sottotitoli_film_non_indice(self):
+        import shutil
+        if not shutil.which("node"):
+            self.skipTest("Node non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        codice = app[app.index("function chiavePreferenzaSub("):app.index("function nomeTraccia(")]
+        js = 'const assert = require("node:assert/strict");\n' + codice + r"""
+assert.equal(chiavePreferenzaSub({film:"a"}),chiavePreferenzaSub({film:"b"}));
+assert.notEqual(chiavePreferenzaSub({film:"a"}),chiavePreferenzaSub({serie:"a"}));
+assert.notEqual(chiavePreferenzaSub({serie:"a"}),chiavePreferenzaSub({serie:"b"}));
+const pref = descriviSub({indice:4,lingua:"ita",nome:"Full",forzati:false});
+const prossimo=[{indice:4,lingua:"ita",nome:"Forced",forzati:true},{indice:8,lingua:"ita",nome:"Completi",disegna:true,forzati:false}];
+assert.equal(trovaPreferenzaSub(prossimo,pref),null); // no new burn-in for a text preference
+assert.equal(trovaPreferenzaSub(prossimo,{...pref,disegna:true}).indice,8);
+assert.equal(trovaPreferenzaSub(prossimo,"off"),null);
+assert.equal(trovaPreferenzaSub(prossimo,{lingua:"fra",nome:"French"}),null);
+assert.equal(trovaPreferenzaSub(prossimo,{lingua:"ita",nome:"Forced"}).indice,4);
+"""
+        r = subprocess.run([shutil.which("node"), "-"], input=js, capture_output=True, text=True, timeout=15, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_menu_e_filtri_continua_a_guardare_dom_reale(self):
         """Home 2.0: actual card, menu, undo and filter code; only network and navigation are simulated."""
         import glob
@@ -930,7 +951,9 @@ const $ = (s,r=document) => r.querySelector(s), $$ = (s,r=document) => [...r.que
 const tr = (k,f) => f, esc = x => String(x ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const sxey = (s,e) => "S"+s+"E"+e, immagine = () => "", conChiave = x => x, TELEFONO = false, contenuto = $("#contenuto");
 const linkTitolo = () => "#", cardTitolo = () => "";
-let HOME = {coda_ids: ["f"]}, HOME_T = 1, rete = true;
+let HOME = {coda_ids: ["f"]}, HOME_T = 1, rete = true, REVISIONE_VISTI = 0;
+const rotta = () => ({pagina:"home"}), richiesteContinua = [];
+const api = async (url, corpo) => { richiesteContinua.push([url,corpo]); return {ok:rete,annulla:"token"}; };
 const lettori = [], tv = [], azioni = [], richieste = [], messaggi = [];
 const apriPlayer = (...a) => lettori.push(a), guardaSu = (...a) => tv.push(a);
 const fai = async (...a) => { azioni.push(a); return {ok:true}; }, avviso = t => messaggi.push(t);
@@ -983,17 +1006,17 @@ window.addEventListener("load", async () => { try {
   const testi = () => $$("#menu-scheda button").map(b => b.textContent);
   const scegli = n => $$("#menu-scheda button")[n].click();
   punti(0).click();
-  verifica(testi().length === 6 && testi()[3] === "Next episode (S2E7)", "voci serie: " + testi());
+  verifica(testi().length === 7 && testi()[3] === "Next episode (S2E7)" && testi()[5] === "Remove from Continue watching" && testi()[6] === "Details", "voci serie: " + testi());
   verifica(punti(0).getAttribute("aria-expanded") === "true" && document.activeElement === $$("#menu-scheda button")[0], "fuoco iniziale");
   const q = $("#menu-scheda").getBoundingClientRect();
   verifica(q.left >= 0 && q.top >= 0 && q.right <= innerWidth && q.bottom <= innerHeight, "menu fuori vista");
   const tasto = k => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", {key:k, bubbles:true, cancelable:true}));
-  tasto("ArrowUp"); verifica(document.activeElement === $$("#menu-scheda button")[5], "freccia su");
+  tasto("ArrowUp"); verifica(document.activeElement === $$("#menu-scheda button")[6], "freccia su");
   tasto("Escape"); verifica(!$("#menu-scheda") && document.activeElement === punti(0), "Esc non restituisce il fuoco");
   punti(0).click(); document.body.dispatchEvent(new PointerEvent("pointerdown", {bubbles:true}));
   verifica(!$("#menu-scheda"), "clic esterno non chiude");
   punti(1).click();
-  verifica(testi().length === 5 && !testi().some(t => t.startsWith("Next")), "voci film");
+  verifica(testi().length === 6 && testi()[4] === "Remove from Continue watching" && testi()[5] === "Details" && !testi().some(t => t.startsWith("Next")), "voci film");
   verifica($('#menu-scheda [role="menuitemcheckbox"]').getAttribute("aria-checked") === "true", "protezione non indicata");
   scegli(3); await attesa(0);
   verifica(JSON.stringify(azioni) === '[["titolo_proteggi",{"film":"f","valore":false}]]', "protezione errata " + JSON.stringify(azioni));
@@ -1001,6 +1024,14 @@ window.addEventListener("load", async () => { try {
   punti(0).click(); scegli(2);
   punti(0).click(); scegli(3);
   verifica(lettori[0][2] === "inizio" && lettori[0][0].ep === 6 && lettori[1][0].ep === 7 && tv[0][0].ep === 6, "azioni di visione errate");
+  // Hide/undo uses its own endpoint and token, never the watched or delete endpoints.
+  punti(1).click(); scegli(4); await attesa(0);
+  verifica(richiesteContinua.length === 1 && richiesteContinua[0][0] === "/api/continua" && richiesteContinua[0][1].film === "f" && !richieste.length && $(".avviso-annulla button"), "rimozione non inviata");
+  $(".avviso-annulla button").click(); await attesa(0);
+  verifica(richiesteContinua.length === 2 && richiesteContinua[1][1].annulla === "token" && richiesteContinua[1][1].film === "f" && !richieste.length && !$(".avviso-annulla"), "annullamento rimozione errato");
+  rete = false; punti(0).click(); scegli(5); await attesa(0);
+  verifica(messaggi.at(-1).includes("Not saved") && !$(".avviso-annulla") && !richieste.length, "rimozione fallita non segnalata");
+  rete = true;
   // Watched: undo sends nothing; confirmation is sent once and only after the delay.
   punti(0).click(); scegli(0);
   verifica($$(".card-continua")[0].classList.contains("in-attesa") && !richieste.length, "visto inviato subito");

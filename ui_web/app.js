@@ -2436,6 +2436,18 @@ function collegaFormato(root, video) {
   applica();
 }
 // «Italian - AAC - Stereo - Default» diventa «Italiano · AAC · Stereo»: nei file la lingua è scritta in inglese.
+function chiavePreferenzaSub(dati) {
+  return dati.serie ? "mycinema-tracce-" + dati.serie : dati.film ? "mycinema-film-tracce" : null;
+}
+function descriviSub(t) {
+  return t ? { lingua: t.lingua || "", nome: t.nome || "", forzati: !!t.forzati, disegna: !!(t.disegna || t.immagine) } : null;
+}
+function trovaPreferenzaSub(elenco, pref) {
+  if (!pref || pref === "off") return null;
+  const compatibili = elenco.filter(t => (pref.forzati === undefined || !!t.forzati === pref.forzati) && (pref.disegna || !t.disegna));
+  return compatibili.find(t => (t.lingua || "") === pref.lingua && (t.nome || "") === pref.nome)
+    || compatibili.find(t => pref.lingua && (t.lingua || "") === pref.lingua) || null;
+}
 function nomeTraccia(t) {
   let lingua = "";
   try { lingua = t.lingua && t.lingua !== "und" ? new Intl.DisplayNames([LINGUA_WEB], { type: "language", fallback: "none" }).of(t.lingua) || "" : ""; } catch (e) { /* codice sconosciuto */ }
@@ -2850,18 +2862,13 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   video.draggable = false;
   root.addEventListener("dragstart", (e) => e.preventDefault());
 
-  // I sottotitoli scelti si ricordano per ogni serie (per lingua e nome: gli indici cambiano da un episodio all'altro).
-  // L'audio no: ogni video riparte nella lingua del programma.
-  const chiaveTracce = dati.serie ? "mycinema-tracce-" + dati.serie : null;
+  // Preferenza locale tra film; le serie conservano la propria scelta. L'audio non cambia.
+  const chiaveTracce = chiavePreferenzaSub(dati);
   const leggiTracce = () => { try { return chiaveTracce ? JSON.parse(localStorage.getItem(chiaveTracce) || "null") : null; } catch (e) { return null; } };
   const salvaTracce = (parte) => {
     if (!chiaveTracce) return;
     try { localStorage.setItem(chiaveTracce, JSON.stringify(Object.assign(leggiTracce() || {}, parte))); } catch (e) { /* niente */ }
   };
-  const descrivi = (t) => t ? { lingua: t.lingua || "", nome: t.nome || "" } : null;
-  const trovaTraccia = (elenco, pref) => !pref ? null
-    : elenco.find((t) => (t.lingua || "") === pref.lingua && (t.nome || "") === pref.nome)
-      || elenco.find((t) => pref.lingua && (t.lingua || "") === pref.lingua) || null;
   const impostaTracce = (info) => {
     const audio = info.audio || [];
     stato.audio = null;
@@ -2903,20 +2910,21 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       sottotitoliSelect.appendChild(opzione);
     }
     subWrap.hidden = sottotitoli.length === 0;
-    const pref = leggiTracce();
-    if (pref && !stato.tracceRicordate) {
-      if (pref.sottotitoli === "off") stato.sottotitolo = null;
-      else if (pref.sottotitoli) {
-        const t = trovaTraccia(sottotitoli.filter((x) => x.url && !x.immagine && !x.non_disponibile), pref.sottotitoli);
-        if (t) stato.sottotitolo = String(t.indice);
-      }
+    const salvata = leggiTracce(), pref = salvata?.sottotitoli?.soloFilm && salvata.sottotitoli.soloFilm !== dati.film ? null : salvata, primaScelta = !stato.tracceRicordate;
+    let daDisegnare = null;
+    if (pref?.sottotitoli && primaScelta) {
+      const t = trovaPreferenzaSub(sottotitoli.filter(x => x.disegna || x.url && !x.immagine && !x.non_disponibile), pref.sottotitoli);
+      stato.sottotitolo = t ? String(t.indice) : null;
+      if (t?.disegna) daDisegnare = t;
     }
-    // Mai scelti: quelli delle scene in lingua straniera partono da soli.
-    const forzato = !pref?.sottotitoli && !stato.tracceRicordate && stato.sottotitolo == null && (info.disegnato ?? null) === null && sottotitoli.find((x) => x.predefinito);
+    // Senza una scelta esplicita, i soli dialoghi stranieri conservano il comportamento automatico.
+    const forzato = !pref?.sottotitoli && primaScelta && stato.sottotitolo == null && (info.disegnato ?? null) === null && sottotitoli.find(x => x.predefinito);
     if (forzato && !forzato.disegna) stato.sottotitolo = String(forzato.indice);
-    else if (forzato) setTimeout(() => {
-      const opzione = !stato.chiuso && Array.from(sottotitoliSelect.options).find((o) => o.dataset.disegna && o.dataset.indice === String(forzato.indice));
-      if (opzione) { opzione.selected = true; sottotitoliSelect.dispatchEvent(new Event("change")); }
+    else if (forzato) daDisegnare = forzato;
+    const revisioneSub = stato.revisioneSub || 0;
+    if (daDisegnare && (info.disegnato ?? null) === null) setTimeout(() => {
+      const opzione = !stato.chiuso && stato.tracceInfo === info && revisioneSub === (stato.revisioneSub || 0) && Array.from(sottotitoliSelect.options).find(o => o.dataset.disegna && o.dataset.indice === String(daDisegnare.indice));
+      if (opzione) { opzione.selected = true; cambiaSottotitolo(false); }
     }, 0);
     const scelta = Array.from(sottotitoliSelect.options).find((o) => o.dataset.indice === stato.sottotitolo && !o.disabled);
     if (scelta) scelta.selected = true;
@@ -3119,20 +3127,25 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       await riavviaFlusso(da, riproduci);
     } finally { audioSelect.disabled = false; }
   });
-  sottotitoliSelect.addEventListener("change", async () => {
+  async function cambiaSottotitolo(ricorda = true) {
     const scelta = sottotitoliSelect.selectedOptions[0], disegna = scelta?.dataset.disegna ? scelta.dataset.indice : null;
     stato.sottotitolo = scelta?.dataset.indice || null;
+    if (ricorda) {
+      stato.revisioneSub = (stato.revisioneSub || 0) + 1;
+      const tutte = [...(stato.tracceInfo?.sottotitoli || []), ...(stato.tracceInfo?.da_disegnare || []).map(t => ({...t, disegna:true}))];
+      const descritta = descriviSub(tutte.find(t => String(t.indice) === stato.sottotitolo));
+      if (descritta && dati.film && /^(|und|notset|unknown)$/i.test(descritta.lingua)) descritta.soloFilm = dati.film;
+      salvaTracce({ sottotitoli: stato.sottotitolo === null ? "off" : descritta });
+    }
     if (disegna || stato.disegna) {
-      if (!disegna && !scelta?.value) salvaTracce({ sottotitoli: "off" });   // spenti a mano: la prossima volta non ripartono
       stato.disegna = disegna;
       video.querySelectorAll("track").forEach((traccia) => traccia.remove());
       await riavviaFlusso(posizioneFinalePlayer(stato) ?? stato.posizioneInAttesa ?? null, !video.paused || !stato.riproduzioneIniziata);
       return;
     }
-    salvaTracce({ sottotitoli: stato.sottotitolo === null ? "off"
-      : descrivi((stato.tracceInfo?.sottotitoli || []).find((t) => String(t.indice) === stato.sottotitolo)) });
     applicaSottotitoli();
-  });
+  }
+  sottotitoliSelect.addEventListener("change", () => cambiaSottotitolo());
   const qualitaSelect = $("[data-player-qualita]", root);
   qualitaSelect.value = qualitaVideo();
   const daQui = () => riavviaFlusso(posizioneFinalePlayer(stato) ?? stato.posizioneInAttesa ?? null, !video.paused || !stato.riproduzioneIniziata && (stato.riproduciInAttesa ?? true));

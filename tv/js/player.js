@@ -324,7 +324,7 @@ const Player = {
     if (this.subVoluto === undefined && this.sub === -1 && this.disegnati().disegna === undefined) {
       // Disegnare quelli fatti di immagini toglierebbe l'HDR al film: lì non partono da soli.
       const hdr = ((this.video.tracce || {}).video || {}).hdr;
-      const n = this.tracce.sub.findIndex((x) => scelte.sub === undefined ? x.predefinito && !(hdr && x.disegna !== undefined) : scelte.sub && x.nome === scelte.sub);
+      const n = Regole.scegliSottotitoli(this.tracce.sub, scelte.sub, hdr);
       if (n >= 0) this.subVoluto = n;
     }
     const a = this.tracce.audio[this.audioVoluto], s = this.tracce.sub[this.subVoluto];
@@ -336,12 +336,12 @@ const Player = {
     if (this.video.motore === "mycinema") {
       const v = this.video, nomi = Regole.sottotitoli(v.sottotitoli.map((s) => ({ index: s.indice, extra_info: "{}" })), v.sottotitoli);
       this.tracce = { audio: v.audio.map((a, i) => ({ id: a.indice, nome: Regole.nomeTraccia({ extra_info: JSON.stringify({ language: a.lingua, channels: a.canali }) }, i + 1), attiva: a.attiva })),
-        sub: nomi.map((x, i) => ({ id: x.id, nome: x.nome, predefinito: x.predefinito, url: v.sottotitoli[i].url })) };
+        sub: nomi.map((x, i) => ({ id: x.id, nome: x.nome, lingua: x.lingua, forzati: x.forzati, predefinito: x.predefinito, url: v.sottotitoli[i].url })) };
       this.aggiungiDisegnati(v.da_disegnare);
       return this.aggiungiEsterni();
     }
     if (!this.video.diretto) {
-      this.tracce = { audio: (this.video.audio || []).map((a) => ({ id: a.indice, nome: a.nome, attiva: a.attiva || a.selezionata })), sub: (this.video.sottotitoli || []).map((s) => ({ id: s.indice, nome: s.nome, url: s.url })) };
+      this.tracce = { audio: (this.video.audio || []).map((a) => ({ id: a.indice, nome: a.nome, attiva: a.attiva || a.selezionata })), sub: (this.video.sottotitoli || []).map((s) => ({ id: s.indice, nome: s.nome, lingua: s.lingua, forzati: s.forzati, url: s.url })) };
       return;
     }
     const tutte = this.av("getTotalTrackInfo") || [], ora = this.av("getCurrentStreamInfo") || [];
@@ -353,11 +353,11 @@ const Player = {
   },
   /** I file di sottotitoli accanto al video: li manda il PC. Sempre in fondo, così le tracce del file restano contate. */
   aggiungiEsterni() {
-    (this.video.esterni || []).forEach((x) => this.tracce.sub.push({ id: x.indice, url: x.url, esterno: true, predefinito: x.predefinito, nome: [Regole.lingua(x.lingua), x.titolo, x.forzati ? tr("forzati") : "", tr("file_a_parte")].filter(Boolean).join(" · ") }));
+    (this.video.esterni || []).forEach((x) => this.tracce.sub.push({ id: x.indice, url: x.url, esterno: true, lingua: x.lingua, forzati: !!x.forzati, predefinito: x.predefinito, nome: [Regole.lingua(x.lingua), x.titolo, x.forzati ? tr("forzati") : "", tr("file_a_parte")].filter(Boolean).join(" · ") }));
   },
   /** Quelli dei Blu-ray sono immagini: la TV non li mostra, ma il PC può disegnarli sul video. */
   aggiungiDisegnati(voci) {
-    (voci || []).forEach((x, i) => this.tracce.sub.push({ id: "d" + x.indice, disegna: x.indice, predefinito: x.predefinito, nome: [Regole.lingua(x.lingua) || (x.titolo || "").trim() || tr("traccia", i + 1), x.forzati ? tr("forzati") : "", tr("disegnati")].filter(Boolean).join(" · ") }));
+    (voci || []).forEach((x, i) => this.tracce.sub.push({ id: "d" + x.indice, disegna: x.indice, lingua: x.lingua, forzati: !!x.forzati, predefinito: x.predefinito, nome: [Regole.lingua(x.lingua) || (x.titolo || "").trim() || tr("traccia", i + 1), x.forzati ? tr("forzati") : "", tr("disegnati")].filter(Boolean).join(" · ") }));
     if (this.video.disegnato !== undefined && this.video.disegnato !== null) this.sub = "d" + this.video.disegnato;
   },
   scegliAudio(t) {
@@ -541,7 +541,7 @@ const Player = {
     if (chiave === "sub-no") { Scelte.scrivi(this.cosa, { sub: "" }); return this.scegliSub(null); }
     const m = /^(audio|sub)(\d+)$/.exec(chiave || "");
     if (!m) return undefined;
-    if (m[1] === "sub") { Scelte.scrivi(this.cosa, { sub: t.sub[m[2]].nome }); return this.scegliSub(t.sub[m[2]]); }
+    if (m[1] === "sub") { const scelta = t.sub[m[2]]; Scelte.scrivi(this.cosa, { sub: { nome: scelta.nome, lingua: scelta.lingua, forzati: scelta.forzati, disegna: scelta.disegna !== undefined } }); return this.scegliSub(scelta); }
     const file = ((this.video.tracce || {}).audio || this.video.audio || [])[m[2]];
     if (file && /^[a-z]{2,3}$/.test(file.lingua || "")) this.linguaAudio = file.lingua;
     return this.scegliAudio(t.audio[m[2]]);

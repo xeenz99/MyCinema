@@ -50,8 +50,17 @@ const Regole = {
     return dellaTv.map((t, i) => {
       const x = pari[i], lingua = this.lingua(x.lingua), titolo = x.titolo.trim();
       const forzati = x.forzati || /forced|forzat/i.test(titolo), nome = [lingua || titolo || tr("traccia", i + 1), forzati ? tr("forzati") : ""].filter(Boolean).join(" · ");
-      return { id: t.index, nome, dettaglio: lingua && titolo && !forzati ? titolo : "", immagine: x.immagine, predefinito: Boolean(x.predefinito) };
-    }).filter((x) => !x.immagine).map((x, i, tutti) => ({ id: x.id, predefinito: x.predefinito, nome: x.dettaglio && tutti.filter((y) => y.nome === x.nome).length > 1 ? x.nome + " · " + x.dettaglio : x.nome }));
+      return { id: t.index, nome, lingua: x.lingua || "", forzati: Boolean(forzati), dettaglio: lingua && titolo && !forzati ? titolo : "", immagine: x.immagine, predefinito: Boolean(x.predefinito) };
+    }).filter((x) => !x.immagine).map((x, i, tutti) => ({ id: x.id, predefinito: x.predefinito, lingua: x.lingua, forzati: x.forzati, nome: x.dettaglio && tutti.filter((y) => y.nome === x.nome).length > 1 ? x.nome + " · " + x.dettaglio : x.nome }));
+  },
+  /** Prima il nome esatto, poi la stessa lingua e tipo (forzati o completi); mai un indice del film prima. */
+  scegliSottotitoli(elenco, scelta, hdr) {
+    if (scelta === undefined) return elenco.findIndex(x => x.predefinito && !(hdr && x.disegna !== undefined));
+    if (!scelta) return -1;
+    if (typeof scelta === "string") return elenco.findIndex(x => x.nome === scelta);
+    const compatibile = x => (scelta.forzati === undefined || x.forzati === scelta.forzati) && (scelta.disegna || x.disegna === undefined);
+    const esatta = elenco.findIndex(x => compatibile(x) && x.nome === scelta.nome && (!scelta.lingua || x.lingua === scelta.lingua));
+    return esatta >= 0 ? esatta : elenco.findIndex(x => scelta.lingua && x.lingua === scelta.lingua && compatibile(x));
   },
   /** Quanto manca a un'uscita, a parole; per gli altri giorni basta quello della settimana. */
   quando: (n) => n === 0 ? tr("oggi") : n === 1 ? tr("domani") : n === -1 ? tr("ieri") : "",

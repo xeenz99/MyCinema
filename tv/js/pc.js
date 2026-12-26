@@ -13,8 +13,22 @@ const Registro = {
 window.addEventListener("error", (e) => Registro.scrivi("errore: " + e.message + " " + (e.filename || "").split("/").pop() + ":" + e.lineno));
 /** I sottotitoli scelti a mano, per film o serie. L'audio riparte sempre nella lingua del programma. */
 const Scelte = {
-  leggi(cosa) { try { return JSON.parse(Memoria.leggi("scelte") || "{}")[cosa.film || cosa.serie] || {}; } catch (e) { return {}; } },
+  leggi(cosa) {
+    try {
+      if (cosa.film && Memoria.leggi("scelte-film")) {
+        const film = JSON.parse(Memoria.leggi("scelte-film"));
+        if (!film.sub?.soloFilm || film.sub.soloFilm === cosa.film) return film;
+      }
+      return JSON.parse(Memoria.leggi("scelte") || "{}")[cosa.film || cosa.serie] || {};
+    } catch (e) { return {}; }
+  },
   scrivi(cosa, parte) {
+    if (cosa.film) {
+      const sub = parte.sub;
+      if (sub && typeof sub === "object" && /^(|und|notset|unknown)$/i.test(sub.lingua || "")) parte = { ...parte, sub: { ...sub, soloFilm: cosa.film } };
+      Memoria.scrivi("scelte-film", JSON.stringify(Object.assign(this.leggi(cosa), parte)));
+      return;
+    }
     let tutte = {};
     try { tutte = JSON.parse(Memoria.leggi("scelte") || "{}"); } catch (e) { /* si ricomincia */ }
     const id = cosa.film || cosa.serie, questa = Object.assign(tutte[id] || {}, parte);

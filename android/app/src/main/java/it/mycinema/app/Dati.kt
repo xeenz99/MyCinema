@@ -26,6 +26,7 @@ data class Ripresa(
 data class Home(
     val evidenza: List<Titolo>, val continua: List<Ripresa>, val uscita: List<Titolo>, val nuovi: List<Titolo>,
     val serie: List<Titolo>, val anime: List<Titolo>, val film: List<Titolo>, /** I film in coda, nell'ordine scelto sul PC. */ val coda: List<Titolo> = emptyList(),
+    val inCoda: Set<String> = coda.map { it.id }.toSet(),
 ) { val vuota get() = serie.isEmpty() && anime.isEmpty() && film.isEmpty() }
 
 sealed interface EsitoHome {
@@ -100,7 +101,9 @@ fun leggiHome(o: JSONObject): EsitoHome {
             puoiGuardare = c.optBoolean("puoi_guardare"),
         )
     }.filter { it.film != null || it.serie != null }
-    return EsitoHome.Pronta(Home(titoli("evidenza"), continua, titoli("uscita"), titoli("nuovi"), titoli("serie"), titoli("anime"), titoli("film"), titoli("coda")))
+    val coda = titoli("coda")
+    return EsitoHome.Pronta(Home(titoli("evidenza"), continua, titoli("uscita"), titoli("nuovi"), titoli("serie"), titoli("anime"), titoli("film"), coda,
+        if (o.has("coda_ids")) o.testi("coda_ids").toSet() else coda.map { it.id }.toSet()))
 }
 
 fun leggiScopri(o: JSONObject): Scopri {
@@ -116,7 +119,7 @@ fun leggiFilm(o: JSONObject): SchedaFilm {
         val serie = p.testo("tipo") == "serie"
         val tmdb = ((if (serie) p.opt("tmdb") else p.optJSONObject("voce")?.opt("tmdb_id")) as? Number)?.toLong()
         ParteSaga(p.testo("titolo"), p.testo("anno"), p.testoONull("poster"), p.optBoolean("hai"), p.optBoolean("visto"),
-            p.optBoolean("questo"), tmdb, p.optBoolean("prossimo"), p.testoONull("serie")?.let { "serie/$it" } ?: tmdb?.let { "titolo/${if (serie) "serie" else "film"}-$it" }, serie, p.optJSONObject("voce"), p.optBoolean("in_lista"))
+            p.optBoolean("questo"), tmdb, p.optBoolean("prossimo"), p.testoONull("film")?.let { "film/$it" } ?: p.testoONull("serie")?.let { "serie/$it" } ?: tmdb?.let { "titolo/${if (serie) "serie" else "film"}-$it" }, serie, p.optJSONObject("voce"), p.optBoolean("in_lista"))
     }
     return SchedaFilm(leggiTitolo(o), o.intero("durata"), saga?.testo("nome"), parti(saga), universo?.testo("nome"), parti(universo),
         o.optJSONObject("altre")?.testo("nome"), parti(o.optJSONObject("altre")), o.intero("giudizio") ?: 0, o.optBoolean("in_coda"))

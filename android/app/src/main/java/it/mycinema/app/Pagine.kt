@@ -121,6 +121,7 @@ fun RigaTitolo(poster: String?, titolo: String, sotto: String, premi: (() -> Uni
 fun SchedaVoce(v: Voce, premi: () -> Unit) = Column(Modifier.width(124.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = premi)) {
     Box(Modifier.fillMaxWidth().aspectRatio(2 / 3f).clip(RoundedCornerShape(12.dp))) {
         Copertina(v.poster, v.titolo, Modifier.fillMaxSize())
+        v.chiave?.takeIf { it.startsWith("film/") }?.let { TastoCoda(it.substringAfter('/'), v.titolo, Modifier.align(Alignment.BottomEnd)) }
         val m = Modifier.align(Alignment.TopStart).padding(6.dp)
         if (v.visto) Etichetta(stringResource(R.string.watched), Colori.ok, m, Color.Black) else if (v.link == null) Etichetta(stringResource(R.string.not_on_pc), modifier = m)
     }

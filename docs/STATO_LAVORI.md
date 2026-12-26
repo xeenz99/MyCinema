@@ -1,4 +1,10 @@
-# Active checkpoint — post-beta.34 owner findings, Collection first
+# Active checkpoint — film queue and direct library navigation
+
+- Branch `lavoro/1.8`, base ab9ea27. [Development CI](https://github.com/xeenz99/MyCinema/actions/runs/51939149402) passed on that base. [Android run](https://github.com/xeenz99/MyCinema/actions/runs/51939821568) on the same base passed APK, TV and API 28. [API 34](https://github.com/xeenz99/MyCinema/actions/runs/51939821568/job/160588757088) crashed during offline playback before resync. Native SIGSEGV in MediaCodec_loop / libgui BLASTBufferQueue. Targeted retry requested. Cause unresolved, keep open even on one green retry.
+- Added PC and Android shortcuts for local movies using the existing per-profile queue. Include membership beyond the 20 preview cards. Guard duplicate taps and report capacity errors. Open known local saga films directly and replace online film routes when the server supplies a library link.
+- Isolated checks passed for Python queue cases (3), JS syntax, simulated queue toggling, duplicate clicks and route replacement. Local Chromium unavailable. New branch CI, native Android validation on the new commit and physical acceptance pending. Next inspect API 34 retry and development results. No merge or release.
+
+## Previous checkpoint — post-beta.34 owner findings, Collection first
 
 - Android Home follow-up on `lavoro/1.8` based on 9907e2b. [CI 51938495161](https://github.com/xeenz99/MyCinema/actions/runs/51938495161) passed the Windows retry (3 successful jobs, 7 skipped including native Android). Collection physical acceptance remains pending.
 - Home carousel now prefers wide artwork with a full poster fallback on missing or failed artwork. Reserve space below the status bar and controls and keep title/actions below the image. Existing rows and details unchanged. Added Android image selection and fit regressions. Native build, device screenshots and owner acceptance pending. No new release.

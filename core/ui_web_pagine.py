@@ -1262,7 +1262,9 @@ class Pagine:
         if cosa in ("aggiungi", "subito", "togli"):
             if not isinstance(film, str) or cosa != "togli" and not self.dati.copie_film(film):
                 return {"ok": False, "errore": "Il film non è più sul PC."}
-            coda.togli(film) if cosa == "togli" else coda.aggiungi(film, cosa == "subito")
+            aggiornati = coda.togli(film) if cosa == "togli" else coda.aggiungi(film, cosa == "subito")
+            if cosa == "aggiungi" and film not in aggiornati:
+                return {"ok": False, "errore": "La coda è piena."}
         elif cosa == "ordina" and isinstance(film, list) and all(isinstance(x, str) for x in film):
             coda.ordina(film)
         elif cosa == "svuota":

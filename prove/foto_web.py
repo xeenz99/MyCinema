@@ -668,10 +668,12 @@ def verifica_impostazioni_dom():
           let cambia=false, rotella=false;
           const collegati={nome:'Marvel Cinematic Universe',parti:[{tipo:'film',titolo:'A',anno:'2014',questo:true,hai:true,voce:{tmdb_id:1}},
             {tipo:'serie',titolo:'B',anno:'2015',serie:'dark',hai:true,prossimo:true},{tipo:'serie',titolo:'C',anno:'2016',tmdb:9,hai:false},{tipo:'film',titolo:'D',anno:'2017',hai:false,in_lista:false,id_lista:'film|d|2017',voce:{tipo:'film',nome:'D',tmdb_id:5}}]};
-          const mandati=[];
+          const mandati=[], richiesteCoda=[];
           const occhio=new MutationObserver(()=>{ if($('.rotella',contenuto)) rotella=true; });
           try {
-            api=async (p,...a)=>{ if(p==='/api/fai' && /^lista_/.test(a[0]?.azione)){ mandati.push(a[0].azione+':'+a[0].voci[0].nome); return {ok:true}; }
+            api=async (p,...a)=>{
+              if(p==='/api/fai' && a[0]?.azione==='coda'){ richiesteCoda.push(a[0].cosa+':'+a[0].film); return {ok:true}; }
+              if(p==='/api/fai' && /^lista_/.test(a[0]?.azione)){ mandati.push(a[0].azione+':'+a[0].voci[0].nome); return {ok:true}; }
               const d=await apiPrima(p,...a); return p.startsWith('/api/film?') ? {...d,collegati,visto:cambia} : d; };
             location.hash='#/film/FILM'; await attendi(()=>$('.scheda-poster') && $('.card[data-questo]'));
             const prima=$('.scheda-poster');
@@ -690,6 +692,14 @@ def verifica_impostazioni_dom():
             tasto.click(); await attendi(()=>tasto.getAttribute('aria-pressed')==='true' && !tasto.disabled); const nome=tasto.getAttribute('aria-label');
             tasto.click(); await attendi(()=>tasto.getAttribute('aria-pressed')==='false');
             esito.lista=$$('.tondo-lista').length===1 && mandati.join()==='lista_aggiungi:D,lista_togli:D' && location.hash===dove && nome.endsWith(': D') && t.right<=im.right && t.bottom<=im.bottom && t.top>im.top+im.height/2;
+            const prova=document.createElement('div');
+            prova.innerHTML=cardTitolo({tipo:'film',id:'locale-test',titolo:'Esempio'})+cardTitolo({tipo:'serie',id:'serie-test',titolo:'Serie'});
+            contenuto.append(prova);
+            const coda=prova.querySelector('[data-coda-film]');
+            coda.click(); await attendi(()=>coda.getAttribute('aria-pressed')==='true' && !coda.disabled);
+            coda.click(); await attendi(()=>coda.getAttribute('aria-pressed')==='false' && !coda.disabled);
+            esito.coda=prova.querySelectorAll('[data-coda-film]').length===1 && location.hash===dove && richiesteCoda.join()==='aggiungi:locale-test,togli:locale-test';
+            prova.remove();
             // A row longer than the window can be moved with the mouse too.
             const fila=carte[0].closest('.fila'), sc=$('.scorri',fila), dx=$('.freccia.dx',fila), sx=$('.freccia.sx',fila);
             sc.scrollTo({left:0,behavior:'instant'}); sc.style.maxWidth='300px'; sc.dispatchEvent(new Event('scroll')); await attendi(()=>dx && !dx.disabled && sx.disabled);
@@ -700,7 +710,7 @@ def verifica_impostazioni_dom():
             return esito;
           } catch(e) { return {errore:String(e),esito}; } finally { occhio.disconnect(); api=apiPrima; location.hash='#/impostazioni/backup'; await attendi(()=>$('#b-bk-ora')); }
         })()""".replace("FILM", fid))
-        assert len(ritorno_film or {}) == 8 and all(ritorno_film.values()), ritorno_film
+        assert len(ritorno_film or {}) == 9 and all(ritorno_film.values()), ritorno_film
         # 24.07: online results by type, each list button bound to its own title; 24.13: genre filter across navigation.
         ricerca = cdp_eval(ws, 206, """(async () => {
           const attendi=async (f,nome)=>{ for(let i=0;i<160;i++){ const v=f(); if(v) return v; await new Promise(ok=>setTimeout(ok,50)); } throw new Error("attesa scaduta: "+nome); };
@@ -943,14 +953,14 @@ def verifica_impostazioni_dom():
           const attendi=async (f,nome)=>{ for(let i=0;i<120;i++){ const v=f(); if(v) return v; await pausa(50); } throw new Error("attesa scaduta: "+nome); };
           const casa=()=>attendi(()=>location.hash==='#/home' && $('#film-home .card') && $('.hero h1'),'home');
           const scheda=()=>attendi(()=>$('.scheda-indietro') && $('.scheda-info h1'),'scheda');
-          const alto=()=>Math.round(contenuto.scrollTop), dove=href=>{const a=$$('#scopri-libreria a.card').find(x=>x.getAttribute('href')===href).getBoundingClientRect(); return [Math.round(a.top),Math.round(a.left)];};
+          const alto=()=>Math.round(contenuto.scrollTop), dove=href=>{const a=$$('#scopri-libreria a.card, #scopri-libreria .card > a.card-link').find(x=>x.getAttribute('href')===href).getBoundingClientRect(); return [Math.round(a.top),Math.round(a.left)];};
           const prepara=async ()=>{
             const riga=await attendi(()=>$('#scopri-libreria .scorri'),'libreria');
             await pausa(700);
             riga.scrollTo({left:200,behavior:'instant'});
             contenuto.scrollTo({top:contenuto.scrollTop+riga.getBoundingClientRect().top-innerHeight/3,behavior:'instant'});
             await pausa(400);
-            const link=$$('a.card',riga).find(a=>{const r=a.getBoundingClientRect(); return r.left>200 && r.right<innerWidth-80;});
+            const link=$$('a.card, .card > a.card-link',riga).find(a=>{const r=a.getBoundingClientRect(); return r.left>200 && r.right<innerWidth-80;});
             const href=link.getAttribute('href');
             return {punto:dove(href), href, link, scorso:alto()};
           };

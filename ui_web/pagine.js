@@ -1890,8 +1890,12 @@ P.titolo = (rif) => apri(async () => {
   contenuto.innerHTML = attendi(tr("web.opening_title", "Opening title…"));
   let t;
   try { t = await pagina("titolo", "&id=" + encodeURIComponent(rif)); } catch (e) { return errorePagina(e); }
-  if (!ancoraQui("titolo")) return;
+  if (!ancoraQui("titolo") || rotta().arg !== rif) return;
   if (t.errore) return errorePagina(new Error(t.errore));
+  if (t.tipo === "film" && typeof t.link === "string" && /^#\/film\/[^/?#]+$/.test(t.link)) {
+    location.replace(t.link);
+    return;
+  }
   sfondoApp(t.poster || t.sfondo);
   const film = t.tipo === "film";
   const nomeTipo = film ? tr("menu.film", "Movies") : t.tipo === "anime" ? tr("menu.anime", "Anime") : tr("menu.serie_tv", "TV Shows");

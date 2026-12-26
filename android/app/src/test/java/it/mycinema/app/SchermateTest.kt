@@ -53,6 +53,41 @@ class SchermateTest {
     private fun foto(nome: String) = pagina.onRoot().captureRoboImage("build/schermate/$nome.png",
         roborazziOptions = RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(resizeScale = .75)))
 
+    @Test fun sagaApreDirettamenteIlFilmLocale() {
+        val dati = Esempi.di("film")
+        val parte = JSONObject().put("tipo", "film").put("hai", true).put("film", "locale")
+            .put("voce", JSONObject().put("tmdb_id", 9))
+        dati.put("saga", JSONObject().put("nome", "Saga").put("parti", org.json.JSONArray().put(parte)))
+        assertEquals("film/locale", leggiFilm(dati).parti.single().chiave)
+    }
+
+    @Test fun codaDaCopertina() {
+        val film = Esempi.home.evidenza.first().copy(tipo = "film", online = false, id = "locale", titolo = "Prova")
+        val selezione = androidx.compose.runtime.mutableStateOf(emptySet<String>())
+        mostra {
+            val coda = CodaCopertine(setOf(film.id), selezione.value) { id, aggiungi ->
+                fatti += "$id $aggiungi"
+                selezione.value = if (aggiungi) setOf(id) else emptySet()
+            }
+            androidx.compose.runtime.CompositionLocalProvider(LocalCoda provides coda) {
+                Column {
+                    SchedaTitolo(film) { fatti += "apri" }
+                    SchedaTitolo(film.copy(online = true)) { fatti += "online" }
+                    SchedaTitolo(film.copy(tipo = "serie")) { fatti += "serie" }
+                }
+            }
+        }
+        pagina.onNodeWithContentDescription("Aggiungi alla coda, Prova").performClick()
+        pagina.onNodeWithContentDescription("Togli dalla coda, Prova").performClick()
+        assertEquals(listOf("locale true", "locale false"), fatti)
+    }
+
+    @Test fun codaOltreLaVentesimaPosizione() {
+        val ids = org.json.JSONArray((1..25).map { "id$it" })
+        val home = leggiHome(JSONObject().put("pronta", true).put("coda_ids", ids)) as EsitoHome.Pronta
+        assertTrue("id25" in home.home.inCoda)
+    }
+
     @Test fun vetrinaMostraImmagineIntera() {
         val titolo = Esempi.home.evidenza.first().copy(sfondo = "wide", poster = "portrait")
         assertEquals(listOf("wide", "portrait"), immaginiVetrina(titolo))

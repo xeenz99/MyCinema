@@ -363,6 +363,14 @@ class AppActivity : ComponentActivity() {
         if (p !== pc) return
         pagine[chiave] = esito
         val dati = (esito as? Lettura.Pronto)?.dati
+        if (dati is SchedaOnline && pila.lastOrNull() == chiave && esito is Lettura.Pronto && !esito.vecchio) {
+            val locale = dati.link?.let(::chiaveDaLink)
+            if (locale != null && locale.startsWith("film/")) {
+                pila.removeLastOrNull()
+                vai(locale)
+                return
+            }
+        }
         if (tipo == "notifiche" && esito is Lettura.Pronto && !esito.vecchio) { notificheNuove = 0; (dati as? JSONObject)?.oggetti("voci")?.maxOfOrNull { it.optLong("id") }?.let { fino -> Avvisi.visti(this, fino); runCatching { p.fai("notifiche_lette", JSONObject().put("fino", fino)) } } }
         // Statistiche e consigli si calcolano in sottofondo: si riguarda finché sono pronti.
         if (dati is JSONObject && (tipo == "statistiche" && !dati.optBoolean("pronta") || tipo == "consigliati" && dati.optBoolean("calcolo") || tipo in listOf("attivita", "raccolta", "telecomando"))) {
@@ -406,7 +414,7 @@ class AppActivity : ComponentActivity() {
         segui = { serie, quanti -> scarichi.segui(serie, quanti); pc?.let { p -> ambito.launch { preparaEpisodi(p) } } },
         arrivato = ::arrivato,
         giudica = { t, voto -> fai("giudica", JSONObject().put(if (t.film) "film" else "serie", t.id).put("voto", voto)) },
-        coda = { id, dentro -> fai("coda", JSONObject().put("cosa", if (dentro) "aggiungi" else "togli").put("film", id)); pc?.let { p -> ambito.launch { delay(600); leggiHome(p) } } },
+        coda = ::cambiaCoda,
         lista = { x, si -> x.voce?.let { lista(it, si, x.chiave ?: x.titolo) } }, inLista = { segni["lista/" + (it.chiave ?: it.titolo)] ?: it.inLista },
         guardaSu = { cosa -> guardaSu = cosa; dispositivi = null; pc?.let { p -> ambito.launch { dispositivi = runCatching { p.dispositivi() }.getOrDefault(emptyList()) } } },
     )
@@ -476,6 +484,25 @@ class AppActivity : ComponentActivity() {
     }
 
     /** Un'azione sul PC, poi si rilegge la pagina aperta. */
+    private val richiesteCoda = mutableSetOf<Pair<Pc, String>>()
+
+    private fun cambiaCoda(id: String, dentro: Boolean) {
+        val p = pc ?: return
+        val richiesta = p to id
+        if (!richiesteCoda.add(richiesta)) return
+        ambito.launch {
+            try {
+                val r = p.fai("coda", JSONObject().put("cosa", if (dentro) "aggiungi" else "togli").put("film", id))
+                if (p !== pc) return@launch
+                if (!r.optBoolean("ok")) return@launch avviso(r.testo("errore").ifBlank { getString(R.string.not_saved) })
+                leggiHome(p)
+                if (p === pc) pila.lastOrNull()?.takeIf { it.startsWith("film/") }?.let { leggiPagina(p, it) }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { if (p === pc) avviso(getString(R.string.not_saved)) }
+            finally { richiesteCoda.remove(richiesta) }
+        }
+    }
+
     private fun fai(azione: String, dati: JSONObject = JSONObject(), riuscita: String? = null, fallita: () -> Unit = {}) {
         val p = pc ?: return
         ambito.launch {
@@ -544,7 +571,12 @@ class AppActivity : ComponentActivity() {
         val p = pc
         val caricatore = remember(p) { caricatore(this, p) }
         @Suppress("DEPRECATION")
-        CompositionLocalProvider(LocalImageLoader provides caricatore, LocalImmagine provides { percorso -> p?.immagine(percorso) }) {
+        val lib = libreria()
+        val coda = remember(p, lib, (home as? Lettura.Pronto)?.vecchio) {
+            if (p == null || lib == null || (home as? Lettura.Pronto)?.vecchio != false) null
+            else CodaCopertine(lib.film.filter { it.film && !it.online }.map { it.id }.toSet(), lib.inCoda, ::cambiaCoda)
+        }
+        CompositionLocalProvider(LocalCoda provides coda, LocalImageLoader provides caricatore, LocalImmagine provides { percorso -> p?.immagine(percorso) }) {
             // In orizzontale i tasti di Android o la fotocamera stanno di lato: non devono coprire i pulsanti.
             Box(Modifier.fillMaxSize().background(Colori.fondo).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
                 when {

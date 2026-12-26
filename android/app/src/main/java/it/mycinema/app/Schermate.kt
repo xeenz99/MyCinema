@@ -189,6 +189,25 @@ private fun ImmagineVetrina(t: Titolo) {
     }
 }
 
+internal class CodaCopertine(val disponibili: Set<String>, val dentro: Set<String>, val cambia: (String, Boolean) -> Unit)
+internal val LocalCoda = androidx.compose.runtime.staticCompositionLocalOf<CodaCopertine?> { null }
+
+@Composable
+internal fun TastoCoda(id: String?, nome: String, modifier: Modifier = Modifier) {
+    val coda = LocalCoda.current ?: return
+    if (id.isNullOrBlank() || id !in coda.disponibili) return
+    val dentro = id in coda.dentro
+    val etichetta = stringResource(if (dentro) R.string.queue_remove_name else R.string.queue_add_name) + ", " + nome
+    Box(modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { coda.cambia(id, !dentro) }
+        .semantics { contentDescription = etichetta }, Alignment.Center) {
+        Box(Modifier.size(34.dp).clip(CircleShape).background(if (dentro) Colori.ok else Color.Black.copy(alpha = .76f))
+            .border(1.dp, Color.White.copy(alpha = .35f), CircleShape), Alignment.Center) {
+            Icon(painterResource(if (dentro) R.drawable.ic_spunta else R.drawable.ic_coda), null,
+                Modifier.size(20.dp), tint = if (dentro) Color.Black else Color.White)
+        }
+    }
+}
+
 @Composable
 private fun Vetrina(titoli: List<Titolo>, continua: List<Ripresa>, gesti: Gesti) {
     val pagine = rememberPagerState { titoli.size }
@@ -202,7 +221,7 @@ private fun Vetrina(titoli: List<Titolo>, continua: List<Ripresa>, gesti: Gesti)
                     motivo(t.motivo)?.let { Text(stringResource(it).uppercase(), color = Colori.accento, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp) }
                     Text(t.titolo, Modifier.semantics { heading() }, color = Color.White, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     DatiTitolo(t)
-                    Riga { AzioniVetrina(t, continua, gesti) }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { AzioniVetrina(t, continua, gesti) }
                 }
             }
         }
@@ -224,6 +243,7 @@ private fun AzioniVetrina(t: Titolo, continua: List<Ripresa>, gesti: Gesti) {
     else if (!t.online && a != null) Pulsante(stringResource(if (a.nuovo) R.string.watch_episode else R.string.resume_episode, sigla(a.stVisuale, a.epVisuale)),
         R.drawable.ic_play, principale = true) { gesti.guardaEpisodio(t.id, a.st, a.ep, t.titolo) }
     Pulsante(stringResource(R.string.details)) { gesti.apri(t) }
+    if (t.film && !t.online) TastoCoda(t.id, t.titolo)
 }
 
 private fun motivo(m: String): Int? = when (m) {
@@ -263,6 +283,7 @@ private fun SchedaRipresa(r: Ripresa, gesti: Gesti) {
             if (r.puoiGuardare) Box(Modifier.align(Alignment.Center).size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = .55f)).border(1.dp, Color.White.copy(alpha = .5f), CircleShape), Alignment.Center) {
                 Icon(painterResource(R.drawable.ic_play), descrizione, Modifier.size(24.dp), tint = Color.White)
             }
+            if (r.puoiGuardare) TastoCoda(r.film, r.titolo, Modifier.align(Alignment.TopEnd))
             if (r.pct > 0) Barra(r.pct, Modifier.align(Alignment.BottomCenter).padding(10.dp))
         }
         Column(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = scheda).fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 8.dp)) {
@@ -279,6 +300,7 @@ fun SchedaTitolo(t: Titolo, inUscita: Boolean = false, larga: Boolean = false, p
     Column((if (larga) Modifier.fillMaxWidth() else Modifier.width(124.dp)).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = premi)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2 / 3f).clip(RoundedCornerShape(12.dp))) {
             Copertina(t.poster, t.titolo, Modifier.fillMaxSize())
+            if (t.film && !t.online) TastoCoda(t.id, t.titolo, Modifier.align(Alignment.BottomEnd).padding(bottom = 10.dp))
             if (t.visto || t.totale > 0 && t.visti >= t.totale) Etichetta(stringResource(R.string.watched), Colori.ok, Modifier.align(Alignment.TopStart).padding(6.dp), Color.Black)
             val pct = if (t.pct > 0) t.pct else if (t.totale > 0 && t.visti in 1 until t.totale) t.visti * 100 / t.totale else 0
             if (pct > 0) Barra(pct, Modifier.align(Alignment.BottomCenter).padding(8.dp))
@@ -360,6 +382,8 @@ private fun FilaFilm(nome: String, parti: List<ParteSaga>, gesti: Gesti) {
                         else if (p.prossimo) Etichetta(stringResource(R.string.up_next), Colori.accento, m, Color.Black)
                         else if (p.visto) Etichetta(stringResource(R.string.watched), Colori.ok, m, Color.Black)
                         else if (!p.hai) Etichetta(stringResource(R.string.not_on_pc), modifier = m)
+                        if (p.hai && !p.serie && !p.questo && p.chiave?.startsWith("film/") == true)
+                            TastoCoda(p.chiave.substringAfter('/'), p.titolo, Modifier.align(Alignment.BottomEnd))
                         if (spento && p.voce != null) {
                             val c_e = gesti.inLista(p)
                             val azione = stringResource(if (c_e) R.string.in_list_remove else R.string.add_to_list) + ", " + p.titolo

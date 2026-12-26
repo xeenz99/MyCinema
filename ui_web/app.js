@@ -275,6 +275,48 @@ function disponibilitaTitolo(t) {
   return `<div class="stato-pc parziale" title="${tr("web.partial_available", "Parzialmente disponibile")}">${tr("web.partial_count", "{available} di {total} sul PC · Parziale").replace("{available}", t.episodi).replace("{total}", t.totale)}</div>`;
 }
 
+function idsCodaHome() {
+  return new Set(HOME?.coda_ids || (HOME?.coda || []).map(v => v.id));
+}
+function pulsanteCoda(id, nome, copertina = false) {
+  if (!id) return "";
+  const dentro = idsCodaHome().has(id);
+  const label = (dentro ? tr("web.togli", "Remove") + " · " + tr("menu.coda", "Queue") : tr("queue.add", "Add to the queue")) + " · " + nome;
+  const html = `<button type="button" class="${copertina ? "tondo-lista" : "coda-rapida"}" data-coda-film="${esc(id)}" data-coda-nome="${esc(nome)}" title="${esc(label)}" aria-label="${esc(label)}" aria-pressed="${dentro}">${dentro ? ICONE.spunta : ICONE.coda}</button>`;
+  return copertina ? `<span class="sopra-copertina coda-poster">${html}</span>` : html;
+}
+function sincronizzaCoda(id, dentro) {
+  const ids = idsCodaHome();
+  if (dentro) ids.add(id); else ids.delete(id);
+  if (HOME) HOME.coda_ids = [...ids];
+  HOME_T = 0;
+  document.querySelectorAll("[data-coda-film]").forEach(b => {
+    if (b.dataset.codaFilm !== id) return;
+    const label = (dentro ? tr("web.togli", "Remove") + " · " + tr("menu.coda", "Queue") : tr("queue.add", "Add to the queue")) + " · " + b.dataset.codaNome;
+    b.setAttribute("aria-pressed", String(dentro));
+    b.setAttribute("aria-label", label);
+    b.title = label;
+    b.innerHTML = dentro ? ICONE.spunta : ICONE.coda;
+  });
+}
+const cambiCoda = new Set();
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-coda-film]");
+  if (!b) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const id = b.dataset.codaFilm;
+  if (cambiCoda.has(id)) return;
+  cambiCoda.add(id);
+  b.disabled = true;
+  try {
+    const dentro = b.getAttribute("aria-pressed") !== "true";
+    const r = await api("/api/fai", { azione: "coda", cosa: dentro ? "aggiungi" : "togli", film: id }).catch(() => ({}));
+    if (!r.ok) return avviso(r.errore || tr("web.save_failed", "Could not save"), "errore");
+    sincronizzaCoda(id, dentro);
+  } finally { b.disabled = false; cambiCoda.delete(id); }
+}, true);
+
 function cardTitolo(t, opz = {}) {
   if (t.ex) return cardEx(t);
   const link = t.tipo === "film" ? `#/film/${encodeURIComponent(t.id)}` : `#/serie/${encodeURIComponent(t.id)}`;
@@ -316,10 +358,12 @@ function cardTitolo(t, opz = {}) {
   const sopra = `<span class="sopra"><span class="sopra-dopo">${esc(dopo)}</span>
       ${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}
       ${guarda ? `<button type="button" class="sopra-play" aria-label="${tr("web.watch_title", "Watch {title}").replace("{title}", esc(t.titolo))}" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}${guarda.st ? " " + sxey(t.da_vedere.st_visuale ?? guarda.st, t.da_vedere.ep_visuale ?? guarda.ep) : ""}">${ICONE.play}</button>` : ""}</span>`;
-  return `<a class="card" href="${link}" data-sfondo="${esc(t.sfondo || t.poster || "")}">
+  const coda = t.tipo === "film" && !t.online ? pulsanteCoda(t.id, t.titolo, true) : "";
+  const sf = esc(t.sfondo || t.poster || "");
+  return `${coda ? `<div class="card" data-sfondo="${sf}"><a class="card-link" href="${link}">` : `<a class="card" href="${link}" data-sfondo="${sf}">`}
     <div class="imm">${immagine(t.poster, t.titolo)}${badge && voto ? `<span class="badge-coppia">${badge}${voto}</span>` : badge + voto}${avanz}${sopra}${elencoSt}</div>
     ${statoVisione(t)}<div class="titolo">${esc(t.titolo)}</div><div class="sotto">${sottoHtml}</div>
-    ${disponibilitaTitolo(t)}${mancanti}</a>`;
+    ${disponibilitaTitolo(t)}${mancanti}</a>${coda ? coda + "</div>" : ""}`;
 }
 // I titoli visti restano consultabili anche dopo la rimozione dei file.
 function cardEx(t) {
@@ -383,6 +427,7 @@ function cardContinua(c) {
       ${serie === null ? "" : barraContinua("cc-serie", tr("home.series", "Series"), serie, true)}
       <div class="cc-azioni">
         ${c.puoi_guardare ? `<button type="button" class="play" aria-label="${esc(nome)}: ${esc(etichettaRipresa(c))}" data-guarda='${esc(JSON.stringify(dati))}' data-nome="${esc(c.titolo)}">${ICONE.play}<span class="cc-etichetta">${esc(etichettaRipresa(c))}</span></button>` : `<span class="cc-assente">${tr("web.non_sul_pc", "Not on your PC")}</span>`}
+        ${c.tipo === "film" && c.puoi_guardare ? pulsanteCoda(c.film, c.titolo) : ""}
         <button type="button" class="cc-menu" data-menu-continua='${esc(JSON.stringify(menu))}' aria-haspopup="menu" aria-expanded="false" aria-label="${esc(tr("home.more_actions", "More actions for {title}").replace("{title}", c.titolo))}">${ICONE.altro}</button>
       </div></div>
     <a href="${link}" class="imm" tabindex="-1" aria-hidden="true">${immagine(c.poster || c.sfondo, c.titolo)}</a>
@@ -766,6 +811,7 @@ function avviaHero(ev) {
       <div class="azioni">
         ${guarda ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}">${ICONE.play}${t.azione && t.azione.st ? (t.azione.nuovo ? tr("home.watch_episode", "Watch {episode}") : tr("home.resume_episode", "Resume {episode}")).replace("{episode}", sxey(t.azione.st_visuale ?? t.azione.st, t.azione.ep_visuale ?? t.azione.ep)) : etichettaRipresa({ pct: t.percentuale })}</button>` : ""}
         ${t.online ? `<button type="button" class="b b-primario" data-hero-lista ${t.in_lista ? "disabled" : ""}>${t.in_lista ? tr("web.in_lista", "In list") : tr("home.add_to_catch_up", "Add to To Catch Up")}</button>` : ""}
+        ${!t.online && t.tipo === "film" ? pulsanteCoda(t.id, t.titolo) : ""}
         <a class="b b-vetro" href="${t.online ? linkTitolo(t.tipo, t.tmdb) : (t.tipo === "film" ? "#/film/" : "#/serie/") + encodeURIComponent(t.id)}">${ICONE.info}${tr("web.dettagli", "Dettagli")}</a>
       </div>`;
     const lista = $("[data-hero-lista]", hero);
@@ -1609,12 +1655,12 @@ async function paginaFilm(id, { silenziosa = false } = {}) {
   const manca = (p) => !p.hai && !p.visto && !p.questo;
   // Il tasto sta accanto al collegamento, non dentro: sono due cose diverse da premere.
   const cartaParte = (p) => {
-    const vai = p.questo ? "" : p.serie ? "#/serie/" + encodeURIComponent(p.serie) : p.tipo === "serie" ? linkTitolo("tv", p.tmdb) : linkTitolo("film", p.voce.tmdb_id);
+    const vai = p.questo ? "" : p.film ? "#/film/" + encodeURIComponent(p.film) : p.serie ? "#/serie/" + encodeURIComponent(p.serie) : p.tipo === "serie" ? linkTitolo("tv", p.tmdb) : linkTitolo("film", p.voce.tmdb_id);
     const segno = p.questo ? `<span class="badge nuovo">${tr("web.this_title", "This title")}</span>` : p.prossimo ? `<span class="badge nuovo">${tr("web.up_next", "Up next")}</span>`
       : p.visto ? `<span class="badge visto">${tr("web.visto", "Watched")}</span>` : p.hai ? "" : `<span class="badge">${tr("web.non_sul_pc", "Not on your PC")}</span>`;
     const dentro = `<div class="imm">${immagine(p.poster, p.titolo)}${segno}</div>
         <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}${p.tipo === "serie" ? " · " + tr("home.series", "Series") : ""}</div>`;
-    return `<div class="card ${manca(p) ? "assente" : ""}" ${p.questo ? "data-questo" : ""}>${vai ? `<a href="${vai}" class="card-link">${dentro}</a>` : dentro}${manca(p) && p.voce
+    return `<div class="card ${manca(p) ? "assente" : ""}" ${p.questo ? "data-questo" : ""}>${vai ? `<a href="${vai}" class="card-link">${dentro}</a>` : dentro}${p.film && !p.questo ? pulsanteCoda(p.film, p.titolo, true) : manca(p) && p.voce
       ? `<span class="sopra-copertina"><button type="button" class="tondo-lista" data-parte-lista="${esc(p.id_lista)}"></button></span>` : ""}</div>`;
   };
   const filaFilm = (g, extra) => `<section class="fila" style="margin-top:28px">
@@ -1668,6 +1714,7 @@ async function paginaFilm(id, { silenziosa = false } = {}) {
     const r = await api("/api/fai", { azione: "coda", cosa: f.in_coda ? "togli" : "aggiungi", film: f.id }).catch(() => ({}));
     if (!r.ok) return avviso(r.errore || tr("web.save_failed", "Could not save"), "errore");
     f.in_coda = !f.in_coda;
+    sincronizzaCoda(f.id, f.in_coda);
     inCoda.setAttribute("aria-pressed", String(f.in_coda));
     inCoda.innerHTML = ICONE.coda + (f.in_coda ? tr("queue.in", "In the queue") : tr("queue.add", "Add to the queue"));
   };

@@ -205,6 +205,18 @@ class Coda(DaUnAltroDispositivo):
         self.assertEqual(coda.aggiungi("b", subito=True), ["b", "c", "a"])
         self.assertEqual(coda.togli("c"), ["b", "a"])
 
+    def test_coda_piena_e_duplicati(self):
+        with patch.object(coda, "MASSIMO", 1):
+            coda.aggiungi("prima")
+            self.assertFalse(self.fai("coda", cosa="aggiungi", film=self.id)["ok"])
+            self.assertEqual(coda.elenco(), ["prima"])
+            coda.svuota()
+            for _ in range(2):
+                self.assertTrue(self.fai("coda", cosa="aggiungi", film=self.id)["ok"])
+            self.assertEqual(coda.elenco(), [self.id])
+            self.assertTrue(self.fai("coda", cosa="togli", film=self.id)["ok"])
+            self.assertEqual(coda.elenco(), [])
+
     def test_dal_dispositivo_e_a_film_finito(self):
         self.assertFalse(self.fai("coda", cosa="aggiungi", film="non-esiste")["ok"])
         self.assertFalse(self.fai("coda", cosa="ordina", film="x")["ok"])

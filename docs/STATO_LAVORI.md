@@ -1,4 +1,10 @@
-# Active checkpoint — beta.34 candidate
+# Active checkpoint — beta.34 published, owner acceptance pending
+
+- Published `v1.8.0-beta.34` at `e4ca3197ff5a90b3b1be6127ec78141c79e8c18b`: [release](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.34), [full validation](https://github.com/xeenz99/MyCinema/actions/runs/51871774881) (20/20 jobs green after rerunning only Android API 28; initial ADB startup timeout), [publication](https://github.com/xeenz99/MyCinema/actions/runs/51935083026) (2/2 jobs green, artifact digests and APK signing certificate verified by the workflow).
+- Owner confirmed a verified backup on a separate disk in chat and explicitly authorized publication; owner pushed the tag. Physical acceptance of the beta remains pending. No direct access to the owner's devices.
+- Next: combined owner acceptance for beta.32–34 and any older skipped checks, including Encore identity, safe quarantine/restore, cross-device resume, shutdown and real TV/phone behavior. Correct confirmed defects, run the final security check and independent review, then request explicit approval for 1.8.0 stable. Keep concurrent profiles and children's profile for 1.9. No further release authorized.
+
+## Previous checkpoint — beta.34 candidate
 
 Owner authorized integration of lavoro/1.8 at 35be463 into hardening/stabilita-1.7.x and the full 15-job run only. Version and notes prepared in this commit. Reviewed cleanup, recovery, edition identity, removal and device fixes against development evidence below. Python and JS syntax checks passed. [Full push e100882](https://github.com/xeenz99/MyCinema/actions/runs/51868161488) passed 19 of 20 jobs. Windows failed the release notes check. Added device-specific instructions and the exact beta.34 entry alongside beta.33. Next verify the new full run, packages, independent backup and physical acceptance. No tag or publication authorized.
 

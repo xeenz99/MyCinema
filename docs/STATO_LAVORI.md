@@ -1,7 +1,7 @@
-# Active checkpoint — 1.8.0-beta.35 candidate
+# Active checkpoint — 1.8.0-beta.35 validation retry
 
-- Base `lavoro/1.8` at `9d3992b`, main `hardening/stabilita-1.7.x` at `5b6ed02`. Owner authorized beta.35 only after green CI and release checks. Defer remaining nonblocking work to beta.36 (ROADMAP.md).
-- Includes Queue fallback preference, default off. Release metadata, notes and exact beta version registration only. No change to job or artifact requirements.
-- [Development tests](https://github.com/xeenz99/MyCinema/actions/runs/52018318665) passed on cf3a00d. Queue diagnostics passed including separate disk-space rerun. Local version and release checks passed 37, real signed APK reserved for CI.
-- Before integration verify [Queue CI](https://github.com/xeenz99/MyCinema/actions/runs/52020194506) and [iPhone](https://github.com/xeenz99/MyCinema/actions/runs/52018318673). Before tagging require successful main push and full package checks on the exact candidate, separate-volume backup and no blocking issues. Verify published prerelease and downloads. Physical device acceptance pending.
-- No stable release. Do not include unrelated workspace edits.
+- Main `hardening/stabilita-1.7.x`, base `d0062ee`. Owner authorized beta.35 only after all release checks. Defer nonblocking changes to beta.36.
+- [Full CI 52022006288](https://github.com/xeenz99/MyCinema/actions/runs/52022006288) failed Android film and TV remote tests. Phone skipped. All migrations, installer and iPhone passed. No tag.
+- Test-only fix. Reparse Android fixture from immutable text per request to isolate saga mutations. TV checks Down moves focus to the next Home row even when Details and poster share a route.
+- 39 local Android/TV Python checks passed, Node focus simulation passed including no movement, lost focus and skipped row. Selector confirms full suite. Native Android and browser TV verification pending GitHub Actions.
+- Next verify all push checks and migrations, three artifacts, no severe issues and confirmed separate backup before tagging this corrected candidate. Verify four prerelease packages after official publication. No workflow or runtime changes in this retry.

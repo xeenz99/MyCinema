@@ -13,14 +13,25 @@ import org.robolectric.annotation.Config
 
 /** Risposte del PC di esempio, con titoli inventati. prove_app_android.py controlla che i campi esistano davvero. */
 object Esempi {
-    private val tutto = JSONObject(Esempi::class.java.getResource("/pc.json")!!.readText())
-    fun di(nome: String): JSONObject = tutto.getJSONObject(nome)
+    // Ogni prova può cambiare anche gli oggetti annidati senza contaminare le successive.
+    private val risposte = Esempi::class.java.getResource("/pc.json")!!.readText()
+    fun di(nome: String): JSONObject = JSONObject(risposte).getJSONObject(nome)
     val home get() = (leggiHome(di("home")) as EsitoHome.Pronta).home
 }
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class DatiTest {
+    @Test fun modificheAllaSagaRestanoIsolate() {
+        val film = Esempi.di("film")
+        val titolo = film.getJSONObject("saga").getJSONArray("parti").getJSONObject(0)
+        val originale = titolo.getString("titolo")
+        titolo.put("titolo", "Modificato")
+        film.remove("saga")
+        val nuovo = Esempi.di("film").getJSONObject("saga").getJSONArray("parti").getJSONObject(0)
+        assertEquals(originale, nuovo.getString("titolo"))
+    }
+
     @Test fun homeCompleta() {
         val h = Esempi.home
         assertEquals(listOf("ilfaro", "nebbia", "online-film-99"), h.evidenza.map { it.id })

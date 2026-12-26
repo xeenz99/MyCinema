@@ -521,9 +521,12 @@ class App(Prova):
             self.verifica(self.sul_pc("/api/comanda", dict(corpo, sessione=tv["sessione"]))["ok"], f"order {corpo}")
         self.b.js("Player.aperto&&Player.chiudi();App.via();App.pila=['home'];App.disegna()")
         self.attendi("!Player.aperto&&document.querySelector('.scheda')&&Fuoco.attivo()", "home")
-        prima = self.b.js("return App.nomeDi(Fuoco.attivo())")
+        # Details and the first poster can open the same title. Check the actual row.
+        riga = "Array.from(document.querySelectorAll('#foglio [data-riga]')).indexOf(Fuoco.attivo()?.closest('[data-riga]'))"
+        prima = self.b.js("return " + riga)
+        self.verifica(prima >= 0, "initial focus on a Home row")
         ordina(comando="tasto", tasto="giu")
-        self.attendi(f"App.nomeDi(Fuoco.attivo())!=={json.dumps(prima)}", "the focus moves from the phone")
+        self.attendi(f"{riga} === {prima + 1}", "the focus moves down one row from the phone")
         ordina(comando="testo", testo="dark")
         self.attendi("document.querySelector('#testo')?.value==='dark'&&document.querySelector('.griglia .scheda')", "searched with the phone keyboard")
         ordina(comando="tasto", tasto="indietro")

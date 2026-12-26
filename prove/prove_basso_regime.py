@@ -26,6 +26,45 @@ class Base(unittest.TestCase):
 
 
 class ProveCoordinatore(Base):
+    def test_analisi_solo_ffmpeg_e_ritmo_positivo(self):
+        from core import peso
+        stop = threading.Event()
+        ritmo = coordinatore.RitmoAnalisi(stop)
+        comando = ["ffmpeg", "-threads", "2", "-i", "video"]
+        with patch.object(peso, "in_affanno", return_value=False), patch.object(coordinatore, "_pressione_cpu", return_value=.2):
+            self.assertEqual(ritmo.comando(comando), comando)
+            ritmo.guardando = True
+            self.assertEqual(ritmo.comando(comando), ["ffmpeg", "-threads", "2", "-readrate", "12", "-i", "video"])
+            with patch.object(coordinatore, "_pressione_cpu", return_value=.95):
+                self.assertEqual(ritmo.comando(comando), ["ffmpeg", "-threads", "1", "-readrate", "4", "-i", "video"])
+            self.assertEqual(ritmo.comando(["ffprobe", "video"]), ["ffprobe", "video"])
+            self.assertEqual(comando, ["ffmpeg", "-threads", "2", "-i", "video"])
+
+    def test_analisi_cambio_priorita_senza_riavvio_e_stop_esplicito(self):
+        import subprocess
+        stop = threading.Event()
+        ritmo = coordinatore.RitmoAnalisi(stop)
+        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        self.addCleanup(lambda: p.kill() if p.poll() is None else None)
+        cambi = []
+        pronto = threading.Event()
+
+        def priorita(proc, bassa):
+            cambi.append(bassa)
+            pronto.set()
+
+        with patch.object(ritmo, "pressione", side_effect=lambda: ritmo.guardando), patch.object(ritmo, "priorita_processo", side_effect=priorita):
+            with coordinatore.sorveglia_analisi(p, stop, ritmo):
+                self.assertTrue(pronto.wait(3))
+                pronto.clear()
+                ritmo.guardando = True
+                self.assertTrue(pronto.wait(3))
+                self.assertEqual(cambi, [False, True])
+                self.assertIsNone(p.poll())
+                stop.set()
+                p.wait(3)
+            self.assertIsNotNone(p.poll())
+
     def test_basso_regime_non_blocca(self):
         app = SimpleNamespace(guardando=True, pagine={})
         with patch.object(coordinatore, "lavori_pesanti", return_value=[]):

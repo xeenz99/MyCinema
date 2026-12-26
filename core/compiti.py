@@ -536,40 +536,73 @@ DIFETTI = {"vuoto": "non contiene video", "incompleto": "finisce prima della fin
 
 
 def avvia_pesi(app, primo=8 * 60_000, ogni=5 * 60_000):
-    """Quanto pesa ogni video e se è integro, appena arriva in libreria. Mai mentre si guarda o si gioca; il PC può andare a dormire."""
+    """Analisi e anteprime a turno, anche durante una visione a basso regime."""
     from core import anteprime, cartelli, coordinatore, impostazioni, peso
+    prossimo = 0
 
     def lavora():
+        nonlocal prossimo
         fermo = threading.Event()
+        osservatore = None
         try:
             a = archivio(app)
+            ritmo = coordinatore.RitmoAnalisi(fermo)
 
-            def libero():
-                return not (app._chiusura.is_set() or in_visione_ovunque(app) or getattr(app, "gioco", False))
-            if a.in_corso or not (a.film or a.analisi) or not libero() or sta_per_riposare():
+            def aggiorna():
+                ritmo.guardando = in_visione_ovunque(app)
+                if app._chiusura.is_set() or getattr(app, "gioco", False) or (ritmo.guardando and not coordinatore.basso_regime()):
+                    fermo.set()
+                return not fermo.is_set()
+
+            if a.in_corso or not (a.film or a.analisi) or not aggiorna() or (not ritmo.guardando and sta_per_riposare()):
                 return
             tutti = file_da_pesare(app)
-            da_fare = peso.da_fare(tutti)
             immagini = tutti if impostazioni.carica().get("anteprime_barra", True) else []
+            da_fare = peso.da_fare(tutti)
             if not da_fare and not cartelli.da_fare(tutti) and not anteprime.da_fare(immagini):
                 return
 
             def sorveglia():
-                while not fermo.wait(3):
-                    if not libero():
-                        fermo.set()
-            threading.Thread(target=sorveglia, daemon=True, name="pesi-sorveglia").start()
+                while not fermo.wait(1):
+                    aggiorna()
+
             from core import attivita
             with coordinatore.lavoro("Controllo i video", app, app._chiusura) as lav:
-                fine = time.monotonic() + 5 * 60   # poi lascia il posto agli altri lavori e riprende al prossimo giro
-                guasti = peso.lavora(da_fare, fermo, lambda: time.monotonic() < fine and not sta_per_riposare(),
-                                     lambda p: attivita.dettaglio(lav, os.path.basename(p)))
-                cartelli.lavora(tutti, fermo, lambda: time.monotonic() < fine and not sta_per_riposare(),
-                                lambda p: attivita.dettaglio(lav, os.path.basename(p)))
-                peso.togli_persi()
-                anteprime.fai_posto(immagini)   # opzione spenta: lo spazio torna libero
-                anteprime.lavora(immagini, fermo, lambda: time.monotonic() < fine and not sta_per_riposare(),
-                                 lambda p: attivita.dettaglio(lav, os.path.basename(p)))
+                if not aggiorna():
+                    return
+                osservatore = threading.Thread(target=sorveglia, daemon=True, name="pesi-sorveglia")
+                osservatore.start()
+                fine = time.monotonic() + 5 * 60  # budget tra file, non interrompe un file in lavorazione
+
+                def avanti():
+                    return aggiorna() and time.monotonic() < fine and (ritmo.guardando or not sta_per_riposare())
+
+                def dettaglio(p):
+                    attivita.dettaglio(lav, os.path.basename(p))
+
+                guasti = []
+                anteprime.fai_posto(immagini)
+                code = [(anteprime, iter(p for p in immagini if anteprime.da_fare([p]))),
+                        (peso, iter(da_fare)),
+                        (cartelli, iter(p for p in tutti if cartelli.da_fare([p])))]
+                attive = [True] * len(code)
+                while any(attive) and avanti():
+                    i = prossimo
+                    prossimo = (prossimo + 1) % len(code)
+                    if not attive[i]:
+                        continue
+                    modulo, coda = code[i]
+                    p = next(coda, None)
+                    if p is None:
+                        attive[i] = False
+                        continue
+                    esito = modulo.lavora([p], fermo, avanti, dettaglio, ritmo=ritmo)
+                    if modulo is peso:
+                        guasti.extend(esito)
+                    elif modulo is anteprime and esito is False:
+                        attive[i] = False
+                if not fermo.is_set():
+                    peso.togli_persi()
             for p, difetto in guasti[:3]:
                 testo = f"{os.path.splitext(os.path.basename(p))[0]}: {DIFETTI[difetto]}. Meglio scaricarlo di nuovo prima di guardarlo."
                 app.after(0, lambda testo=testo: app.notifica("Un video ha un problema", testo))
@@ -579,6 +612,8 @@ def avvia_pesi(app, primo=8 * 60_000, ogni=5 * 60_000):
             logging.exception("controllo dei video")
         finally:
             fermo.set()
+            if osservatore is not None:
+                osservatore.join(2)
 
     def giro():
         if app._chiusura.is_set():
@@ -589,7 +624,7 @@ def avvia_pesi(app, primo=8 * 60_000, ogni=5 * 60_000):
 
 
 def in_visione_ovunque(app):
-    """Si sta guardando qualcosa, su qualunque dispositivo: i lavori pesanti aspettano."""
+    """Si sta guardando qualcosa su qualunque dispositivo: segnale di priorità al player."""
     return bool(getattr(app, "guardando", False)) or _player_protegge_riposo(app)
 
 

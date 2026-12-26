@@ -358,3 +358,88 @@ class RitmoRaccolta:
             quota = max(quota, max(0, (self.cpu - .70) / .30))
         if quota:
             self._attendi(min(0.25, max(0, durata) * quota))
+
+
+class RitmoAnalisi:
+    """Shared, positive background budget for media inspection and thumbnails.
+
+    Long packet reads reuse block-level disk/CPU feedback. Decoder invocations
+    get a finite input rate while watching; an already running child changes
+    Windows I/O priority without being suspended or restarted.
+    """
+    def __init__(self, stop, guardando=False):
+        self.stop, self.guardando, self.gioco = stop, guardando, False
+
+    def blocchi(self, percorso):
+        return RitmoRaccolta(percorso, percorso, self, self.stop)
+
+    def pressione(self):
+        from core import peso
+        return self.guardando or peso.in_affanno()
+
+    def comando(self, comando):
+        # Only FFmpeg inputs (not ffprobe). Never alter the playback command.
+        from core import peso
+        cmd = list(comando)
+        if "-i" in cmd and self.pressione():
+            carico = _pressione_cpu()
+            alto = peso.in_affanno() or carico is None or carico >= .8
+            if "-threads" in cmd:
+                cmd[cmd.index("-threads") + 1] = "1" if alto else "2"
+            cmd[cmd.index("-i"):cmd.index("-i")] = ["-readrate", "4" if alto else "12"]
+        return cmd
+
+    @staticmethod
+    def priorita_processo(p, bassa):
+        import os
+        if os.name != "nt":
+            return
+        try:
+            import psutil
+        except ImportError:
+            return
+        try:
+            processo = psutil.Process(p.pid)
+            # LOW (not VERYLOW) during contention: the worker keeps progressing.
+            processo.ionice(psutil.IOPRIO_LOW if bassa else psutil.IOPRIO_NORMAL)
+        except (psutil.Error, OSError, AttributeError, NotImplementedError, ValueError):
+            pass  # Below-normal CPU priority remains the portable Windows fallback.
+
+
+@contextlib.contextmanager
+def sorveglia_analisi(p, stop=None, ritmo=None):
+    """Cancel/reap on explicit stop; change I/O priority on playback transitions."""
+    fine = threading.Event()
+
+    def sorveglia():
+        precedente = None
+        while not fine.is_set():
+            if p.poll() is not None:
+                return
+            if stop is not None and stop.is_set():
+                try:
+                    p.kill()
+                except ProcessLookupError:
+                    pass
+                return
+            if ritmo is not None:
+                bassa = ritmo.pressione()
+                if bassa != precedente:
+                    ritmo.priorita_processo(p, bassa)
+                    precedente = bassa
+            if fine.wait(.5):
+                return
+
+    t = threading.Thread(target=sorveglia, daemon=True, name="analisi-sorveglia")
+    t.start()
+    try:
+        yield
+    finally:
+        fine.set()
+        t.join(1)
+        if p.poll() is None:
+            try:
+                p.kill()
+            except ProcessLookupError:
+                pass
+        p.wait()

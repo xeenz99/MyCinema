@@ -301,6 +301,17 @@ class Anteprime(Cartella):
         self.assertEqual(anteprime.fai_posto([film], limite=0), 0)
         self.assertIsNone(anteprime.di(film))
 
+    def test_anteprime_durante_visione(self):
+        from core import coordinatore, peso
+        film = str(self.dir / "film.mkv")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=160x90:r=2:d=122", "-c:v", "libx264", "-preset", "ultrafast", "-g", "4", film], check=True)
+        stop = threading.Event()
+        with patch.object(peso, "in_affanno", return_value=False), patch.object(coordinatore, "_pressione_cpu", return_value=.2):
+            self.assertTrue(anteprime.prepara(film, stop, coordinatore.RitmoAnalisi(stop, True)))
+        self.assertEqual(anteprime.di(film)["fogli"], 1)
+        self.assertTrue(Path(anteprime.foglio(film, 0)).is_file())
+        self.assertFalse(stop.is_set())
+
     def test_fermato_a_meta_non_lascia_niente(self):
         film = str(self.dir / "film.mkv")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=160x90:r=4:d=200", "-c:v", "libx264", "-preset", "ultrafast", film], check=True)

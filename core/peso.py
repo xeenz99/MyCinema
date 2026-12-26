@@ -20,7 +20,7 @@ SCORTE = (0, 45)       # secondi: 0 lascia quella del lettore
 _blocco = threading.RLock()
 _letti = None
 _dischi = {}
-_BASSA = getattr(subprocess, "IDLE_PRIORITY_CLASS", 0) | controllo_file.NO_WINDOW
+_BASSA = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | controllo_file.NO_WINDOW
 
 
 def _file():
@@ -87,9 +87,17 @@ def misura(righe):
     return {"medio": round(medio, 1), "picco": round(max(curva), 1), "durata": len(curva) * PASSO, "tratti": pesanti}
 
 
-def analizza(percorso, stop=None):
+def analizza(percorso, stop=None, ritmo=None):
     """Legge tutto il file. {"medio", "picco", "durata", "tratti", "difetto"}; None se fermato prima della fine."""
+    from core import coordinatore
+    if stop is not None and stop.is_set():
+        return None
+    blocchi = ritmo.blocchi(percorso) if ritmo is not None else None
+    if blocchi is not None and not blocchi.prima():
+        return None
     info = controllo_file.leggi(percorso)
+    if stop is not None and stop.is_set():
+        return None
     p = subprocess.Popen([controllo_file._strumento("ffprobe"), "-v", "error", "-show_entries", "packet=pts_time,dts_time,size", "-of", "csv=p=0", percorso],
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", creationflags=_BASSA)
     errori = collections.deque(maxlen=5)
@@ -97,20 +105,31 @@ def analizza(percorso, stop=None):
     lettore.start()
 
     def righe():
-        for n, riga in enumerate(p.stdout):
-            if n % 2000 == 0 and stop is not None and stop.is_set():
+        letti = n = 0
+        inizio = time.monotonic()
+        for riga in p.stdout:
+            if stop is not None and stop.is_set():
                 return
             yield riga
+            if blocchi is not None:
+                try:
+                    letti += max(0, int(riga.strip().split(",")[2]))
+                except (ValueError, IndexError):
+                    pass
+                n += 1
+                if n >= 128 or letti >= blocchi.dimensione_blocco():
+                    blocchi.dopo(letti, 0, 0, time.monotonic() - inizio)
+                    if not blocchi.prima():
+                        return
+                    letti = n = 0
+                    inizio = time.monotonic()
     try:
-        esito = misura(righe())
-        if stop is not None and stop.is_set():
-            return None
-        p.wait(30)
-        lettore.join(5)
+        with coordinatore.sorveglia_analisi(p, stop, ritmo):
+            esito = misura(righe())
+            if stop is not None and stop.is_set():
+                return None
+            p.wait(30)
     finally:
-        if p.poll() is None:
-            p.kill()
-        p.wait()
         lettore.join(5)
         p.stdout.close()
         p.stderr.close()
@@ -153,7 +172,7 @@ def da_fare(percorsi):
     return fuori
 
 
-def lavora(percorsi, stop=None, avanti=None, avanzamento=None):
+def lavora(percorsi, stop=None, avanti=None, avanzamento=None, ritmo=None):
     """Un file alla volta finché avanti() dice di sì. Restituisce [(percorso, difetto)] dei file con un problema."""
     guasti = []
     for p in da_fare(percorsi):
@@ -163,7 +182,7 @@ def lavora(percorsi, stop=None, avanti=None, avanzamento=None):
             avanzamento(p)
         try:
             firma = _firma(p)
-            esito = analizza(p, stop)
+            esito = analizza(p, stop, ritmo) if ritmo is not None else analizza(p, stop)
             if esito is None:
                 break
             if _firma(p) != firma:   # sta ancora arrivando
@@ -171,8 +190,12 @@ def lavora(percorsi, stop=None, avanti=None, avanzamento=None):
         except OSError:
             continue
         except Exception as exc:
+            if stop is not None and stop.is_set():
+                break
             logging.info("peso: file non letto (%s)", type(exc).__name__)
             esito = {"medio": 0, "picco": 0, "durata": 0, "tratti": [], "difetto": "illeggibile"}
+        if stop is not None and stop.is_set():
+            break
         with _blocco:
             d = _registro()
             d["video"][_chiave(p)] = dict(esito, firma=firma, versione=VERSIONE)

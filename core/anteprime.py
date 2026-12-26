@@ -1,6 +1,6 @@
 """Le immagini che si vedono spostandosi sulla barra del video.
 
-Le prepara il PC quando è libero, mai mentre si guarda o si gioca: un'immagine ogni pochi secondi, raccolte in fogli da 100.
+Le prepara il PC in background, a ritmo ridotto durante la visione (non durante un gioco): un'immagine ogni pochi secondi, raccolte in fogli da 100.
 Stanno in una cartella con un limite di spazio: quando è piena escono quelle guardate meno di recente. I video non si toccano."""
 import hashlib
 import json
@@ -77,12 +77,14 @@ def _comando(percorso, ogni, alto, hdr, da, quante, uscita):
     colori = ",eq=contrast=1.25:saturation=1.6:brightness=.04" if hdr else ""   # l'HDR visto così com'è è grigio: basta per riconoscere la scena
     filtri = f"fps=1/{ogni}:start_time=0:round=down,scale={LARGO}:{alto},format=yuv420p{colori},tile={COLONNE}x{RIGHE}"
     # Solo i fotogrammi interi: si decodifica una piccola parte del film.
-    return [controllo_file._strumento("ffmpeg"), "-v", "error", "-nostdin", "-y", "-threads", "2", "-skip_frame", "nokey", "-ss", str(da), "-t", str(quante * ogni), "-i", percorso,
+    return [controllo_file._strumento("ffmpeg"), "-v", "error", "-nostdin", "-y", "-threads", "2", "-filter_threads", "1", "-skip_frame", "nokey", "-ss", str(da), "-t", str(quante * ogni), "-i", percorso,
             "-map", "0:v:0", "-an", "-sn", "-dn", "-vf", filtri, "-frames:v", "1", "-q:v", "6", uscita]
 
 
-def prepara(percorso, stop=None):
+def prepara(percorso, stop=None, ritmo=None):
     """True se fatte (o impossibili da fare: si ricorda), False se fermato a metà."""
+    if stop is not None and stop.is_set():
+        return False
     info = diretto.tracce(percorso)
     video, durata = (info or {}).get("video") or {}, float((info or {}).get("durata") or 0) * 60
     posto = _posto(percorso)
@@ -98,7 +100,7 @@ def prepara(percorso, stop=None):
             fogli = max(1, math.ceil((durata - 1) / ogni / per_foglio))
             fatti = 0
             for n in range(fogli):
-                esito = cartelli._leggi(_comando(percorso, ogni, h, video.get("trasferimento") in HDR, n * per_foglio * ogni, per_foglio, os.path.join(lavoro, f"{n}.jpg")), stop)
+                esito = cartelli._leggi(_comando(percorso, ogni, h, video.get("trasferimento") in HDR, n * per_foglio * ogni, per_foglio, os.path.join(lavoro, f"{n}.jpg")), stop, ritmo)
                 if esito is None:
                     return False
                 if not os.path.isfile(os.path.join(lavoro, f"{n}.jpg")):
@@ -107,6 +109,8 @@ def prepara(percorso, stop=None):
             # L'audio può durare un po' più del video: può mancare solo l'ultimo foglio.
             if fatti and fatti >= fogli - 1:
                 indice = {"passo": ogni, "largo": LARGO, "alto": h, "colonne": COLONNE, "righe": RIGHE, "fogli": fatti}
+        if (stop is not None and stop.is_set()) or _posto(percorso) != posto:
+            return False
         with open(os.path.join(lavoro, "indice.json"), "w", encoding="utf-8") as f:
             json.dump(indice, f)
         shutil.rmtree(posto, ignore_errors=True)
@@ -158,22 +162,22 @@ def fai_posto(vivi, limite=LIMITE):
     return totale
 
 
-def lavora(percorsi, stop=None, avanti=None, avanzamento=None):
+def lavora(percorsi, stop=None, avanti=None, avanzamento=None, ritmo=None):
     """Un video alla volta, finché avanti() dice di sì e c'è posto."""
     for p in percorsi:
         if stop is not None and stop.is_set() or avanti is not None and not avanti():
-            return
+            return False
         try:
             if _provato(p):
                 continue
             os.makedirs(cartella(), exist_ok=True)
             if spazio() >= LIMITE * .95 or shutil.disk_usage(cartella()).free < LIBERI:
-                return
+                return False
             if avanzamento:
                 avanzamento(p)
             inizio = time.monotonic()
-            if not prepara(p, stop):
-                return
+            if not prepara(p, stop, ritmo):
+                return False
             logging.info("anteprime della barra: %s in %d s", os.path.basename(p), time.monotonic() - inizio)
         except OSError:
             logging.debug("anteprime non fatte", exc_info=True)

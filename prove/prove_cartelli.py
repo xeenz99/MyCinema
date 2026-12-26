@@ -34,7 +34,10 @@ class Cartelli(Base):
         self.assertEqual(cartelli.tracce(self.film, self.info), [2])
         self.assertEqual(cartelli.noti(self.film), [])
         self.assertTrue(cartelli.da_fare([self.film]))
-        cartelli.lavora([self.film])
+        from core import coordinatore
+        stop = threading.Event()
+        with patch.object(peso, "in_affanno", return_value=False), patch.object(coordinatore, "_pressione_cpu", return_value=.2):
+            cartelli.lavora([self.film], stop, ritmo=coordinatore.RitmoAnalisi(stop, True))
         self.assertFalse(cartelli.da_fare([self.film]))
         lettera, porta = cartelli.noti(self.film, 2)   # the second line has no room: the third comes before the shot changes
         self.assertEqual((lettera[:2], porta[:2]), ([1.0, 2.0], [8.2, 8.9]))

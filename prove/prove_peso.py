@@ -45,6 +45,48 @@ class Pesi(Base):
             m.mandati(int(mbit * 1e6 / 8))
         m.fine()
 
+    def test_sfondo_alterna_analisi_anche_durante_streaming(self):
+        from contextlib import nullcontext
+        from core import anteprime, cartelli, coordinatore
+        app = SimpleNamespace(_chiusura=threading.Event(), guardando=False, gioco=False)
+        app.after = lambda ms, fn: callbacks.append(fn)
+        callbacks, eseguiti = [], []
+        archivio = SimpleNamespace(in_corso=False, film=True, analisi=False)
+        files = ["a.mkv", "b.mkv"]
+
+        def esegui(tipo):
+            def lavoro(percorsi, stop, avanti, dettaglio, ritmo):
+                self.assertTrue(avanti())
+                self.assertFalse(stop.is_set())
+                eseguiti.append((tipo, percorsi[0], ritmo.guardando))
+                app.guardando = True
+                return [] if tipo == "peso" else None
+            return lavoro
+
+        with (patch.object(compiti, "archivio", return_value=archivio),
+              patch.object(compiti, "in_visione_ovunque", side_effect=lambda app: app.guardando),
+              patch.object(compiti, "sta_per_riposare", side_effect=lambda: app.guardando),
+              patch.object(compiti, "file_da_pesare", return_value=files),
+              patch.object(compiti.ciclo_vita, "avvia_thread", side_effect=lambda app, stop, fn, **kw: fn()),
+              patch.object(coordinatore, "lavoro", return_value=nullcontext(None)),
+              patch.object(coordinatore, "basso_regime", return_value=True),
+              patch.object(anteprime, "da_fare", return_value=True),
+              patch.object(anteprime, "fai_posto"),
+              patch.object(anteprime, "lavora", side_effect=esegui("anteprime")),
+              patch.object(cartelli, "da_fare", return_value=True),
+              patch.object(cartelli, "lavora", side_effect=esegui("cartelli")),
+              patch.object(peso, "da_fare", return_value=files),
+              patch.object(peso, "lavora", side_effect=esegui("peso")),
+              patch.object(peso, "togli_persi")):
+            compiti.avvia_pesi(app)
+            callbacks.pop(0)()
+            self.assertEqual(eseguiti, [(t, f, t != "anteprime" or f != "a.mkv")
+                                        for f in files for t in ("anteprime", "peso", "cartelli")])
+            # Explicit Pause remains effective even for a remote player.
+            with patch.object(coordinatore, "basso_regime", return_value=False):
+                callbacks.pop(0)()
+            self.assertEqual(len(eseguiti), 6)
+
     def test_medio_picco_e_tratti_pesanti(self):
         """The owner's movie stuttered around minute 38 only: a short heavy stretch, not the whole file."""
         byte = lambda mbit: int(mbit * 1e6 / 8)   # noqa: E731
@@ -203,6 +245,10 @@ class Pesi(Base):
         firma = buono.stat()
         self.assertEqual([peso.analizza(str(p))["difetto"] for p in (buono, tronco, muto)], ["", "incompleto", "muto"])
         esito = peso.analizza(str(buono))
+        from core import coordinatore
+        stop = threading.Event()
+        with patch.object(peso, "in_affanno", return_value=False):
+            self.assertEqual(peso.analizza(str(buono), stop, coordinatore.RitmoAnalisi(stop, True)), esito)
         self.assertAlmostEqual(esito["medio"], firma.st_size * 8 / 40 / 1e6, delta=.3)
         self.assertEqual((buono.stat().st_mtime_ns, buono.stat().st_size), (firma.st_mtime_ns, firma.st_size))
         fermo = threading.Event()

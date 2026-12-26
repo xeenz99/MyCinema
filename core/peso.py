@@ -196,13 +196,74 @@ def lavora(percorsi, stop=None, avanti=None, avanzamento=None, ritmo=None):
             esito = {"medio": 0, "picco": 0, "durata": 0, "tratti": [], "difetto": "illeggibile"}
         if stop is not None and stop.is_set():
             break
+        try:
+            if _firma(p) != firma:
+                continue
+        except OSError:
+            continue
         with _blocco:
             d = _registro()
-            d["video"][_chiave(p)] = dict(esito, firma=firma, versione=VERSIONE)
+            d["video"][_chiave(p)] = dict(esito, firma=firma, versione=VERSIONE,
+                                          avviso_in_attesa=bool(esito["difetto"]))
             _salva()
         if esito["difetto"]:
             guasti.append((p, esito["difetto"]))
     return guasti
+
+
+def difetto_grave(percorso):
+    """Known packet-analysis fault for the current version; silence alone is not corruption."""
+    v = noto(percorso) or {}
+    difetto = v.get("difetto")
+    return difetto if difetto in ("vuoto", "incompleto", "rovinato") else ""
+
+
+def avviso_attuale(percorso, firma, difetto):
+    """Check that the pending fault still belongs to this file version."""
+    v = noto(percorso)
+    return bool(v and v.get("avviso_in_attesa") is True
+                and v.get("firma") == list(firma) and v.get("difetto") == difetto)
+
+
+def avvisi_pendenti(percorsi, massimo=3):
+    """Bound notifications per round; leave the remainder in the existing registry."""
+    if massimo <= 0:
+        return []
+    with _blocco:
+        video = dict(_registro()["video"])
+    fuori, visti = [], set()
+    for p in percorsi:
+        k = _chiave(p)
+        if k in visti:
+            continue
+        visti.add(k)
+        v = video.get(k) or {}
+        if not v.get("avviso_in_attesa") or not v.get("difetto") or not v.get("firma"):
+            continue
+        firma, difetto = tuple(v["firma"]), v["difetto"]
+        if avviso_attuale(p, firma, difetto):
+            fuori.append((p, firma, difetto))
+            if len(fuori) >= massimo:
+                break
+    return fuori
+
+
+def conferma_avvisi(avvisi):
+    """Acknowledge only delivered versions; persist together, never acknowledge a new analysis."""
+    with _blocco:
+        modificati = []
+        for p, firma, difetto in avvisi:
+            if avviso_attuale(p, firma, difetto):
+                v = _registro()["video"][_chiave(p)]
+                v["avviso_in_attesa"] = False
+                modificati.append(v)
+        if modificati:
+            try:
+                _salva()
+            except BaseException:
+                for v in modificati:
+                    v["avviso_in_attesa"] = True
+                raise
 
 
 def togli_persi():

@@ -569,6 +569,35 @@ def file_da_pesare(app):
 DIFETTI = {"vuoto": "non contiene video", "incompleto": "finisce prima della fine", "rovinato": "ha parti rovinate", "muto": "non ha l'audio", "illeggibile": "non si riesce a leggere"}
 
 
+def _avvisa_difetti(app, percorsi):
+    """Deliver up to three outstanding faults even when no new analyses remain."""
+    from core import peso
+    avvisi = peso.avvisi_pendenti(percorsi)
+    if not avvisi or app._chiusura.is_set():
+        return
+
+    def consegna():
+        consegnati = []
+        for p, firma, difetto in avvisi:
+            if app._chiusura.is_set():
+                break
+            if not peso.avviso_attuale(p, firma, difetto):
+                continue
+            testo = f"{os.path.splitext(os.path.basename(p))[0]}: {DIFETTI.get(difetto, 'ha un problema')}. Meglio controllarlo prima di guardarlo."
+            try:
+                app.notifica("Un video ha un problema", testo)
+            except Exception:
+                logging.exception("avviso di un video con un problema")
+            else:
+                consegnati.append((p, firma, difetto))
+        try:
+            peso.conferma_avvisi(consegnati)
+        except OSError:
+            logging.exception("conferma degli avvisi dei video")
+
+    app.after(0, consegna)
+
+
 def avvia_pesi(app, primo=8 * 60_000, ogni=5 * 60_000):
     """Analisi e anteprime a turno, anche durante una visione a basso regime."""
     from core import anteprime, cartelli, coordinatore, impostazioni, peso
@@ -594,6 +623,7 @@ def avvia_pesi(app, primo=8 * 60_000, ogni=5 * 60_000):
             immagini = tutti if impostazioni.carica().get("anteprime_barra", True) else []
             da_fare = peso.da_fare(tutti)
             if not da_fare and not cartelli.da_fare(tutti) and not anteprime.da_fare(immagini):
+                _avvisa_difetti(app, tutti)
                 return
 
             def sorveglia():
@@ -614,7 +644,6 @@ def avvia_pesi(app, primo=8 * 60_000, ogni=5 * 60_000):
                 def dettaglio(p):
                     attivita.dettaglio(lav, os.path.basename(p))
 
-                guasti = []
                 anteprime.fai_posto(immagini)
                 code = [(anteprime, iter(p for p in immagini if anteprime.da_fare([p]))),
                         (peso, iter(da_fare)),
@@ -631,15 +660,11 @@ def avvia_pesi(app, primo=8 * 60_000, ogni=5 * 60_000):
                         attive[i] = False
                         continue
                     esito = modulo.lavora([p], fermo, avanti, dettaglio, ritmo=ritmo)
-                    if modulo is peso:
-                        guasti.extend(esito)
-                    elif modulo is anteprime and esito is False:
+                    if modulo is anteprime and esito is False:
                         attive[i] = False
                 if not fermo.is_set():
                     peso.togli_persi()
-            for p, difetto in guasti[:3]:
-                testo = f"{os.path.splitext(os.path.basename(p))[0]}: {DIFETTI[difetto]}. Meglio scaricarlo di nuovo prima di guardarlo."
-                app.after(0, lambda testo=testo: app.notifica("Un video ha un problema", testo))
+            _avvisa_difetti(app, tutti)
         except (coordinatore.Occupato, InterruptedError):
             return
         except Exception:

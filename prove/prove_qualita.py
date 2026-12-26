@@ -453,6 +453,49 @@ class ProveSostituzione(unittest.TestCase):
             qualita.togli_copia(copia, [altra], self.app)
         self.assertTrue(os.path.exists(a))
 
+    def test_copia_con_difetto_noto_richiede_conferma_anche_con_automatico(self):
+        from core import peso
+        da, a = self.prepara()
+        with patch.object(peso, "difetto_grave", side_effect=lambda p: "rovinato" if p == a else ""):
+            fatti, (voce,), _ = self.giro()
+            self.assertEqual(fatti, [])
+            self.assertIn("ha un difetto rilevato", voce["motivo"])
+            self.assertNotIn("autorizzata", voce["sostituisce"])
+            self.assertTrue(os.path.isfile(da) and os.path.isfile(a))
+            self.assertEqual(self.quarantena(), [])
+            self.assertEqual(len(raccolta.sostituisci(voce, app=self.app, log=lambda _: None)), 1)
+        self.assertEqual(os.path.getsize(a), self.peso("grande"))
+        self.assertEqual([os.path.getsize(p) for p in self.quarantena()], [self.peso("piccolo")])
+
+    def test_doppione_non_si_toglie_se_superstite_ha_difetto_noto(self):
+        from core import peso
+        a = self.metti("piccolo", os.path.join(self.film, self.TITOLO + ".mp4"))
+        b = self.metti("grande", os.path.join(self.film, self.TITOLO + ".mkv"))
+        (g,) = qualita.doppioni(self.lib)
+        copia, altra = (next(c for c in g["copie"] if c["percorso"] == p) for p in (a, b))
+        with patch.object(peso, "difetto_grave", side_effect=lambda p: "rovinato" if p == b else ""), patch.object(qualita, "riproducibile", return_value="") as decodifica:
+            with self.assertRaisesRegex(OSError, "difetto noto"):
+                qualita.togli_copia(copia, [altra], self.app)
+            decodifica.assert_not_called()
+        self.assertTrue(os.path.exists(a) and os.path.exists(b))
+        self.assertEqual(self.quarantena(), [])
+
+    def test_doppione_non_si_toglie_se_superstite_cambia_durante_prova(self):
+        a = self.metti("piccolo", os.path.join(self.film, self.TITOLO + ".mp4"))
+        b = self.metti("grande", os.path.join(self.film, self.TITOLO + ".mkv"))
+        (g,) = qualita.doppioni(self.lib)
+        copia, altra = (next(c for c in g["copie"] if c["percorso"] == p) for p in (a, b))
+
+        def cambia(*args):
+            st = os.stat(b)
+            os.utime(b, ns=(st.st_atime_ns, st.st_mtime_ns + 2_000_000_000))
+            return ""
+        with patch.object(qualita, "riproducibile", side_effect=cambia):
+            with self.assertRaises(OSError):
+                qualita.togli_copia(copia, [altra], self.app)
+        self.assertTrue(os.path.exists(a) and os.path.exists(b))
+        self.assertEqual(self.quarantena(), [])
+
     def test_azioni_web_solo_dal_pc_e_confermate(self):
         pag = Pagine(self.app, SimpleNamespace())
         for azione in ("raccolta_sostituisci", "doppioni", "doppione_togli"):

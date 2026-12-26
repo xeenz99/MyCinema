@@ -87,6 +87,118 @@ class Pesi(Base):
                 callbacks.pop(0)()
             self.assertEqual(len(eseguiti), 6)
 
+    def _difetti(self, quanti):
+        file = [self.film_dir / f"difetto-{n}.mkv" for n in range(quanti)]
+        for p in file:
+            p.write_bytes(b"x" * 10)
+        esito = {"medio": 1, "picco": 1, "durata": 10, "tratti": [], "difetto": "rovinato"}
+        with patch.object(peso, "analizza", return_value=esito):
+            self.assertEqual(len(peso.lavora(map(str, file))), quanti)
+        return list(map(str, file))
+
+    def test_avvisi_non_persi_oltre_tre_e_non_ripetuti(self):
+        file = self._difetti(5)
+        ricevuti, callbacks = [], []
+        app = SimpleNamespace(_chiusura=threading.Event(), notifica=lambda t, m: ricevuti.append(m),
+                              after=lambda ms, fn: callbacks.append(fn))
+        compiti._avvisa_difetti(app, file)
+        compiti._avvisa_difetti(app, file)  # two callbacks already queued, only one delivery each
+        callbacks.pop(0)()
+        callbacks.pop(0)()
+        self.assertEqual(len(ricevuti), 3)
+        peso._letti = None  # restart: the remaining two were not discarded
+        self.assertEqual(len(peso.avvisi_pendenti(file)), 2)
+        compiti._avvisa_difetti(app, file)
+        callbacks.pop(0)()
+        peso._letti = None
+        self.assertEqual(len(ricevuti), 5)
+        self.assertEqual(len(set(ricevuti)), 5)
+        self.assertEqual(peso.avvisi_pendenti(file), [])
+        compiti._avvisa_difetti(app, file)
+        self.assertEqual(callbacks, [])
+
+    def test_avviso_non_spedisce_file_sostituito_o_rimosso(self):
+        file = self._difetti(3)
+        ricevuti, callbacks = [], []
+        app = SimpleNamespace(_chiusura=threading.Event(), notifica=lambda t, m: ricevuti.append(m),
+                              after=lambda ms, fn: callbacks.append(fn))
+        compiti._avvisa_difetti(app, file)
+        Path(file[0]).write_bytes(b"versione nuova")
+        Path(file[1]).unlink()
+        callbacks.pop(0)()
+        self.assertEqual(len(ricevuti), 1)
+        self.assertIn("difetto-2", ricevuti[0])
+        self.assertEqual(peso.avvisi_pendenti(file), [])
+        self.assertIn(file[0], peso.da_fare(file))
+        self.assertEqual(peso.difetto_grave(file[0]), "")
+        self.assertEqual(peso.difetto_grave(file[2]), "rovinato")
+
+    def test_avviso_fallito_rimane_in_attesa_e_chiusura_non_lo_consuma(self):
+        file = self._difetti(1)
+        callbacks = []
+        app = SimpleNamespace(_chiusura=threading.Event(), after=lambda ms, fn: callbacks.append(fn))
+        def fallisce(*args):
+            raise OSError("notifica non disponibile")
+        app.notifica = fallisce
+        compiti._avvisa_difetti(app, file)
+        with self.assertLogs(level="ERROR"):
+            callbacks.pop(0)()
+        self.assertEqual(len(peso.avvisi_pendenti(file)), 1)
+        compiti._avvisa_difetti(app, file)
+        app._chiusura.set()
+        callbacks.pop(0)()
+        self.assertEqual(len(peso.avvisi_pendenti(file)), 1)
+
+    def test_conferma_non_persa_se_scrittura_fallisce(self):
+        file = self._difetti(1)
+        avvisi = peso.avvisi_pendenti(file)
+        with patch.object(peso, "_salva", side_effect=OSError("disco non disponibile")):
+            with self.assertRaises(OSError):
+                peso.conferma_avvisi(avvisi)
+        self.assertEqual(peso.avvisi_pendenti(file), avvisi)
+        peso._letti = None
+        self.assertEqual(peso.avvisi_pendenti(file), avvisi)
+        peso.conferma_avvisi(avvisi)
+        peso._letti = None
+        self.assertEqual(peso.avvisi_pendenti(file), [])
+
+    def test_vecchio_registro_non_ripete_avvisi_e_conferma_non_tocca_nuovo(self):
+        file = self._difetti(2)
+        avvisi = peso.avvisi_pendenti(file)
+        with peso._blocco:
+            peso._registro()["video"][peso._chiave(file[0])].pop("avviso_in_attesa")
+            peso._salva()
+        self.assertEqual(len(peso.avvisi_pendenti(file)), 1)
+        p = file[1]
+        Path(p).write_bytes(b"altra versione")
+        esito = {"medio": 1, "picco": 1, "durata": 10, "tratti": [], "difetto": "muto"}
+        with patch.object(peso, "analizza", return_value=esito):
+            peso.lavora([p])
+        peso.conferma_avvisi(avvisi)
+        self.assertEqual([(x[0], x[2]) for x in peso.avvisi_pendenti(file)], [(p, "muto")])
+
+    def test_avvisi_restano_spedibili_senza_nuove_analisi(self):
+        from core import anteprime, cartelli, coordinatore
+        file = self._difetti(1)
+        ricevuti, callbacks = [], []
+        app = SimpleNamespace(_chiusura=threading.Event(), guardando=False, gioco=False,
+                              notifica=lambda t, m: ricevuti.append(m), after=lambda ms, fn: callbacks.append(fn))
+        archivio = SimpleNamespace(in_corso=False, film=True, analisi=False)
+        with (patch.object(compiti, "archivio", return_value=archivio),
+              patch.object(compiti, "in_visione_ovunque", return_value=False),
+              patch.object(compiti, "sta_per_riposare", return_value=False),
+              patch.object(compiti, "file_da_pesare", return_value=file),
+              patch.object(compiti.ciclo_vita, "avvia_thread", side_effect=lambda app, stop, fn, **kw: fn()),
+              patch.object(anteprime, "da_fare", return_value=False),
+              patch.object(cartelli, "da_fare", return_value=False),
+              patch.object(coordinatore, "lavoro") as lavoro):
+            compiti.avvia_pesi(app)
+            callbacks.pop(0)()
+            callbacks.pop(0)()
+            lavoro.assert_not_called()
+        self.assertEqual(len(ricevuti), 1)
+        self.assertEqual(peso.avvisi_pendenti(file), [])
+
     def test_medio_picco_e_tratti_pesanti(self):
         """The owner's movie stuttered around minute 38 only: a short heavy stretch, not the whole file."""
         byte = lambda mbit: int(mbit * 1e6 / 8)   # noqa: E731

@@ -262,7 +262,8 @@ function player(pos=950) {
 }
 """
         js = ambiente + "\n" + "\n".join((ROOT / "tv/js" / f).read_text(encoding="utf-8") for f in ("regole.js", "player.js")) + "\n" + codice
-        r = subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", timeout=15)
+        # stdin avoids the Windows CreateProcess command-line length limit.
+        r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=15)
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_pressioni_durante_seek_callback_prima_del_timer(self):

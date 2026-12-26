@@ -491,25 +491,38 @@ def doppioni(cartella, stop=None, avanzamento=None, solo=None, contenuto=False):
 
 def togli_copia(copia, altre, app=None, stop=None):
     """Mette da parte una copia solo se ne resta almeno un'altra invariata che si riproduce davvero."""
-    from core import pulizia_visti
+    from core import peso, pulizia_visti
     if not copia.get("identita"):
         raise OSError("copia non verificabile")
     motivo = vietato(copia["percorso"], app)
     if motivo:
         raise OSError(motivo)
+
+    def superstite_valido(a):
+        return (a.get("identita") and os.path.normcase(os.path.abspath(a["percorso"])) != os.path.normcase(os.path.abspath(copia["percorso"]))
+                and list(pulizia_visti.identita_file(a["percorso"])) == list(a["identita"])
+                and not peso.difetto_grave(a["percorso"]))
+
     resta = None
     for a in altre:
         try:
-            if a.get("identita") and list(pulizia_visti.identita_file(a["percorso"])) == list(a["identita"]) \
-                    and not riproducibile(a["percorso"], a["scheda"].get("durata"), stop):
+            if superstite_valido(a) and not riproducibile(a["percorso"], a["scheda"].get("durata"), stop) and superstite_valido(a):
                 resta = a
                 break
         except OSError:
             continue
     if resta is None:
-        raise OSError("l'altra copia non si riproduce o è cambiata: non tolgo niente")
+        raise OSError("l'altra copia non si riproduce, ha un difetto noto o è cambiata: non tolgo niente")
+    if stop is not None and stop.is_set():
+        raise InterruptedError("controllo interrotto")
+    # Playback, keep flags and identity may change while the samples are decoded.
+    motivo = vietato(copia["percorso"], app)
+    if motivo:
+        raise OSError(motivo)
     if list(pulizia_visti.identita_file(copia["percorso"])) != list(copia["identita"]):
         raise OSError("il file è cambiato: ricontrolla i doppioni")
+    if not superstite_valido(resta):
+        raise OSError("l'altra copia è cambiata o ha un difetto noto: non tolgo niente")
     voce = metti_da_parte(copia["percorso"], copia["identita"])
     _segue_scheda(copia["percorso"], [a["percorso"] for a in altre], voce)
     return voce

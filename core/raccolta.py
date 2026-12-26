@@ -380,6 +380,12 @@ def _valuta_sostituzione(voce, v, trovato, destinazione, app=None, stop=None):
     testo = {qualita.MIGLIORE: "il film c'è già, quella nuova è migliore: ", qualita.PEGGIORE: "il film c'è già: ",
              qualita.UGUALE: "il film c'è già: ", qualita.DUBBIO: "il film c'è già e non so quale tenere: "}[esito]
     voce["motivo"] = testo + "; ".join(motivi)
+    from core import peso
+    if peso.difetto_grave(vecchio):
+        # A lower-resolution replacement may be useful, but the known fault
+        # never overrides edition/track/identity checks or grants automatic approval.
+        voce["motivo"] += " · la copia in libreria ha un difetto rilevato: verifica la sostituzione"
+        return
     if esito != qualita.MIGLIORE or not qualita.automatica() or not id_tmdb:
         return
     ostacolo = qualita.vietato(vecchio, app) or qualita.riproducibile(voce["sorgente"], nuova.get("durata"), stop)

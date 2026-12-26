@@ -2986,17 +2986,28 @@ class Pagine:
 
     def a_arresto(self, c):
         """Spegnere il PC o mandarlo a riposo da un telefono o dalla TV. Con qualcuno che guarda o una copia in corso prima lo dice."""
-        from core import spegnimento
+        from core import spegnimento, lingua
         scelta = c.get("scelta")
         if scelta == "annulla":
-            return {"ok": spegnimento.annulla()}
+            ident = c.get("id_arresto")
+            valido = "id_arresto" not in c or isinstance(ident, str) and bool(ident)
+            ok = valido and spegnimento.annulla(ident)
+            return {"ok": ok, **({} if ok else {"errore": lingua.t("shutdown.expired")})}
         if scelta not in ("spegni", "sospendi"):
             return {"ok": False, "errore": "azione sconosciuta"}
+        # An existing warning can be cancelled without first confirming a different power action.
+        corrente = spegnimento.in_corso()
+        if corrente:
+            return {"ok": False, "errore": lingua.t("shutdown.already_pending"), "arresto": corrente}
         motivi = [] if c.get("lo_stesso") is True else spegnimento.ostacoli(self.app)
         if motivi:
             return {"ok": False, "motivi": motivi}
-        spegnimento.avvia(self.app, scelta, chiesto=True, stop=getattr(self.app, "_chiusura", None))
-        return {"ok": True, "arresto": spegnimento.in_corso()}
+        arresto = spegnimento.avvia(self.app, scelta, chiesto=True, stop=getattr(self.app, "_chiusura", None), dettagli=True)
+        if not arresto:
+            # There may already be an automatic warning. Let the caller explicitly cancel that exact warning.
+            corrente = spegnimento.in_corso()
+            return {"ok": False, "errore": lingua.t("shutdown.already_pending"), **({"arresto": corrente} if corrente else {})}
+        return {"ok": True, "arresto": arresto}
 
     def a_telefono_tv(self, c):
         """Consente o rifiuta una TV che ha chiesto di collegarsi. Solo dal PC, davanti al codice."""

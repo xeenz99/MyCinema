@@ -342,6 +342,43 @@ const q=player(500);q.fineFlusso();assert.equal(q.riaperture,1);assert.equal(q.c
 """)
 
 
+@unittest.skipUnless(shutil.which("node"), "needs Node")
+class ArrestoTV(unittest.TestCase):
+    def test_invia_identita_del_preavviso_visibile(self):
+        app = (ROOT / "tv" / "js" / "app.js").read_text(encoding="utf-8")
+        a = app.index("  async arrestoManda(")
+        b = app.index("  guardaDopo()", a)
+        js = r"""
+const assert = require("node:assert/strict");
+const tr = x => x, esc = x => x, pulsante = (nome, dati) => dati;
+const inviati = [];
+let risposta = {ok:true,arresto:{id:"primo",azione:"spegni",fra:60}};
+const Pc = {chiedi:async (_url, dati)=>{inviati.push(dati);return risposta;}};
+const App = {spegne:"spegni",via(){},finestra(html){this.html=html;},avviso(t){this.messaggio=t;},
+""" + app[a:b] + r"""
+};
+(async()=>{
+  await App.arrestoManda(false);
+  assert.match(App.html,/data-arresto="primo"/);
+  risposta = {ok:false,errore:"Scaduto"};
+  await App.arrestoNo({dataset:{arresto:"primo"}});
+  assert.equal(inviati.at(-1).id_arresto,"primo");
+  assert.equal(App.messaggio,"Scaduto");
+  risposta = {ok:false,errore:"Gia in corso",arresto:{id:"secondo",azione:"sospendi",fra:15}};
+  App.spegne="spegni"; await App.arrestoManda(false);
+  assert.match(App.html,/data-arresto="secondo"/);
+  assert.match(App.html,/Gia in corso/);
+  assert.ok(!App.html.includes("fatto_spegni"));
+  risposta = {ok:true}; await App.arrestoNo({dataset:{arresto:"secondo"}});
+  assert.equal(inviati.at(-1).id_arresto,"secondo");
+  await App.arrestoNo({dataset:{}});
+  assert.ok(!("id_arresto" in inviati.at(-1)));
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        r = subprocess.run([shutil.which("node"), "-"], input=js, capture_output=True, text=True, timeout=15, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+
 class Pacchetto(unittest.TestCase):
     def test_stesse_chiavi_nelle_due_lingue(self):
         testo = (ROOT / "tv" / "js" / "testi.js").read_text(encoding="utf-8")

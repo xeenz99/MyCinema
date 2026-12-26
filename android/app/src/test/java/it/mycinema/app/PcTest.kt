@@ -85,6 +85,17 @@ class PcTest {
         assertEquals("https://pc.example.ts.net", Pc("https://pc.example.ts.net:443/", "1", sessione).origine)
     }
 
+    @Test fun annullaSoltantoIlPreavvisoMostrato() = runBlocking {
+        risposta = Triple(200, """{"ok":true,"arresto":{"id":"vecchio","azione":"spegni","fra":60}}""", emptyMap())
+        val avviato = pc.arresto("spegni", false)
+        val id = avviato.getJSONObject("arresto").getString("id")
+        risposta = Triple(200, """{"ok":false,"errore":"scaduto"}""", emptyMap())
+        assertEquals(false, pc.arresto("annulla", false, id).optBoolean("ok"))
+        assertEquals("vecchio", JSONObject(ricevute.last()["corpo"]!!).getString("id_arresto"))
+        pc.arresto("annulla", false)
+        assertTrue(!JSONObject(ricevute.last()["corpo"]!!).has("id_arresto"))
+    }
+
     @Test fun guardaSuEscludeSoloQuestoDispositivo() = runBlocking {
         risposta = Triple(200, """{"dispositivi":[{"sessione":"mc:tel-1","nome":"Telefono"},{"sessione":"mc:tel-2","nome":"Telefono"},{"sessione":"mc:tv-1","nome":"TV"}]}""", emptyMap())
         assertEquals(listOf("mc:tel-2", "mc:tv-1"), pc.dispositivi("tel-1").map { it.sessione })

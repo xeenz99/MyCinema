@@ -156,13 +156,17 @@ const App = {
   arrestoForza() { return this.arrestoManda(true); },
   async arrestoManda(loStesso) {
     this.via();
+    const scelta = this.spegne;
     let r;
-    try { r = await Pc.chiedi("/api/fai", { azione: "arresto", scelta: this.spegne, lo_stesso: loStesso }); } catch (x) { return this.avviso(tr("pc_spento")); }
-    if (r.ok) return this.finestra(`<h2>${tr("fatto_" + this.spegne)}</h2><div class="azioni" data-riga>${pulsante(tr("chiudi"), 'data-fatto="via"', "pieno")}${pulsante(tr("annulla"), 'data-fatto="arrestoNo"')}</div>`);
+    try { r = await Pc.chiedi("/api/fai", { azione: "arresto", scelta, lo_stesso: loStesso }); } catch (x) { return this.avviso(tr("pc_spento")); }
+    if (r.ok || r.arresto && r.arresto.id) {
+      const id = r.arresto && r.arresto.id || "";
+      return this.finestra(`<h2>${esc(r.ok ? tr("fatto_" + scelta) : r.errore || tr("errore"))}</h2><div class="azioni" data-riga>${pulsante(tr("chiudi"), 'data-fatto="via"', "pieno")}${pulsante(tr("annulla"), 'data-fatto="arrestoNo" data-arresto="' + esc(id) + '"')}</div>`);
+    }
     if (!r.motivi) return this.avviso(r.errore || tr("errore"));
     return this.finestra(`<h2>${tr("adesso_no")}</h2><p>${r.motivi.map(esc).join("<br>")}</p><div class="azioni" data-riga>${pulsante(tr("annulla"), 'data-fatto="via"', "pieno")}${pulsante(tr("lo_stesso"), 'data-fatto="arrestoForza"')}</div>`);
   },
-  async arrestoNo() { this.via(); try { const r = await Pc.chiedi("/api/fai", { azione: "arresto", scelta: "annulla" }); this.avviso(tr(r.ok ? "arresto_annullato" : "errore")); } catch (x) { this.avviso(tr("pc_spento")); } },
+  async arrestoNo(e) { const id = e && e.dataset.arresto; this.via(); try { const r = await Pc.chiedi("/api/fai", { azione: "arresto", scelta: "annulla", ...(id ? {id_arresto: id} : {}) }); this.avviso(r.ok ? tr("arresto_annullato") : r.errore || tr("errore")); } catch (x) { this.avviso(tr("pc_spento")); } },
   guardaDopo() { const p = this.dopo; this.via(); Player.apri({ film: p.film }, p.titolo); },
   esci() { try { tizen.application.getCurrentApplication().exit(); } catch (e) { this.via(); } },
 

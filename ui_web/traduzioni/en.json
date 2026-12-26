@@ -1240,6 +1240,8 @@
   "shutdown.soon": "The PC is about to shut down",
   "shutdown.sleep_soon": "The PC is about to sleep",
   "shutdown.how_to_stop": "In one minute. Move the mouse to cancel.",
+  "shutdown.expired": "This warning is no longer active. No other shutdown was cancelled.",
+  "shutdown.already_pending": "A shutdown or sleep warning is already pending.",
   "menu.coda": "Queue",
   "coda.titolo": "Your queue",
   "queue.desc": "The movies to watch one after the other. When a movie ends, on any device, MyCinema offers the next one.",

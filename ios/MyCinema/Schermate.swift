@@ -460,7 +460,7 @@ struct Impostazioni: View {
     /// «spegni» o «sospendi»: si chiede; [motivi] se il PC è occupato, [partito] quando il minuto è già cominciato.
     @State private var arresto: Arresto?
     @State private var file: FilePronto?
-    private struct Arresto { let scelta: String; var motivi: [String] = []; var partito = false }
+    private struct Arresto { let scelta: String; var motivi: [String] = []; var partito = false; var id: String? = nil; var messaggio: String? = nil }
     private struct FilePronto: Identifiable { let id = UUID(); let url: URL }
     var body: some View {
         Form {
@@ -506,7 +506,7 @@ struct Impostazioni: View {
             }.listRowBackground(Colori.pannello)
         }.scrollContentBackground(.hidden).navigationTitle(tr("Impostazioni", "Settings"))
         .confirmationDialog(arresto.map(titolo) ?? "", isPresented: Binding(get: { arresto != nil }, set: { if !$0 { arresto = nil } }), titleVisibility: .visible, presenting: arresto) { a in
-            if a.partito { Button(tr("Annulla: lascialo acceso", "Cancel: leave it on")) { manda("annulla") }; Button(tr("Va bene", "OK"), role: .cancel) {} }
+            if a.partito { Button(tr("Annulla: lascialo acceso", "Cancel: leave it on")) { manda("annulla", id: a.id) }; Button(tr("Va bene", "OK"), role: .cancel) {} }
             else if !a.motivi.isEmpty { Button(tr("Fallo lo stesso", "Do it anyway"), role: .destructive) { manda(a.scelta, loStesso: true) }; Button(tr("Annulla", "Cancel"), role: .cancel) {} }
             else { Button(a.scelta == "spegni" ? tr("Spegni", "Shut down") : tr("Metti a riposo", "Put to sleep")) { manda(a.scelta) }; Button(tr("Annulla", "Cancel"), role: .cancel) {} }
         }
@@ -519,17 +519,24 @@ struct Impostazioni: View {
         Task { if (try? await pc.fai("imposta", ["chiave": k, "valore": v])) == nil { stato.nonSalvato(); delPc = try? await pc.pagina("impostazioni") } }
     }
     private func titolo(_ a: Arresto) -> String {
+        if let m = a.messaggio, !m.isEmpty { return m }
         let s = a.scelta == "spegni"
         if a.partito { return s ? tr("Il PC si spegne fra un minuto", "The PC shuts down in one minute") : tr("Il PC va a riposo fra un minuto", "The PC goes to sleep in one minute") }
         if !a.motivi.isEmpty { return tr("Adesso il PC è occupato", "The PC is busy now") + "\n" + a.motivi.joined(separator: "\n") }
         return s ? tr("Spegnere il PC?", "Shut down the PC?") : tr("Mettere il PC a riposo?", "Put the PC to sleep?")
     }
-    private func manda(_ scelta: String, loStesso: Bool = false) {
+    private func manda(_ scelta: String, loStesso: Bool = false, id: String? = nil) {
         guard let pc = stato.pc else { return }
+        var dati: [String: Any] = ["scelta": scelta, "lo_stesso": loStesso]
+        if let id = id, !id.isEmpty { dati["id_arresto"] = id }
         Task {
-            guard let r = try? await pc.fai("arresto", ["scelta": scelta, "lo_stesso": loStesso]) else { return stato.di(tr("Il PC non risponde.", "The PC does not answer.")) }
+            guard let r = try? await pc.fai("arresto", dati) else { return stato.di(tr("Il PC non risponde.", "The PC does not answer.")) }
+            guard stato.pc === pc else { return }
             if scelta == "annulla" { stato.di(r.si("ok") ? tr("Annullato: il PC resta acceso", "Cancelled: the PC stays on") : r.testo("errore")) }
-            else if r.si("ok") { arresto = Arresto(scelta: scelta, partito: true) } else if !r.testi("motivi").isEmpty { arresto = Arresto(scelta: scelta, motivi: r.testi("motivi")) } else { stato.di(r.testo("errore")) }
+            else if r.si("ok") { arresto = Arresto(scelta: scelta, partito: true, id: r.ogg("arresto")?.opz("id")) }
+            else if let corrente = r.ogg("arresto"), let id = corrente.opz("id") { arresto = Arresto(scelta: corrente.testo("azione"), partito: true, id: id, messaggio: r.testo("errore")) }
+            else if !r.testi("motivi").isEmpty { arresto = Arresto(scelta: scelta, motivi: r.testi("motivi")) }
+            else { stato.di(r.testo("errore")) }
         }
     }
     /// Il file del PC con dentro il registro di questo iPhone; se il PC non risponde, solo questo.

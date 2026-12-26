@@ -1240,6 +1240,8 @@
   "shutdown.soon": "Il PC sta per spegnersi",
   "shutdown.sleep_soon": "Il PC sta per andare a riposo",
   "shutdown.how_to_stop": "Fra un minuto. Muovi il mouse per annullare.",
+  "shutdown.expired": "Questo preavviso non è più attivo. Non è stato annullato alcun altro arresto.",
+  "shutdown.already_pending": "È già in corso un preavviso di spegnimento o riposo.",
   "menu.coda": "Coda",
   "coda.titolo": "La tua coda",
   "queue.desc": "I film da guardare uno dopo l’altro. Finito un film, su qualunque dispositivo, MyCinema ti propone quello dopo.",

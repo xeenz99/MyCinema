@@ -109,7 +109,9 @@ class MinutoPrimaDiSpegnere(Cartella):
                 patch.object(pc, "secondi_inattivo", return_value=fermo_da), patch.object(pc.subprocess, "Popen") as comando, patch.object(pc, "sospendi") as riposo:
             self.assertTrue(spegnimento.avvia(app, azione, chiesto))
             self.assertFalse(spegnimento.avvia(app))   # one at a time
-            self.assertEqual(spegnimento.in_corso(), {"azione": azione, "fra": 60})
+            corrente = spegnimento.in_corso()
+            self.assertEqual(corrente, {"id": corrente["id"], "azione": azione, "fra": 60})
+            self.assertTrue(corrente["id"])
             app.notifica.assert_called_once()
             args = filo.call_args.kwargs["args"]
             args[1].annullato.wait = lambda s: ora.__setitem__(0, ora[0] + s) or annulla and spegnimento.annulla() and args[1].annullato.is_set()
@@ -139,6 +141,25 @@ class MinutoPrimaDiSpegnere(Cartella):
                 patch.object(impostazioni, "carica", preferenze), patch.object(pc, "spegni") as comando:
             self.assertFalse(spegnimento._attendi(None, a))
             comando.assert_not_called()
+
+    def test_annulla_preciso_e_preavviso_distinto(self):
+        vecchio = spegnimento.Arresto("spegni", True)
+        nuovo = spegnimento.Arresto("sospendi", False)
+        self.assertNotEqual(vecchio.ident, nuovo.ident)
+        with patch.object(spegnimento, "_attuale", nuovo):
+            self.assertFalse(spegnimento.annulla(vecchio.ident))
+            self.assertFalse(nuovo.annullato.is_set())
+            self.assertEqual(spegnimento.in_corso()["id"], nuovo.ident)
+            self.assertTrue(spegnimento.annulla(nuovo.ident))
+            self.assertIsNone(spegnimento.in_corso())
+            self.assertFalse(spegnimento.annulla(nuovo.ident))
+        with patch.object(spegnimento, "_attuale", None), patch.object(spegnimento.threading, "Thread") as filo:
+            app = SimpleNamespace(after=lambda *_: None)
+            esito = spegnimento.avvia(app, dettagli=True)
+            a = filo.call_args.kwargs["args"][1]
+            self.assertEqual(esito["id"], a.ident)
+            self.assertFalse(spegnimento.avvia(app, "sospendi", dettagli=True))
+            self.assertEqual(spegnimento.in_corso()["id"], a.ident)
 
     def test_si_forza_solo_se_scelto(self):
         impostazioni.imposta("spegni_forzato", True)

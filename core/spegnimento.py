@@ -6,6 +6,7 @@ chiede, e un documento non salvato andrebbe perso. Si forza solo se chi usa il P
 import logging
 import threading
 import time
+import uuid
 
 from core import impostazioni
 
@@ -16,22 +17,28 @@ _attuale = None   # l'arresto in preavviso: uno alla volta
 
 class Arresto:
     def __init__(self, azione, chiesto):
+        self.ident = uuid.uuid4().hex
         self.esecuzione = False
         self.azione, self.chiesto = azione, chiesto   # chiesto: qualcuno l'ha chiesto da un dispositivo
         self.inizio, self.annullato = time.monotonic(), threading.Event()
 
 
+def _descrivi(a):
+    return {"id": a.ident, "azione": a.azione, "fra": max(0, round(PREAVVISO_S - (time.monotonic() - a.inizio)))}
+
+
 def in_corso():
-    """{"azione", "fra"} se il PC sta per spegnersi o andare a riposo, altrimenti None."""
-    a = _attuale
-    return {"azione": a.azione, "fra": max(0, round(PREAVVISO_S - (time.monotonic() - a.inizio)))} if a else None
-
-
-def annulla():
-    """True se c'era qualcosa da annullare."""
+    """Current warning, including its identity, or None."""
     with _blocco:
         a = _attuale
-        if a is None or a.esecuzione:
+        return _descrivi(a) if a and not a.annullato.is_set() and not a.esecuzione else None
+
+
+def annulla(ident=None):
+    """Cancel only the requested warning; no identity retains legacy local/client behaviour."""
+    with _blocco:
+        a = _attuale
+        if a is None or a.esecuzione or a.annullato.is_set() or (ident is not None and ident != a.ident):
             return False
         a.annullato.set()
         return True
@@ -62,20 +69,21 @@ def _qualcuno(app, a):
     return telefono or compiti._player_protegge_riposo(app)
 
 
-def avvia(app, azione="spegni", chiesto=False, stop=None, ogni=3):
-    """Comincia il minuto di preavviso. False se ce n'è già uno."""
+def avvia(app, azione="spegni", chiesto=False, stop=None, ogni=3, dettagli=False):
+    """Start the warning; False if already pending. With details return this exact warning, not a later one."""
     global _attuale
     with _blocco:
         if _attuale is not None:
             return False
         a = _attuale = Arresto(azione, chiesto)
+        esito = _descrivi(a) if dettagli else True
     try:
         from core.lingua import t
         app.after(0, lambda: app.notifica(t("shutdown.soon" if azione == "spegni" else "shutdown.sleep_soon"), t("shutdown.how_to_stop")))
     except Exception:
         logging.debug("avviso di spegnimento", exc_info=True)
     threading.Thread(target=_attendi, args=(app, a, stop, ogni), daemon=True, name="spegnimento").start()
-    return True
+    return esito
 
 
 def _attendi(app, a, stop=None, ogni=3):

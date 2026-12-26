@@ -179,18 +179,38 @@ class DaUnAltroDispositivo(ComandaDalPC):
         self.assertEqual([v["id"] for v in altri_telefoni.elenco("tel-nuovo123")], ["tel-vecchio1"])
 
     def test_spegnere_dal_telefono(self):
-        with patch.object(spegnimento, "avvia") as avvia, patch.object(raccolta, "in_corso", return_value=False):
+        with patch.object(spegnimento, "avvia", side_effect=[{"id": "uno", "azione": "spegni", "fra": 60}, {"id": "due", "azione": "sospendi", "fra": 60}, False]) as avvia, patch.object(raccolta, "in_corso", return_value=False):
             self.tv(film=self.id)
             r = self.fai("arresto", scelta="spegni")
             self.assertFalse(r["ok"])
             self.assertIn("TV", r["motivi"][0])
             avvia.assert_not_called()
-            self.assertTrue(self.fai("arresto", scelta="spegni", lo_stesso=True)["ok"])
+            avviato = self.fai("arresto", scelta="spegni", lo_stesso=True)
+            self.assertTrue(avviato["ok"])
+            self.assertEqual(avviato["arresto"]["id"], "uno")
             self.tv(film=self.id, pausa=True)
-            self.assertTrue(self.fai("arresto", scelta="sospendi")["ok"])
-            self.assertEqual([c.args[1] for c in avvia.call_args_list], ["spegni", "sospendi"])
+            self.assertEqual(self.fai("arresto", scelta="sospendi")["arresto"]["id"], "due")
+            with patch.object(spegnimento, "in_corso", side_effect=[None, {"id": "due", "azione": "sospendi", "fra": 15}]):
+                occupato = self.fai("arresto", scelta="spegni")
+                self.assertFalse(occupato["ok"])
+                self.assertEqual(occupato["arresto"]["id"], "due")
+            self.assertEqual([c.args[1] for c in avvia.call_args_list], ["spegni", "sospendi", "spegni"])
             self.assertFalse(self.fai("arresto", scelta="riavvia")["ok"])
         self.assertFalse(self.fai("arresto", scelta="annulla")["ok"])
+        corrente = spegnimento.Arresto("sospendi", False)
+        with patch.object(spegnimento, "_attuale", corrente):
+            with patch.object(spegnimento, "ostacoli") as ostacoli:
+                attivo = self.fai("arresto", scelta="spegni")
+                self.assertFalse(attivo["ok"])
+                self.assertEqual(attivo["arresto"]["id"], corrente.ident)
+                ostacoli.assert_not_called()
+            for ident in ("vecchio", "", None, 12):
+                self.assertFalse(self.fai("arresto", scelta="annulla", id_arresto=ident)["ok"])
+                self.assertFalse(corrente.annullato.is_set())
+            self.assertTrue(self.fai("arresto", scelta="annulla", id_arresto=corrente.ident)["ok"])
+            self.assertTrue(corrente.annullato.is_set())
+        with patch.object(spegnimento, "_attuale", spegnimento.Arresto("spegni", True)):
+            self.assertTrue(self.fai("arresto", scelta="annulla")["ok"])  # older client
 
 
 

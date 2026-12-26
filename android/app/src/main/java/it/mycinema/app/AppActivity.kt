@@ -294,15 +294,18 @@ class AppActivity : ComponentActivity() {
         }
     }
 
-    private class Arresto(val scelta: String, val motivi: List<String> = emptyList(), val partito: Boolean = false)
+    private class Arresto(val scelta: String, val motivi: List<String> = emptyList(), val partito: Boolean = false, val id: String = "", val messaggio: String = "")
 
-    private fun mandaArresto(scelta: String, loStesso: Boolean) {
+    private fun mandaArresto(scelta: String, loStesso: Boolean, id: String = "") {
         val p = pc ?: return
         arresto = null
         ambito.launch {
-            val r = try { p.fai("arresto", JSONObject().put("scelta", scelta).put("lo_stesso", loStesso)) } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch avviso(getString(R.string.offline_title)) }
-            if (scelta == "annulla") return@launch avviso(if (r.optBoolean("ok")) getString(R.string.pc_off_undone) else getString(R.string.not_saved))
-            if (r.optBoolean("ok")) arresto = Arresto(scelta, partito = true)
+            val r = try { p.arresto(scelta, loStesso, id) } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch avviso(getString(R.string.offline_title)) }
+            if (p !== pc) return@launch
+            if (scelta == "annulla") return@launch avviso(if (r.optBoolean("ok")) getString(R.string.pc_off_undone) else r.testo("errore").ifEmpty { getString(R.string.not_saved) })
+            val corrente = r.optJSONObject("arresto")
+            if (r.optBoolean("ok")) arresto = Arresto(scelta, partito = true, id = corrente?.testo("id").orEmpty())
+            else if (corrente != null && corrente.testo("id").isNotEmpty()) arresto = Arresto(corrente.testo("azione"), partito = true, id = corrente.testo("id"), messaggio = r.testo("errore"))
             else if (r.testi("motivi").isNotEmpty()) arresto = Arresto(scelta, r.testi("motivi"))
             else avviso(r.testo("errore"))
         }
@@ -627,9 +630,9 @@ class AppActivity : ComponentActivity() {
             arresto?.let { a ->
                 val spegni = a.scelta == "spegni"
                 ModalBottomSheet(onDismissRequest = { arresto = null }, containerColor = Colori.pannello) {
-                    ChiediArresto(getString(if (a.partito) (if (spegni) R.string.pc_off_done else R.string.pc_sleep_done) else if (a.motivi.isNotEmpty()) R.string.pc_busy else if (spegni) R.string.pc_off_ask else R.string.pc_sleep_ask), a.motivi,
+                    ChiediArresto(a.messaggio.ifEmpty { getString(if (a.partito) (if (spegni) R.string.pc_off_done else R.string.pc_sleep_done) else if (a.motivi.isNotEmpty()) R.string.pc_busy else if (spegni) R.string.pc_off_ask else R.string.pc_sleep_ask) }, a.motivi,
                         getString(if (a.partito) R.string.cancel else if (a.motivi.isNotEmpty()) R.string.anyway else if (spegni) R.string.pc_off else R.string.pc_sleep),
-                        { if (a.partito) mandaArresto("annulla", false) else mandaArresto(a.scelta, a.motivi.isNotEmpty()) }, getString(if (a.partito) R.string.close else R.string.cancel)) { arresto = null }
+                        { if (a.partito) mandaArresto("annulla", false, a.id) else mandaArresto(a.scelta, a.motivi.isNotEmpty()) }, getString(if (a.partito) R.string.close else R.string.cancel)) { arresto = null }
                 }
             }
             guardaSu?.let { cosa ->

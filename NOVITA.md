@@ -1,4 +1,45 @@
-# Novità della versione 1.8.0-beta.34
+# Novità della versione 1.8.0-beta.35
+
+## Novità
+
+- In Coda sul PC puoi attivare «Suggerisci titoli collegati a fine film». La scelta vale per tutto il profilo. Se lasci l’opzione spenta, a coda vuota non compare una proposta della saga.
+- Puoi nascondere un titolo da «Continua a guardare» e annullare la scelta senza segnarlo come visto.
+- Dalle copertine dei film disponibili sul PC puoi aggiungerli alla coda e aprire direttamente la scheda della libreria.
+- Il lettore ricorda la scelta dei sottotitoli tra film sul dispositivo, separatamente dalle serie.
+
+## Correzioni importanti
+
+- Sul TV è stato corretto il ritorno all’inizio dopo più avanzamenti di dieci secondi vicino alla fine del film.
+- Su Android la copertina della Home lascia spazio alla barra in alto e privilegia le immagini panoramiche.
+- Durante la riproduzione, trasferimenti, analisi e ricerca delle sigle regolano il carico in base alle risorse disponibili.
+- Raccolta controlla meglio i file incompleti. MyCinema avvisa se un file della libreria risulta mancante dopo controlli ripetuti.
+
+## COSA PROVARE
+
+- **PC** — Svuota la coda, attiva e disattiva i suggerimenti e riapri la scheda. Aggiungi un film dalla copertina e controlla che resti in coda cambiando l’opzione.
+- **Telefono** — Nascondi un titolo da «Continua a guardare» e annulla. Su Android controlla la copertina della Home.
+- **TV** — A coda vuota e suggerimenti spenti, avanza più volte di dieci secondi verso la fine. Verifica che il film non riparta e che non venga proposto un altro titolo. Poi aggiungi un film dal PC e verifica che abbia la precedenza.
+
+## Problemi noti
+
+- L'app iPhone è ancora una versione di prova. Può svegliare il PC solo sulla rete di casa e solo se è in sospensione, non se è spento.
+- Lo spegnimento con il PC già in sospensione richiede che Windows permetta i timer di riattivazione.
+- Le immagini sulla barra compaiono un po' alla volta: il PC le prepara quando è libero.
+- L'episodio o il film chiesto su un altro telefono si scarica quando quel telefono apre MyCinema.
+- Sull'iPhone, nei video scaricati, i sottotitoli delle scene straniere non aspettano il cambio di inquadratura.
+- Fuori casa MyCinema non si raggiunge: si guardano i video scaricati sul telefono.
+- Nel player dell'app mancano "Allunga solo i bordi" e la nitidezza.
+- Sul telefono i sottotitoli dei Blu-ray si vedono solo quando il file viene letto direttamente.
+- Le sigle si trovano solo nelle stagioni con almeno due episodi. Con una libreria grande la prima ricerca dura ore, un po' alla volta.
+- Gli scaricamenti sul telefono partono solo se la rete ha anche Internet: è una regola di Android. Con il Wi-Fi di casa senza linea restano allo 0%.
+- Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
+- Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
+- Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
+- Torrent lenti durante lo streaming: causa non ancora trovata.
+- La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
+- Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
+
+## Novità della versione 1.8.0-beta.34
 
 ## Novità
 

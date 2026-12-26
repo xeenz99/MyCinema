@@ -8,12 +8,14 @@ Separate documents: [tests](ROADMAP-PROVE.md), [security S1–S10](ROADMAP-SICUR
 | Then | Audit of the whole application; correction of what it finds and of any bug reported later |
 | beta.33 | New functions decided by the owner, listed under Beta.32. Published on 25 Dec 2026 |
 | beta.34 | Audit corrections, TMDB edition recognition and confirmed film/episode quarantine on PC. Published; owner acceptance pending |
-| 1.8.0 stable | Beta.34 after the combined owner acceptance, corrections only; final security check, independent review, explicit owner approval (owner, 25 Dec 11:15) |
+| beta.35 | Current development work through 9d3992b. Release candidate pending full validation. |
+| beta.36 | Remaining nonblocking work and device follow-up below, per owner. |
+| 1.8.0 stable | After the combined owner acceptance, corrections only; final security check, independent review, explicit owner approval (owner, 25 Dec 11:15) |
 | 1.9 | Several profiles at the same time and a children's profile |
 
 Findings of the owner come before new features. Security, authentication, data isolation, history and backup take priority in every lot. No merge, tag or release without the owner.
 
-## Post-beta.34 — owner discussion follow-up
+## Beta.36 — remaining work and prior validation
 
 | Finding | Status / next action |
 |---|---|

@@ -1,4 +1,42 @@
-# Novità della versione 1.8.0-beta.33
+# Novità della versione 1.8.0-beta.34
+
+## Novità
+
+- La libreria conserva l’edizione e l’anno indicati nel nome del file. Se TMDB ha solo la scheda del film originale, MyCinema segnala la provenienza dei dati quando trova una corrispondenza univoca.
+- Sul PC puoi scegliere «Rimuovi dalla libreria» per un film o un episodio. Controlla la copia e la scadenza prima di confermare. Il file va in quarantena e lo storico resta.
+
+## Correzioni importanti
+
+- La pulizia protegge i file con più episodi, distingue i film omonimi e ricontrolla «Tieni» prima di procedere.
+- Controlli aggiuntivi su backup, ripristino, conversione audio e lista «Da vedere».
+- Migliorati i tentativi di sincronizzazione dei punti di ripresa e la gestione degli annullamenti di scaricamenti e spegnimento.
+
+## COSA PROVARE
+
+- Cerca «Encore 2026» dopo una scansione e confronta la scheda con il film originale.
+- Con una copia di prova, annulla la rimozione, poi confermala e ripristina il file da Impostazioni › Pulizia e spazio prima della scadenza.
+- Controlla la ripresa da un altro dispositivo e prova «Voci più chiare» durante la riproduzione.
+
+## Problemi noti
+
+- L'app iPhone è ancora una versione di prova. Può svegliare il PC solo sulla rete di casa e solo se è in sospensione, non se è spento.
+- Lo spegnimento con il PC già in sospensione richiede che Windows permetta i timer di riattivazione.
+- Le immagini sulla barra compaiono un po' alla volta: il PC le prepara quando è libero.
+- L'episodio o il film chiesto su un altro telefono si scarica quando quel telefono apre MyCinema.
+- Sull'iPhone, nei video scaricati, i sottotitoli delle scene straniere non aspettano il cambio di inquadratura.
+- Fuori casa MyCinema non si raggiunge: si guardano i video scaricati sul telefono.
+- Nel player dell'app mancano "Allunga solo i bordi" e la nitidezza.
+- Sul telefono i sottotitoli dei Blu-ray si vedono solo quando il file viene letto direttamente.
+- Le sigle si trovano solo nelle stagioni con almeno due episodi. Con una libreria grande la prima ricerca dura ore, un po' alla volta.
+- Gli scaricamenti sul telefono partono solo se la rete ha anche Internet: è una regola di Android. Con il Wi-Fi di casa senza linea restano allo 0%.
+- Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
+- Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
+- Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
+- Torrent lenti durante lo streaming: causa non ancora trovata.
+- La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
+- Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
+
+## Novità della versione 1.8.0-beta.33
 
 **Prima di aggiornare:** non c'è niente da cambiare. Installa sopra la versione di prima.
 

@@ -1,4 +1,8 @@
-# Active checkpoint — library and audit corrections
+# Active checkpoint — beta.34 candidate
+
+Owner authorized integration of lavoro/1.8 at 35be463 into hardening/stabilita-1.7.x and the full 15-job run only. Version and notes prepared in this commit. Reviewed cleanup, recovery, edition identity, removal and device fixes against development evidence below. Python and JS syntax checks passed. Workflow unchanged. Next verify manual complete run on this exact candidate, packages, independent backup and physical acceptance. No tag or publication authorized.
+
+## Development checkpoint — library and audit corrections
 - Branch `lavoro/1.8`. HEAD is the commit containing this checkpoint, based on [8f53150](https://github.com/xeenz99/MyCinema/blob/8f53150bf134e3eee0a4d29b17f25cfc7a943db5/docs/STATO_LAVORI.md).
 - Goal and completed scope in this commit (26 Dec 2026). Preserve explicit edition and year through collection, TMDB identification and library display. Use a unique original as a labeled metadata source when necessary. Add confirmed single-copy PC quarantine for films and episodes. Protect shared files, history, keep flags, backup and restore, conversion originals, pending positions, download readers, shutdown cancellation and watchlist edits.
 - Validation before push against this change set in an isolated environment. 24 targeted scripts passed with nine skipped tests. Python compile and web/TV JS syntax checked. TMDB responses and Windows file operations simulated in targeted cases.

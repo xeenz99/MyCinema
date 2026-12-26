@@ -237,6 +237,30 @@ class Coda(DaUnAltroDispositivo):
             self.assertTrue(self.fai("coda", cosa="togli", film=self.id)["ok"])
             self.assertEqual(coda.elenco(), [])
 
+    def test_suggerimenti_facoltativi_a_fine_film(self):
+        saga = {"saga": {"nome": "Saga", "parti": [{"questo": True},
+                {"hai": True, "visto": False, "film": "altro", "titolo": "Altro", "anno": 2020, "poster": None}]}}
+        with patch.object(self.dati, "film", return_value=saga) as scheda:
+            coda.svuota()
+            self.assertFalse(self.pagina("coda")["suggerimenti"])
+            self.assertFalse(self.fai("coda", cosa="suggerimenti", valore="false")["ok"])
+            self.assertEqual(self.dati.film_dopo("fine"), {})
+            scheda.assert_not_called()
+            self.assertTrue(self.fai("coda", cosa="suggerimenti", valore=True)["ok"])
+            coda.aggiungi(self.id)
+            self.assertEqual(self.dati.film_dopo("fine")["film"], self.id)
+            scheda.assert_not_called()
+            coda.svuota()
+            self.assertTrue(self.pagina("coda")["suggerimenti"])
+            self.assertEqual(self.dati.film_dopo("fine")["film"], "altro")
+            coda.aggiungi(self.id)
+            self.assertTrue(self.fai("coda", cosa="suggerimenti", valore=False)["ok"])
+            self.assertEqual(self.dati.film_dopo("fine")["film"], self.id)
+            self.assertEqual(self.dati.film_dopo(self.id), {})
+            coda.svuota()
+            self.assertEqual(self.dati.film_dopo("fine"), {})
+            scheda.assert_called_once_with("fine")
+
     def test_dal_dispositivo_e_a_film_finito(self):
         self.assertFalse(self.fai("coda", cosa="aggiungi", film="non-esiste")["ok"])
         self.assertFalse(self.fai("coda", cosa="ordina", film="x")["ok"])

@@ -1,4 +1,10 @@
-# Active checkpoint — Continue Watching menu regression and subtitle preference
+# Active checkpoint — Optional related titles after the queue
+
+- Branch `lavoro/1.8` from `cf3a00d`. PC/web Queue now controls the shared end-of-film fallback per profile. Default off. Explicit queue entries still have priority on every client. No change to episode progression.
+- Local diagnostics for prove_beta33 and prove_riprese passed 64 of 65 initially. The preview disk-space test passed separately with TMPDIR on a volume above the 5 GiB minimum. Node syntax and empty-queue save/rollback simulation passed.
+- Pending GitHub CI and physical TV confirmation with updated PC. Preserve outstanding checks below. No merge or release.
+
+## Previous checkpoint — Continue Watching menu regression and subtitle preference
 
 - Base `fa172cc03f4e4ddf64c45294f095ef8030dfdc24`, branch `lavoro/1.8`. [Development CI 52014466144](https://github.com/xeenz99/MyCinema/actions/runs/52014466144): 10 passed, Windows failed, 3 skipped. Windows 1239 tests, 1 failure, 9 skipped. [Native iPhone CI 52014466118](https://github.com/xeenz99/MyCinema/actions/runs/52014466118) passed. Windows real DOM menu test expected exactly 6 series/5 film entries, but actual new action makes 7/6. Preserve keyboard geometry focus/escape, privacy, watched undo and cleanup assertions; check the new action text, correct wraparound and dedicated hide/undo API token, failure behavior, no watched request.
 - Subtitle preference between films: remember explicit off or selected track locally per client, separately from series. Android/iPhone/TV respect existing title-specific preferences until a new explicit film choice; PC/web remembers film choices previously not stored. Web and TV rematch names/known languages and forced/full status rather than track indices. Unknown-language selections are not propagated to unrelated films; native clients keep their existing language-based selection (ambiguous same-language tracks need physical validation). Automatic forced subtitles do not overwrite explicit preference. Do not select automatic burn-in solely because text preference has no match; existing forced behavior and explicit drawn preference retained. Audio choice unchanged, no added request or scan; explicitly remembered image subtitle can require normal conversion.

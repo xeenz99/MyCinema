@@ -1249,6 +1249,8 @@
   "shutdown.already_pending": "A shutdown or sleep warning is already pending.",
   "menu.coda": "Queue",
   "coda.titolo": "Your queue",
+  "queue.suggest": "Suggest related titles after a movie",
+  "queue.suggest_desc": "When no other movies are queued, suggest a related title available on the PC. Applies to all devices using this profile.",
   "queue.desc": "The movies to watch one after the other. When a movie ends, on any device, MyCinema offers the next one.",
   "queue.in": "In the queue",
   "queue.add": "Add to the queue",

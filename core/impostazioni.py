@@ -57,6 +57,7 @@ PREDEFINITE = {
     "ntfy_attivo": False,
     "riepilogo_settimana": True,
     "riepilogo_ultimo": "",
+    "coda_suggerimenti": False,
     "uscite_extra": True,         # Uscite: anche serie e film che non hai (consigliati e in arrivo)
 }
 
@@ -68,7 +69,7 @@ CHIAVI_PERSONALI = frozenset({
     "auto_cancella", "auto_cancella_dopo", "pulizia_cestino", "cancella_finiti", "consigli_scartati",
     "sonno_attivo", "sonno_film", "sonno_quando", "sonno_attesa_s",
     "salto_s", "prossimo_dopo", "salta_sigle", "torna_indietro", "riquadro_visione", "consigli_altro", "barra_1", "barra_2",
-    "riepilogo_settimana", "riepilogo_ultimo", "uscite_extra",
+    "riepilogo_settimana", "riepilogo_ultimo", "uscite_extra", "coda_suggerimenti",
     # ognuno riceve le notifiche sul proprio telefono e decide per la propria lista «Da recuperare»
     "ntfy_attivo", "ntfy_argomento", "ntfy_ultima_risposta", "recupera_nuovi",
 })

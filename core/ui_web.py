@@ -1291,10 +1291,12 @@ class Dati:
         return {"titolo": s["titolo"], "fino": {"st": fino[0], "ep": fino[1]}, "stagioni": [p for p in parti if p["episodi"]]}
 
     def film_dopo(self, fid):
-        """Finito un film: il prossimo della coda; senza coda, tra quelli collegati (l'universo, se no la saga), solo se è sul PC."""
+        """Finito un film: il prossimo della coda; se abilitato, in alternativa tra quelli collegati (l'universo, se no la saga), solo se è sul PC."""
         dopo = next((x for x in self.coda() if x["id"] != fid), None)
         if dopo:
             return {"film": dopo["id"], "serie": None, "titolo": dopo["titolo"], "anno": dopo["anno"], "poster": dopo["poster"], "gruppo": lingua.t("coda.titolo")}
+        if impostazioni.carica().get("coda_suggerimenti") is not True:
+            return {}
         f = self.film(fid)
         for gruppo in (f.get("collegati"), f.get("saga")):
             parti = (gruppo or {}).get("parti") or []

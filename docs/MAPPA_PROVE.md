@@ -2,6 +2,7 @@
 Lookup only; authoritative selection: prove/selettore_sviluppo.py (MATRICE, SCRIPT_GRUPPI, prove_selezionate) and .github/workflows/prove.yml. Verified against hardening selector, not a new test plan. All names below are registered there or workflow entry points; prefix test modules with prove/ and suffix .py.
 | Area | Key test modules (prove_ prefix omitted) |
 |---|---|
+| Queue and end-of-film suggestions | beta33.Coda (default off, boolean validation, queue priority, clear and disable, no metadata fetch), riprese.FilmCollegati (enabled universe and saga selection) |
 | Film subtitle preference and Home menu | player_sessione_web (real DOM menu: new action, keyboard, token-based undo and error; pure web subtitle matching by language/type and no unintended conversion); app_tv.Sottotitoli (legacy fallback, film scope, series isolation, explicit off, missing tracks) |
 | Reversible Continue Watching dismissal | riprese.ProveRiprese (unchanged position/history, separate Home detail points, stale undo, delayed points, seek, readmission, next episode); app_tv.ContinuaTV (long OK, actual action and undo); native DatiTest/DatiProve (new/legacy Home schema) |
 | Shared Home resume admission | riprese.ProveRiprese (film/episode thresholds, deep seeks, pauses, stale gaps, device changes, backwards seeking, reset, legacy preservation and undo); ripresa_episodio, riconciliazione_serie; foto_web synthetic sequential viewing |

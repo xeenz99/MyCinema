@@ -1249,6 +1249,8 @@
   "shutdown.already_pending": "È già in corso un preavviso di spegnimento o riposo.",
   "menu.coda": "Coda",
   "coda.titolo": "La tua coda",
+  "queue.suggest": "Suggerisci titoli collegati a fine film",
+  "queue.suggest_desc": "Se non ci sono altri film in coda, proponi un titolo collegato disponibile sul PC. Vale su tutti i dispositivi di questo profilo.",
   "queue.desc": "I film da guardare uno dopo l’altro. Finito un film, su qualunque dispositivo, MyCinema ti propone quello dopo.",
   "queue.in": "In coda",
   "queue.add": "Aggiungi alla coda",

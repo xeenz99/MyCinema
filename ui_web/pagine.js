@@ -478,6 +478,7 @@ P.coda = () => apri(async () => {
   sfondoApp((d.voci[0] || {}).poster);
   const freccia = (i, di, nome) => bp(di < 0 ? "↑" : "↓", `data-sposta="${i},${di}" aria-label="${nome}: ${esc(d.voci[i].titolo)}" title="${nome}" ${i + di < 0 || i + di >= ids.length ? "disabled" : ""}`, "piccolo");
   contenuto.innerHTML = `<div class="pagina pagina-std pagina-coda">${testa(tr("menu.coda", "Queue"), tr("queue.desc"), bp(IC.piu + tr("queue.add_movies", "Add movies"), 'id="coda-aggiungi"', "primario") + (ids.length ? bp(ICONE.play + tr("web.watch", "Watch"), 'id="coda-guarda"') + bp(ICONE.m_tv + tr("web.watch_on", "Watch on…"), 'id="coda-su"') + bp(tr("queue.clear", "Empty the queue"), 'id="coda-svuota"') : ""), tr("menu.guarda", "Watch"))}
+    ${interr("coda-suggerimenti", d.suggerimenti === true, tr("queue.suggest"), tr("queue.suggest_desc"), "id")}
     ${ids.length ? `<div class="righe">${d.voci.map((v, i) => `<div class="riga">
       <span class="conta-coda">${i + 1}</span><a class="mini-poster" style="width:54px" href="#/film/${encodeURIComponent(v.id)}" aria-label="${esc(v.titolo)}">${immagine(v.poster, v.titolo)}</a>
       <div class="corpo"><div class="t"><a class="link-titolo" href="#/film/${encodeURIComponent(v.id)}">${esc(v.titolo)}</a></div><div class="s">${esc(v.anno)}${v.visto ? " · " + tr("web.watched_lower", "watched") : ""}</div></div>
@@ -491,6 +492,18 @@ P.coda = () => apri(async () => {
     cambia({ cosa: "ordina", film: nuovo }, `[data-sposta="${i + di},${di}"]:not(:disabled), [data-sposta="${i + di},${-di}"]`);
   });
   $$("[data-via]").forEach((b) => b.onclick = () => cambia({ cosa: "togli", film: ids[+b.dataset.via] }));
+  const suggerimenti = $("#coda-suggerimenti");
+  suggerimenti.onchange = async () => {
+    const valore = suggerimenti.checked;
+    suggerimenti.disabled = true;
+    try {
+      const r = await fai("coda", { cosa: "suggerimenti", valore });
+      if (r.ok) d.suggerimenti = valore;
+    } finally {
+      suggerimenti.checked = d.suggerimenti === true;
+      suggerimenti.disabled = false;
+    }
+  };
   $("#coda-aggiungi").onclick = () => aggiungiAllaCoda(new Set(ids));
   if (!ids.length) return;
   $("#coda-guarda").onclick = () => apriPlayer({ film: ids[0] }, d.voci[0].titolo, null);

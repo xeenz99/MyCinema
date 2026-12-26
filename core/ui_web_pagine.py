@@ -1246,7 +1246,8 @@ class Pagine:
     def p_coda(self, q):
         """I film in coda e, per aggiungerne, quelli sul PC."""
         voci = self.dati.coda()
-        return {"voci": [{k: v[k] for k in ("id", "titolo", "anno", "poster", "visto")} for v in voci]}
+        return {"suggerimenti": impostazioni.carica().get("coda_suggerimenti") is True,
+                "voci": [{k: v[k] for k in ("id", "titolo", "anno", "poster", "visto")} for v in voci]}
 
     def p_storia(self, q):
         return self.dati.storia((q.get("serie") or [""])[0])
@@ -1256,9 +1257,12 @@ class Pagine:
         return {"byte": anteprime.spazio(), "limite": anteprime.LIMITE}
 
     def a_coda(self, c):
-        """{"cosa": "aggiungi"|"subito"|"togli"|"ordina"|"svuota", "film": id oppure [id]}"""
+        """{"cosa": "aggiungi"|"subito"|"togli"|"ordina"|"svuota"|"suggerimenti", "film": id oppure [id], "valore": bool}"""
         from core import coda
         cosa, film = c.get("cosa"), c.get("film")
+        if cosa == "suggerimenti" and isinstance(c.get("valore"), bool):
+            impostazioni.imposta("coda_suggerimenti", c["valore"])
+            return {"ok": True}
         if cosa in ("aggiungi", "subito", "togli"):
             if not isinstance(film, str) or cosa != "togli" and not self.dati.copie_film(film):
                 return {"ok": False, "errore": "Il film non è più sul PC."}

@@ -394,7 +394,8 @@ class FilmCollegati(Preparazione):
     """Marvel and similar: every movie by release date, seen, on the PC or missing."""
     def setUp(self):
         super().setUp()
-        from core import tmdb
+        from core import impostazioni, tmdb
+        impostazioni.imposta("coda_suggerimenti", True)
         percorsi = {n: str(self.film_dir / f"{n}.mkv") for n in ("Iron Man", "Thor", "Avengers")}
         self.archivio.film = [("Iron Man", 2008, percorsi["Iron Man"]), ("Thor", 2011, percorsi["Thor"]), ("Avengers", 2012, percorsi["Avengers"])]
         self.applica(patch.object(media.analizza_libreria, "film_info", {percorsi["Iron Man"]: {"id": 1}, percorsi["Thor"]: {"id": 3}, percorsi["Avengers"]: {"id": 4}}, create=True))

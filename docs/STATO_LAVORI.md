@@ -1,6 +1,6 @@
 # Active checkpoint — beta.34 candidate
 
-Owner authorized integration of lavoro/1.8 at 35be463 into hardening/stabilita-1.7.x and the full 15-job run only. Version and notes prepared in this commit. Reviewed cleanup, recovery, edition identity, removal and device fixes against development evidence below. Python and JS syntax checks passed. Workflow unchanged. Next verify manual complete run on this exact candidate, packages, independent backup and physical acceptance. No tag or publication authorized.
+Owner authorized integration of lavoro/1.8 at 35be463 into hardening/stabilita-1.7.x and the full 15-job run only. Version and notes prepared in this commit. Reviewed cleanup, recovery, edition identity, removal and device fixes against development evidence below. Python and JS syntax checks passed. [Full push e100882](https://github.com/xeenz99/MyCinema/actions/runs/51868161488) passed 19 of 20 jobs. Windows failed the release notes check. Added device-specific instructions and the exact beta.34 entry alongside beta.33. Next verify the new full run, packages, independent backup and physical acceptance. No tag or publication authorized.
 
 ## Development checkpoint — library and audit corrections
 - Branch `lavoro/1.8`. HEAD is the commit containing this checkpoint, based on [8f53150](https://github.com/xeenz99/MyCinema/blob/8f53150bf134e3eee0a4d29b17f25cfc7a943db5/docs/STATO_LAVORI.md).

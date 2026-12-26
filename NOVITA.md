@@ -13,9 +13,10 @@
 
 ## COSA PROVARE
 
-- Cerca «Encore 2026» dopo una scansione e confronta la scheda con il film originale.
-- Con una copia di prova, annulla la rimozione, poi confermala e ripristina il file da Impostazioni › Pulizia e spazio prima della scadenza.
-- Controlla la ripresa da un altro dispositivo e prova «Voci più chiare» durante la riproduzione.
+- **PC** — Cerca «Encore 2026» dopo una scansione e confronta la scheda con il film originale.
+- **PC** — Con una copia di prova, annulla la rimozione, poi confermala e ripristina il file da Impostazioni › Pulizia e spazio prima della scadenza.
+- **Telefono** — Avvia uno scaricamento, annullalo e controlla che la copia richiesta da un altro dispositivo resti disponibile. Prova anche «Voci più chiare».
+- **TV** — Metti in pausa un episodio, esci e verifica sul PC che la ripresa sia allo stesso punto.
 
 ## Problemi noti
 

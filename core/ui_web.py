@@ -403,54 +403,84 @@ class Dati:
         riprese.dimentica([dict(self._voce_ripresa({"serie": corpo["serie"], "st": v["stagione"], "ep": v["episodio"]}) or v) for v in voci], False)
         return voci
 
+    @staticmethod
+    def _stato_arrivo(s):
+        """Series-only snapshot for an undo; unrelated playback must not invalidate it."""
+        from core import riprese, visti
+        storico = visti.carica(rigorosa=True)
+        _, nomi = visti._nomi_verificati(s["nome"])
+        alias = (*s.get("alias", []), (s.get("info") or {}).get("nome"))
+        chiavi = {catalogo.chiave(n) for n in (*nomi, *alias) if n}
+        punti = {k: v for k, v in riprese.tutte(rigorosa=True).items()
+                  if v.get("tipo") == "episodio" and catalogo.chiave(v.get("serie") or "") in chiavi}
+        firma = json.dumps([punti, {campo: {k: storico[campo][k] for k in chiavi if k in storico.get(campo, {})}
+                                   for campo in ("serie", "tolti", "tolti_quando")}], sort_keys=True)
+        return firma, visti.episodi_visti(storico, s["nome"], alias)
+
     def arrivato_qui(self, corpo):
         """«Sono arrivato qui»: gli episodi prima sono visti, questo e i successivi no, e i punti a metà da qui in poi spariscono.
 
-        Con «annulla» torna tutto com'era: per qualche minuto si ricorda l'ultima volta di ogni serie."""
-        from core import riprese, visti
+        Undo is valid only for the same unchanged series and profile."""
+        from core import profili, riprese, visti
         sid, s = corpo.get("serie"), self._trova_serie(corpo.get("serie"))
-        if not hasattr(self, "_arrivi"):
-            self._arrivi = {}
         if not s:
             return {"ok": False}
-        if corpo.get("annulla"):
-            prima = self._arrivi.pop(sid, None)
-            if not prima or prima["id"] != corpo["annulla"] or time.time() - prima["quando"] > 600:
-                return {"ok": False, "errore": lingua.t("server.annulla_scaduto")}
-            cambi = [(st, eps, not visto) for st, eps, visto in prima["cambi"]]
-            punti = prima["punti"]
-        else:
+        contesto = profili.contesto_attivo()
+        annulla = corpo.get("annulla")
+        scaduto = {"ok": False, "errore": lingua.t("server.annulla_scaduto")}
+        if not annulla:
             try:
                 qui = int(corpo["st"]), int(corpo["ep"])
             except (KeyError, TypeError, ValueError):
                 return {"ok": False}
-            cambi, tutti = {}, []
-            for stagione in self.serie(sid).get("stagioni") or []:
-                n = stagione["n"]
-                if (n == 0) != (qui[0] == 0):   # gli speciali non fanno parte dell'ordine
-                    continue
-                for e in stagione["episodi"]:
-                    tutti.append((n, e["n"]))
-                    visto = (n, e["n"]) < qui
-                    if bool(e["visto"]) != visto and not (visto and e["arrivo"]):
-                        cambi.setdefault((n, visto), []).append(e["n"])
+            # Metadata may involve network access: never fetch it under the profile lock.
+            stagioni = self.serie(sid).get("stagioni") or []
+            tutti = {(st["n"], e["n"]): e for st in stagioni if (st["n"] == 0) == (qui[0] == 0)
+                     for e in st["episodi"]}
             if qui not in tutti:
                 return {"ok": False}
-            cambi = [(n, eps, visto) for (n, visto), eps in cambi.items()]
-            note = [(v, riprese.di(v)) for st, ep in tutti if (v := self._voce_ripresa({"serie": sid, "st": st, "ep": ep}))]
-            punti = [dict(nota) for _, nota in note if nota and nota.get("posizione_s")]
-            ident = secrets.token_hex(8)
-            self._arrivi[sid] = {"id": ident, "quando": time.time(), "cambi": cambi, "punti": punti}
-            riprese.dimentica([v for v in punti if (v["stagione"], v["episodio"]) >= qui], False)
-            riprese.dimentica([v for v in punti if (v["stagione"], v["episodio"]) < qui], True)
-        for st, eps, visto in cambi:
-            visti.segna_episodi(s["nome"], st, eps, visto)
-        if corpo.get("annulla") and punti:
-            ora = time.time()
-            for p in punti:
-                riprese.registra([dict(p, quando=ora)], p.get("dispositivo") or "", ripristino=True)
+        with profili.mantieni_attivo():
+            if contesto != profili.contesto_attivo() or self._trova_serie(sid) is not s:
+                return scaduto
+            if not hasattr(self, "_arrivi"):
+                self._arrivi = {}
+            firma, gia = self._stato_arrivo(s)
+            if annulla:
+                prima = self._arrivi.get(sid)
+                if not prima or prima["id"] != annulla or prima["contesto"] != contesto:
+                    return scaduto
+                if time.time() - prima["quando"] > 600 or prima["firma"] != firma:
+                    self._arrivi.pop(sid, None)
+                    return scaduto
+                self._arrivi.pop(sid)
+                cambi = [(st, eps, not visto) for st, eps, visto in prima["cambi"]]
+                punti = prima["punti"]
+            else:
+                gruppi = {}
+                for (n, ep), e in tutti.items():
+                    visto = (n, ep) < qui
+                    if ((n, ep) in gia) != visto and not (visto and e["arrivo"]):
+                        gruppi.setdefault((n, visto), []).append(ep)
+                cambi = [(n, eps, visto) for (n, visto), eps in gruppi.items()]
+                note = [(v, riprese.di(v)) for st, ep in tutti if (v := self._voce_ripresa({"serie": sid, "st": st, "ep": ep}))]
+                punti = [dict(nota) for _, nota in note if nota and nota.get("posizione_s")]
+                ident = secrets.token_hex(8)
+                self._arrivi.pop(sid, None)
+                riprese.dimentica([v for v in punti if (v["stagione"], v["episodio"]) >= qui], False)
+                riprese.dimentica([v for v in punti if (v["stagione"], v["episodio"]) < qui], True)
+            for st, eps, visto in cambi:
+                visti.segna_episodi(s["nome"], st, eps, visto)
+            if annulla:
+                # Restore relative chronology rather than giving every old point the same time.
+                ora = time.time()
+                tempi = {t: ora + i * .000002 for i, t in enumerate(sorted({p["quando"] for p in punti}))}
+                for p in sorted(punti, key=lambda p: p["quando"]):
+                    riprese.registra([dict(p, quando=tempi[p["quando"]])], p.get("dispositivo") or "", ripristino=True)
+            else:
+                self._arrivi[sid] = {"id": ident, "quando": time.time(), "contesto": contesto,
+                                     "cambi": cambi, "punti": punti, "firma": self._stato_arrivo(s)[0]}
         self.app.after(0, lambda: self.arc().dopo_segna())
-        return {"ok": True, **({} if corpo.get("annulla") else {"annulla": ident})}
+        return {"ok": True, **({} if annulla else {"annulla": ident})}
 
     def torna_dove_eri(self, seg):
         """Dopo un sonno su un'app MyCinema: gli episodi andati avanti non sono visti, l'ultimo punto sveglio torna da riprendere."""

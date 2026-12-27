@@ -216,9 +216,9 @@ def di(voce):
         return _carica().get(chiave(voce))
 
 
-def tutte():
+def tutte(*, rigorosa=False):
     with profili.mantieni_attivo(), _blocco:
-        return _carica()
+        return _carica(rigorosa)
 
 
 def revisione():

@@ -59,6 +59,46 @@ class ArrivatoQui(Preparazione):
         self.assertEqual(self.stato(), prima)
         self.assertFalse(self.dati.arrivato_qui({"serie": self.sid, "annulla": r["annulla"]})["ok"])   # only once
 
+    def test_annulla_non_confonde_codici_e_preserva_ordine(self):
+        self.punto(1, 2, 300, 90)
+        self.punto(1, 5, 800, 40)
+        r = self.dati.arrivato_qui({"serie": self.sid, "st": 1, "ep": 3})
+        self.assertTrue(r["ok"])
+        self.assertFalse(self.dati.arrivato_qui({"serie": self.sid, "annulla": "vecchio"})["ok"])
+        # Activity outside the series is independent.
+        visti.segna_film("Prova", True, 2020)
+        self.assertTrue(self.dati.arrivato_qui({"serie": self.sid, "annulla": r["annulla"]})["ok"])
+        self.assertEqual(self.stato()[1], {(1, 2): 300.0, (1, 5): 800.0})
+        self.assertEqual(self.dati._scelta_ripresa(self.archivio.analisi[0])[0]["episodio"], 5)
+        self.assertTrue(visti.film_visto(visti.carica(), "Prova", 2020))
+
+    def test_annulla_non_sovrascrive_nuova_visione_o_storico(self):
+        for modo in ("visto", "punto"):
+            self.punto(1, 5, 800, 40)
+            r = self.dati.arrivato_qui({"serie": self.sid, "st": 1, "ep": 3})
+            self.assertTrue(r["ok"])
+            if modo == "punto":
+                voce = self.dati._voce_ripresa({"serie": self.sid, "st": 1, "ep": 5})
+                riprese.registra([dict(voce, posizione_s=1200, durata_s=2400,
+                                       quando=time.time() + .01)], "S24")
+            else:
+                visti.segna_episodi("Dark", 1, [4], True)
+            prima = riprese.tutte(), visti.carica()
+            self.assertFalse(self.dati.arrivato_qui({"serie": self.sid, "annulla": r["annulla"]})["ok"])
+            self.assertEqual((riprese.tutte(), visti.carica()), prima)
+
+    def test_annulla_non_attraversa_cambio_profilo(self):
+        from core import profili
+        self.punto(1, 5, 800)
+        r = self.dati.arrivato_qui({"serie": self.sid, "st": 1, "ep": 3})
+        altro = profili.crea("Altro")["id"]
+        profili.imposta_attivo(altro)
+        prima = riprese.tutte(), visti.carica()
+        self.assertFalse(self.dati.arrivato_qui({"serie": self.sid, "annulla": r["annulla"]})["ok"])
+        self.assertEqual((riprese.tutte(), visti.carica()), prima)
+        profili.imposta_attivo("principale")
+        self.assertFalse(self.dati.arrivato_qui({"serie": self.sid, "annulla": r["annulla"]})["ok"])
+
     def test_rifiuta(self):
         for corpo in ({"serie": "x", "st": 1, "ep": 1}, {"serie": self.sid}, {"serie": self.sid, "st": "a", "ep": 1}, {"serie": self.sid, "st": 9, "ep": 9}):
             self.assertFalse(self.dati.arrivato_qui(corpo)["ok"])

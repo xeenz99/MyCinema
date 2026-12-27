@@ -433,6 +433,37 @@ assert.deepEqual(App.mostrati,["Manca A","Altro PC"]);
 
 @unittest.skipUnless(shutil.which("node"), "needs Node")
 class ContinuaTV(unittest.TestCase):
+    def test_anteprime_non_pronte_riprova_limitata_durante_seek(self):
+        app = (ROOT / "tv" / "js" / "player.js").read_text(encoding="utf-8")
+        funzione = app[app.index("  async leggiAnteprime("):app.index("  battito(giro)")]
+        js = r"""
+const assert = require("node:assert/strict");
+let ora=100, richieste=[], risposte=[];
+Date.now=()=>ora;
+const chi=x=>x.film, Pc={chiedi:x=>{richieste.push(x);return new Promise(r=>risposte.push(r));}, media:x=>x};
+const Regole={anteprima:()=>({x:0,y:0,foglio:0})};
+const Player={aperto:true,giro:1,cosa:{film:"f1"},
+""" + funzione + r"""
+};
+(async()=>{
+const a=Player.leggiAnteprime(1);
+assert.equal(Player.immagine(20),""); assert.equal(richieste.length,1);
+risposte.shift()({}); await a;
+ora+=14999; Player.immagine(20); assert.equal(richieste.length,1);
+ora++; const b=Player.leggiAnteprime(1);
+Player.giro=2; Player.cosa={film:"f2"};
+const c=Player.leggiAnteprime(2);
+risposte.shift()({fogli:1}); await b; assert.equal(Player.anteprime,null);
+risposte.shift()({fogli:2,largo:20,alto:10,colonne:10}); await c;
+assert.match(Player.immagine(20),/f2&n=0/);
+ora+=30000; Player.immagine(20); assert.equal(richieste.length,3);
+Player.aperto=false; Player.giro=3; await Player.leggiAnteprime(3);
+assert.equal(richieste.length,3);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        r = subprocess.run([shutil.which("node"), "-"], input=js, capture_output=True, text=True, timeout=15, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_menu_nascondi_annulla_senza_scritture_storico(self):
         app = (ROOT / "tv" / "js" / "app.js").read_text(encoding="utf-8")
         a = app.index("  altro(e) {")

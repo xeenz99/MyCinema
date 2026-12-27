@@ -213,12 +213,25 @@ const Player = {
   },
   /** Le immagini preparate dal PC per la barra; niente se per questo video non ci sono ancora. */
   async leggiAnteprime(giro) {
-    this.anteprime = null;
-    try { const d = await Pc.chiedi("/api/anteprima?" + chi(this.cosa)); if (giro === this.giro && d.fogli) this.anteprime = Object.assign(d, { chi: chi(this.cosa) }); } catch (e) { /* si salta senza immagini */ }
+    if (!this.aperto || giro !== this.giro) return;
+    const chiave = chi(this.cosa);
+    if (!this.richiestaAnteprime || this.richiestaAnteprime.giro !== giro || this.richiestaAnteprime.chi !== chiave) {
+      this.richiestaAnteprime = { giro, chi: chiave, attesa: false, riprovaDa: 0 };
+      this.anteprime = null;
+    }
+    const a = this.richiestaAnteprime;
+    if (this.anteprime || a.attesa || Date.now() < a.riprovaDa) return;
+    a.attesa = true;
+    try {
+      const d = await Pc.chiedi("/api/anteprima?" + chiave);
+      if (this.aperto && giro === this.giro && this.richiestaAnteprime === a && chi(this.cosa) === chiave && d && d.fogli)
+        this.anteprime = Object.assign(d, { chi: chiave });
+    } catch (e) { /* si salta senza immagini */ }
+    finally { a.attesa = false; a.riprovaDa = Date.now() + 15000; }
   },
   immagine(pos) {
     const d = this.anteprime;
-    if (!d || d.chi !== chi(this.cosa)) return "";
+    if (!d || d.chi !== chi(this.cosa)) { this.leggiAnteprime(this.giro); return ""; }
     const x = Regole.anteprima(d, pos);
     return `<i class="anteprima" style="width:${d.largo * 1.5}px;height:${d.alto * 1.5}px;background-size:${d.largo * d.colonne * 1.5}px auto;background-position:-${x.x * 1.5}px -${x.y * 1.5}px;background-image:url('${Pc.media("/api/anteprima?" + d.chi + "&n=" + x.foglio)}')"></i>`;
   },

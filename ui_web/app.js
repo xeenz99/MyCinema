@@ -2636,6 +2636,20 @@ async function passaEpisodioPlayer(stato, prossimo, sgancia, avvia) {
     await avvia(0);
   } finally { stato.cambioEpisodio = false; }
 }
+// Only user interaction retries an unavailable thumbnail index, with one request in flight per video.
+async function richiediIndiceAnteprime(stato, chi, carica, ora = Date.now) {
+  if (stato.chiuso) return false;
+  if (stato.anteprime?.chi !== chi) stato.anteprime = { chi, d: null, attesa: false, riprovaDa: 0 };
+  const a = stato.anteprime;
+  if (a.d || a.attesa || ora() < a.riprovaDa) return false;
+  a.attesa = true;
+  try {
+    const d = await carica(chi);
+    if (!stato.chiuso && stato.anteprime === a && d?.fogli) { a.d = d; return true; }
+  } catch (_) { /* seek remains available without thumbnail images */ }
+  finally { a.attesa = false; a.riprovaDa = ora() + 15000; }
+  return false;
+}
 async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   // il titolo ha stagione ed episodio fin dal primo istante (anche col «Prossimo episodio»), non solo a video avviato
   if (dati && dati.serie && dati.st && dati.ep) {
@@ -3212,14 +3226,22 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   riquadroAnteprima.innerHTML = "<i></i><b></b>";
   root.appendChild(riquadroAnteprima);
   const queryVideo = () => new URLSearchParams(Object.entries(stato.dati || {}).filter(([k, v]) => ["film", "serie", "st", "ep"].includes(k) && v !== undefined && v !== null)).toString();
+  let quotaAnteprima = null;
   function anteprimaBarra(quota) {
+    quotaAnteprima = quota;
     const durata = Number(stato.info?.durata_secondi) || 0, chi = queryVideo();
-    if (stato.anteprime?.chi !== chi) {
-      stato.anteprime = { chi, d: null };
-      if (!anteprima) api("/api/anteprima?" + chi).then((d) => { if (stato.anteprime?.chi === chi && d.fogli) stato.anteprime.d = d; }).catch(() => {});
+    if (quota === null || anteprima || !durata || stato.chiuso) { riquadroAnteprima.hidden = true; return; }
+    const d = stato.anteprime?.chi === chi ? stato.anteprime.d : null;
+    if (!d) {
+      riquadroAnteprima.hidden = true;
+      const a = stato.anteprime;
+      if (a?.chi !== chi || (!a.attesa && Date.now() >= a.riprovaDa)) {
+        richiediIndiceAnteprime(stato, chi, q => api("/api/anteprima?" + q)).then(pronta => {
+          if (pronta && !stato.chiuso && quotaAnteprima !== null && queryVideo() === chi) anteprimaBarra(quotaAnteprima);
+        });
+      }
+      return;
     }
-    const d = stato.anteprime.d;
-    if (quota === null || !d || !durata || stato.chiuso) { riquadroAnteprima.hidden = true; return; }
     const n = Math.min(Math.floor(quota * durata / d.passo), d.fogli * d.colonne * d.righe - 1), foglio = Math.floor(n / (d.colonne * d.righe)), i = n % (d.colonne * d.righe);
     const foto = $("i", riquadroAnteprima);
     const url = `url("${conChiave("/api/anteprima?" + chi + "&n=" + foglio)}")`;

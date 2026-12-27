@@ -7,6 +7,36 @@ from pathlib import Path
 
 
 class ProveSessioneWeb(unittest.TestCase):
+    def test_indice_anteprime_riprova_solo_su_interazione_e_senza_risposte_vecchie(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web" / "app.js").read_text(encoding="utf-8")
+        funzione = app[app.index("async function richiediIndiceAnteprime("):app.index("async function apriPlayer(")]
+        script = r"""
+const assert = require("node:assert/strict");
+""" + funzione + r"""
+(async () => {
+  let ora = 100, richieste = [], risposte = [];
+  const stato = {}, now = () => ora, carica = chi => { richieste.push(chi); return new Promise(r=>risposte.push(r)); };
+  const chiedi = chi => richiediIndiceAnteprime(stato, chi, carica, now);
+  const a = chiedi("ep1");
+  assert.equal(await chiedi("ep1"), false); assert.deepEqual(richieste, ["ep1"]);
+  risposte.shift()({}); assert.equal(await a, false);
+  ora += 14999; assert.equal(await chiedi("ep1"), false);
+  ora += 1; const b = chiedi("ep1"), c = chiedi("ep2");
+  risposte.shift()({fogli:1}); assert.equal(await b,false); assert.equal(stato.anteprime.d,null);
+  risposte.shift()({fogli:2}); assert.equal(await c,true);
+  ora += 30000; assert.equal(await chiedi("ep2"),false); assert.equal(stato.anteprime.d.fogli,2);
+  const d = chiedi("ep3"); stato.chiuso=true; risposte.shift()({fogli:3});
+  assert.equal(await d,false); assert.equal(stato.anteprime.d,null);
+  assert.equal(await chiedi("ep4"),false);
+  assert.deepEqual(richieste,["ep1","ep1","ep2","ep3"]);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        risultato = subprocess.run([node, "-"], input=script, capture_output=True, text=True, timeout=15, encoding="utf-8")
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
     def test_vetrina_guarda_riprendi_e_speciali(self):
         node = shutil.which("node")
         if not node:

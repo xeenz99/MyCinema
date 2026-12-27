@@ -226,6 +226,35 @@ def _pressione_cpu():
         return None
 
 
+def _visione_diretta(app):
+    """Reuse the active player/session registry, not a network or disk probe."""
+    if app is None:
+        return False
+    if getattr(app, "guardando", False):
+        return True
+    if getattr(app, "ui", None) is None:
+        return False
+    from core import compiti
+    return compiti.in_visione_ovunque(app)
+
+
+class _SegnaleVisione:
+    """Sample live sessions only while a worker is doing work, at most twice/s."""
+    def __init__(self, app):
+        self.app = app
+        self.prossimo = None
+        self.attiva = False
+
+    def leggi(self, ora):
+        # The existing guardian grace remains authoritative and immediate.
+        if getattr(self.app, "guardando", False):
+            return True
+        if self.prossimo is None or ora >= self.prossimo:
+            self.attiva = _visione_diretta(self.app)
+            self.prossimo = ora + .5
+        return self.attiva
+
+
 class RitmoRaccolta:
     """Regolazione per blocco senza limite fisso di byte/s.
 
@@ -253,6 +282,7 @@ class RitmoRaccolta:
         self.cpu = None
         self._prossimo_cpu = 0
         self.affanno = False
+        self._visione = _SegnaleVisione(app)
 
     def _attendi(self, secondi):
         if self.stop is not None:
@@ -261,7 +291,7 @@ class RitmoRaccolta:
         return True
 
     def _priorita(self):
-        return self.affanno or getattr(self.app, "guardando", False) or getattr(self.app, "gioco", False)
+        return self.affanno or self._visione.leggi(self.ora()) or getattr(self.app, "gioco", False)
 
     def prima(self):
         from core import peso
@@ -269,7 +299,7 @@ class RitmoRaccolta:
         # An explicitly selected pause remains a user preference. Adaptive mode
         # does not wait in a loop for the player to become idle.
         while self.stop is None or not self.stop.is_set():
-            if not getattr(self.app, "guardando", False):
+            if not self._visione.leggi(self.ora()):
                 self._prossima_preferenza = 0
                 self._pausa = False
                 break
@@ -370,13 +400,15 @@ class RitmoAnalisi:
     def __init__(self, stop, guardando=False, *, app=None):
         self.stop, self.guardando, self.gioco = stop, guardando, False
         self.app = app
+        self._visione = _SegnaleVisione(app)
 
     def blocchi(self, percorso):
         return RitmoRaccolta(percorso, percorso, self, self.stop)
 
     def pressione(self):
+        import time
         from core import peso
-        return (self.guardando or getattr(self.app, "guardando", False)
+        return (self.guardando or self._visione.leggi(time.monotonic())
                 or getattr(self.app, "gioco", False) or peso.in_affanno())
 
     def comando(self, comando):

@@ -172,6 +172,67 @@ class ProveCoordinatore(Base):
             self.assertTrue(r.prima())
             self.assertEqual(r.dimensione_blocco(), r.BLOCCO_MAX)
 
+    def test_raccolta_rileva_visione_remota_prima_del_guardiano(self):
+        from core import peso, riprese
+        player = SimpleNamespace(in_uso=lambda: False)
+        app = SimpleNamespace(guardando=False, gioco=False, ui=SimpleNamespace(_player=player))
+        clock, visione = [10.0], [False]
+        with (patch.object(player, "in_uso", side_effect=lambda: visione[0]) as live,
+              patch.object(riprese, "in_uso", return_value=False),
+              patch.object(coordinatore, "_disco_windows", return_value=None),
+              patch.object(coordinatore, "_pressione_cpu", return_value=.95),
+              patch.object(peso, "in_affanno", return_value=False)):
+            r = coordinatore.RitmoRaccolta("a", "b", app)
+            r.ora = lambda: clock[0]
+            r.dormi = lambda _: self.fail("Adaptive mode must not wait for playback to end")
+            self.assertTrue(r.prima())
+            self.assertEqual(r.dimensione_blocco(), r.BLOCCO_MAX)
+            self.assertEqual(live.call_count, 1)
+            visione[0] = True
+            clock[0] += .2
+            self.assertTrue(r.prima())
+            self.assertEqual(live.call_count, 1)
+            clock[0] += .4
+            self.assertTrue(r.prima())
+            self.assertEqual(r.dimensione_blocco(), 512 * 1024)
+            self.assertFalse(app.guardando)
+            for _ in range(10):
+                self.assertTrue(r.prima())
+                self.assertGreater(r.dimensione_blocco(), 0)
+            self.assertEqual(live.call_count, 2)
+            visione[0] = False
+            clock[0] += .6
+            self.assertTrue(r.prima())
+            self.assertEqual(r.dimensione_blocco(), r.BLOCCO_MAX)
+            self.assertEqual(live.call_count, 3)
+            # Explicit Pause remains effective even before guardian refresh.
+            visione[0] = True
+            clock[0] += .6
+            impostazioni.imposta("mentre_guardi", "pausa")
+            r.stop = threading.Event()
+            def ferma(secondi):
+                self.assertEqual(secondi, .25)
+                r.stop.set()
+                return False
+            r._attendi = ferma
+            self.assertFalse(r.prima())
+
+    def test_decodifica_rileva_sessione_remota_senza_polling_extra(self):
+        from core import peso, riprese
+        app = SimpleNamespace(guardando=False, gioco=False, ui=SimpleNamespace(_player=SimpleNamespace(in_uso=lambda: True)))
+        ritmo = coordinatore.RitmoAnalisi(None, app=app)
+        cmd = ["ffmpeg", "-threads", "2", "-i", "video"]
+        with (patch.object(app.ui._player, "in_uso", return_value=True) as live,
+              patch.object(riprese, "in_uso", return_value=False),
+              patch.object(peso, "in_affanno", return_value=False),
+              patch.object(coordinatore, "_pressione_cpu", return_value=.2),
+              patch("time.monotonic", return_value=10.0)):
+            self.assertEqual(ritmo.comando(cmd), ["ffmpeg", "-threads", "2", "-readrate", "12", "-i", "video"])
+            self.assertTrue(ritmo.pressione())
+            self.assertTrue(ritmo.pressione())
+            self.assertEqual(live.call_count, 1)
+            self.assertFalse(app.guardando)
+
     def test_limite_telefono(self):
         self.assertEqual(coordinatore.limite_telefono(SimpleNamespace(guardando=True)), coordinatore.VELOCITA_TELEFONO)
         self.assertIsNone(coordinatore.limite_telefono(SimpleNamespace(guardando=False)))

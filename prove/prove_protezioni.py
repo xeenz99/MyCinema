@@ -401,6 +401,24 @@ class FileAccantoAiVideo(unittest.TestCase):
         sincronia_sub.scrivi_srt(str(mio), [[1, 2, "Dopo"]])
         self.assertEqual((mio.read_text(encoding="utf-8").splitlines()[2], sorted(p.name for p in self.casa.iterdir())), ("Dopo", ["Film.it.srt", "Film.it.srt.bak"]))
 
+    def test_sottotitolo_formati_identita_percorso_e_handle_distinti(self):
+        from core import file_sottotitoli
+        mio = self.casa / "Film.it.srt"
+        mio.write_text("originale", encoding="utf-8")
+        firma = file_sottotitoli._firma_percorso
+        def diversa(percorso):
+            volume, indice, *resto = firma(percorso)
+            return volume + 1, indice + (1 << 64), *resto
+        with patch.object(file_sottotitoli, "_firma_percorso", side_effect=diversa):
+            attesa = file_sottotitoli.identita(mio)
+            self.assertNotEqual(attesa[0][:2], attesa[1][:2])
+            file_sottotitoli.pubblica(mio, ("nuovo",), attesa, backup=True)
+            self.assertEqual(mio.read_text(encoding="utf-8"), "nuovo")
+            self.assertEqual((self.casa / "Film.it.srt.bak").read_text(encoding="utf-8"), "originale")
+            with self.assertRaises(OSError):
+                file_sottotitoli.pubblica(mio, ("obsoleto",), attesa, backup=True)
+        self.assertEqual(sorted(p.name for p in self.casa.iterdir()), ["Film.it.srt", "Film.it.srt.bak"])
+
     def test_sottotitolo_rifiuta_scrittura_obsoleta_e_preserva_backup(self):
         from core import file_sottotitoli
         mio = self.casa / "Film.it.srt"

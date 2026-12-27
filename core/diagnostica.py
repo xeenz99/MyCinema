@@ -4,6 +4,7 @@ import datetime as dt
 import logging
 import os
 import re
+import sys
 from contextlib import ExitStack
 from logging.handlers import RotatingFileHandler
 
@@ -15,8 +16,12 @@ _RISERVATO = re.compile(
     (?:
         \b(?:authorization|cookie|x-emby-authorization|x-emby-token|x-api-key|
              (?:\w+[_-])?(?:api[_-]?key|token|password|passwd|pin|segreto)|
-             access[_-]?token|refresh[_-]?token|mc|t)
-             ['"]?[ \t]*[:=][ \t]*
+             access[_-]?token|refresh[_-]?token|sessione|session|biglietto|ticket|ntfy_argomento|topic|mc|t)
+             ['"]?[ \t]*[:=][ \t]*(?:\r?\n[ \t]*)?
+        | [ ?&]b=[ \t]*
+        | ['"]b['"][ \t]*:[ \t]*(?:\r?\n[ \t]*)?
+        | \bmycinema-[0-9a-f]{16}(?:-r)?\b
+        | \bhttps?://ntfy\.sh/
         | \b(?:basic|bearer)[ \t]+
         | \bhttps?://(?=[^/\s?#]*@)
     )[^\r\n]*
@@ -49,6 +54,16 @@ class _RegistroLimitato(RotatingFileHandler):
         if os.linesep != "\n":
             risultato = risultato.replace(os.linesep, "\n").rstrip("\r")
         return risultato + marca.decode("ascii")
+
+    def handleError(self, record):
+        # The default logging handler prints the original message and args to stderr,
+        # bypassing the protected formatter when a write/rotation fails.
+        if logging.raiseExceptions:
+            try:
+                if sys.stderr is not None:
+                    sys.stderr.write("MyCinema: impossibile scrivere il registro diagnostico.\n")
+            except Exception:
+                pass
 
     def shouldRollover(self, record):
         if self.stream is None:

@@ -116,7 +116,50 @@ def prova_lettura_danneggiata(cartella):
         handler.close()
 
 
+def prova_credenziali_e_errore_scrittura(cartella):
+    from contextlib import redirect_stderr
+    from io import StringIO
+    from unittest.mock import patch
+
+    percorso = Path(cartella) / "credenziali.log"
+    logger = logging.getLogger()
+    handler = diagnostica.configura_log(percorso, max_bytes=1024, backup_count=2)
+    try:
+        for messaggio in (
+                "GET /api/video?i=1&b=SENTINELLA",
+                "GET /img?b=SENTINELLA",
+                '{"sessione": "SENTINELLA"}',
+                '{"b": "SENTINELLA"}',
+                "https://ntfy.sh/SENTINELLA-r/json?poll=1",
+                '{"topic": "SENTINELLA"}',
+                '{"password":\n  "SENTINELLA"}'):
+            record = logging.LogRecord("prova", logging.WARNING, "", 0, messaggio, (), None)
+            assert "SENTINELLA" not in handler.format(record), messaggio
+            logger.warning(messaggio)
+        argomento = "mycinema-1234567890abcdef-r"
+        record = logging.LogRecord("prova", logging.WARNING, "", 0, "topic creato " + argomento, (), None)
+        assert argomento not in handler.format(record)
+        uscita = StringIO()
+        with patch.object(logging, "raiseExceptions", True), \
+                patch.object(handler, "shouldRollover", side_effect=OSError("SENTINELLA")), \
+                redirect_stderr(uscita):
+            handler.emit(logging.LogRecord("prova", logging.ERROR, "", 0,
+                            "errore password=%s", ("SENTINELLA",), None))
+        assert "impossibile scrivere" in uscita.getvalue()
+        assert "SENTINELLA" not in uscita.getvalue()
+        logger.info("Evento dopo errore di scrittura")
+        handler.flush()
+    finally:
+        logger.removeHandler(handler)
+        handler.close()
+    testo = "\n".join(f.read_text(encoding="utf-8") for f in percorso.parent.glob("credenziali.log*"))
+    assert "SENTINELLA" not in testo
+    assert "Evento dopo errore di scrittura" in testo
+    print("OK protezione biglietti, sessioni, argomenti e fallback di errore del registro")
+
+
 def main(cartella):
+    prova_credenziali_e_errore_scrittura(cartella)
     prova_lettura_danneggiata(cartella)
     prova_limite_byte(cartella)
     prova_riservatezza(cartella)

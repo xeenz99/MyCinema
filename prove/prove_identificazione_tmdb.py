@@ -113,6 +113,24 @@ class ProveIdentificazione(unittest.TestCase):
         self.assertEqual([(v["nome"], v["visti"], v["scheda"]["tmdb"]) for v in archived], [(old, 62, 1999)])
         self.assertEqual(len(history["serie"][catalogo.chiave(old)]["episodi"]), 62)
 
+    def test_remake_split_with_missing_local_metadata_and_verified_archive(self):
+        old = "Hunter × Hunter"
+        new = "Hunter × Hunter (2011)"
+        locale = {"nome": old, "info": {}}
+        metadata = {"id": 2011, "name": old, "premiered": "2011-01-01"}
+        arch = {"tmdb": 1999, "anno": "1999", "titolo": old, "identificazione_manuale": True}
+        def risultato(scheda, locale=locale):
+            with patch.object(archivio, "carica", return_value={"serie": {catalogo.chiave(old): scheda}}):
+                return identificazioni.riferimento_correzione_serie(locale, metadata)
+        self.assertEqual(risultato(arch), old)  # archive alone is insufficient
+        identificazioni.salva("serie", old, 1999)
+        self.assertEqual(risultato(arch), new)
+        self.assertEqual(risultato(dict(arch, identificazione_manuale=False)), old)
+        self.assertEqual(risultato(dict(arch, tmdb=2011)), old)
+        self.assertEqual(risultato(dict(arch, anno="")), old)
+        self.assertEqual(risultato(arch, {"nome": old, "info": {"fonte": "tmdb", "id": 2011}}), old)
+        self.assertEqual(identificazioni.leggi("serie", old)["id"], 1999)
+
     def test_legacy_misfiled_edition_is_not_an_automatic_cleanup_candidate(self):
         from core import pulizia_visti, raccolta
         name = "HunterxHunter"

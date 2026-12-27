@@ -129,6 +129,22 @@ def riferimento_correzione_serie(locale, scheda):
     from core import tmdb
     nome = locale["nome"]
     prima = locale.get("info") or {}
+    # A rescan can temporarily lose local metadata. Only use archived identity
+    # when independently corroborated by the still-current manual association.
+    if not (prima.get("fonte") == "tmdb" and prima.get("id")
+            and str(prima.get("anno") or "").isdecimal() and len(str(prima["anno"])) == 4):
+        from core import archivio
+        manuale = leggi("serie", nome)
+        if manuale:
+            arch = archivio.carica()["serie"].get(catalogo.chiave(nome)) or {}
+            anno_arch = str(arch.get("anno") or "")
+            id_locale = prima.get("id") if prima.get("fonte") == "tmdb" else None
+            if (arch.get("identificazione_manuale") and arch.get("tmdb") == manuale["id"]
+                    and (not id_locale or id_locale == manuale["id"])
+                    and anno_arch.isdecimal() and len(anno_arch) == 4
+                    and catalogo.anno_serie(nome) in (None, anno_arch)
+                    and arch.get("titolo")):
+                prima = {"fonte": "tmdb", "id": manuale["id"], "anno": anno_arch, "nome": arch["titolo"]}
     anno = (scheda.get("premiered") or "")[:4]
     precedente = str(prima.get("anno") or "")
     if (prima.get("fonte") == "tmdb" and prima.get("id") and prima["id"] != scheda.get("id")

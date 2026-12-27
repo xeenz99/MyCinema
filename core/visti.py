@@ -224,13 +224,18 @@ def _nomi_verificati(serie, indice=None):
                      if chiave and catalogo.chiave(n) == chiave}
         if len(candidati) == 1:
             gruppo = next(iter(candidati.values()))
-    return (gruppo["principale"], gruppo["nomi"]) if gruppo else (serie, (serie,))
+    if gruppo:
+        nomi = tuple(n for n in gruppo["nomi"] if catalogo.alias_stessa_edizione(serie, n))
+        if nomi:
+            principale = gruppo["principale"] if gruppo["principale"] in nomi else serie
+            return principale, nomi
+    return serie, (serie,)
 
 
 def episodi_visti(d, serie, alias=()):
     """Visti univoci per profilo. Un «non visto» esplicito prevale su un vecchio alias."""
     _, nomi = _nomi_verificati(serie)
-    chiavi = {catalogo.chiave(n) for n in (*nomi, *alias) if n}
+    chiavi = {catalogo.chiave(n) for n in (serie, *nomi, *alias) if catalogo.alias_stessa_edizione(serie, n)}
     episodi, tolti = set(), set()
     for k in chiavi:
         episodi.update((d["serie"].get(k) or {}).get("episodi", {}))

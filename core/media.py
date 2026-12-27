@@ -63,7 +63,10 @@ def libreria(cartella, online=False, inventario=None, osservazione=None):
             continue
         m = RE_EPISODIO_NUOVO.match(nuovo)
         if m:
-            nome = identificazioni.storico_percorso(locali[rel][1], "serie") or m.group(2)
+            nome = m.group(2)
+            storico = identificazioni.storico_percorso(locali[rel][1], "serie")
+            if storico and (not catalogo.anno_serie(nome) or catalogo.alias_stessa_edizione(nome, storico)):
+                nome = storico
             st = int(m.group(4))
             if m.group(1).lower() == "anime":
                 libreria.anime.add(nome)
@@ -188,7 +191,7 @@ def scheda_serie(nome, cache, forza=False, stop=None, anime=False):
                 return sc
         except RuntimeError:
             _controlla_stop(stop)
-    return _scheda_tvmaze(nome, cache, forza, stop)
+    return None if catalogo.anno_serie(nome) else _scheda_tvmaze(nome, cache, forza, stop)
 
 
 def _scheda_tvmaze(nome, cache, forza=False, stop=None):
@@ -407,7 +410,8 @@ def coordinata_visuale(s, st, ep):
 def chiavi_serie(serie):
     """Identità locali e titolo di catalogo riconosciuti da cronologia, Home e archivio."""
     nomi = [serie["nome"], (serie.get("info") or {}).get("nome") or "", *serie.get("alias", [])]
-    return {k for nome in nomi if (k := catalogo.chiave(nome))}
+    return {k for nome in nomi if catalogo.alias_stessa_edizione(serie["nome"], nome)
+            and (k := catalogo.chiave(nome))}
 
 
 def percorsi_episodio(serie, stagione, episodio):
@@ -439,7 +443,7 @@ def riconcilia_serie(analisi):
     for id_tmdb, membri in per_id.items():
         precedente = registrati.get(id_tmdb, {})
         anni = {s["info"]["anno"] for s in membri if s["info"].get("fonte") == "tmdb" and s["info"].get("anno")}
-        if len(anni) > 1:
+        if len(anni) > 1 or len({catalogo.anno_serie(s["nome"]) for s in membri}) > 1:
             indipendenti.extend(dict(s, riconciliazione_incerta=True) for s in membri)
             continue
         if len(membri) == 1 and not precedente:
@@ -451,7 +455,10 @@ def riconcilia_serie(analisi):
         if not principale or attuali.get(principale, id_tmdb) != id_tmdb:
             principale = ordinati[0]["nome"]
         nomi = {s["nome"] for s in membri}
-        nomi.update(n for n in precedente.get("nomi", []) if attuali.get(n, id_tmdb) == id_tmdb)
+        nomi.update(n for n in precedente.get("nomi", []) if attuali.get(n, id_tmdb) == id_tmdb
+                    and catalogo.alias_stessa_edizione(ordinati[0]["nome"], n))
+        if principale not in nomi:
+            principale = ordinati[0]["nome"]
         if len(nomi) < 2:
             indipendenti.extend(membri)
             continue
@@ -1063,7 +1070,7 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None, 
                 if not manuale and cartella:
                     percorso = os.path.join(cartella, *rel.split("/"))
                     alias = identificazioni.storico_percorso(percorso, "serie")
-                    manuale = identificazioni.leggi("serie", alias) if alias else None
+                    manuale = identificazioni.leggi("serie", alias) if catalogo.alias_stessa_edizione(serie, alias) else None
                 if manuale:
                     fissate.add(serie)
                 known = identities.get(tmdb._nome_identificazione(serie), set())
@@ -1081,13 +1088,16 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None, 
                         schede[serie] = tmdb.scheda_serie(serie, id_tmdb=sid, **kwargs)
                     except RuntimeError:
                         # An identified series must not fall back to another provider.
-                        ufficiale = None if sid else catalogo.nome_ufficiale(serie)
+                        ufficiale = None if sid or catalogo.anno_serie(serie) else catalogo.nome_ufficiale(serie)
                         schede[serie] = _scheda_tvmaze(ufficiale, cache, forza, stop) if ufficiale else None
                 else:
-                    ufficiale = catalogo.nome_ufficiale(serie)
+                    ufficiale = None if catalogo.anno_serie(serie) else catalogo.nome_ufficiale(serie)
                     schede[serie] = scheda_serie(ufficiale, cache, forza, stop=stop) if ufficiale else None
                 _controlla_stop(stop)
             sc = schede[serie]
+            anno = catalogo.anno_serie(serie)
+            if anno and sc and (sc.get("premiered") or "")[:4] != anno:
+                sc = None  # An explicit year cannot be overridden by aliases or an unverified provider.
             ep_online = _episodi_online(sc)
             if (collect and sc is not None
                     and any(n not in ep_online.get(st, set()) for n in range(primo, ultimo + 1))):
@@ -1122,7 +1132,7 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None, 
                         break
             if sc is not None and (italiano() or serie in fissate) and voce["stato"] == SICURO:
                 voce["nuovo"] = _nome_italiano(nuovo, a, sc, st, primo, ultimo, titoli)
-                voce["serie"] = catalogo._sicuro(sc.get("name") or serie)
+                voce["serie"] = RE_EPISODIO_NUOVO.match(voce["nuovo"]).group(2)
         elif a["tipo"] == "film":
             voce.update(serie="Film")
             _controlla_stop(stop)
@@ -1152,7 +1162,8 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None, 
                     voce["nuovo"] = f"{catalogo.CARTELLA_FILM}/{nome}{a['est']}"
         if voce["stato"] == CONTROLLARE and voce["sottotitolo"]:
             voce["motivo"] = "controlla l’identificazione del video associato"
-        if sorgente in corr["conferma"] and voce["stato"] == CONTROLLARE:
+        if (sorgente in corr["conferma"] and voce["stato"] == CONTROLLARE
+                and not (a["tipo"] == "episodio" and catalogo.anno_serie(a["serie"]))):
             voce.update(stato=SICURO, motivo="confermato da te")
         if sorgente in corr["escludi"]:
             voce.update(stato=ESCLUSO, motivo="lasciato com'è per tua scelta")
@@ -1175,6 +1186,9 @@ def verifica_nomi(cartella, percorsi=None, titoli=True, forza=False, stop=None, 
 def _nome_italiano(nuovo, a, sc, st, primo, ultimo, titoli):
     """Stesso percorso, ma con il nome italiano della serie e il titolo italiano dell'episodio (se c'è)."""
     serie = catalogo._sicuro(sc.get("name") or "")
+    anno = catalogo.anno_serie(a["serie"])
+    if anno and not catalogo.anno_serie(serie):
+        serie = f"{serie} ({anno})"
     if not serie:
         return nuovo
     radice = nuovo.split("/", 1)[0]

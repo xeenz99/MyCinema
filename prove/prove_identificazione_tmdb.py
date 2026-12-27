@@ -22,6 +22,116 @@ class ProveIdentificazione(unittest.TestCase):
         prova.start()
         self.addCleanup(prova.stop)
 
+    def test_root_episode_names_preserve_remake_year_and_pending_proposal(self):
+        from core import raccolta
+        files = [f"HunterxHunter(2011)_Ep_{n}_ITA.mp4" for n in range(19, 23)]
+        files += ["HunterxHunter(1999)_EP19_ITA.mp4",
+                  "Anime/HunterxHunter(2011)/Season 2/Episode 3.mkv"]
+        for file in files:
+            a = catalogo.analizza(file)
+            self.assertEqual(a["tipo"], "episodio", file)
+            self.assertEqual(catalogo.anno_serie(a["serie"]), "1999" if "1999" in file else "2011")
+        self.assertEqual(catalogo.analizza(files[-1])["stagione"], 2)
+        self.assertEqual(catalogo.analizza("Film di prova (2011) ITA.mp4")["tipo"], "film")
+        self.assertEqual(catalogo.analizza("Film Episode 1 (2011).mp4")["tipo"], "film")
+        self.assertEqual(catalogo.analizza("HunterxHunter(2011)_E19_ITA.mp4")["tipo"], "episodio")
+        identificazioni.salva("serie", "HunterxHunter", 1999)
+        archive = [{"nome": "HunterxHunter", "info": {"fonte": "tmdb", "id": 1999, "nome": "HunterxHunter"}}]
+
+        def lookup(name, id_tmdb=None, **kwargs):
+            self.assertIsNone(id_tmdb)  # old unqualified manual association cannot select the remake
+            year = catalogo.anno_serie(name)
+            return {"id": int(year), "name": "Hunter × Hunter", "premiered": year + "-01-01",
+                    "anime": True, "_embedded": {"episodes": [
+                        {"season": 1, "number": n} for n in range(19, 23)]}}
+
+        with (patch.object(catalogo, "correzioni", return_value={"serie": {}, "conferma": set(), "escludi": set()}),
+              patch.object(tmdb, "attivo", return_value=True),
+              patch.object(tmdb, "scheda_serie", side_effect=lookup),
+              patch.object(tmdb, "salva_cache"), patch.object(media, "italiano", return_value=True),
+              patch.object(media, "_carica_cache", return_value={}), patch.object(media, "_salva_cache")):
+            records = media.verifica_nomi(str(self.radice), files[:5], serie_verificate=archive)
+        self.assertEqual(len(records), 5)
+        for record in records:
+            self.assertEqual(record["stato"], media.SICURO, record)
+            year = "1999" if "1999" in record["rel"] else "2011"
+            self.assertIn(f"Anime/Hunter × Hunter ({year})/Stagione 01/", record["nuovo"])
+            self.assertEqual(record["serie"], f"Hunter × Hunter ({year})")
+        pending = {"rel": files[0], "tipo": "film", "nuovo": "Film/HunterxHunter (2011).mp4",
+                   "dimensione": 42}
+        self.assertTrue(raccolta._proposta_tipo_obsoleta(pending))
+        self.assertFalse(raccolta.confermabile(pending, str(self.radice)))
+        with (patch.object(raccolta, "stato", return_value={"da_controllare": {"p": pending}}),
+              patch.object(raccolta, "nuovi", return_value={"src": {files[0]: (42, "p")}})):
+            self.assertTrue(raccolta.da_fare(str(self.radice))[0])
+        self.assertFalse(raccolta._proposta_tipo_obsoleta(dict(pending, tipo="episodio",
+                         serie="Hunter × Hunter (2011)", nuovo=records[0]["nuovo"])))
+
+    def test_wrong_year_cannot_be_authorized_by_old_confirmation(self):
+        file = "HunterxHunter(2011)_Ep_19_ITA.mp4"
+        with (patch.object(catalogo, "correzioni", return_value={"serie": {}, "conferma": {file}, "escludi": set()}),
+              patch.object(tmdb, "attivo", return_value=True),
+              patch.object(tmdb, "scheda_serie", return_value={"id": 1999, "name": "Hunter × Hunter",
+                          "premiered": "1999-01-01", "_embedded": {"episodes": [{"season": 1, "number": 19}]}}),
+              patch.object(tmdb, "salva_cache"), patch.object(media, "italiano", return_value=True),
+              patch.object(media, "_carica_cache", return_value={}), patch.object(media, "_salva_cache")):
+            [record] = media.verifica_nomi(str(self.radice), [file], serie_verificate=[])
+        self.assertEqual(record["stato"], media.CONTROLLARE)
+        self.assertNotIn("Film/", record["nuovo"])
+
+    def test_manual_remake_split_preserves_62_historic_episodes(self):
+        old = "Hunter × Hunter"
+        new = "Hunter × Hunter (2011)"
+        history = {"serie": {catalogo.chiave(old): {"nome": old, "episodi": {
+            f"1x{n}": "manuale" for n in range(1, 63)}}}, "film": {}, "tolti": {}}
+        paths = {1: {n: str(self.radice / f"episode{n}.mp4") for n in range(1, 19)}}
+        existing = media.descrivi_serie(old, paths, {"id": 1999, "name": old,
+            "premiered": "1999-01-01", "stato_it": "Conclusa"})
+        identificazioni.salva("serie", old, 1999)
+        a = SimpleNamespace(analisi=[existing], film=[], in_corso=False)
+        app = SimpleNamespace(archivio_media=a)
+        dati = Dati(app)
+        pag = Pagine(app, dati)
+        metadata = {"id": 2011, "name": old, "premiered": "2011-01-01", "stato_it": "Conclusa",
+                    "_embedded": {"episodes": [{"season": 1, "number": n} for n in range(1, 149)]}}
+        with (patch.object(tmdb, "attivo", return_value=True),
+              patch.object(tmdb, "scheda_serie", return_value=metadata),
+              patch.object(tmdb, "salva_cache"), patch.object(visti, "carica", return_value=history)):
+            self.assertTrue(pag.fai({"azione": "correggi_identificazione", "tipo": "serie",
+                          "id": dati._id_serie(existing), "tmdb": 2011})["ok"])
+        self.assertEqual(a.analisi[0]["nome"], new)
+        self.assertEqual(a.analisi[0]["n_visti"], 0)
+        self.assertEqual(identificazioni.leggi("serie", old)["id"], 1999)
+        self.assertEqual(identificazioni.leggi("serie", new)["id"], 2011)
+        self.assertEqual(identificazioni.storico_percorso(paths[1][1], "serie"), new)
+        self.assertEqual(len(visti.episodi_visti(history, old)), 62)
+        self.assertEqual(visti.episodi_visti(history, new, (old,)), set())
+        present, _ = archivio.presenti(a.analisi, [])
+        with patch.object(archivio, "carica", return_value={"serie": {catalogo.chiave(old): {
+                "tmdb": 1999, "anno": "1999"}}, "film": {}}):
+            archived, _ = archivio.non_piu_sul_pc(history, present, set())
+        self.assertEqual([(v["nome"], v["visti"], v["scheda"]["tmdb"]) for v in archived], [(old, 62, 1999)])
+        self.assertEqual(len(history["serie"][catalogo.chiave(old)]["episodi"]), 62)
+
+    def test_legacy_misfiled_edition_is_not_an_automatic_cleanup_candidate(self):
+        from core import pulizia_visti, raccolta
+        name = "HunterxHunter"
+        p = self.radice / "old-folder.mp4"
+        p.write_bytes(b"synthetic video")
+        history = {"serie": {catalogo.chiave(name): {"nome": name, "episodi": {
+            f"1x{n}": "manuale" for n in range(1, 63)}}}, "film": {}, "tolti": {}}
+        entry = {"da": "HunterxHunter(2011)_Ep_01_ITA.mp4", "a": str(p)}
+        with (patch.object(media, "libreria", return_value=({name: {1: {1: str(p)}}}, [])),
+              patch.object(pulizia_visti, "stato", return_value={"tieni": []}),
+              patch("core.sonno.titoli_recenti", return_value=set()),
+              patch.object(visti, "carica", return_value=history),
+              patch.object(visti, "in_corso_di_nuovo", return_value=False),
+              patch.object(raccolta, "stato", return_value={"storico": [entry]}) as journal):
+            self.assertEqual(pulizia_visti.da_cancellare_in_automatico(str(self.radice), subito=True), [])
+            journal.return_value = {"storico": []}
+            self.assertTrue(pulizia_visti.da_cancellare_in_automatico(str(self.radice), subito=True))
+        self.assertTrue(p.is_file())
+
     def test_attack_on_titan_non_diventa_junior_high(self):
         spin_off = {"id": 71, "name": "Attack on Titan: Junior High", "first_air_date": "2015-10-04"}
         originale = {"id": 72, "name": "Attack on Titan", "first_air_date": "2013-04-07"}

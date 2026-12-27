@@ -1007,6 +1007,21 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
         logging.warning("Pulizia automatica sospesa: storico non verificabile")
         return []
     riconciliate = {n for g in gruppi.values() for n in g["nomi"]}
+    from core import raccolta
+    try:
+        anni_acquisiti = raccolta.anni_episodi_acquisiti()
+    except (OSError, ValueError, TypeError, KeyError):
+        logging.warning("Pulizia serie sospesa: registro Raccolta non verificabile")
+        anni_acquisiti = None
+
+    def edizione_incerta(nome, percorso):
+        if anni_acquisiti is None:
+            return True
+        if not anni_acquisiti:
+            return False
+        anno = anni_acquisiti.get(identificazioni.percorso_canonico(percorso))
+        return bool(anno and catalogo.anno_serie(nome) != anno)
+
     serie, film = media.libreria(cartella)
     out = []
     for nome, stagioni in serie.items():
@@ -1029,7 +1044,8 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
                 continue   # visto oggi: resta fino a domani, se vuoi rivederne un pezzo
             p = stagioni[st][ep]
             titolo = f"{nome} S{st:02d}E{ep:02d}"
-            if protetto(p) or titolo in dormivi or visti.in_corso_di_nuovo(nome, st, ep) or not os.path.exists(p):
+            if (protetto(p) or titolo in dormivi or visti.in_corso_di_nuovo(nome, st, ep)
+                    or not os.path.exists(p) or edizione_incerta(nome, p)):
                 continue
             if not _guardato_davvero(date_ep.get(f"{st}x{ep}"), {"tipo": "episodio", "serie": nome, "stagione": st, "episodio": ep}, p):
                 continue
@@ -1043,7 +1059,8 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
             for st, ep in sorted(locali - gia_in_lista):
                 p = stagioni[st][ep]
                 titolo = f"{nome} S{st:02d}E{ep:02d}"
-                if protetto(p) or titolo in dormivi or visti.in_corso_di_nuovo(nome, st, ep) or not os.path.exists(p):
+                if (protetto(p) or titolo in dormivi or visti.in_corso_di_nuovo(nome, st, ep)
+                        or not os.path.exists(p) or edizione_incerta(nome, p)):
                     continue
                 if (d.get("revisione_storico") and not _data_verificabile(date.get(f"{st}x{ep}"))) or (not subito and not _dal_giorno_dopo(date.get(f"{st}x{ep}"))):
                     continue

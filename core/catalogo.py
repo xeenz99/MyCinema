@@ -155,6 +155,26 @@ def _titolo_con_edizione(base, anno):
         return maiuscole(titolo) + " - " + scelta[1]
 
 
+def anno_serie(nome):
+    """Only explicit terminal series edition years are identity qualifiers."""
+    m = re.search(r"\s*\(((?:19[3-9]|20[0-4])\d)\)\s*$", nome or "")
+    return m.group(1) if m else None
+
+
+def nome_serie_con_anno(testo):
+    pulito = pulisci(testo, tieni_anno=True)
+    m = re.search(r"\s*\(((?:19[3-9]|20[0-4])\d)\)\s*$", pulito)
+    if m:
+        base = pulisci(pulito[:m.start()])
+        if base:
+            return f"{base} ({m[1]})"
+    return pulisci(testo)
+
+
+def alias_stessa_edizione(nome, alias):
+    return bool(alias) and anno_serie(nome) == anno_serie(alias)
+
+
 def analizza(rel):
     """Cosa è il file. rel: percorso relativo con «/». Restituisce un dizionario con
     tipo ("episodio", "film", "sottotitolo-…", "altro"), serie, stagione, episodi, titolo, anno, lingua, est."""
@@ -193,7 +213,9 @@ def analizza(rel):
 
     # «Episodio 1015» senza stagione (tipico degli anime): stagione 1, nome dalla cartella
     m = RE_SOLO_EPISODIO.search(base)
-    if m and cartelle and re.match(r"(?:episodio|episode|ep|puntata)", m.group(0), re.I):
+    if m and (cartelle or (pulisci(base[:m.start()]) and not RE_ANNO.search(base[m.end():]))) and (
+            re.match(r"(?:episodio|episode|ep|puntata)", m.group(0), re.I)
+            or anno_serie(nome_serie_con_anno(base[:m.start()]))):
         return _episodio(info, cartelle, base[:m.start()], base[m.end():], 1, int(m.group(1)), None)
 
     # film: titolo seguito dall'anno tra parentesi, oppure dall'anno e da etichette di qualità/lingua
@@ -219,21 +241,24 @@ def serie_da_cartelle(cartelle):
             continue
         m = re.search(r"(?<![a-z0-9])s\d{1,2}(?:e\d{1,3})?(?![0-9])|(?:stagione|season)[ ._-]*\d", c, re.I)
         if m:
-            nome = pulisci(c[:m.start()])
+            nome = nome_serie_con_anno(c[:m.start()])
             if nome:
                 return nome
             continue   # «S01», «Stagione 2»: si sale
-        nome = pulisci(c)
+        nome = nome_serie_con_anno(c)
         if nome and nome.lower() not in CONTENITORI:
             return nome
     return ""
 
 
 def _episodio(info, cartelle, prima, dopo, stagione, ep, fine):
-    davanti = pulisci(prima)
+    davanti = nome_serie_con_anno(prima)
     da_cartella = serie_da_cartelle(cartelle)
     titolo = pulisci(_spazi(dopo).lstrip("-– "))
-    if da_cartella and davanti and chiave(davanti) != chiave(da_cartella) \
+    # A dated filename is stronger than an undated or differently dated package folder.
+    if anno_serie(davanti):
+        serie = davanti
+    elif da_cartella and davanti and chiave(davanti) != chiave(da_cartella) \
             and not chiave(davanti).startswith(chiave(da_cartella)):
         # «The Last of Us/S01/Abbandonata S01E07.mkv»: il testo davanti è il titolo dell'episodio
         serie = da_cartella
@@ -298,8 +323,10 @@ def nuovi_nomi(percorsi, titoli=True, online=False):
     nomi_fissati = correzioni()["serie"]
     for a in analisi.values():   # nome della serie corretto a mano: vale sempre
         if a["tipo"] == "episodio" and chiave(a["serie"]) in nomi_fissati:
-            a["serie"] = nomi_fissati[chiave(a["serie"])]
-            a["fissato"] = True
+            corretto = nomi_fissati[chiave(a["serie"])]
+            if alias_stessa_edizione(a["serie"], corretto):
+                a["serie"] = corretto
+                a["fissato"] = True
     varianti = collections.defaultdict(collections.Counter)
     for a in analisi.values():
         if a["tipo"] == "episodio":

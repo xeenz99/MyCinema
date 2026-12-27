@@ -213,7 +213,7 @@ SFONDO_GRANDE = "https://image.tmdb.org/t/p/w1280"  # sfondi grandi per la nuova
 
 
 def _nome_identificazione(nome):
-    testo = unicodedata.normalize("NFKD", str(nome or "")).casefold()
+    testo = unicodedata.normalize("NFKD", str(nome or "").replace("×", "x")).casefold()
     return "".join(c for c in testo if c.isalnum())
 
 
@@ -274,6 +274,11 @@ def cerca_serie(nome, anno=None, anime=False):
     """Accetta un nome esatto. Un prefisso può identificare uno spin-off.
     Tra omonimi decide solo un fatto certo: da una cartella «Anime» conta l'unico anime (Solo Leveling ha anche
     una serie dal vivo con lo stesso titolo). Altrimenti resta da controllare."""
+    datazione = re.fullmatch(r"(.+?)\s+\(((?:19|20)[0-9]{2})\)", nome)
+    if datazione:
+        if anno and str(anno) != datazione[2]:
+            return None
+        nome, anno = datazione[1], datazione[2]
     chiave = _nome_identificazione(nome)
     if not chiave:
         return None
@@ -529,7 +534,8 @@ def scheda_serie(nome, id_tmdb=None, completa_episodi=False, episodi_richiesti=N
     if not sid:
         return None
     d = chiama(f"/tv/{sid}")
-    if not d or ((id_tmdb is not None or episodi_richiesti) and d.get("id") != sid):
+    if (not d or ((id_tmdb is not None or episodi_richiesti or datazione) and d.get("id") != sid)
+            or (datazione and (d.get("first_air_date") or "")[:4] != datazione[2])):
         return None
     requested = episodi_richiesti or {}
     seasons = d.get("seasons") or []

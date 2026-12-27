@@ -93,9 +93,35 @@ def _stessa_destinazione(a, b):
     return bool(a and b and os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b)))
 
 
+def anni_episodi_acquisiti():
+    """Positive evidence of edition conflict is enough to prevent destructive cleanup.
+    Do not use this bounded journal as proof that an episode was watched.
+    """
+    out = {}
+    for operazione in stato(strict=True)["storico"]:
+        if not isinstance(operazione, dict) or not operazione.get("a") or not operazione.get("da"):
+            continue
+        a = catalogo.analizza(os.path.basename(operazione["da"]))
+        if a["tipo"] == "episodio" and (anno := catalogo.anno_serie(a["serie"])):
+            out[identificazioni.percorso_canonico(operazione["a"])] = anno
+    return out
+
+
+def _proposta_tipo_obsoleta(voce):
+    """Recheck old film proposals for explicit episode filenames and edition qualifiers."""
+    a = catalogo.analizza(voce.get("rel") or "")
+    if a["tipo"] != "episodio":
+        return False
+    if voce.get("tipo") != "episodio":
+        return True
+    anno = catalogo.anno_serie(a["serie"])
+    return bool(anno and voce.get("nuovo") and catalogo.anno_serie(voce.get("serie")) != anno)
+
+
 def confermabile(voce, dest):
     """The displayed proposal must still point into the current destination."""
-    if not dest or not os.path.isdir(dest) or not voce.get("nuovo") or voce.get("richiede_verifica"):
+    if (not dest or not os.path.isdir(dest) or not voce.get("nuovo") or voce.get("richiede_verifica")
+            or _proposta_tipo_obsoleta(voce)):
         return False
     proposta = os.path.join(dest, *voce["nuovo"].split("/"))
     return _dentro(proposta, dest) and _stessa_destinazione(proposta, voce.get("destinazione"))
@@ -273,7 +299,7 @@ def nuovi(destinazione, s=None, adesso=None, attese=None):
 def da_fare(destinazione):
     """(c'è un file nuovo da portare in libreria, fra quanti secondi guardare di nuovo o None). Legge solo le cartelle dei download."""
     s, attese = stato(), []
-    chiesti = {k: v.get("dimensione") for k, v in s["da_controllare"].items()}   # aspettano una risposta, non noi
+    chiesti = {k: v.get("dimensione") for k, v in s["da_controllare"].items() if not _proposta_tipo_obsoleta(v)}   # aspettano una risposta, non noi
     c_e = any(chiesti.get(p) != dim for file in nuovi(destinazione, s, attese=attese).values() for dim, p in file.values())
     return c_e, min(attese) + 1 if attese else None
 

@@ -124,6 +124,23 @@ def indice_gruppi_serie():
     return {nome: voce for voce in gruppi_serie().values() for nome in voce["nomi"]}
 
 
+def riferimento_correzione_serie(locale, scheda):
+    """Split an established same-title remake instead of rewriting its historic key."""
+    from core import tmdb
+    nome = locale["nome"]
+    prima = locale.get("info") or {}
+    anno = (scheda.get("premiered") or "")[:4]
+    precedente = str(prima.get("anno") or "")
+    if (prima.get("fonte") == "tmdb" and prima.get("id") and prima["id"] != scheda.get("id")
+            and precedente.isdecimal() and len(precedente) == 4 and anno.isdecimal() and len(anno) == 4
+            and precedente != anno
+            and tmdb._nome_identificazione(prima.get("nome")) == tmdb._nome_identificazione(scheda.get("name"))
+            and scheda.get("name")):
+        titolo = catalogo._sicuro(scheda["name"])
+        return titolo if catalogo.anno_serie(titolo) == anno else f"{titolo} ({anno})"
+    return nome
+
+
 def salva(tipo, riferimento, id_tmdb, titolo_locale=None, anno_locale=None, percorsi=()):
     if type(id_tmdb) is not int or not 0 < id_tmdb <= 2_147_483_647:
         raise ValueError("ID TMDB non valido")

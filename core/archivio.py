@@ -174,13 +174,15 @@ def non_piu_sul_pc(dv, presenti_serie, presenti_film):
     arch = carica()
     from core import identificazioni, visti
     associazioni = identificazioni.gruppi_serie()
-    per_nome = {catalogo.chiave(n): v for v in associazioni.values() for n in v["nomi"]}
+    per_nome = {catalogo.chiave(n): v for v in associazioni.values() for n in v["nomi"]
+                if catalogo.alias_stessa_edizione(v["principale"], n)}
     serie, gia = [], set()
     for k, v in dv.get("serie", {}).items():
         gruppo = per_nome.get(k)
         principale = gruppo["principale"] if gruppo else v.get("nome") or k
         chiave = catalogo.chiave(principale) if gruppo else k
-        alias = {catalogo.chiave(n) for n in gruppo["nomi"]} if gruppo else {k}
+        alias = {catalogo.chiave(n) for n in gruppo["nomi"]
+                 if catalogo.alias_stessa_edizione(principale, n)} if gruppo else {k}
         if chiave in gia or alias & presenti_serie:
             continue
         n = len(visti.episodi_visti(dv, principale)) if gruppo else len(v.get("episodi") or {})

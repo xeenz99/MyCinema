@@ -62,6 +62,10 @@ def anteprima(cartella, tipo, locale, dati):
                 raise ValueError("Numerazione del file non verificabile")
             fine = analisi.get("fine")
             titolo = catalogo._sicuro(dati["name"])
+            riferimento = identificazioni.riferimento_correzione_serie(locale, dati)
+            anno = catalogo.anno_serie(riferimento)
+            if anno and not catalogo.anno_serie(titolo):
+                titolo = f"{titolo} ({anno})"
             categoria = catalogo.CARTELLA_ANIME if dati.get("anime") or locale.get("anime") else catalogo.CARTELLA_SERIE
             codice = f"S{st:02d}E{ep:02d}" + (f"-E{fine:02d}" if fine else "")
             dettagli = next((e.get("name") for e in dati["_embedded"]["episodes"]

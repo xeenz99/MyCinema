@@ -2080,12 +2080,14 @@ class Pagine:
                 titolo, anno, percorso = locale
                 identificazioni.salva("film", percorso, id_tmdb, titolo, anno)
             else:
-                identificazioni.salva("serie", locale["nome"], id_tmdb,
+                riferimento = identificazioni.riferimento_correzione_serie(locale, dati)
+                identificazioni.salva("serie", riferimento, id_tmdb,
                                        percorsi=[p for episodi in locale["locale"].values() for p in episodi.values()])
             mappa = dict(spostamenti)
             if spostamenti:
                 try:
-                    rinomina_identificazione.applica(cartella, tipo, locale, spostamenti)
+                    rinomina_identificazione.applica(cartella, tipo, (dict(locale, nome=riferimento)
+                                                      if tipo == "serie" else locale), spostamenti)
                 except (OSError, ValueError):
                     return {"ok": False, "errore": lingua.t("identificazione.rinomina_fallita")}
             if tipo == "film":
@@ -2099,7 +2101,7 @@ class Pagine:
                 copie = {k: [mappa.get(p, p) for p in percorsi] for k, percorsi in locale.get("copie", {}).items()}
                 episodi = ({st: {ep: mappa.get(p, p) for ep, p in voci.items()}
                             for st, voci in locale["locale"].items()} if mappa else locale["locale"])
-                scheda = media.descrivi_serie(locale["nome"], episodi,
+                scheda = media.descrivi_serie(riferimento, episodi,
                                              dict(dati, identificazione_manuale=True), locale.get("anime", False), copie)
                 parti = [p for s in archivio.analisi for p in (s.get("componenti") or [s])]
                 archivio.analisi = media.riconcilia_serie([scheda if p is attuale else p for p in parti])

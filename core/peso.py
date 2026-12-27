@@ -5,6 +5,7 @@ difetti. La velocità vera di ogni dispositivo si misura mentre guarda. I video 
 import collections
 import json
 import logging
+import math
 import os
 import queue
 import subprocess
@@ -56,9 +57,29 @@ def _chiave(percorso):
     return os.path.normcase(os.path.abspath(percorso))
 
 
-def _firma(percorso):
+def _firme(percorso):
     st = os.stat(percorso)
-    return [st.st_mtime_ns, st.st_size]
+    return [st.st_mtime_ns, st.st_size], [st.st_dev, st.st_ino, st.st_ctime_ns]
+
+
+def _firma(percorso):
+    return _firme(percorso)[0]
+
+
+def _corrente(v, percorso):
+    if not v or v.get("versione") != VERSIONE:
+        return False
+    firma, identita = _firme(percorso)
+    # Legacy entries remain usable; upgrade the identity on the next real
+    # analysis, not by forcing a library-wide reread after an update.
+    return v.get("firma") == firma and ("identita" not in v or v["identita"] == identita)
+
+
+def _firma_avviso(v):
+    firma, identita = v.get("firma"), v.get("identita", [])
+    if not isinstance(firma, list) or not isinstance(identita, list):
+        return ()
+    return tuple(firma) + tuple(identita)
 
 
 # --------------------------------------------------------------------------- analisi del file
@@ -69,14 +90,21 @@ def misura(righe):
         campi = riga.strip().split(",")
         try:
             quando = campi[0] if campi[0] != "N/A" else campi[1]
-            conti[int(max(0.0, float(quando)) // PASSO)] += int(campi[2])
-        except (ValueError, IndexError):
+            secondi, byte = float(quando), int(campi[2])
+            if not math.isfinite(secondi) or byte <= 0:
+                continue
+            conti[int(max(0.0, secondi) // PASSO)] += byte
+        except (ValueError, IndexError, OverflowError):
             continue
     if not conti:
         return None
-    curva = [conti[i] * 8 / PASSO / 1e6 for i in range(max(conti) + 1)]
-    medio, tratti = sum(curva) / len(curva), []
-    for i, v in enumerate(curva):
+    # Empty time buckets contribute zero to the mean but must not be allocated.
+    # A damaged timestamp or a long gap must not turn a packet scan into a
+    # huge list of empty entries.
+    durata = (max(conti) + 1) * PASSO
+    curva = [(i, n * 8 / PASSO / 1e6) for i, n in sorted(conti.items())]
+    medio, tratti = sum(v for _, v in curva) / (durata // PASSO), []
+    for i, v in curva:
         if v < medio * 1.5:
             continue
         if tratti and tratti[-1][1] == i * PASSO:
@@ -84,7 +112,7 @@ def misura(righe):
         else:
             tratti.append([i * PASSO, (i + 1) * PASSO, round(v, 1)])
     pesanti = sorted(sorted(tratti, key=lambda t: -t[2])[:20])
-    return {"medio": round(medio, 1), "picco": round(max(curva), 1), "durata": len(curva) * PASSO, "tratti": pesanti}
+    return {"medio": round(medio, 1), "picco": round(max(v for _, v in curva), 1), "durata": durata, "tratti": pesanti}
 
 
 def analizza(percorso, stop=None, ritmo=None):
@@ -104,7 +132,10 @@ def analizza(percorso, stop=None, ritmo=None):
     lettore = threading.Thread(target=lambda: errori.extend(p.stderr), daemon=True)
     lettore.start()
 
+    lettura_completa = False
+
     def righe():
+        nonlocal lettura_completa
         letti = n = 0
         inizio = time.monotonic()
         for riga in p.stdout:
@@ -123,18 +154,23 @@ def analizza(percorso, stop=None, ritmo=None):
                         return
                     letti = n = 0
                     inizio = time.monotonic()
+        lettura_completa = True
     try:
         with coordinatore.sorveglia_analisi(p, stop, ritmo):
             esito = misura(righe())
-            if stop is not None and stop.is_set():
+            if not lettura_completa or (stop is not None and stop.is_set()):
                 return None
-            p.wait(30)
+            codice = p.wait(30)
     finally:
         lettore.join(5)
         p.stdout.close()
         p.stderr.close()
     durata = (info.get("durata") or 0) * 60
     difetto = ""
+    if codice != 0 and not errori:
+        # A silent abnormal exit is not evidence that the file is corrupt,
+        # nor that the measured packets represent the entire file.
+        return {"medio": 0, "picco": 0, "durata": 0, "tratti": [], "difetto": "illeggibile"}
     if esito is None:
         difetto = "vuoto"
     elif durata and esito["durata"] < durata * .97 - PASSO:
@@ -152,7 +188,7 @@ def noto(percorso):
     try:
         with _blocco:
             v = _registro()["video"].get(_chiave(percorso))
-        return v if v and v.get("versione") == VERSIONE and v.get("firma") == _firma(percorso) else None
+        return v if _corrente(v, percorso) else None
     except OSError:
         return None
 
@@ -165,7 +201,7 @@ def da_fare(percorsi):
     for p in percorsi:
         try:
             v = video.get(_chiave(p))
-            if not v or v.get("versione") != VERSIONE or v.get("firma") != _firma(p):
+            if not _corrente(v, p):
                 fuori.append(p)
         except OSError:
             continue
@@ -181,11 +217,11 @@ def lavora(percorsi, stop=None, avanti=None, avanzamento=None, ritmo=None):
         if avanzamento:
             avanzamento(p)
         try:
-            firma = _firma(p)
+            firma, identita = _firme(p)
             esito = analizza(p, stop, ritmo) if ritmo is not None else analizza(p, stop)
             if esito is None:
                 break
-            if _firma(p) != firma:   # sta ancora arrivando
+            if _firme(p) != (firma, identita):   # sta ancora arrivando o è stato sostituito
                 continue
         except OSError:
             continue
@@ -197,13 +233,13 @@ def lavora(percorsi, stop=None, avanti=None, avanzamento=None, ritmo=None):
         if stop is not None and stop.is_set():
             break
         try:
-            if _firma(p) != firma:
+            if _firme(p) != (firma, identita):
                 continue
         except OSError:
             continue
         with _blocco:
             d = _registro()
-            d["video"][_chiave(p)] = dict(esito, firma=firma, versione=VERSIONE,
+            d["video"][_chiave(p)] = dict(esito, firma=firma, identita=identita, versione=VERSIONE,
                                           avviso_in_attesa=bool(esito["difetto"]))
             _salva()
         if esito["difetto"]:
@@ -222,7 +258,7 @@ def avviso_attuale(percorso, firma, difetto):
     """Check that the pending fault still belongs to this file version."""
     v = noto(percorso)
     return bool(v and v.get("avviso_in_attesa") is True
-                and v.get("firma") == list(firma) and v.get("difetto") == difetto)
+                and _firma_avviso(v) == tuple(firma) and v.get("difetto") == difetto)
 
 
 def avvisi_pendenti(percorsi, massimo=3):
@@ -240,7 +276,7 @@ def avvisi_pendenti(percorsi, massimo=3):
         v = video.get(k) or {}
         if not v.get("avviso_in_attesa") or not v.get("difetto") or not v.get("firma"):
             continue
-        firma, difetto = tuple(v["firma"]), v["difetto"]
+        firma, difetto = _firma_avviso(v), v["difetto"]
         if avviso_attuale(p, firma, difetto):
             fuori.append((p, firma, difetto))
             if len(fuori) >= massimo:

@@ -207,6 +207,80 @@ class Pesi(Base):
         self.assertEqual((esito["medio"], esito["picco"], esito["durata"], esito["tratti"]), (40.8, 90.0, 7200, [[2280, 2400, 90.0]]))
         self.assertIsNone(peso.misura(["x"]))
 
+    def test_intervalli_sparsi_non_allocano_il_vuoto(self):
+        # A discontinuous or damaged timestamp must not allocate a billion
+        # empty buckets. Ordinary bitrate/gap semantics remain unchanged.
+        esito = peso.misura(["0,0,625000", "1000000000,1000000000,625000",
+                             "inf,0,625000", "NaN,0,625000", "5,5,-100"])
+        self.assertEqual(esito, {"medio": 0.0, "picco": 1.0, "durata": 1000000005,
+                                 "tratti": [[0, 5, 1.0], [1000000000, 1000000005, 1.0]]})
+        self.assertIsNone(peso.misura(["inf,0,1", "NaN,0,1", "0,0,-1"]))
+
+    def test_sostituzione_stessa_dimensione_e_data_non_riusa_analisi(self):
+        p = str(self.film)
+        esito = {"medio": 1, "picco": 1, "durata": 10, "tratti": [], "difetto": "rovinato"}
+        with patch.object(peso, "analizza", return_value=esito):
+            peso.lavora([p])
+        vecchi = peso.avvisi_pendenti([p])
+        self.assertEqual(len(vecchi), 1)
+        firma = self.film.stat()
+        altro = self.film.with_name("nuovo.mkv")
+        altro.write_bytes(b"x" * firma.st_size)
+        os.utime(altro, ns=(firma.st_atime_ns, firma.st_mtime_ns))
+        os.replace(altro, self.film)
+        self.assertEqual(peso._firma(p), [firma.st_mtime_ns, firma.st_size])
+        self.assertIsNone(peso.noto(p))
+        self.assertEqual(peso.da_fare([p]), [p])
+        self.assertEqual(peso.avvisi_pendenti([p]), [])
+        with patch.object(peso, "analizza", return_value=esito):
+            peso.lavora([p])
+        peso.conferma_avvisi(vecchi)
+        self.assertEqual(len(peso.avvisi_pendenti([p])), 1)
+        peso._letti = None
+        self.assertEqual(len(peso.avvisi_pendenti([p])), 1)
+        # Existing two-field entries remain compatible without a global scan.
+        with peso._blocco:
+            peso._registro()["video"][peso._chiave(p)].pop("identita")
+            peso._salva()
+        self.assertIsNotNone(peso.noto(p))
+        self.assertEqual(peso.da_fare([p]), [])
+
+    def test_analisi_interrotta_o_uscita_anomala_non_e_sana(self):
+        from core import coordinatore
+        from contextlib import nullcontext
+        class Processo:
+            def __init__(self, codice):
+                self.stdout = io.StringIO("0,0,1000000\n5,5,1000000\n")
+                self.stderr = io.StringIO("")
+                self.codice = codice
+                self.atteso = False
+            def wait(self, timeout=None):
+                self.atteso = True
+                return self.codice
+
+        p = str(self.film)
+        processo = Processo(1)
+        with (patch.object(peso.controllo_file, "leggi", return_value={"durata": 10 / 60, "audio": True}),
+              patch.object(peso.controllo_file, "_strumento", return_value="ffprobe"),
+              patch.object(peso.subprocess, "Popen", return_value=processo),
+              patch.object(coordinatore, "sorveglia_analisi", return_value=nullcontext())):
+            self.assertEqual(peso.analizza(p)["difetto"], "illeggibile")
+        self.assertTrue(processo.atteso)
+
+        # A budget callback can stop the packet iteration without setting the
+        # outer event. Partial packets must never produce a persisted result.
+        processo = Processo(0)
+        passi = iter([True, False])
+        blocchi = SimpleNamespace(prima=lambda: next(passi), dimensione_blocco=lambda: 1,
+                                 dopo=lambda *args: None)
+        ritmo = SimpleNamespace(blocchi=lambda _: blocchi)
+        with (patch.object(peso.controllo_file, "leggi", return_value={"durata": 10 / 60, "audio": True}),
+              patch.object(peso.controllo_file, "_strumento", return_value="ffprobe"),
+              patch.object(peso.subprocess, "Popen", return_value=processo),
+              patch.object(coordinatore, "sorveglia_analisi", return_value=nullcontext())):
+            self.assertIsNone(peso.analizza(p, ritmo=ritmo))
+        self.assertFalse(processo.atteso)
+
     def test_scorta_secondo_film_e_rete(self):
         p = str(self.film)
         self.ricorda(12, 20)

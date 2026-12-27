@@ -49,6 +49,7 @@ class ProveOpenSubtitles(Cartella):
         self.richieste, self.risposte = [], []
         self.applica(patch.object(sottotitoli, "_dpapi", side_effect=lambda dati, cifra=True: dati[::-1]))
         self.applica(patch.object(sottotitoli, "_token", {"valore": None, "base": sottotitoli.API}))
+        self.applica(patch.object(sottotitoli, "_apri_api", side_effect=self.apri))
         self.applica(patch("urllib.request.urlopen", side_effect=self.apri))
         sottotitoli.salva_account(" chiave ", " io ", "segreta")
         self.video = self.dir / "Dark - S01E01.mkv"

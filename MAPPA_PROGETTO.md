@@ -20,6 +20,7 @@ Navigation index, not a dependency contract. Verified file headers/imports on ha
 | Profiles, data isolation | core/profili.py; core/percorsi_profili.py (percorso_personale); core/impostazioni.py (atomic JSON); core/ui_web.py (access boundary) |
 | Backup/restore/migration | core/backup.py; core/archivio_db.py; core/migrazione.py; MyCinema.py (startup recovery before migration) |
 | Updates/rollback | core/aggiornamenti.py; core/recupero_aggiornamento.py; launcher.py; core/versione.py; installer/ (locate build files) |
+| Authenticated external API requests | core/rete_sicura.py (HTTPS host validation and same-host redirects), core/tmdb.py, core/sottotitoli.py (explicit validated login base and bounded redacted error response) |
 | Diagnostics | core/diagnostica.py (rotating/redacted logs); core/attivita.py |
 | Background app (no own UI) | MyCinema.py (hidden Tk loop, tray, updates); core/compiti.py (library, cleanup, collection, sleep guard); core/giro_di_prova.py (packaged-app check) |
 ## Maintenance

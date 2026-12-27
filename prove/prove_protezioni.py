@@ -234,6 +234,95 @@ class CredenzialiSottotitoli(unittest.TestCase):
             accesso.assert_not_called()
 
 
+class CredenzialiAPI(unittest.TestCase):
+    def test_redirect_api_resta_sullo_stesso_host_https(self):
+        import io
+        import urllib.request
+        from email.message import Message
+        from urllib.response import addinfourl
+        from core import rete_sicura, tmdb
+
+        for apri, origine, altra_api in (
+                (tmdb._apri_api, "https://api.themoviedb.org/3/x?api_key=chiave-test", "https://image.tmdb.org/x"),
+                (sottotitoli._apri_api, "https://api.opensubtitles.com/api/v1/x", "https://vip-api.opensubtitles.com/api/v1/x")):
+            host = urllib.parse.urlsplit(origine).hostname
+            consentita = f"https://{host}/ok"
+            for destinazione, permessa in ((consentita, True), (altra_api, False),
+                    ("https://example.invalid/x", False), (f"http://{host}/x", False),
+                    (f"https://{host}:444/x", False), (f"https://utente@{host}/x", False)):
+                richieste = []
+
+                class Trasporto(urllib.request.HTTPHandler, urllib.request.HTTPSHandler):
+                    def https_open(self, req):
+                        richieste.append((req.full_url, req.get_header("Authorization")))
+                        headers = Message()
+                        if req.full_url == origine:
+                            headers["Location"] = destinazione
+                            risposta = addinfourl(io.BytesIO(b""), headers, req.full_url, 302)
+                            risposta.msg = "Found"
+                        else:
+                            risposta = addinfourl(io.BytesIO(b"ok"), headers, req.full_url, 200)
+                            risposta.msg = "OK"
+                        return risposta
+                    http_open = https_open
+
+                vero = urllib.request.build_opener
+                req = urllib.request.Request(origine, headers={"Authorization": "Bearer token-sintetico", "Api-Key": "chiave-sintetica"})
+                with self.subTest(origine=origine, destinazione=destinazione), \
+                        patch.object(urllib.request, "build_opener", lambda *h: vero(*h, urllib.request.ProxyHandler({}), Trasporto())):
+                    if permessa:
+                        with apri(req) as risposta:
+                            self.assertEqual(risposta.read(), b"ok")
+                    else:
+                        with self.assertRaises(rete_sicura.DestinazioneNonConsentita):
+                            apri(req)
+                    attese = [(origine, "Bearer token-sintetico")]
+                    if permessa:
+                        attese.append((consentita, "Bearer token-sintetico"))
+                    self.assertEqual(richieste, attese)
+
+    def test_api_rifiuta_destinazione_iniziale_prima_di_aprire(self):
+        import urllib.request
+        from core import rete_sicura, tmdb
+
+        with patch.object(urllib.request, "build_opener") as rete:
+            for apri, url in ((tmdb._apri_api, "https://example.invalid/"),
+                    (sottotitoli._apri_api, "https://api.opensubtitles.com.evil.invalid/"),
+                    (sottotitoli._apri_api, "http://api.opensubtitles.com/")):
+                with self.assertRaises(rete_sicura.DestinazioneNonConsentita):
+                    apri(urllib.request.Request(url))
+            rete.assert_not_called()
+
+    def test_login_sottotitoli_valida_base_prima_di_cambiare_sessione(self):
+        from core import rete_sicura
+
+        for base in ("example.invalid", "api.opensubtitles.com.evil.invalid",
+                     "http://api.opensubtitles.com", "api.opensubtitles.com:444",
+                     "user@api.opensubtitles.com", "api.opensubtitles.com/percorso",
+                     "api.opensubtitles.com?token=segreto", 42, False):
+            with self.subTest(base=base), patch.dict(sottotitoli._token, {"valore": "vecchio", "base": sottotitoli.API}), \
+                    patch.object(sottotitoli, "_chiama", return_value={"token": "nuovo", "base_url": base}), \
+                    patch.object(sottotitoli, "_password", return_value=""), patch.object(sottotitoli.impostazioni, "carica", return_value={}):
+                with self.assertRaises(rete_sicura.DestinazioneNonConsentita):
+                    sottotitoli.accedi(forza=True)
+                self.assertEqual(sottotitoli._token, {"valore": "vecchio", "base": sottotitoli.API})
+        with patch.dict(sottotitoli._token, {"valore": None, "base": sottotitoli.API}), \
+                patch.object(sottotitoli, "_chiama", return_value={"token": "nuovo", "base_url": "vip-api.opensubtitles.com"}), \
+                patch.object(sottotitoli, "_password", return_value=""), patch.object(sottotitoli.impostazioni, "carica", return_value={}):
+            self.assertEqual(sottotitoli.accedi(), "nuovo")
+            self.assertEqual(sottotitoli._token["base"], "https://vip-api.opensubtitles.com/api/v1")
+
+    def test_errore_api_non_rivela_risposta_del_server(self):
+        import io
+        import urllib.error
+
+        err = urllib.error.HTTPError(sottotitoli.API, 500, "Errore", {}, io.BytesIO(b"password=segreto-sintetico"))
+        with patch.object(sottotitoli, "_apri_api", side_effect=err), \
+                patch.object(sottotitoli, "_intestazioni", return_value={}):
+            with self.assertRaisesRegex(RuntimeError, "^OpenSubtitles ha risposto 500$"):
+                sottotitoli._chiama("GET", "/x")
+
+
 class FileAccantoAiVideo(unittest.TestCase):
     def setUp(self):
         c = tempfile.TemporaryDirectory()

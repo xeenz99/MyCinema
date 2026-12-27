@@ -90,7 +90,7 @@ class RispostePerse(Cartella):
                 raise e
             return io.BytesIO(e)
         coda = list(esiti)
-        with patch.object(tmdb.urllib.request, "urlopen", side_effect=risposta) as rete:
+        with patch.object(tmdb, "_apri_api", side_effect=risposta) as rete:
             return tmdb.chiama("/x"), rete.call_count
 
     def test_una_risposta_persa_non_ferma_un_film(self):

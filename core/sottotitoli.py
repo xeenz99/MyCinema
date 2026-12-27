@@ -13,10 +13,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from core import impostazioni
+from core import impostazioni, rete_sicura
 from core.versione import VERSIONE
 
 API = "https://api.opensubtitles.com/api/v1"
+_HOST_API = frozenset({"api.opensubtitles.com", "vip-api.opensubtitles.com", "vip.opensubtitles.com"})
 _token = {"valore": None, "base": API}
 
 
@@ -72,20 +73,40 @@ def _intestazioni(token=None):
     return h
 
 
+def _base_login(valore):
+    if valore is None or valore == "":
+        return API
+    if not isinstance(valore, str):
+        raise rete_sicura.DestinazioneNonConsentita()
+    url = valore if "://" in valore else "https://" + valore
+    host = rete_sicura.host_https(url)
+    if host not in _HOST_API:
+        raise rete_sicura.DestinazioneNonConsentita()
+    p = urllib.parse.urlsplit(url)
+    if p.path not in ("", "/") or p.query or p.fragment:
+        raise rete_sicura.DestinazioneNonConsentita()
+    return "https://" + host + "/api/v1"
+
+
+def _apri_api(req, timeout=20):
+    return rete_sicura.apri_api(req, _HOST_API, timeout)
+
+
 def _chiama(metodo, percorso, corpo=None, token=None, base=None):
     url = (base or API) + percorso
     dati = json.dumps(corpo).encode("utf-8") if corpo is not None else None
     req = urllib.request.Request(url, data=dati, method=metodo, headers=_intestazioni(token))
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with _apri_api(req, timeout=20) as r:
             return json.loads(r.read().decode("utf-8", "replace") or "{}")
     except urllib.error.HTTPError as exc:
-        testo = exc.read().decode("utf-8", "replace")[:300]
+        testo = exc.read(4096).decode("utf-8", "replace")
         if exc.code == 401:
             raise RuntimeError("OpenSubtitles: utente, password o chiave API non validi") from exc
         if exc.code == 406 or "download" in testo.lower() and "limit" in testo.lower():
             raise RuntimeError("OpenSubtitles: hai finito i download gratuiti di oggi (riprova domani)") from exc
-        raise RuntimeError(f"OpenSubtitles ha risposto {exc.code}: {testo}") from exc
+        # An upstream error body may echo submitted credentials. Do not display or log it.
+        raise RuntimeError(f"OpenSubtitles ha risposto {exc.code}") from None
 
 
 def accedi(forza=False):
@@ -93,9 +114,8 @@ def accedi(forza=False):
         return _token["valore"]
     imp = impostazioni.carica()
     r = _chiama("POST", "/login", {"username": imp.get("os_utente", ""), "password": _password()})
-    _token["valore"] = r.get("token")
-    if r.get("base_url"):
-        _token["base"] = "https://" + r["base_url"].replace("https://", "").rstrip("/") + "/api/v1"
+    base = _base_login(r.get("base_url"))
+    _token.update(valore=r.get("token"), base=base)
     return _token["valore"]
 
 

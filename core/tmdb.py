@@ -16,7 +16,7 @@ import urllib.parse
 import urllib.request
 import unicodedata
 
-from core import android, catalogo, impostazioni
+from core import android, catalogo, impostazioni, rete_sicura
 
 API = "https://api.themoviedb.org/3"
 IMG = "https://image.tmdb.org/t/p/w342"
@@ -125,6 +125,10 @@ def _ritenta(tentativo, voce):
     return True
 
 
+def _apri_api(req, timeout=12):
+    return rete_sicura.apri_api(req, {"api.themoviedb.org"}, timeout)
+
+
 def chiama(percorso, durata=DURATA, k=None, **parametri):
     """GET su TMDB in italiano, con cache. None se non trovato o senza internet (e senza cache)."""
     k = k or chiave()
@@ -142,9 +146,11 @@ def chiama(percorso, durata=DURATA, k=None, **parametri):
         url += "&api_key=" + urllib.parse.quote(k)
     for tentativo in range(3):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=intestazioni), timeout=12) as r:
+            with _apri_api(urllib.request.Request(url, headers=intestazioni), timeout=12) as r:
                 dati = json.loads(r.read().decode("utf-8", "replace"))
             break
+        except rete_sicura.DestinazioneNonConsentita:
+            return voce["d"] if voce else None  # do not retry an unsafe destination
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
                 dati = None

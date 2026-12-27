@@ -2075,7 +2075,7 @@ window.segnalaProblema = () => {
 };
 
 // ================================================================== configurazione guidata
-// Una cosa per volta, con parole semplici e una scelta già consigliata. Ogni passo si può saltare e rifare.
+// Only the library folder is required; optional steps preserve the current settings.
 const PASSI_GUIDA = ["guida", "cartella", "tmdb", "dispositivi", "audio", "raccolta", "copia", "riposo", "fine"];
 const guidaIniziale = (arg) => apri(async () => {
   const n = Math.max(0, PASSI_GUIDA.indexOf(arg)), passo = PASSI_GUIDA[n], quiPasso = () => ancoraQui("inizio") && (rotta().arg || "") === (arg || "");
@@ -2090,11 +2090,12 @@ const guidaIniziale = (arg) => apri(async () => {
   const scelta = (chiave, voci, valore, nome) => `<div class="guida-scelte" role="radiogroup" aria-label="${esc(nome)}">${voci.map(([v, t, s]) => `<button type="button" role="radio" aria-checked="${v === valore}" data-g-chiave="${chiave}" data-g-valore="${esc(v)}"><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ""}</button>`).join("")}</div>`;
   const notte = imp.riposo.notte[0];
   const pronta = d.cartella_ok && d.libreria.pronta;
+  const backupScelto = Boolean(imp.backup_cartella && imp.backup_cartella !== "non scelta");
   const fatto = (si, testo) => `<li class="${si ? "si" : ""}">${si ? TICK : IC.x}<span>${testo}</span></li>`;
   const passi = {
     guida: { titolo: tr("start.title", "Welcome to MyCinema"), testo: tr("guide.welcome"),
       corpo: scelta("lingua", [["it", "Italiano"], ["en", "English"]], LINGUA_WEB, tr("lingua.titolo", "Lingua dell'app")) },
-    cartella: { titolo: tr("guide.folder"), testo: tr("guide.folder_desc"), avanti: d.cartella_ok,
+    cartella: { titolo: tr("guide.folder"), testo: tr("guide.folder_desc"), avanti: Boolean(d.cartella_ok),
       corpo: `${d.cartella ? `<p class="guida-esito ${d.cartella_ok ? "" : "warn"}" role="status"><span class="mono">${esc(d.cartella)}</span><br>${esc(!d.cartella_ok ? tr("raccolta.folder_missing", "Folder not found") : d.libreria.errore ? d.libreria.errore : pronta ? tr("start.library_ready", "Library read: {series} shows and {movies} movies.").replace("{series}", d.libreria.serie).replace("{movies}", d.libreria.film) : tr("start.library_reading"))}</p>` : ""}
         ${bp(IC.cartella + (d.cartella ? tr("settings.cambia", "Change…") : tr("start.choose", "Choose…")), 'id="g-cartella"', d.cartella_ok ? "" : "primario")}` },
     tmdb: { titolo: tr("guide.tmdb"), testo: tr("guide.tmdb_desc"),
@@ -2109,27 +2110,39 @@ const guidaIniziale = (arg) => apri(async () => {
       corpo: `${imp.backup_cartella && imp.backup_cartella !== "non scelta" ? `<p class="guida-esito" role="status"><span class="mono">${esc(imp.backup_cartella)}</span></p>` : ""}${bp(IC.cartella + tr("settings.scegli_cartella", "Scegli cartella…"), 'id="g-copia"')}` },
     riposo: { titolo: tr("guide.rest"), testo: tr("guide.rest_desc"),
       corpo: `${interr("avvio", imp.avvio, tr("settings.avvio", "Avvia con Windows"), tr("guide.autostart_desc"), "data-g-avvio")}<h3 class="guida-sotto">${esc(notte.testo)}</h3>${scelta("notte", notte.valori.map((v, i) => [v, notte.nomi[i]]), notte.valore, notte.testo)}` },
-    fine: { titolo: tr("guide.done"), testo: tr("guide.done_desc"),
-      corpo: `<ul class="guida-riepilogo">${fatto(d.cartella_ok, tr("start.folder", "Movies and shows folder"))}${fatto(d.tmdb, tr("start.tmdb", "Artwork, plots and recommendations"))}${fatto(d.telefono, tr("start.devices", "Watch on the TV and other devices"))}${fatto(Boolean(d.impianto), tr("settings.sound_tv", "What you hear the TV with"))}${fatto(d.raccolta > 0, tr("raccolta.title", "Collection"))}${fatto(imp.backup_cartella && imp.backup_cartella !== "non scelta", tr("guide.backup"))}</ul>` },
+    fine: { titolo: tr(d.cartella_ok ? "guide.done" : "guide.incomplete"), testo: tr(d.cartella_ok ? "guide.done_desc" : "guide.folder_first"),
+      corpo: `<ul class="guida-riepilogo">${fatto(d.cartella_ok, tr("start.folder", "Movies and shows folder"))}${fatto(d.tmdb, tr("start.tmdb", "Artwork, plots and recommendations"))}${fatto(d.telefono, tr("guide.devices_enabled"))}${fatto(Boolean(d.impianto), tr("settings.sound_tv", "What you hear the TV with"))}${fatto(d.raccolta > 0, tr("raccolta.title", "Collection"))}${fatto(backupScelto, tr("guide.backup_selected"))}</ul>` },
   };
-  const p = passi[passo], ultimo = n === PASSI_GUIDA.length - 1, avanti = ultimo ? "#/home" : "#/inizio/" + PASSI_GUIDA[n + 1];
+  const p = passi[passo], ultimo = n === PASSI_GUIDA.length - 1;
+  const incompleti = { tmdb: !d.tmdb, dispositivi: !d.telefono, audio: !d.impianto, raccolta: !(d.raccolta > 0), copia: !backupScelto, riposo: false };
+  const facoltativo = Object.prototype.hasOwnProperty.call(incompleti, passo);
+  const avanti = ultimo ? (d.cartella_ok ? "#/home" : "#/inizio/cartella") : "#/inizio/" + PASSI_GUIDA[n + 1];
+  const etichetta = ultimo ? tr(d.cartella_ok ? "start.go" : "guide.choose_required_folder") : tr(facoltativo && incompleti[passo] ? "guide.skip" : "guide.next");
   contenuto.innerHTML = `<div class="pagina pagina-std pagina-guida"><div class="guida-passo"><p class="guida-conta">${tr("guide.step", "Step {n} of {total}").replace("{n}", n + 1).replace("{total}", PASSI_GUIDA.length)}</p>
     <div class="guida-barra" aria-hidden="true"><i style="width:${Math.round(100 * (n + 1) / PASSI_GUIDA.length)}%"></i></div>
-    <h1 tabindex="-1">${esc(p.titolo)}</h1><p class="guida-testo">${esc(p.testo)}</p>${p.corpo}
+    <h1 tabindex="-1">${esc(p.titolo)}</h1><p class="guida-testo">${esc(p.testo)}</p>${p.corpo}${facoltativo ? `<p class="guida-testo">${esc(tr("guide.optional"))}</p>` : ""}
     <div class="guida-tasti">${n ? `<a class="b b-vetro" href="#/inizio/${PASSI_GUIDA[n - 1]}">${tr("web.indietro", "Back")}</a>` : `<a class="b b-vetro" href="#/inizio">${tr("guide.all", "See all the steps")}</a>`}
-      <a class="b b-primario${p.avanti === false ? " b-spento" : ""}" id="g-avanti" href="${avanti}" ${p.avanti === false ? 'aria-disabled="true"' : ""}>${ultimo ? tr("start.go", "Go to your library") : tr("guide.next", "Next")}</a></div></div></div>`;
+      <a class="b b-primario${p.avanti === false ? " b-spento" : ""}" id="g-avanti" ${p.avanti === false ? 'aria-disabled="true" tabindex="-1"' : `href="${avanti}"`}>${esc(etichetta)}</a></div></div></div>`;
   if (window.PASSO_GUIDA !== passo) { window.PASSO_GUIDA = passo; contenuto.scrollTop = 0; $(".pagina-guida h1").focus({ preventScroll: true }); }
-  const rifai = () => { if (quiPasso()) guidaIniziale(arg); };
+  let occupato = false;
+  const rifai = () => { if (!occupato && quiPasso()) guidaIniziale(arg); };
+  // Prevent a second native folder picker or a refresh while the first action is pending.
+  const azioneCartella = async (b, lavoro) => {
+    if (occupato || !quiPasso()) return;
+    occupato = true; b.disabled = true;
+    try { await lavoro(); }
+    finally { occupato = false; b.disabled = false; rifai(); }
+  };
   $("#g-avanti").onclick = (ev) => { if (p.avanti === false) { ev.preventDefault(); avviso(tr("guide.folder_first")); } };
   $$("[data-g-chiave]").forEach((b) => b.onclick = async () => {
     const r = await fai("imposta", { chiave: b.dataset.gChiave, valore: b.dataset.gValore });
     if (r.ok && b.dataset.gChiave === "lingua") await sincronizzaLingua(b.dataset.gValore);
     rifai();
   });
-  if ($("#g-cartella")) $("#g-cartella").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) HOME = null; rifai(); };
+  if ($("#g-cartella")) $("#g-cartella").onclick = (ev) => azioneCartella(ev.currentTarget, async () => { const r = await fai("cartella_media"); if (r.ok) HOME = null; });
   if ($("#g-tmdb")) $("#g-tmdb").onclick = finestraTmdb;
-  $$("[data-g-raccolta]").forEach((b) => b.onclick = async () => { await fai("raccolta_aggiungi", b.dataset.gRaccolta ? { percorso: b.dataset.gRaccolta } : {}); rifai(); });
-  if ($("#g-copia")) $("#g-copia").onclick = async () => { await fai("backup_cartella"); rifai(); };
+  $("[data-g-raccolta]").forEach((b) => b.onclick = () => azioneCartella(b, () => fai("raccolta_aggiungi", b.dataset.gRaccolta ? { percorso: b.dataset.gRaccolta } : {})));
+  if ($("#g-copia")) $("#g-copia").onclick = (ev) => azioneCartella(ev.currentTarget, () => fai("backup_cartella"));
   $$("[data-g-avvio]").forEach((x) => x.onchange = () => fai("avvio", { valore: x.checked }));
   if (passo === "dispositivi") telefonoWeb();
   if (passo === "cartella" && d.cartella_ok && !pronta && !d.libreria.errore) window.timerPagina = setTimeout(rifai, 2500);
@@ -2171,7 +2184,7 @@ P.inizio = (arg) => arg ? guidaIniziale(arg) : apri(async () => {
     <div class="azioni" style="margin-bottom:18px"><a class="b b-primario" href="#/inizio/guida">${tr("guide.start", "Guide me one step at a time")}</a></div>
     <ol class="passi-inizio">${passi.map((p, i) => `<li class="riquadro ${p.fatto ? "fatto" : ""}" data-passo-inizio="${p.id}"><span class="passo-n" aria-hidden="true">${p.fatto ? ICONE.spunta : i + 1}</span>
       <div class="corpo"><h2>${esc(p.titolo)} ${p.fatto ? etic(tr("start.done", "done"), "ok") : p.obbligo ? etic(tr("start.required", "required"), "warn") : ""}</h2><p class="spiega"${p.id === "cartella" ? ' role="status"' : ""}>${p.testo}</p></div><div class="fine">${p.azione}</div></li>`).join("")}</ol>
-    <div class="azioni" style="margin-top:20px"><a class="b b-primario${d.cartella_ok ? "" : " b-spento"}" href="#/home" id="b-inizio-home" ${d.cartella_ok ? "" : 'aria-disabled="true" tabindex="-1"'}>${tr("start.go", "Go to your library")}</a></div></div>`;
+    <div class="azioni" style="margin-top:20px"><a class="b b-primario${d.cartella_ok ? "" : " b-spento"}" id="b-inizio-home" ${d.cartella_ok ? 'href="#/home"' : 'aria-disabled="true" tabindex="-1"'}>${tr("start.go", "Go to your library")}</a></div></div>`;
   // Durante la lettura si aggiorna da sola: ridisegno solo se cambia qualcosa, così il focus resta dov'è.
   if (window.HTML_INIZIO !== html || !$(".pagina-inizio")) {
     const fuoco = document.activeElement?.dataset?.passo;

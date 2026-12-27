@@ -592,6 +592,48 @@ def verifica_impostazioni_dom():
         assert verifica.get("backupVisibile"), f"Pannello backup non visibile: {verifica}"
         assert verifica.get("altriNascosti") and verifica.get("pannelli") == 9, f"Visibilità sezioni errata: {verifica}"
         assert verifica.get("pulsantePresente") and verifica.get("pulsanteVisibile"), f"#b-bk-ora assente/nascosto: {verifica}"
+        guida = cdp_eval(ws, 290, """(async () => {
+          const paginaPrima=pagina, faiPrima=fai, chiamate=[], esito={};
+          const attendi=async (f,nome)=>{ for(let i=0;i<120;i++){ const v=f(); if(v) return v; await new Promise(ok=>setTimeout(ok,50)); } throw new Error("attesa scaduta: "+nome); };
+          const apriPasso=async (passo,titolo)=>{
+            location.hash='#/inizio/'+passo;
+            await attendi(()=>$('.pagina-guida h1')?.textContent===tr(titolo) && $('#g-avanti'),passo);
+            return $('#g-avanti');
+          };
+          let libera, valida=false;
+          try {
+            const reale=await paginaPrima('inizio');
+            pagina=async (...a)=>a[0]==='inizio' ? {...reale, remoto:false, cartella:valida?reale.cartella:'', cartella_ok:valida, tmdb:false, libreria:{...reale.libreria, pronta:true}} : paginaPrima(...a);
+            fai=async (nome,...a)=>{ chiamate.push(nome); if(nome==='cartella_media') return new Promise(ok=>libera=ok); return {ok:false}; };
+            let b=await apriPasso('fine','guide.incomplete');
+            esito.fineSenzaCartella=b.getAttribute('href')==='#/inizio/cartella';
+            b.click();
+            b=await attendi(()=>$('.pagina-guida h1')?.textContent===tr('guide.folder') && $('#g-avanti'),'cartella richiesta');
+            esito.cartellaObbligatoria=!b.hasAttribute('href') && b.getAttribute('aria-disabled')==='true';
+            const scelta=$('#g-cartella');
+            scelta.click(); scelta.click();
+            esito.singolaScelta=scelta.disabled && chiamate.join()==='cartella_media';
+            libera({ok:false});
+            await attendi(()=>$('#g-cartella')!==scelta && !$('#g-cartella')?.disabled,'chiusura selettore');
+            b=await apriPasso('tmdb','guide.tmdb');
+            esito.salto=b.textContent===tr('guide.skip') && $('.pagina-guida').innerText.includes(tr('guide.optional')) && b.getAttribute('href')==='#/inizio/dispositivi';
+            b.click();
+            await attendi(()=>$('.pagina-guida h1')?.textContent===tr('guide.devices'),'salto TMDB');
+            esito.saltoSenzaScritture=chiamate.join()==='cartella_media';
+            valida=true;
+            b=await apriPasso('fine','guide.done');
+            esito.fineValida=b.getAttribute('href')==='#/home' && b.textContent===tr('start.go');
+            return esito;
+          } catch(e) { return {errore:String(e),esito}; }
+          finally {
+            pagina=paginaPrima; fai=faiPrima; location.hash='#/impostazioni/backup';
+            await attendi(()=>$('#b-bk-ora'),'ripristino impostazioni');
+          }
+        })()""")
+        assert guida and all(guida.get(k) is True for k in (
+            "fineSenzaCartella", "cartellaObbligatoria", "singolaScelta",
+            "salto", "saltoSenzaScritture", "fineValida")), guida
+        esiti["guida_dom"] = guida
         storico_interazione = cdp_eval(ws, 201, """(async () => {
           const paginaPrima=pagina, faiPrima=fai, confermaPrima=conferma;
           const chiamate=[];

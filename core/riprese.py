@@ -4,7 +4,6 @@ Un registro per profilo, sul PC. Ogni titolo ha una voce sola e vale sempre la v
 dispositivo arrivi: un telefono rimasto senza rete manda più tardi quello che ha visto, con l'ora in cui l'ha visto.
 """
 import logging
-import math
 import secrets
 import os
 import threading
@@ -75,8 +74,9 @@ def _nascoste_correnti():
 
 def _reset_serie(d):
     dati = d.get("reset_serie", {})
-    if not isinstance(dati, dict) or any(type(v) not in (int, float) or not math.isfinite(v) or v <= 0
-                                         for v in dati.values()):
+    if not isinstance(dati, dict) or any(
+            not isinstance(k, str) or not k.rpartition("|")[0] or k.rpartition("|")[2] not in ("speciali", "regolari")
+            or type(v) not in (int, float) or not 0 < v <= 253402300799 for k, v in dati.items()):
         raise registri.Illeggibile("Invalid series reset times")
     return dati
 
@@ -109,15 +109,44 @@ def segna_reset_serie(serie, st):
         _revisione += 1
 
 
+def _alias_reset_serie():
+    """Only unambiguous aliases belonging to a verified TMDB group."""
+    from core import identificazioni
+    gruppi = [{catalogo.chiave(n) for n in v["nomi"] if n} for v in identificazioni.gruppi_serie().values()]
+    occorrenze = {}
+    for gruppo in gruppi:
+        for nome in gruppo:
+            occorrenze[nome] = occorrenze.get(nome, 0) + 1
+    indice = {}
+    for gruppo in gruppi:
+        univoci = frozenset(n for n in gruppo if n and occorrenze[n] == 1)
+        for nome in univoci:
+            indice[nome] = univoci
+    return indice
+
+
 def separa_reset_serie(voci):
     """Discard playback preceding a manual series selection, even for an unknown episode."""
     with profili.mantieni_attivo(), _blocco:
         _carica(True)
         reset = _reset_correnti()
+        if not reset:
+            return voci, []
         valide, obsolete = [], []
+        alias = _alias_reset_serie() if any(v.get("tipo") == "episodio" for v in voci) else {}
+        soglie = {}
         for v in voci:
-            soglia = reset.get(_chiave_reset_serie(v["serie"], v["stagione"])) if v.get("tipo") == "episodio" else None
-            if soglia is not None and v["quando"] <= soglia:
+            soglia = None
+            if v.get("tipo") == "episodio":
+                nome = catalogo.chiave(v["serie"])
+                scope = v["stagione"] == 0
+                k = nome, scope
+                if k not in soglie:
+                    nomi = alias.get(nome, (nome,))
+                    suffisso = "speciali" if scope else "regolari"
+                    soglie[k] = max((reset.get(f"{n}|{suffisso}", 0) for n in nomi), default=0)
+                soglia = soglie[k]
+            if soglia and v["quando"] <= soglia:
                 obsolete.append((v, soglia))
             else:
                 valide.append(v)

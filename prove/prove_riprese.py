@@ -137,6 +137,29 @@ class ArrivatoQui(Preparazione):
         self.assertEqual(self.stato(), ([], {}))
         self.assertEqual([(v["ep"], v["pos"], v["finito"]) for v in esito["riprese"]], [(5, 0, False)])
 
+    def test_reset_segue_solo_alias_verificati_non_ambigui(self):
+        from core import identificazioni
+        self.assertTrue(self.dati.arrivato_qui({"serie": self.sid, "st": 1, "ep": 3})["ok"])
+        identificazioni.ricorda_gruppi_serie(
+            {"15": {"principale": "Dark nuovo", "nomi": ["Dark", "Dark nuovo"]}}, {})
+        self.archivio.analisi[0]["nome"] = "Dark nuovo"
+        nuovo = self.dati._id_serie(self.archivio.analisi[0])
+        esito = self.dati.posizioni({"dispositivo": "TV", "adesso": time.time(),
+                                    "voci": [{"serie": nuovo, "st": 1, "ep": 5, "pos": 2300,
+                                              "durata": 2400, "quando": self.ora - 100}]})
+        self.assertEqual(esito["accettate"], 0)
+        self.assertEqual([(v["serie"], v["pos"], v["finito"]) for v in esito["riprese"]], [(nuovo, 0, False)])
+        self.assertEqual(riprese.tutte(), {})
+        # A newer reset on the verified rename protects the old canonical ID too.
+        self.assertTrue(self.dati.arrivato_qui({"serie": nuovo, "st": 1, "ep": 4})["ok"])
+        vecchia = {"tipo": "episodio", "serie": "Dark", "stagione": 1, "episodio": 5, "quando": self.ora - 20}
+        self.assertEqual(riprese.separa_reset_serie([vecchia])[0], [])
+        # An ambiguous alias must not propagate a reset to a different work.
+        identificazioni.ricorda_gruppi_serie(
+            {"16": {"principale": "Altra serie", "nomi": ["Dark", "Altra serie"]}}, {})
+        altra = dict(vecchia, serie="Altra serie")
+        self.assertEqual(riprese.separa_reset_serie([altra]), ([altra], []))
+
     def test_rifiuta(self):
         for corpo in ({"serie": "x", "st": 1, "ep": 1}, {"serie": self.sid}, {"serie": self.sid, "st": "a", "ep": 1}, {"serie": self.sid, "st": 9, "ep": 9}):
             self.assertFalse(self.dati.arrivato_qui(corpo)["ok"])

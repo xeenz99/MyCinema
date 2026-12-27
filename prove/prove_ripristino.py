@@ -225,6 +225,23 @@ class ProveRipristino(unittest.TestCase):
                 backup.ripristina_profilo(os.path.basename(cart), "principale")
             copia.assert_not_called()
 
+    def test_ripristino_profilo_rifiuta_reset_serie_non_valido(self):
+        import json
+        backup_profilo = os.path.join(self.cart_backup, "profili", "secondario")
+        registro = {"versione": 1, "attivo": "secondario",
+                    "profili": [{"id": "secondario", "nome": "Secondo"}]}
+        self.scrivi(self.cart_backup, "profili.json", json.dumps(registro))
+        self.scrivi(self.attiva, "profili.json", json.dumps(registro))
+        attivo = self.scrivi(os.path.join(self.attiva, "profili", "secondario"),
+                            "riprese.json", '{"voci":{}}')
+        self.scrivi(backup_profilo, "riprese.json", '{"voci":{},"reset_serie":{"dark|regolari":false}}')
+        with mock.patch.object(backup, "_copia_per_ripristino") as copia:
+            with self.assertRaisesRegex(RuntimeError, "Archivio JSON del profilo danneggiato"):
+                backup.ripristina_profilo(os.path.basename(os.path.dirname(self.cart_backup)), "secondario")
+            copia.assert_not_called()
+        with open(attivo, encoding="utf-8") as f:
+            self.assertEqual(f.read(), '{"voci":{}}')
+
     def test_ripristino_rifiuta_reparse_point_prima_di_mutare_dati(self):
         import stat
         from types import SimpleNamespace

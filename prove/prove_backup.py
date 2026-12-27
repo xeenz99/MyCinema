@@ -698,6 +698,38 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
 
             self.assertEqual(os.listdir(destinazione), [])
 
+    def test_backup_riprese_reset_serie_compatibile_e_verificato(self):
+        from core import archivio_db, riprese
+        with tempfile.TemporaryDirectory() as base:
+            attiva, copie = Path(base) / "dati", Path(base) / "backup"
+            attiva.mkdir()
+            registro = attiva / "riprese.json"
+            legacy = {"versione": 1, "voci": {}}
+            registro.write_text(json.dumps(legacy), encoding="utf-8")
+            backup._verifica_json_backup(str(attiva))
+            for male in ([], {"dark|regolari": True}, {"dark|regolari": float("inf")}, {"dark": 100}):
+                registro.write_text(json.dumps(dict(legacy, reset_serie=male)), encoding="utf-8")
+                with self.assertRaisesRegex(RuntimeError, "JSON non verificabile"):
+                    backup._verifica_json_backup(str(attiva))
+            registro.write_text(json.dumps(legacy), encoding="utf-8")
+            with (mock.patch.object(backup.android, "cartella_dati", return_value=str(attiva)),
+                  mock.patch.object(backup, "destinazione", return_value=str(copie)),
+                  mock.patch.object(backup, "_valida_volume_backup_beta"),
+                  mock.patch.object(backup.impostazioni, "imposta")):
+                try:
+                    riprese.segna_reset_serie("Dark", 1)
+                    prima = json.loads(registro.read_text(encoding="utf-8"))
+                    cartella = Path(backup.fai_pre_beta("1.8.0-beta.35", "1.8.0-beta.36",
+                                                        log=lambda *_: None, per_pubblicazione=True))
+                    self.assertEqual(json.loads((cartella / "MyCinema" / "riprese.json").read_text(encoding="utf-8")), prima)
+                    registro.write_text(json.dumps(legacy), encoding="utf-8")
+                    self.assertTrue(backup.ripristina_mycinema(cartella.name))
+                    self.assertEqual(json.loads(registro.read_text(encoding="utf-8")), prima)
+                    vecchia = {"tipo": "episodio", "serie": "Dark", "stagione": 1, "episodio": 11, "quando": 1}
+                    self.assertEqual(riprese.separa_reset_serie([vecchia])[0], [])
+                finally:
+                    archivio_db.chiudi()
+
     def test_backup_pre_beta_manifest_contiene_hash_sha256_verificabili(self):
         with tempfile.TemporaryDirectory() as base:
             sorgente = os.path.join(base, "dati")

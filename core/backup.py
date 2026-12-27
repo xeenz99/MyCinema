@@ -313,6 +313,9 @@ def _verifica_json_backup(cartella):
                             any(not isinstance(v, dict) or not isinstance(v.get("quando"), (int, float))
                                 for v in valore.get("voci", {}).values())):
                         raise ValueError("Registro riprese non valido")
+                    if nome == "riprese.json":
+                        from core import riprese
+                        riprese._reset_serie(valore)
                     if nome == "visioni.json" and not isinstance(valore.get("sessioni", []), list):
                         raise ValueError("Registro visioni non valido")
                     if nome == "pulizia_visti.json" and not isinstance(valore.get("tieni", []), list):
@@ -1191,6 +1194,14 @@ def ripristina_profilo(nome, profilo_id):
                 raise RuntimeError(f"Archivio JSON del profilo danneggiato: {nome}") from exc
             if not isinstance(valore, (dict, list)):
                 raise RuntimeError(f"Struttura JSON del profilo non valida: {nome}")
+            if nome == "riprese.json":
+                from core import riprese
+                try:
+                    if not isinstance(valore, dict):
+                        raise ValueError("Registro riprese non valido")
+                    riprese._reset_serie(valore)
+                except (OSError, ValueError) as exc:
+                    raise RuntimeError(f"Archivio JSON del profilo danneggiato: {nome}") from exc
 
     parent = os.path.dirname(attiva)
     os.makedirs(parent, exist_ok=True)

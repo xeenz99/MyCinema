@@ -138,6 +138,7 @@ class GestiPlayer(
     val prossimo: () -> Unit = {}, val annullaProssimo: () -> Unit = {}, val riprova: () -> Unit = {}, val velocita: (Float) -> Unit = {}, val qualita: (String) -> Unit = {}, val formato: (Int) -> Unit = {},
     val foroFuori: (Boolean) -> Unit = {}, val saltaDaSolo: (Boolean) -> Unit = {}, /** Luminosità (true) o volume: variazione da -1 a 1 dell'altezza dello schermo. */
     val regola: (Boolean, Float) -> Unit = { _, _ -> }, val fineRegola: () -> Unit = {},
+    val anteprime: () -> Unit = {},
 )
 
 private val sopra = listOf(Color.Black.copy(alpha = .75f), Color.Transparent)
@@ -273,7 +274,7 @@ private fun BarraTempo(s: StatoPlayer, g: GestiPlayer, modifier: Modifier) {
     }
     Row(modifier, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Text(orologio(valore.toInt()), color = Color.White, fontSize = 13.sp)
-        Slider(value = valore, onValueChange = { trascina = true; scelta = it }, onValueChangeFinished = { g.vai(scelta.toDouble()); trascina = false }, valueRange = 0f..durata,
+        Slider(value = valore, onValueChange = { trascina = true; scelta = it; if (s.anteprime == null) g.anteprime() }, onValueChangeFinished = { g.vai(scelta.toDouble()); trascina = false }, valueRange = 0f..durata,
             enabled = s.durata > 0, modifier = Modifier.weight(1f).semantics { contentDescription = nome },
             colors = colori, interactionSource = tocchi, thumb = { SliderDefaults.Thumb(tocchi, colors = colori, thumbSize = DpSize(4.dp, 18.dp)) },
             track = { SliderDefaults.Track(it, Modifier.height(6.dp), enabled = s.durata > 0, colors = colori, drawStopIndicator = null, thumbTrackGapSize = 2.dp) })

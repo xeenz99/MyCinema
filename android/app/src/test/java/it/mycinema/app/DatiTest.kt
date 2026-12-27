@@ -22,6 +22,22 @@ object Esempi {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class DatiTest {
+    @Test fun anteprimeRiprovaLimitataEAnnullaRisposteObsolete() {
+        val primi = RichiestaAnteprime()
+        assertTrue(primi.inizia(100L))
+        assertFalse(primi.inizia(100L))
+        assertFalse(primi.termina(200L, false))
+        assertFalse(primi.inizia(15_199L))
+        assertTrue(primi.inizia(15_200L))
+        primi.chiudi()
+        assertFalse(primi.termina(15_201L, true))
+        assertFalse(primi.inizia(50_000L))
+        val nuovi = RichiestaAnteprime()
+        assertTrue(nuovi.inizia(15_201L))
+        assertTrue(nuovi.termina(15_202L, true))
+        assertFalse(nuovi.inizia(60_000L))
+    }
+
     @Test fun modificheAllaSagaRestanoIsolate() {
         val film = Esempi.di("film")
         val titolo = film.getJSONObject("saga").getJSONArray("parti").getJSONObject(0)

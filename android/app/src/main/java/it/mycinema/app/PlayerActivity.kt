@@ -110,6 +110,8 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     private var iniziato = false
     private var sequenza = 0L
     private var apertura: Job? = null
+    private var lavoroAnteprime: Job? = null
+    private var richiestaAnteprime = RichiestaAnteprime()
     private var orologioComandi: Job? = null
     private var annullatoProssimo = false
     private var conto = 0
@@ -299,9 +301,38 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         }
     }
 
+    private fun annullaAnteprime() {
+        richiestaAnteprime.chiudi()
+        lavoroAnteprime?.cancel()
+        lavoroAnteprime = null
+        richiestaAnteprime = RichiestaAnteprime()
+    }
+
+    private fun richiediAnteprime() {
+        val c = cosa ?: return
+        val p = pc ?: return
+        if (locale != null || video == null || isFinishing) return
+        val richiesta = richiestaAnteprime
+        if (!richiesta.inizia(SystemClock.elapsedRealtime())) return
+        lavoroAnteprime = ambito.launch {
+            var a: Anteprime? = null
+            try {
+                a = p.anteprime(c)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) { /* seek does not require previews */ }
+            finally {
+                val valida = richiesta.termina(SystemClock.elapsedRealtime(), a != null)
+                if (valida && richiestaAnteprime === richiesta && cosa == c && video != null && locale == null && !isFinishing)
+                    stato = stato.copy(anteprime = a)
+            }
+        }
+    }
+
     private fun apri(da: Double?, audio: Int?) {
         val c = cosa ?: return
         apertura?.cancel()
+        annullaAnteprime()
         player.stop()
         player.clearMediaItems()
         video = null
@@ -332,7 +363,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
                 if (v.diretto) prefs.edit().putInt("sottotitoli_extra", v.extraSottotitoli).apply()   // vale anche per i video scaricati
                 if (v.segmenti.isEmpty()) launch { val s = runCatching { p.segmenti(c) }.getOrNull().orEmpty(); if (s.isNotEmpty() && video === v) video = v.copy(segmenti = s) }
                 caricaCopertina(p, v.copertina)
-                launch { val a = runCatching { p.anteprime(c) }.getOrNull(); if (video?.flusso == v.flusso) stato = stato.copy(anteprime = a) }
+                richiediAnteprime()
                 val m = MediaItem.Builder().setUri(p.origine + v.flusso).setMediaMetadata(dati())
                 if (!v.diretto) {
                     m.setMimeType(MimeTypes.APPLICATION_M3U8)
@@ -473,6 +504,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         if (iniziato) manda(aperto = false, fino = tieni)
         battito?.cancel()
         apertura?.cancel()
+        annullaAnteprime()
         video = null
         iniziato = false
         player.stop()
@@ -728,6 +760,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         salta = { Regole.daSaltare(segmenti(), posizione(), prossimo() == null)?.let { if (Regole.allaFine(it, durata())) finisci() else vai(it.fine) } }, prossimo = { vaiAlProssimo() }, annullaProssimo = { annullatoProssimo = true; stato = stato.copy(prossimo = null) },
         riprova = { val da = stato.posizione.takeIf { it > 0 }; riprovato = false; lascia(tieni = da) { apri(da, audioScelto) } },
         qualita = ::cambiaQualita,
+        anteprime = ::richiediAnteprime,
         velocita = { player.setPlaybackSpeed(it); stato = stato.copy(velocita = it) },
         formato = { prefs.edit().putInt("player_formato", it).apply(); stato = stato.copy(formato = it); applicaFormato() },
         foroFuori = { prefs.edit().putBoolean("player_foro_fuori", it).apply(); foroFuori = it },

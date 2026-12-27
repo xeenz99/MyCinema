@@ -15,6 +15,22 @@ enum Esempi {
 }
 
 final class DatiProve: XCTestCase {
+    func testAnteprimeRiprovaLimitataEAnnullaRisposteObsolete() {
+        let primi = RichiestaAnteprime()
+        XCTAssertTrue(primi.inizia(1))
+        XCTAssertFalse(primi.inizia(1))
+        XCTAssertFalse(primi.termina(2, disponibile: false))
+        XCTAssertFalse(primi.inizia(16.99))
+        XCTAssertTrue(primi.inizia(17))
+        primi.chiudi()
+        XCTAssertFalse(primi.termina(18, disponibile: true))
+        XCTAssertFalse(primi.inizia(50))
+        let nuovi = RichiestaAnteprime()
+        XCTAssertTrue(nuovi.inizia(18))
+        XCTAssertTrue(nuovi.termina(19, disponibile: true))
+        XCTAssertFalse(nuovi.inizia(60))
+    }
+
     func testHomeEScheda() throws {
         let h = Esempi.home
         XCTAssertEqual(h.evidenza.first?.titolo, "Il faro di mezzanotte")

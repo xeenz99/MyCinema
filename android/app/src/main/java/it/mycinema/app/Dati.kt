@@ -269,6 +269,30 @@ fun leggiVideo(o: JSONObject): Video {
     )
 }
 
+/** One optional metadata request per playback opening; retry only on demand after a missing response. */
+internal class RichiestaAnteprime {
+    private var attiva = true
+    private var attesa = false
+    private var pronta = false
+    private var riprovaDa = 0L
+
+    fun inizia(ora: Long): Boolean {
+        if (!attiva || attesa || pronta || ora < riprovaDa) return false
+        attesa = true
+        return true
+    }
+
+    fun termina(ora: Long, disponibile: Boolean): Boolean {
+        if (!attiva || !attesa) return false
+        attesa = false
+        pronta = disponibile
+        riprovaDa = ora + 15_000L
+        return disponibile
+    }
+
+    fun chiudi() { attiva = false }
+}
+
 /** Le immagini sopra la barra del video: fogli da [colonne]×[righe], una ogni [passo] secondi. */
 data class Anteprime(val passo: Int, val largo: Int, val alto: Int, val colonne: Int, val righe: Int, val fogli: Int, val url: String) {
     data class Punto(val foglio: Int, val x: Int, val y: Int)

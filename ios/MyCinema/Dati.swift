@@ -197,6 +197,30 @@ struct Traccia: Identifiable, Equatable, Codable {
     var id: Int { indice }
 }
 /// Fogli da [colonne]×[righe] immagini, una ogni [passo] secondi.
+/// One optional metadata request per playback opening; retry only on demand after a missing response.
+final class RichiestaAnteprime {
+    private var attiva = true
+    private var attesa = false
+    private var pronta = false
+    private var riprovaDa: TimeInterval = 0
+
+    func inizia(_ ora: TimeInterval) -> Bool {
+        guard attiva, !attesa, !pronta, ora >= riprovaDa else { return false }
+        attesa = true
+        return true
+    }
+
+    func termina(_ ora: TimeInterval, disponibile: Bool) -> Bool {
+        guard attiva, attesa else { return false }
+        attesa = false
+        pronta = disponibile
+        riprovaDa = ora + 15
+        return disponibile
+    }
+
+    func chiudi() { attiva = false }
+}
+
 struct Anteprime {
     let passo, largo, alto, colonne, righe, fogli: Int
     let url: String

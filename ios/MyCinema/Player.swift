@@ -40,6 +40,8 @@ import SwiftUI
     private var orologioPlayer: Any?
     private var giro: Task<Void, Never>?
     private var apertura: Task<Void, Never>?
+    private var lavoroAnteprime: Task<Void, Never>?
+    private var richiestaAnteprime = RichiestaAnteprime()
     private var osserva: [NSKeyValueObservation] = []
     private var chiuso = false
 
@@ -111,7 +113,7 @@ import SwiftUI
                 pos = da ?? v.posizione
                 if v.segmenti.isEmpty, !locale { video = v; v.segmenti = (try? await pc.segmenti(c)) ?? [] ; if Task.isCancelled { return } }
                 video = v
-                if !locale { Task { let a = await pc.anteprime(c); if c == cosa { anteprime = a } } }
+                richiediAnteprime()
                 player.replaceCurrentItem(with: item)
                 if pos > 1 { await player.seek(to: CMTime(seconds: pos, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: CMTime(seconds: 1, preferredTimescale: 600)) }
                 if !Task.isCancelled { player.playImmediately(atRate: velocita); Ascolto.qui.novita(); Ascolto.qui.avvia() }
@@ -200,6 +202,8 @@ import SwiftUI
         Task { await Visioni.qui.annota(c, p, d, finito: finito); await Visioni.qui.sincronizza(pc, inCorso: f, aperto: aperto) }
     }
     private func lasciaSessione(fino: Double? = nil) {
+        richiestaAnteprime.chiudi(); lavoroAnteprime?.cancel(); lavoroAnteprime = nil
+        richiestaAnteprime = RichiestaAnteprime(); anteprime = nil
         salva(aperto: false, fino: fino)
         if let v = video, !v.sessione.isEmpty { sequenza += 1; let q = sequenza, p = fino ?? pos; Task { try? await pc.chiudi(v.sessione, p, q) } }
         player.replaceCurrentItem(with: nil)
@@ -211,6 +215,18 @@ import SwiftUI
     /// La preparazione sul PC è scaduta mentre era in pausa: si riapre quando si preme play, non da sola.
     private var scaduta: Double?
     @Published var anteprime: Anteprime?
+    func richiediAnteprime() {
+        guard !chiuso, !locale, video != nil else { return }
+        let richiesta = richiestaAnteprime, c = cosa, pc = pc
+        guard richiesta.inizia(ProcessInfo.processInfo.systemUptime) else { return }
+        lavoroAnteprime = Task { [weak self] in
+            let a = await pc.anteprime(c)
+            let valida = richiesta.termina(ProcessInfo.processInfo.systemUptime, disponibile: a != nil)
+            guard !Task.isCancelled, valida, let self, !self.chiuso, !self.locale, self.video != nil,
+                  self.richiestaAnteprime === richiesta, self.cosa == c else { return }
+            self.anteprime = a
+        }
+    }
     /// Fermo da tanto: schermo nero, anche se il blocco automatico dell'iPhone è spento.
     @Published var buio = false
     private var secondiFermo = 0
@@ -589,7 +605,7 @@ struct Comandi: View {
                         immagine(a, t).position(x: min(max(100, g.size.width * q), max(100, g.size.width - 100)), y: -alto / 2 - 14).allowsHitTesting(false)
                     }
                 }.frame(maxHeight: .infinity).contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0).onChanged { x in ultimo = Date(); trascina = min(1, max(0, x.location.x / g.size.width)) * m.durata }.onEnded { _ in if let t = trascina { m.vai(t) }; trascina = nil; ultimo = Date() })
+                .gesture(DragGesture(minimumDistance: 0).onChanged { x in ultimo = Date(); trascina = min(1, max(0, x.location.x / g.size.width)) * m.durata; if m.anteprime == nil { m.richiediAnteprime() } }.onEnded { _ in if let t = trascina { m.vai(t) }; trascina = nil; ultimo = Date() })
             }.frame(height: 40)
             Text(orologio(m.durata)).font(.footnote.monospacedDigit()).foregroundColor(Colori.tenue)
         }

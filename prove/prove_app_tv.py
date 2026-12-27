@@ -24,6 +24,91 @@ from core import impostazioni, tv   # noqa: E402
 from core.ui_web import Server   # noqa: E402
 
 
+# Same geometric assertion in the isolated Chromium regression and the full remote/AVPlay simulation.
+SOVRAPPOSIZIONI_TV = r"""
+const p=Player, saved={cerca:p.cerca,saltoDa:p.saltoDa,attesa:p.attesa,anteprime:p.anteprime,testoSub:p.testoSub,leggiAnteprime:p.leggiAnteprime};
+const focus=document.activeElement, results=[];
+const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
+const overlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+try {
+  p.cerca=30;p.saltoDa=0;p.attesa=true;p.testoSub='First line\nSecond line\nThird line';
+  p.leggiAnteprime=()=>{};
+  for(const [w,h] of [[320,180],[180,320],[0,0]]) {
+    p.anteprime=w?{chi:chi(p.cosa),largo:w,alto:h,colonne:4,righe:4,passo:5,fogli:1}:null;
+    p.aggiorna();
+    const salto=document.querySelector('#p-salto'), attesa=document.querySelector('#p-attesa');
+    const buttons=[...document.querySelectorAll('.p-centro button')];
+    const targets=[...buttons,document.querySelector('.barra-punto'),document.querySelector('#p-sub')];
+    const preview=rect(salto), spinner=rect(attesa), img=salto.querySelector('.anteprima');
+    const hit=buttons.every(e=>{const r=rect(e);return e.contains(document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2));});
+    const old=salto.firstElementChild;p.aggiorna();
+    results.push({visible:!salto.hidden&&!attesa.hidden,buttons:buttons.length,preview,spinner,
+      clear:!overlap(preview,spinner)&&targets.every(e=>!overlap(preview,rect(e))&&!overlap(spinner,rect(e))),
+      image:w?Boolean(img&&rect(img).width<=240.01&&rect(img).height<=144.01
+        &&Math.abs(parseFloat(img.style.backgroundSize)-rect(img).width*4)<.05
+        &&Math.abs(parseFloat(img.style.backgroundPositionX)+rect(img).width*2)<.05
+        &&Math.abs(parseFloat(img.style.backgroundPositionY)+rect(img).height)<.05):!img,
+      hit,stable:old===salto.firstElementChild,focus:document.activeElement===focus});
+  }
+  p.cerca=null;p.attesa=false;p.aggiorna();
+  return {results,closed:document.querySelector('#p-salto').hidden&&document.querySelector('#p-attesa').hidden};
+} finally {Object.assign(p,saved);p.aggiorna();}
+"""
+
+
+def sovrapposizioni_valide(r):
+    return r["closed"] and len(r["results"]) == 3 and all(
+        x["visible"] and x["buttons"] == 3 and x["clear"] and x["image"] and x["hit"]
+        and x["stable"] and x["focus"] for x in r["results"])
+
+
+class GraficaPlayerTV(unittest.TestCase):
+    def test_sovrapposizioni_player_dom_reale(self):
+        import glob
+        import html
+
+        browser = next(iter(glob.glob(r"C:\Program Files*\Microsoft\Edge\Application\msedge.exe")), None)
+        browser = browser or shutil.which("msedge") or shutil.which("chrome") or shutil.which("google-chrome")
+        if not browser:
+            self.skipTest("Browser Chromium non disponibile")
+        tv_dir = ROOT / "tv"
+        css = (tv_dir / "app.css").read_text(encoding="utf-8")
+        scripts = "\n".join((tv_dir / "js" / x).read_text(encoding="utf-8") for x in
+                            ("testi.js", "fuoco.js", "regole.js", "schermate.js", "player.js"))
+        interno = '<!doctype html><meta charset="utf-8"><style>' + css + '</style><div id="player"></div><script>' + scripts + """
+const Memoria={leggi:()=>null};
+const Pc={media:()=> "data:image/gif;base64,R0lGODdhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"};
+window.addEventListener("load",()=>{
+  try {
+    Object.assign(Player,{aperto:true,pronto:true,comandi:true,errore:"",cosa:{film:"fixture"},
+      cerca:null,attesa:false,testoSub:"",nome:"Synthetic film",pannello:false,chiede:null,
+      disegnato:"",pos:0,sub:-1,haProssimo:()=>null,durata:()=>120,scelte:()=>({salto:10})});
+    Player.disegna();
+    const risultato=(()=>{""" + SOVRAPPOSIZIONI_TV + """})();
+    parent.document.querySelector("#esito").textContent=JSON.stringify(risultato);
+  } catch(e) {parent.document.querySelector("#esito").textContent=JSON.stringify({errore:String(e)});}
+});
+</script>"""
+        pagina = ('<!doctype html><meta charset="utf-8"><style>body{margin:0}</style>'
+                  '<pre id="esito">NON ESEGUITO</pre><iframe style="border:0" width="1920" height="1080" srcdoc="'
+                  + html.escape(interno, quote=True) + '"></iframe>')
+        with tempfile.TemporaryDirectory() as cartella:
+            file = Path(cartella) / "prova.html"
+            file.write_text(pagina, encoding="utf-8")
+            r = subprocess.run([browser, "--headless=new", "--disable-gpu", "--no-first-run",
+                                "--window-size=2100,1260", f"--user-data-dir={Path(cartella) / 'profilo'}",
+                                "--dump-dom", file.as_uri()], capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        esito = re.search(r'<pre id="esito">(.*?)</pre>', r.stdout, re.S)
+        self.assertIsNotNone(esito, r.stdout[-2000:])
+        risultato = html.unescape(esito.group(1))
+        self.assertNotEqual(risultato, "NON ESEGUITO")
+        d = json.loads(risultato)
+        self.assertNotIn("errore", d, d)
+        self.assertTrue(sovrapposizioni_valide(d), d)
+
+
 class Codici(unittest.TestCase):
     def setUp(self):
         self.c = tv.Collegamenti()

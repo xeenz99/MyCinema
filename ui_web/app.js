@@ -4353,12 +4353,16 @@ function errorePagina(e) {
 }
 // «Indietro» da una scheda riporta dov'eri, anche dentro le righe; scegliendo la pagina dal menu si parte dall'alto.
 // Il riferimento è la scheda aperta, non i pixel: sopra possono comparire o sparire avvisi e righe.
-let POSIZIONE_RITORNO = null, SCELTA_DAL_MENU = false, ULTIMO_LINK = null;
+let POSIZIONE_RITORNO = null, POSIZIONE_CLICK = null, SCELTA_DAL_MENU = false;
 const rigaDi = el => el.closest("[id$='-home'], .scopri-home")?.id || "";
-function ricordaPosizione(hash, scheda) {
-  const link = ULTIMO_LINK?.isConnected && ULTIMO_LINK.getAttribute("href") === scheda ? ULTIMO_LINK : null;
-  POSIZIONE_RITORNO = { hash, scheda, y: contenuto.scrollTop, riga: link ? rigaDi(link) : "", sopra: link ? link.getBoundingClientRect().top : null,
+const rottaDettaglio = hash => /^#\/(film|serie|titolo|persona)\//.test(hash);
+function posizionePagina(hash, scheda, link = null) {
+  return { hash, scheda, y: contenuto.scrollTop, riga: link ? rigaDi(link) : "", sopra: link ? link.getBoundingClientRect().top : null,
     righe: $$(".scorri", contenuto).map(s => [rigaDi(s), s.scrollLeft]).filter(([id, x]) => id && x) };
+}
+function ricordaPosizione(hash, scheda, clic) {
+  // A refresh may replace the clicked card, or scroll may change, before hashchange runs.
+  POSIZIONE_RITORNO = clic?.hash === hash && clic.scheda === scheda ? clic : posizionePagina(hash, scheda);
 }
 function ritrovaPosizione(hash) {
   const p = POSIZIONE_RITORNO;
@@ -4378,7 +4382,15 @@ function ritrovaPosizione(hash) {
 document.addEventListener("click", ev => {
   const link = ev.target instanceof Element ? ev.target.closest("a[href]") : null;
   SCELTA_DAL_MENU = !!link?.closest("#barra, #foglio-altro");
-  if (link && contenuto.contains(link)) ULTIMO_LINK = link.tabIndex >= 0 ? link : $$("a[href]", link.closest(".card") || link).find(a => a.tabIndex >= 0) || link;
+  POSIZIONE_CLICK = null;
+  const href = link?.getAttribute("href") || "";
+  const fonte = location.hash || "#/home";
+  if (link && contenuto.contains(link) && rottaDettaglio(href) && !rottaDettaglio(fonte)
+      && ev.button === 0 && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && !ev.altKey) {
+    const ancora = link.tabIndex >= 0 ? link : $$("a[href]", link.closest(".card") || link)
+      .find(a => a.tabIndex >= 0 && a.getAttribute("href") === href) || link;
+    POSIZIONE_CLICK = posizionePagina(fonte, href, ancora);
+  }
 }, true);
 
 // Voce accesa nel menu. Una scheda dice solo dopo la lettura se è un anime: allora la richiama.
@@ -4419,10 +4431,12 @@ async function vai({ ridisegna = false } = {}) {
     return;
   }
   const dettaglio = ["film", "serie", "titolo", "persona"].includes(pagina);
-  const daDettaglio = /^#\/(film|serie|titolo|persona)\//.test(precedente);
+  const daDettaglio = rottaDettaglio(precedente);
+  const clic = POSIZIONE_CLICK;
+  if (!ridisegna) POSIZIONE_CLICK = null;
   if (dettaglio && !daDettaglio) {
     ritornoDettaglio = precedente;
-    if (!ridisegna) ricordaPosizione(precedente, hash);
+    if (!ridisegna) ricordaPosizione(precedente, hash, clic);
   }
   const riprendiPosizione = !dettaglio && daDettaglio && !SCELTA_DAL_MENU;
   SCELTA_DAL_MENU = false;

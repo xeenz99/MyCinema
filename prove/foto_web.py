@@ -1005,6 +1005,19 @@ def verifica_impostazioni_dom():
           const apriScheda=async (p,nome)=>{
             fase=nome; destinazione=p.href;
             esito.linkConnesso=p.link.isConnected;
+            if (nome==='ricambio') {
+              // Replace the clicked node and change both scroll offsets before hashchange,
+              // as an asynchronous Home refresh can do after the user activates a card.
+              p.link.addEventListener('click', ev=>{
+                ev.preventDefault();
+                const riga=p.link.closest('.scorri');
+                p.link.replaceWith(p.link.cloneNode(true));
+                riga.scrollTo({left:0,behavior:'instant'});
+                contenuto.scrollTo({top:0,behavior:'instant'});
+                esito.ricambioStaccato=!p.link.isConnected;
+                location.hash=p.href;
+              },{once:true});
+            }
             p.link.click(); await scheda();
           };
           const alto=()=>Math.round(contenuto.scrollTop), dove=href=>{const a=$$('#scopri-libreria a.card, #scopri-libreria .card > a.card-link').find(x=>x.getAttribute('href')===href).getBoundingClientRect(); return [Math.round(a.top),Math.round(a.left)];};
@@ -1020,7 +1033,7 @@ def verifica_impostazioni_dom():
           };
           try {
             location.hash='#/home'; await casa();
-            for(const [nome,torna] of [['pulsante',()=>$('.scheda-indietro').click()],['cronologia',()=>history.back()]]){
+            for(const [nome,torna] of [['pulsante',()=>$('.scheda-indietro').click()],['cronologia',()=>history.back()],['ricambio',()=>$('.scheda-indietro').click()]]){
               const p=await prepara(); await apriScheda(p,nome); esito[nome+'Scheda']=alto();
               torna(); await casa(); await pausa(400);
               esito[nome]=[p.scorso,p.punto,dove(p.href),document.activeElement?.getAttribute('href')===p.href];
@@ -1057,7 +1070,8 @@ def verifica_impostazioni_dom():
         print("Home return and bell:", json.dumps(ritorno))
         assert ritorno and not ritorno.get("errore"), ritorno
         assert ritorno["viaGrande"] and ritorno["cancellate"], ritorno
-        for modo in ("pulsante", "cronologia"):
+        assert ritorno["ricambioStaccato"], ritorno
+        for modo in ("pulsante", "cronologia", "ricambio"):
             scorso, prima, dopo, fuoco = ritorno[modo]   # what counts is where the opened card is on screen
             assert scorso > 300 and all(abs(a - b) <= 2 for a, b in zip(prima, dopo)) and fuoco and ritorno[modo + "Scheda"] == 0, ritorno
         assert ritorno["menu"] == 0, ritorno

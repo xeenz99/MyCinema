@@ -455,6 +455,7 @@ class Dati:
                 self._arrivi.pop(sid)
                 cambi = [(st, eps, not visto) for st, eps, visto in prima["cambi"]]
                 punti = prima["punti"]
+                riprese.segna_reset_serie(s["nome"], prima["st"])
             else:
                 gruppi = {}
                 for (n, ep), e in tutti.items():
@@ -466,6 +467,7 @@ class Dati:
                 punti = [dict(nota) for _, nota in note if nota and nota.get("posizione_s")]
                 ident = secrets.token_hex(8)
                 self._arrivi.pop(sid, None)
+                riprese.segna_reset_serie(s["nome"], qui[0])
                 riprese.dimentica([v for v in punti if (v["stagione"], v["episodio"]) >= qui], False)
                 riprese.dimentica([v for v in punti if (v["stagione"], v["episodio"]) < qui], True)
             for st, eps, visto in cambi:
@@ -478,7 +480,7 @@ class Dati:
                     riprese.registra([dict(p, quando=tempi[p["quando"]])], p.get("dispositivo") or "", ripristino=True)
             else:
                 self._arrivi[sid] = {"id": ident, "quando": time.time(), "contesto": contesto,
-                                     "cambi": cambi, "punti": punti, "firma": self._stato_arrivo(s)[0]}
+                                     "cambi": cambi, "punti": punti, "st": qui[0], "firma": self._stato_arrivo(s)[0]}
         self.app.after(0, lambda: self.arc().dopo_segna())
         return {"ok": True, **({} if annulla else {"annulla": ident})}
 
@@ -524,7 +526,8 @@ class Dati:
 
     def posizioni(self, corpo):
         """Avanzamenti da un'app nativa, anche vecchi di giorni se era senza rete. Risponde con lo stato aggiornato."""
-        from core import riprese
+        from core import profili, riprese, visti
+        contesto = profili.contesto_attivo()
         ora = time.time()
         scarto = ora - _numero(corpo.get("adesso"))   # l'orologio del dispositivo può essere sbagliato
         dispositivo = str(corpo.get("dispositivo") or "app")[:60]
@@ -544,11 +547,37 @@ class Dati:
             if quale and 0 <= pos <= 86400 and 0 <= durata <= 86400 and quando > 0:
                 voci.append(dict(quale, posizione_s=pos, durata_s=durata, quando=min(ora, quando + scarto), finito=v.get("finito") is True, coda_s=self._coda_di(quale, durata)))
         riprese.segna_vivo(dispositivo, corpo.get("in_corso") is True, corpo.get("aperto") is True)
-        accettate = riprese.registra(voci, dispositivo)
-        # Anche quelle già registrate la volta prima, se poi il segno non era riuscito: rimandate, si completano.
-        note = [(v, riprese.di(v)) for v in voci]
-        self._dopo_visione(accettate + [n for v, n in note if n and n not in accettate and abs(n["quando"] - v["quando"]) < 5])
-        return {"ok": True, "adesso": ora, "accettate": len(accettate), "riprese": self.riprese(), "riprova": riprova}
+        with profili.mantieni_attivo():
+            if profili.contesto_attivo() != contesto:
+                raise NonAncora("profilo cambiato")
+            voci, obsolete = riprese.separa_reset_serie(voci)
+            accettate = riprese.registra(voci, dispositivo)
+            # Retry a missing watched mark, but never treat a manual reset as fresh playback.
+            note = [(v, riprese.di(v)) for v in voci]
+            self._dopo_visione(accettate + [n for v, n in note if n and n not in accettate
+                                           and n.get("dispositivo") != "a mano" and abs(n["quando"] - v["quando"]) < 5])
+            risposta = self.riprese()
+            if obsolete:
+                # A rejected offline point must also receive the authoritative state, even
+                # if the PC has no resume entry for that episode.
+                per_ep = {(v.get("serie"), v.get("st"), v.get("ep")): i for i, v in enumerate(risposta) if v.get("serie")}
+                storico, viste = visti.carica(rigorosa=True), {}
+                for v, soglia in obsolete:
+                    sid, st, ep = catalogo.chiave(v["serie"]), v["stagione"], v["episodio"]
+                    k = sid, st, ep
+                    indice = per_ep.get(k)
+                    if indice is not None and risposta[indice]["quando"] >= soglia:
+                        continue
+                    if sid not in viste:
+                        viste[sid] = visti.episodi_visti(storico, v["serie"])
+                    reset = dict(serie=sid, st=st, ep=ep, pos=0, durata=0,
+                                 finito=(st, ep) in viste[sid], quando=soglia)
+                    if indice is None:
+                        per_ep[k] = len(risposta)
+                        risposta.append(reset)
+                    else:
+                        risposta[indice] = reset
+        return {"ok": True, "adesso": ora, "accettate": len(accettate), "riprese": risposta, "riprova": riprova}
 
     def riproduci(self, corpo, dispositivo, lingua="", chi=""):
         """Video letto direttamente dal file; None se va convertito (core/conversione.py)."""

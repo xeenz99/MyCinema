@@ -4,6 +4,7 @@ Un registro per profilo, sul PC. Ogni titolo ha una voce sola e vale sempre la v
 dispositivo arrivi: un telefono rimasto senza rete manda più tardi quello che ha visto, con l'ora in cui l'ha visto.
 """
 import logging
+import math
 import secrets
 import os
 import threading
@@ -21,7 +22,7 @@ MASSIMO = 400         # voci tenute: le più recenti
 _blocco = threading.RLock()
 _vivi = {}            # dispositivo -> quando si è fatto sentire e quando stava riproducendo
 _revisione = 0
-_letto = (None, None, {}, {})      # percorso, firma del file, voci
+_letto = (None, None, {}, {}, {})      # path, signature, points, hidden Home, series reset times
 _elenco = (None, None)         # firma del registro, «Continua a guardare» già pronto
 
 
@@ -47,11 +48,11 @@ def _carica(modifica=False):
     if _letto[0] != percorso or _letto[1] != firma or firma is None:
         try:
             dati = registri.per_modificare(percorso, dict)
-            _letto = (percorso, firma, _voci(dati), _nascoste(dati))
+            _letto = (percorso, firma, _voci(dati), _nascoste(dati), _reset_serie(dati))
         except registri.Illeggibile:
             if modifica:
                 raise
-            _letto = (percorso, None, _voci(registri.leggi(percorso, dict)), {})
+            _letto = (percorso, None, _voci(registri.leggi(percorso, dict)), {}, {})
             return dict(_letto[2])
     return dict(_letto[2])
 
@@ -72,10 +73,55 @@ def _nascoste_correnti():
     return dict(_letto[3]) if _letto[0] == _file() and _letto[1] == _firma(_file()) else {}
 
 
-def _salva(voci, nascoste=None):
+def _reset_serie(d):
+    dati = d.get("reset_serie", {})
+    if not isinstance(dati, dict) or any(type(v) not in (int, float) or not math.isfinite(v) or v <= 0
+                                         for v in dati.values()):
+        raise registri.Illeggibile("Invalid series reset times")
+    return dati
+
+
+def _reset_correnti():
+    return dict(_letto[4]) if len(_letto) > 4 and _letto[0] == _file() and _letto[1] == _firma(_file()) else {}
+
+
+def _chiave_reset_serie(serie, st):
+    return f"{catalogo.chiave(serie)}|{'speciali' if st == 0 else 'regolari'}"
+
+
+def _salva(voci, nascoste=None, reset=None):
     if nascoste is None:
         nascoste = _nascoste_correnti()
-    registri.scrivi(_file(), {"versione": 1, "voci": voci, **({"nascoste_home": nascoste} if nascoste else {})})
+    if reset is None:
+        reset = _reset_correnti()
+    registri.scrivi(_file(), {"versione": 1, "voci": voci, **({"nascoste_home": nascoste} if nascoste else {}),
+                              **({"reset_serie": reset} if reset else {})})
+
+
+def segna_reset_serie(serie, st):
+    """One persistent timestamp per series/specials scope, not hundreds of synthetic points."""
+    global _revisione
+    with profili.mantieni_attivo(), _blocco:
+        registro = _carica(True)
+        reset = _reset_correnti()
+        reset[_chiave_reset_serie(serie, st)] = time.time()
+        _salva(registro, reset=reset)
+        _revisione += 1
+
+
+def separa_reset_serie(voci):
+    """Discard playback preceding a manual series selection, even for an unknown episode."""
+    with profili.mantieni_attivo(), _blocco:
+        _carica(True)
+        reset = _reset_correnti()
+        valide, obsolete = [], []
+        for v in voci:
+            soglia = reset.get(_chiave_reset_serie(v["serie"], v["stagione"])) if v.get("tipo") == "episodio" else None
+            if soglia is not None and v["quando"] <= soglia:
+                obsolete.append((v, soglia))
+            else:
+                valide.append(v)
+        return valide, obsolete
 
 
 def nascondi_home(voce, annulla=None):

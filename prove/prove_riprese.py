@@ -99,6 +99,44 @@ class ArrivatoQui(Preparazione):
         profili.imposta_attivo("principale")
         self.assertFalse(self.dati.arrivato_qui({"serie": self.sid, "annulla": r["annulla"]})["ok"])
 
+    def test_reset_serie_blocca_vecchi_punti_anche_senza_registro(self):
+        self.archivio.analisi[0]["locale"][0] = {1: "special.mkv"}
+        r = self.dati.arrivato_qui({"serie": self.sid, "st": 1, "ep": 3})
+        self.assertTrue(r["ok"])
+        self.assertEqual(riprese.tutte(), {})  # no synthetic points consume the 400-entry budget
+
+        def invia(*eps, quando=None):
+            ora = time.time()
+            return self.dati.posizioni({"dispositivo": "S24", "adesso": ora,
+                                       "voci": [dict(serie=self.sid, st=st, ep=ep, pos=pos,
+                                                     durata=2400, quando=quando if quando is not None else ora)
+                                                for st, ep, pos in eps]})
+
+        # Reload from disk, including the persisted manual reset time.
+        with patch.object(riprese, "_letto", (None, None, {}, {}, {})):
+            esito = invia((1, 1, 2300), (1, 4, 2300), (1, 5, 600), (0, 1, 300),
+                          quando=self.ora - 100)
+        self.assertEqual(esito["accettate"], 1)  # special episodes are independent
+        self.assertEqual(esito["riprova"], [])
+        self.assertEqual(self.stato(), ([(1, 1), (1, 2)], {(0, 1): 300.0}))
+        self.assertEqual({(v["st"], v["ep"]): (v["pos"], v["finito"]) for v in esito["riprese"]},
+                         {(1, 1): (0, True), (1, 4): (0, False), (1, 5): (0, False), (0, 1): (300, False)})
+        # A genuine later viewing supersedes the reset; a stale duplicate cannot.
+        self.assertEqual(invia((1, 4, 900))["accettate"], 1)
+        self.assertEqual(invia((1, 4, 2300), quando=self.ora - 80)["accettate"], 0)
+        self.assertEqual(self.stato()[1], {(0, 1): 300.0, (1, 4): 900.0})
+        self.assertNotIn((1, 4), self.stato()[0])
+
+    def test_annulla_mantiene_protezione_da_vecchi_punti(self):
+        r = self.dati.arrivato_qui({"serie": self.sid, "st": 1, "ep": 3})
+        self.assertTrue(self.dati.arrivato_qui({"serie": self.sid, "annulla": r["annulla"]})["ok"])
+        esito = self.dati.posizioni({"dispositivo": "S24", "adesso": time.time(),
+                                    "voci": [{"serie": self.sid, "st": 1, "ep": 5, "pos": 2300,
+                                              "durata": 2400, "quando": self.ora - 30}]})
+        self.assertEqual(esito["accettate"], 0)
+        self.assertEqual(self.stato(), ([], {}))
+        self.assertEqual([(v["ep"], v["pos"], v["finito"]) for v in esito["riprese"]], [(5, 0, False)])
+
     def test_rifiuta(self):
         for corpo in ({"serie": "x", "st": 1, "ep": 1}, {"serie": self.sid}, {"serie": self.sid, "st": "a", "ep": 1}, {"serie": self.sid, "st": 9, "ep": 9}):
             self.assertFalse(self.dati.arrivato_qui(corpo)["ok"])

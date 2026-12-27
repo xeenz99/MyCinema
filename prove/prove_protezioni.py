@@ -115,6 +115,77 @@ class Immagini(unittest.TestCase):
             self.assertIsNone(media.locandina(segreto.as_uri()))
             self.assertFalse(any(p.read_bytes() == b"segreto" for p in Path(casa).rglob("*.jpg")))
 
+    def test_redirect_verificato_prima_della_rete(self):
+        import io
+        import urllib.request
+        from email.message import Message
+        from urllib.response import addinfourl
+
+        origine = "https://image.tmdb.org/t/p/w500/a.jpg"
+        consentita = "https://static.tvmaze.com/uploads/a.jpg"
+        for destinazione, permesso in ((consentita, True),
+                ("https://example.invalid/a.jpg", False), ("http://127.0.0.1/a.jpg", False),
+                ("http://image.tmdb.org/a.jpg", False)):
+            richieste = []
+
+            class Trasporto(urllib.request.HTTPHandler, urllib.request.HTTPSHandler):
+                def https_open(self, req):
+                    richieste.append(req.full_url)
+                    headers = Message()
+                    if req.full_url == origine:
+                        headers["Location"] = destinazione
+                        risposta = addinfourl(io.BytesIO(b""), headers, req.full_url, 302)
+                        risposta.msg = "Found"
+                    else:
+                        risposta = addinfourl(io.BytesIO(b"poster"), headers, req.full_url, 200)
+                        risposta.msg = "OK"
+                    return risposta
+                http_open = https_open
+
+            vero = urllib.request.build_opener
+            with self.subTest(destinazione=destinazione), tempfile.TemporaryDirectory() as casa, \
+                    patch.object(media.android, "cartella_dati", lambda: casa), \
+                    patch.object(urllib.request, "build_opener", lambda *h: vero(*h, urllib.request.ProxyHandler({}), Trasporto())):
+                # The actual urllib redirect stack must not initiate an unapproved request.
+                risultato = media.locandina(origine)
+                self.assertEqual(richieste, [origine, consentita] if permesso else [origine])
+                if permesso:
+                    self.assertEqual(Path(risultato).read_bytes(), b"poster")
+                else:
+                    self.assertIsNone(risultato)
+                    self.assertEqual(list(Path(casa).rglob("*.jpg")), [])
+                self.assertFalse(list(Path(casa).rglob("*.part")))
+
+    def test_download_concorrenti_stesso_poster(self):
+        import io
+
+        url = "https://image.tmdb.org/t/p/w500/concorrenza.jpg"
+        secondo = []
+        prima_copia = b"a" * (64 * 1024) + b"b"
+
+        class PrimaRisposta(io.BytesIO):
+            def read(self, size=-1):
+                if self.tell() == 64 * 1024 and not secondo:
+                    secondo.append(media.locandina(url))
+                    self_outer.assertEqual(Path(secondo[0]).read_bytes(), b"seconda")
+                return super().read(size)
+
+        self_outer = self
+        with tempfile.TemporaryDirectory() as casa, patch.object(media.android, "cartella_dati", lambda: casa), \
+                patch.object(media, "_apri_locandina", side_effect=[PrimaRisposta(prima_copia), io.BytesIO(b"seconda")]), \
+                patch.object(media, "comprimi_immagine", return_value=False):
+            prima = media.locandina(url)
+            self.assertTrue(prima and secondo[0])
+            self.assertEqual(prima, secondo[0])
+            self.assertEqual(Path(prima).read_bytes(), prima_copia)
+            self.assertFalse(list(Path(casa).rglob("*.part")))
+
+    def test_locandina_rifiuta_anche_chiamanti_diretti(self):
+        with patch.object(media, "_apri_locandina") as rete:
+            for url in ("https://example.invalid/a.jpg", "https://:password@image.tmdb.org/a.jpg", None, 42):
+                self.assertIsNone(media.locandina(url))
+            rete.assert_not_called()
+
 
 class FileAccantoAiVideo(unittest.TestCase):
     def setUp(self):

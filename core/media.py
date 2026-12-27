@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import re
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -788,15 +789,30 @@ def immagine_permessa(url):
     try:
         u = urllib.parse.urlsplit(url or "")
         host = (u.hostname or "").lower()
-        return (u.scheme in ("http", "https") and u.port is None and not u.username
+        return (isinstance(url, str) and u.scheme in ("http", "https") and u.port is None
+                and u.username is None and u.password is None
                 and (host == "image.tmdb.org" or host.endswith(".tvmaze.com")))
-    except ValueError:
+    except (TypeError, ValueError, AttributeError):
         return False
+
+
+class _RedirectLocandina(urllib.request.HTTPRedirectHandler):
+    """Apply the catalogue allowlist before every redirected network request."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not immagine_permessa(newurl) or (req.type == "https" and urllib.parse.urlsplit(newurl).scheme != "https"):
+            if fp is not None:
+                fp.close()
+            raise urllib.error.HTTPError(req.full_url, code, "Redirect immagine non consentito", headers, None)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _apri_locandina(req):
+    return urllib.request.build_opener(_RedirectLocandina()).open(req, timeout=12)
 
 
 def locandina(url, lato=180, stop=None):
     """Scarica la locandina in modo interrompibile e pubblica il file solo a copia completa."""
-    if not url or not url.lower().startswith(("https://", "http://")):
+    if not immagine_permessa(url):
         return None
     _controlla_stop(stop)
     cartella = os.path.join(android.cartella_dati(), "locandine")
@@ -805,10 +821,13 @@ def locandina(url, lato=180, stop=None):
     p = os.path.join(cartella, nome)
     if os.path.exists(p):
         return p
-    temporaneo = p + ".part"
+    temporaneo = None
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "MyCinema"})
-        with urllib.request.urlopen(req, timeout=12) as risposta, open(temporaneo, "wb") as f:
+        # Each concurrent request owns its temporary file, including cleanup.
+        with _apri_locandina(req) as risposta, tempfile.NamedTemporaryFile(
+                dir=cartella, prefix=nome + ".", suffix=".part", delete=False) as f:
+            temporaneo = f.name
             presi = 0
             while True:
                 _controlla_stop(stop)
@@ -829,7 +848,7 @@ def locandina(url, lato=180, stop=None):
         return None
     finally:
         try:
-            if os.path.exists(temporaneo):
+            if temporaneo is not None and os.path.exists(temporaneo):
                 os.remove(temporaneo)
         except OSError:
             pass
@@ -854,7 +873,7 @@ def comprimi_immagine(percorso, qualita=82):
                 im = im.convert("RGB")
             # Cache names retain the provider/variant for TMDB's standard image paths.
             # Keep HD originals sharp even when background cache compaction runs later.
-            hd = re.fullmatch(r"https_image_tmdb_org_t_p_original_\w+_jpg\.jpg(?:\.part)?", os.path.basename(percorso))
+            hd = re.fullmatch(r"https_image_tmdb_org_t_p_original_\w+_jpg\.jpg(?:\.(?:[a-z0-9_]+\.)?part)?", os.path.basename(percorso))
             lato_max = LATO_MAX_HD if hd else LATO_MAX
             if max(im.size) > lato_max:
                 im.thumbnail((lato_max, lato_max))

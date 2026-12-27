@@ -128,6 +128,10 @@ class ProveRipresaEpisodio(unittest.TestCase):
         self.assertEqual(voci[0]["azione"], {"st": 2, "ep": 6})
         self.assertEqual(voci[2]["azione"], {"st": 1, "ep": 1, "nuovo": True})
         self.assertTrue(voci[1]["online"] and not voci[1]["azione"] and "online" not in voci[0])
+        with patch("core.da_vedere.contiene", return_value=False):
+            for punto, atteso in ((0, {"st": 2, "ep": 6, "nuovo": True}), (240, {"st": 2, "ep": 6})):
+                voci = dati._titoli_del_momento(serie, [], [{"serie": "ripresa", "st": 2, "ep": 6, "punto_s": punto}])
+                self.assertEqual(voci[0]["azione"], atteso)
 
     def test_righe_popolari_separano_online_e_libreria(self):
         from core.ui_web_pagine import Pagine

@@ -714,7 +714,7 @@ class Dati:
             ripresa = riprese.get(mio["id"])
             origine = ripresa or mio.get("da_vedere") or {}
             azione = {k: origine[k] for k in campi if k in origine}
-            if azione and not (ripresa or {}).get("punto_s"):
+            if azione and (not ripresa or ripresa.get("punto_s") == 0):
                 azione["nuovo"] = True
             out.append(dict(mio, motivo="Titoli del momento", azione=azione))
         return out

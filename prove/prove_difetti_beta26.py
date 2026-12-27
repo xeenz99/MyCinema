@@ -415,10 +415,15 @@ console.log(JSON.stringify([["Italian - AAC - Stereo - Default","ita"],["Comment
         etichetta = app[app.index("function puntoRipresa("):app.index("// Titoli presi da internet")]
         a = app.index('        ${guarda ? `<button type="button" class="b b-primario b-play" data-guarda=', app.index('$("#hero-testi").innerHTML'))
         pulsante = app[a:app.index("\n", a)]
-        testi = self._node("const tr=(k,f)=>f,esc=String,ICONE={play:''},sxey=(s,e)=>`S${s}E${e}`,guarda={film:1};" + etichetta
-                           + "const f=t=>`" + pulsante + "`.replace(/<[^>]*>/g,'').trim();"
-                           + "console.log(JSON.stringify([f({percentuale:21}),f({}),f({azione:{st:1,ep:3}})]))")
-        self.assertEqual(testi, ["Resume", "Watch", "Resume S1E3"])
+        azione = app[app.index("function azioneHero("):app.index("function avviaHero(")]
+        testi = self._node("const tr=(k,f)=>f,esc=String,ICONE={play:''},sxey=(s,e)=>`S${s}E${e}`;" + etichetta + azione
+                           + "const f=(t,riprese=[])=>{const guarda=azioneHero(t,riprese);return `" + pulsante + "`.replace(/<[^>]*>/g,'').trim();};"
+                           + "console.log(JSON.stringify([f({tipo:'film',id:'f',percentuale:21}),f({tipo:'film',id:'f'}),"
+                           + "f({tipo:'serie',id:'s',azione:{st:1,ep:3}}),"
+                           + "f({tipo:'film',id:'f',percentuale:21},[{film:'f',punto_s:80}]),"
+                           + "f({tipo:'film',id:'f',percentuale:21},[{film:'f',punto_s:0}]),"
+                           + "f({tipo:'serie',id:'s',azione:{st:0,ep:3,nuovo:true}})]))")
+        self.assertEqual(testi, ["Resume", "Watch", "Resume S1E3", "Resume 1:20", "Watch", "Watch S0E3"])
 
     def test_scheda_anime_accende_anime_nel_menu(self):
         app = (ROOT / "ui_web" / "app.js").read_text(encoding="utf-8")

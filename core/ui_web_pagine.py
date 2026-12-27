@@ -2795,10 +2795,12 @@ class Pagine:
         from core import sottotitoli
         imp = impostazioni.carica()
         pw = str(c.get("password") or "").strip()
-        if not pw and imp.get("os_password"):
-            pw = sottotitoli._password()
-        sottotitoli.salva_account(str(c.get("chiave") or ""), str(c.get("utente") or ""), pw)
         try:
+            if not pw and imp.get("os_password"):
+                pw = sottotitoli._password()
+                if not pw:
+                    return {"ok": False, "errore": "Password salvata non leggibile. Inseriscila di nuovo."}
+            sottotitoli.salva_account(str(c.get("chiave") or ""), str(c.get("utente") or ""), pw)
             sottotitoli.accedi(forza=True)
         except Exception as exc:
             return {"ok": False, "errore": str(exc)}

@@ -381,6 +381,19 @@ def imposta(chiave, valore):
         return d
 
 
+def imposta_account_sottotitoli(chiave, utente, password_protetta):
+    """Update the three global account fields in one locked settings save."""
+    from core import profili
+
+    if password_protetta and not password_protetta.startswith("dpapi:"):
+        raise ValueError("Password OpenSubtitles non protetta")
+    with profili.mantieni_attivo(), _blocco:
+        d = carica()
+        d.update(os_chiave=chiave, os_utente=utente, os_password=password_protetta)
+        salva(d)
+        return d
+
+
 def aggiorna_sessioni_web(aggiorna):
     """Serializza lettura e scrittura del registro tra login e revoche."""
     from core import profili

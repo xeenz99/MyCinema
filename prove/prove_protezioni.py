@@ -187,6 +187,53 @@ class Immagini(unittest.TestCase):
             rete.assert_not_called()
 
 
+class CredenzialiSottotitoli(unittest.TestCase):
+    def test_cifratura_fallita_non_scrive_e_non_revoca_account(self):
+        with patch.object(sottotitoli, "_dpapi", side_effect=OSError("DPAPI")), \
+                patch.object(sottotitoli.impostazioni, "imposta_account_sottotitoli") as salva, \
+                patch.dict(sottotitoli._token, {"valore": "token precedente", "base": "base precedente"}):
+            with self.assertRaisesRegex(RuntimeError, "Account precedente conservato"):
+                sottotitoli.salva_account("chiave", "utente", "segreto sintetico")
+            salva.assert_not_called()
+            self.assertEqual(sottotitoli._token, {"valore": "token precedente", "base": "base precedente"})
+
+    def test_account_salvato_una_volta_e_password_mai_in_chiaro(self):
+        old = {"os_chiave": "vecchia", "os_utente": "vecchio", "os_password": "dpapi:vecchia", "altro": 42}
+        with patch.object(sottotitoli, "_dpapi", return_value=b"protetta") as cifra, \
+                patch.object(sottotitoli.impostazioni, "carica", return_value=dict(old)), \
+                patch.object(sottotitoli.impostazioni, "salva") as salva, \
+                patch.dict(sottotitoli._token, {"valore": "vecchio", "base": "vecchia"}):
+            sottotitoli.salva_account(" chiave ", " utente ", "segreto sintetico")
+            cifra.assert_called_once_with(b"segreto sintetico")
+            salva.assert_called_once_with({"os_chiave": "chiave", "os_utente": "utente",
+                                         "os_password": "dpapi:cHJvdGV0dGE=", "altro": 42})
+            self.assertEqual(sottotitoli._token, {"valore": None, "base": sottotitoli.API})
+        with patch.object(sottotitoli.impostazioni, "salva") as salva:
+            with self.assertRaises(ValueError):
+                sottotitoli.impostazioni.imposta_account_sottotitoli("a", "b", "non cifrata")
+            salva.assert_not_called()
+
+    def test_salvataggio_fallito_non_invalida_sessione(self):
+        with patch.object(sottotitoli, "_dpapi", return_value=b"protetta"), \
+                patch.object(sottotitoli.impostazioni, "imposta_account_sottotitoli", side_effect=OSError("disco pieno")), \
+                patch.dict(sottotitoli._token, {"valore": "vecchio", "base": "vecchia"}):
+            with self.assertRaises(OSError):
+                sottotitoli.salva_account("chiave", "utente", "segreto sintetico")
+            self.assertEqual(sottotitoli._token, {"valore": "vecchio", "base": "vecchia"})
+
+    def test_password_precedente_illeggibile_non_viene_sostituita(self):
+        from core.ui_web_pagine import Pagine
+
+        with patch.object(sottotitoli.impostazioni, "carica", return_value={"os_password": "dpapi:illeggibile"}), \
+                patch.object(sottotitoli, "_password", return_value=""), \
+                patch.object(sottotitoli, "salva_account") as salva, patch.object(sottotitoli, "accedi") as accesso:
+            r = Pagine.a_account_sottotitoli(None, {"chiave": "nuova", "utente": "utente"})
+            self.assertFalse(r["ok"])
+            self.assertIn("Inseriscila di nuovo", r["errore"])
+            salva.assert_not_called()
+            accesso.assert_not_called()
+
+
 class FileAccantoAiVideo(unittest.TestCase):
     def setUp(self):
         c = tempfile.TemporaryDirectory()

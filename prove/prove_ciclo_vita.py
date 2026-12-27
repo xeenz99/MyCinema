@@ -560,9 +560,9 @@ class ProveCicloVita(unittest.TestCase):
         stop.set()
         with tempfile.TemporaryDirectory() as cartella, \
              mock.patch.object(modulo_media.android, "cartella_dati", return_value=cartella), \
-             mock.patch.object(modulo_media.urllib.request, "urlopen") as apri:
+             mock.patch.object(modulo_media, "_apri_locandina") as apri:
             with self.assertRaises(InterruptedError):
-                modulo_media.locandina("https://esempio.test/copertina.jpg", stop=stop)
+                modulo_media.locandina("https://image.tmdb.org/t/p/w500/copertina.jpg", stop=stop)
             apri.assert_not_called()
             self.assertFalse(os.path.exists(os.path.join(cartella, "locandine")))
 
@@ -574,12 +574,12 @@ class ProveCicloVita(unittest.TestCase):
         risposta.read.side_effect = [b"immagine", b""]
         with tempfile.TemporaryDirectory() as cartella, \
              mock.patch.object(modulo_media.android, "cartella_dati", return_value=cartella), \
-             mock.patch.object(modulo_media.urllib.request, "urlopen", return_value=risposta):
-            percorso = modulo_media.locandina("https://esempio.test/copertina.jpg")
+             mock.patch.object(modulo_media, "_apri_locandina", return_value=risposta):
+            percorso = modulo_media.locandina("https://image.tmdb.org/t/p/w500/copertina.jpg")
             self.assertTrue(os.path.isfile(percorso))
             with open(percorso, "rb") as file:
                 self.assertEqual(file.read(), b"immagine")
-            self.assertFalse(os.path.exists(percorso + ".part"))
+            self.assertFalse(any(n.endswith(".part") for n in os.listdir(os.path.dirname(percorso))))
 
     def test_arresto_thread_completo_rileva_worker_residui(self):
         from core.ciclo_vita import arresto_thread_completo

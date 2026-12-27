@@ -40,13 +40,12 @@ def _dpapi(dati, cifra=True):
 def salva_account(chiave, utente, password):
     import base64
     try:
-        pw = "dpapi:" + base64.b64encode(_dpapi(password.encode("utf-8"))).decode()
+        pw = "dpapi:" + base64.b64encode(_dpapi(password.encode("utf-8"))).decode() if password else ""
     except Exception:
-        pw = password
-    impostazioni.imposta("os_chiave", chiave.strip())
-    impostazioni.imposta("os_utente", utente.strip())
-    impostazioni.imposta("os_password", pw)
-    _token["valore"] = None
+        # Never replace the saved account with plaintext credentials if OS protection fails.
+        raise RuntimeError("Impossibile proteggere la password con Windows. Account precedente conservato.") from None
+    impostazioni.imposta_account_sottotitoli(chiave.strip(), utente.strip(), pw)
+    _token.update(valore=None, base=API)
 
 
 def _password():

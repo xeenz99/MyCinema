@@ -78,12 +78,21 @@ def aggiungi(voce, secondi, quando, dispositivo, subito=False):
 GUARDATO = .4      # a velocità doppia si guarda per metà del tempo; saltando sigle e titoli ancora un po' meno
 
 
+def _grafia_film(nome):
+    """Only case and word-separator variants; do not strip words, accents or edition labels."""
+    import unicodedata
+    nome = unicodedata.normalize("NFC", str(nome or "")).casefold()
+    return re.sub(r"[\s._\-–—]+", " ", nome).strip()
+
+
 def guardato_davvero(nome, durata, anno=None):
     """Il lettore dice «finito»: è stato davvero guardato? Un flusso interrotto o un salto alla fine non lo dimostrano."""
+    chiave = _grafia_film(nome) if anno is not None else None
     with profili.mantieni_attivo(), _blocco:
-        secondi = sum(s["secondi"] for s in _dati()["sessioni"] if s["titolo"] == nome
-                      and (str(s.get("anno")) == str(anno) and s.get("tipo") == "film"
-                           if anno is not None else s.get("tipo") != "film"))
+        secondi = sum(s["secondi"] for s in _dati()["sessioni"]
+                      if (bool(chiave) and _grafia_film(s["titolo"]) == chiave
+                          and str(s.get("anno")) == str(anno) and s.get("tipo") == "film"
+                          if anno is not None else s["titolo"] == nome and s.get("tipo") != "film"))
     return durata > 0 and secondi >= durata * GUARDATO
 
 

@@ -155,3 +155,5 @@ See active checkpoint for full residual inventory. Initial 22/22 coverage, not f
 - Session 9 part 1 (CI 51173881158): `prove_storico_jellyfin.py` conflict decision (history or Jellyfin, stale revision/profile, repeated inventory), rewatch excluded from cleanup, restored inventory without independent copy, web authorization; `prove_pulizia_visti.py` protection before quarantine restore with rollback; `foto_web.py` conflict dialog in Edge.
 
 - B38.2a P0: `prove/prove_identificazione_tmdb.py` root explicit episode notation (19–22), edition-qualified destination and stale Collection proposals, mismatched-year manual confirmation, same-title manual remake split with 62 historical views and archived card, legacy acquisition-year conflict blocks automatic episode cleanup (positive control without conflict). Synthetic metadata/bytes only.
+
+- B38.2b film cleanup: `prove/prove_pulizia_regole.py::SoloSeGuardato.test_film_guardato_con_grafia_diversa_stesso_anno` verifies actual playback under case/separator variants, exact year and media type, insufficient evidence and competing copies remain protected.

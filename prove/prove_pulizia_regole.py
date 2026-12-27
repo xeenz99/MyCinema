@@ -68,6 +68,26 @@ class SoloSeGuardato(Libreria):
         self.assertFalse(visioni.guardato_davvero("Ultron", 8475, 2015))
         self.assertTrue(visioni.guardato_davvero("Ultron", 8475, 1984))
 
+    def test_film_guardato_con_grafia_diversa_stesso_anno(self):
+        ant = self.file("Film/Ant-Man (2015).mkv")
+        voce = {"tipo": "film", "titolo": "ANT MAN", "anno": 2015, "percorso": str(ant)}
+        import datetime as dt
+        visti.segna_film("Ant-Man", True, 2015, data=dt.datetime.fromtimestamp(self.ora, dt.timezone.utc).isoformat())
+        # Other editions, missing year, or a genuine different title cannot count.
+        visioni.aggiungi(dict(voce, anno=2018), 5000, self.ora, "TV")
+        visioni.aggiungi(dict(voce, anno=None), 5000, self.ora, "TV")
+        visioni.aggiungi(dict(voce, titolo="Ant Man and the Wasp"), 5000, self.ora, "TV")
+        visioni.aggiungi(voce, 100, self.ora, "TV")
+        with patch.object(riprese, "di", return_value={"durata_s": 8000}):
+            self.assertEqual(pulizia_visti.da_cancellare_in_automatico(str(self.lib)), [])
+            visioni.aggiungi(voce, 3500, self.ora + 3500, "TV")
+            self.assertEqual([x["percorso"] for x in pulizia_visti.da_cancellare_in_automatico(
+                str(self.lib))], [str(ant)])
+            # A second local copy still blocks cleanup.
+            self.file("Film/Ant Man (2015).mp4")
+            self.assertEqual(pulizia_visti.da_cancellare_in_automatico(str(self.lib)), [])
+        self.assertTrue(ant.is_file())
+
     def test_lista_occupata_non_perde_titoli(self):
         from core import da_vedere, registri
         for nome in ("A", "B"):

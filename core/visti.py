@@ -225,7 +225,7 @@ def _nomi_verificati(serie, indice=None):
         if len(candidati) == 1:
             gruppo = next(iter(candidati.values()))
     if gruppo:
-        nomi = tuple(n for n in gruppo["nomi"] if catalogo.alias_stessa_edizione(serie, n))
+        nomi = [n for n in gruppo["nomi"] if catalogo.alias_stessa_edizione(serie, n)]
         if nomi:
             principale = gruppo["principale"] if gruppo["principale"] in nomi else serie
             return principale, nomi

@@ -160,6 +160,27 @@ class ArrivatoQui(Preparazione):
         altra = dict(vecchia, serie="Altra serie")
         self.assertEqual(riprese.separa_reset_serie([altra]), ([altra], []))
 
+    def test_reset_serie_non_si_propaga_tra_edizioni(self):
+        from core import identificazioni
+        vecchia = "Hunter × Hunter (1999)"
+        nuova = "Hunter × Hunter (2011)"
+        generica = "Hunter × Hunter"
+        alias = "HxH (1999)"
+        # Simulate a legacy mixed group; genuine same-year aliases still work.
+        gruppo = {"15": {"principale": vecchia, "nomi": [vecchia, alias, nuova, generica]}}
+        riprese.segna_reset_serie(vecchia, 1)
+        riprese.segna_reset_serie(nuova, 0)
+        def punto(nome, st=1, quando=None):
+            return {"tipo": "episodio", "serie": nome, "stagione": st, "episodio": 5,
+                    "quando": self.ora - 100 if quando is None else quando}
+        validi = [punto(nuova), punto(generica), punto(vecchia, 0), punto(generica, 0),
+                  punto(vecchia, quando=time.time() + 1)]
+        obsoleti = [punto(vecchia), punto(alias), punto(nuova, 0)]
+        with patch.object(identificazioni, "gruppi_serie", return_value=gruppo):
+            accettati, scartati = riprese.separa_reset_serie(validi + obsoleti)
+        self.assertEqual(accettati, validi)
+        self.assertEqual([v for v, _ in scartati], obsoleti)
+
     def test_rifiuta(self):
         for corpo in ({"serie": "x", "st": 1, "ep": 1}, {"serie": self.sid}, {"serie": self.sid, "st": "a", "ep": 1}, {"serie": self.sid, "st": 9, "ep": 9}):
             self.assertFalse(self.dati.arrivato_qui(corpo)["ok"])

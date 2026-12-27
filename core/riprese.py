@@ -113,7 +113,15 @@ def segna_reset_serie(serie, st):
 def _alias_reset_serie():
     """Only unambiguous aliases belonging to a verified TMDB group."""
     from core import identificazioni
-    gruppi = [{catalogo.chiave(n) for n in v["nomi"] if n} for v in identificazioni.gruppi_serie().values()]
+    # A legacy verified group can contain more than one premiere year, or an
+    # undated alias. Partition before normalization, as the watched registry does.
+    gruppi = []
+    for v in identificazioni.gruppi_serie().values():
+        edizioni = {}
+        for nome in v["nomi"]:
+            if nome:
+                edizioni.setdefault(catalogo.anno_serie(nome), set()).add(catalogo.chiave(nome))
+        gruppi.extend(edizioni.values())
     occorrenze = {}
     for gruppo in gruppi:
         for nome in gruppo:

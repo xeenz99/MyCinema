@@ -15,6 +15,22 @@ enum Esempi {
 }
 
 final class DatiProve: XCTestCase {
+    func testCorsiePlayerSenzaSovrapposizioni() {
+        for (w, h) in [(844,390),(740,360),(568,320),(390,844),(320,568)] as [(CGFloat,CGFloat)] {
+            let l = DisposizionePlayer(misura: CGSize(width: w, height: h))
+            let trasporto = CGRect(x: (w - 234 - 2*l.spazioCentro)/2, y: h/2-39, width: 234+2*l.spazioCentro, height: 78)
+            let spinner = CGRect(x: w/2-20, y: h/2+l.centroCaricamento-20, width: 40, height: 40)
+            let anteprima = CGRect(x: l.laterale ? 20 : (w-l.anteprimaLargo)/2,
+                y: l.laterale ? (h-l.anteprimaAlto-24)/2 : 80, width: l.anteprimaLargo, height: l.anteprimaAlto+24)
+            let altezza = l.altezzaOfferte(true)
+            let offerte = CGRect(x: w-(l.laterale ? 20 : 26)-l.larghezzaOfferte,
+                y: l.laterale ? (h-altezza)/2 : h-118-altezza, width: l.larghezzaOfferte, height: altezza)
+            for (a,b) in [(trasporto,spinner),(trasporto,anteprima),(trasporto,offerte),(spinner,anteprima),(spinner,offerte),(anteprima,offerte)] {
+                XCTAssertFalse(a.intersects(b), "\(w)x\(h): \(a) vs \(b)")
+            }
+        }
+    }
+
     func testAnteprimeRiprovaLimitataEAnnullaRisposteObsolete() {
         let primi = RichiestaAnteprime()
         XCTAssertTrue(primi.inizia(1))
@@ -305,6 +321,10 @@ final class RegoleNuoveProve: XCTestCase {
         m.video = try Video(J(["flusso": "/api/scarica?x=1", "durata_secondi": 2900, "prossimo": ["st": 1, "ep": 5], "tracce": ["audio": [["indice": 1, "lingua": "ita", "titolo": "5.1", "preferita": true], ["indice": 2, "lingua": "eng"]], "sottotitoli": []]]))
         m.audio = 1; m.pos = 1017; m.attesa = false; m.salta = Segmento(tipo: "sigla", inizio: 1000, fine: 1100)
         try await foto("5-player", orizzontale: true, Comandi(m: m, formato: .constant(0), pip: {}))
+        m.attesa = true; m.offreProssimo = true
+        try await foto("5b-player-attesa-offerte", orizzontale: true, Comandi(m: m, formato: .constant(0), pip: {}))
+        try await foto("5c-player-attesa-offerte-verticale", Comandi(m: m, formato: .constant(0), pip: {}))
+        m.attesa = false; m.offreProssimo = false
         try await foto("6-player-tracce", orizzontale: true, Comandi(m: m, formato: .constant(0), pip: {}, foglio: .tracce))
         m.domanda = Motore.Domanda(titolo: "Ti sei addormentato?", testo: "Ho messo in pausa e tengo il punto in cui eri arrivato.", si: "Continua da qui", fai: {}, no: "Torna a S01E02 · 12:40")
         try await foto("16-sei-sveglio", orizzontale: true, Comandi(m: m, formato: .constant(0), pip: {}))

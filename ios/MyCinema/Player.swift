@@ -487,6 +487,21 @@ struct SchermoPlayer: View {
 }
 
 /// La stessa disposizione delle altre app: tre tasti al centro, la barra sottile e sotto i comandi con il loro nome.
+/// Separate overlay lanes in the logical safe-area size. No layout reads enter the playback path.
+struct DisposizionePlayer {
+    let misura: CGSize
+    var laterale: Bool { misura.width >= 520 && misura.width > misura.height }
+    var lato: CGFloat { max(0, (misura.width - 278) / 2 - 24) }
+    var spazioCentro: CGFloat { laterale ? 22 : min(60, max(10, (misura.width - 250) / 2)) }
+    var anteprimaLargo: CGFloat { min(200, laterale ? lato : max(0, misura.width - 44)) }
+    var anteprimaAlto: CGFloat { min(104, max(0, laterale ? misura.height - 176 : misura.height / 2 - 190)) }
+    func altezzaOfferte(_ visibili: Bool) -> CGFloat {
+        max(48, laterale ? misura.height - 216 : misura.height / 2 - 48 - (visibili ? 118 : 28))
+    }
+    var larghezzaOfferte: CGFloat { min(330, laterale ? lato : max(0, misura.width - 52)) }
+    var centroCaricamento: CGFloat { -64 }
+}
+
 struct Comandi: View {
     enum Foglio { case tracce, opzioni }
     @ObservedObject var m: Motore
@@ -502,6 +517,7 @@ struct Comandi: View {
     var body: some View {
         GeometryReader { g in
             let nomi = g.size.width >= 560
+            let layout = DisposizionePlayer(misura: g.size)
             ZStack {
                 Color.black.opacity(visibili && !bloccato ? 0.3 : 0.001).ignoresSafeArea()
                     .onTapGesture { if foglio != nil { foglio = nil } else { visibili.toggle(); ultimo = Date() } }
@@ -509,9 +525,30 @@ struct Comandi: View {
                 if bloccato {
                     if visibili { VStack { Spacer(); Button { bloccato = false; ultimo = Date() } label: { Label(tr("Sblocca", "Unlock"), systemImage: "lock.open").padding(18) }.background(Capsule().fill(.black.opacity(0.6))) }.padding(30) }
                 } else {
-                    if visibili, m.errore == nil, m.domanda == nil { principali(nomi).transition(.opacity) }
-                    if m.attesa, m.errore == nil { ProgressView().controlSize(.large).tint(Colori.accento) }
-                    if m.errore == nil { offerte.padding(.bottom, visibili ? 118 : 28) }
+                    if visibili, m.errore == nil, m.domanda == nil { principali(nomi, layout).transition(.opacity) }
+                    if m.attesa, m.errore == nil {
+                        ProgressView().controlSize(.large).tint(Colori.accento)
+                            .offset(y: visibili && m.domanda == nil ? layout.centroCaricamento : 0)
+                            .allowsHitTesting(false)
+                    }
+                    if visibili, foglio == nil, m.errore == nil, m.domanda == nil, let t = trascina, let a = m.anteprime,
+                       layout.anteprimaAlto >= 24, layout.anteprimaLargo >= 40 {
+                        immagine(a, t, largo: layout.anteprimaLargo, alto: layout.anteprimaAlto)
+                            .padding(layout.laterale ? .leading : .top, layout.laterale ? 20 : 80)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: layout.laterale ? .leading : .top)
+                            .allowsHitTesting(false)
+                    }
+                    if m.errore == nil, m.domanda == nil, m.salta != nil || m.offreProssimo {
+                        let compatta = layout.larghezzaOfferte < 248
+                        ViewThatFits(in: .vertical) {
+                            offerte(compatta).fixedSize(horizontal: false, vertical: true)
+                            ScrollView { offerte(compatta) }
+                        }.frame(width: layout.larghezzaOfferte)
+                            .frame(maxHeight: layout.altezzaOfferte(visibili))
+                            .padding(.trailing, layout.laterale ? 20 : 26)
+                            .padding(.bottom, layout.laterale ? 0 : (visibili ? 118 : 28))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: layout.laterale ? .trailing : .bottomTrailing)
+                    }
                     if let f = foglio { pannello(f).frame(width: min(400, g.size.width * 0.9)).frame(maxWidth: .infinity, alignment: .trailing).transition(.move(edge: .trailing)) }
                     if let e = m.errore {
                         VStack(spacing: 18) { Text(e).multilineTextAlignment(.center); HStack { Button(tr("Riprova", "Retry")) { m.riprova() }.buttonStyle(Pieno()); Button(tr("Chiudi", "Close")) { m.chiudi() }.buttonStyle(Pieno(principale: false)) }.frame(maxWidth: 360) }
@@ -535,14 +572,14 @@ struct Comandi: View {
 
     private func tocco(_ f: @escaping () -> Void) -> () -> Void { { ultimo = Date(); f() } }
 
-    private func principali(_ nomi: Bool) -> some View {
+    private func principali(_ nomi: Bool, _ layout: DisposizionePlayer) -> some View {
         ZStack {
             VStack {
                 LinearGradient(colors: [.black.opacity(0.75), .clear], startPoint: .top, endPoint: .bottom).frame(height: 110)
                 Spacer()
                 LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom).frame(height: 190)
             }.ignoresSafeArea().allowsHitTesting(false)
-            HStack(spacing: 60) {
+            HStack(spacing: layout.spazioCentro) {
                 grande("gobackward.\(numero)", 34, tr("Indietro di \(salto) secondi", "Back \(salto) seconds")) { m.passo(-salto) }
                 grande(m.inPausa ? "play.fill" : "pause.fill", 50, m.inPausa ? tr("Riprendi il video", "Resume") : tr("Pausa", "Pause")) { m.pausa() }
                 grande("goforward.\(numero)", 34, tr("Avanti di \(salto) secondi", "Forward \(salto) seconds")) { m.passo(salto) }
@@ -584,10 +621,11 @@ struct Comandi: View {
         }.buttonStyle(.plain).accessibilityLabel(nome)
     }
     /// L'immagine del punto in cui si lascerebbe il dito.
-    @ViewBuilder private func immagine(_ a: Anteprime, _ secondi: Double) -> some View {
+    @ViewBuilder private func immagine(_ a: Anteprime, _ secondi: Double, largo: CGFloat, alto: CGFloat) -> some View {
         let p = a.punto(secondi)
+        let scala = min(1, largo / CGFloat(max(1, a.largo)), alto / CGFloat(max(1, a.alto)))
         VStack(spacing: 4) {
-            RitaglioAnteprima(percorso: a.url + "\(p.foglio)", parte: CGRect(x: p.x, y: p.y, width: a.largo, height: a.alto)).frame(width: 200, height: 200 * CGFloat(a.alto) / CGFloat(a.largo)).background(Colori.pannello).clipShape(RoundedRectangle(cornerRadius: 10))
+            RitaglioAnteprima(percorso: a.url + "\(p.foglio)", parte: CGRect(x: p.x, y: p.y, width: a.largo, height: a.alto)).frame(width: CGFloat(a.largo) * scala, height: CGFloat(a.alto) * scala).background(Colori.pannello).clipShape(RoundedRectangle(cornerRadius: 10))
             Text(orologio(secondi)).font(.subheadline.weight(.bold).monospacedDigit())
         }.shadow(radius: 6)
     }
@@ -600,10 +638,6 @@ struct Comandi: View {
                     Capsule().fill(.white.opacity(0.3)).frame(height: 6)
                     Capsule().fill(Colori.accento).frame(width: g.size.width * q, height: 6)
                     Capsule().fill(Colori.accento).frame(width: 4, height: 18).offset(x: g.size.width * q - 2)
-                    if let t = trascina, let a = m.anteprime {
-                        let alto = 200 * CGFloat(a.alto) / CGFloat(a.largo)
-                        immagine(a, t).position(x: min(max(100, g.size.width * q), max(100, g.size.width - 100)), y: -alto / 2 - 14).allowsHitTesting(false)
-                    }
                 }.frame(maxHeight: .infinity).contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0).onChanged { x in ultimo = Date(); trascina = min(1, max(0, x.location.x / g.size.width)) * m.durata; if m.anteprime == nil { m.richiediAnteprime() } }.onEnded { _ in if let t = trascina { m.vai(t) }; trascina = nil; ultimo = Date() })
             }.frame(height: 40)
@@ -613,19 +647,30 @@ struct Comandi: View {
         .accessibilityAdjustableAction { m.passo($0 == .increment ? salto : -salto) }
     }
 
-    @ViewBuilder private var offerte: some View {
+    @ViewBuilder private func offerte(_ compatta: Bool) -> some View {
         VStack(alignment: .trailing, spacing: 12) {
-            Spacer()
-            if let s = m.salta {
-                Button(action: tocco(m.saltaOra)) { Label(s.tipo == "sigla" ? tr("Salta sigla", "Skip intro") : s.tipo == "coda" ? tr("Salta titoli di coda", "Skip credits") : tr("Salta riassunto", "Skip recap"), systemImage: "forward.end.fill") }.buttonStyle(Pieno(stretto: true))
-            }
             if m.offreProssimo, let p = m.video?.prossimo {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(tr("Prossimo episodio ", "Next episode ") + sigla(p.st, p.ep) + (m.conto > 0 ? tr(" · parte fra ", " · starts in ") + "\(max(1, (m.video?.prossimoDopo ?? 10) - m.conto + 1)) s" : "")).font(.subheadline.weight(.semibold))
-                    HStack { Button(tr("Guarda ora", "Watch now")) { m.prossimo() }.buttonStyle(Pieno()); Button(tr("Annulla", "Cancel")) { m.annullaProssimo() }.buttonStyle(Pieno(principale: false)) }
-                }.padding(14).frame(width: 330).background(RoundedRectangle(cornerRadius: 16).fill(Colori.pannello.opacity(0.96)))
+                    if compatta {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Button(tr("Annulla", "Cancel")) { m.annullaProssimo() }.buttonStyle(Pieno(principale: false))
+                            Button(tr("Guarda ora", "Watch now")) { m.prossimo() }.buttonStyle(Pieno())
+                        }
+                    } else {
+                        HStack { azioniProssimo }
+                    }
+                }.padding(14).frame(maxWidth: 330, alignment: .leading).background(RoundedRectangle(cornerRadius: 16).fill(Colori.pannello.opacity(0.96)))
             }
-        }.frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 26)
+            if let s = m.salta {
+                Button(action: tocco(m.saltaOra)) { Label(s.tipo == "sigla" ? tr("Salta sigla", "Skip intro") : s.tipo == "coda" ? tr("Salta titoli di coda", "Skip credits") : tr("Salta riassunto", "Skip recap"), systemImage: "forward.end.fill") }.buttonStyle(Pieno(stretto: true))
+            }
+        }.frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    @ViewBuilder private var azioniProssimo: some View {
+        Button(tr("Guarda ora", "Watch now")) { m.prossimo() }.buttonStyle(Pieno())
+        Button(tr("Annulla", "Cancel")) { m.annullaProssimo() }.buttonStyle(Pieno(principale: false))
     }
 
     private func pannello(_ f: Foglio) -> some View {

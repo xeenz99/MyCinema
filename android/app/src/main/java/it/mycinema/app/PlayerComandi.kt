@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -40,6 +39,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +55,8 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -143,10 +145,29 @@ class GestiPlayer(
 
 private val sopra = listOf(Color.Black.copy(alpha = .75f), Color.Transparent)
 
+/** Logical dp lanes: the 276 dp transport row is never covered by a landscape preview or offer. */
+internal data class DisposizionePlayer(val largo: Float, val alto: Float, val taglioLaterale: Float = 0f) {
+    val laterale get() = largo >= 520f && largo > alto
+    val lato get() = ((largo - 276f) / 2f - 24f - taglioLaterale).coerceAtLeast(0f)
+    val anteprimaLargo get() = minOf(200f, if (laterale) lato else (largo - 44f).coerceAtLeast(0f))
+    val anteprimaAlto get() = minOf(104f, (if (laterale) alto - 176f else alto / 2f - 150f).coerceAtLeast(0f))
+    val offerteLargo get() = minOf(380f, if (laterale) lato else (largo - 48f).coerceAtLeast(0f))
+    fun offerteAlto(comandi: Boolean) = (if (laterale) alto - 216f else alto / 2f - 48f - (if (comandi) 110f else 24f)).coerceAtLeast(48f)
+}
+
 @Composable
 fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
     val attuale by rememberUpdatedState(s)
-    Box(Modifier.fillMaxSize()) {
+    var anteprimaTempo by remember { mutableStateOf<Double?>(null) }
+    LaunchedEffect(s.comandi, s.bloccato, s.errore) {
+        if (!s.comandi || s.bloccato || s.errore != null) anteprimaTempo = null
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val taglio = WindowInsets.displayCutout
+        val densita = LocalDensity.current
+        val direzione = LocalLayoutDirection.current
+        val margine = with(densita) { maxOf(taglio.getLeft(densita, direzione), taglio.getRight(densita, direzione)).toDp().value }
+        val layout = DisposizionePlayer(maxWidth.value, maxHeight.value, margine)
         // Superficie dei gesti: tocco, doppio tocco ai lati, scorrimento verticale.
         Box(Modifier.fillMaxSize().pointerInput(g) {
             detectTapGestures(
@@ -163,7 +184,7 @@ fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
             ) { cambio, dy -> if (attivo) { cambio.consume(); g.regola(sinistra, -dy / size.height) } }
         })
 
-        if (s.bloccato) return@Box Blocco(s.comandi, g)
+        if (s.bloccato) return@BoxWithConstraints Blocco(s.comandi, g)
         val bordi = Modifier.windowInsetsPadding(WindowInsets.displayCutout)
 
         AnimatedVisibility(s.comandi && s.errore == null, enter = fadeIn(), exit = fadeOut()) {
@@ -187,7 +208,7 @@ fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
                 }
                 // In basso, a portata di pollice: la barra e sotto ciò che si cambia guardando. In alto resta solo come uscire.
                 Column(bordi.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 10.dp)) {
-                    BarraTempo(s, g, Modifier.fillMaxWidth())
+                    BarraTempo(s, g, Modifier.fillMaxWidth()) { anteprimaTempo = it }
                     // Icona e nome in fila; con il telefono in verticale i nomi non ci stanno e restano le icone.
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         val nomi = maxWidth >= 560.dp
@@ -205,15 +226,36 @@ fun ComandiPlayer(s: StatoPlayer, g: GestiPlayer) {
             CircularProgressIndicator(Modifier.size(52.dp), color = Colori.accento)
             if (s.durata <= 0) Text(stringResource(R.string.loading_video), color = Colori.tenue, fontSize = 15.sp)
         }
+        // Preview lives outside the slider column, so the timeline never shifts while dragging.
+        val t = anteprimaTempo
+        val a = s.anteprime
+        if (s.comandi && s.errore == null && s.pannello == null && t != null && a != null &&
+            layout.anteprimaAlto >= 24f && layout.anteprimaLargo >= 40f) {
+            Column(bordi.align(if (layout.laterale) Alignment.CenterStart else Alignment.TopCenter)
+                .padding(start = if (layout.laterale) 20.dp else 0.dp, top = if (layout.laterale) 0.dp else 80.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                ImmagineBarra(a, t, layout.anteprimaLargo, layout.anteprimaAlto)
+                Text(orologio(t.toInt()), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         val sollevato = if (s.comandi) 110.dp else 24.dp
-        // Tutto ciò che si offre durante il video sta a destra, dove arriva il pollice.
-        if (s.errore == null) Column(bordi.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = sollevato), Arrangement.spacedBy(12.dp), Alignment.End) {
-            if (s.salta != null) Pulsante(s.salta, R.drawable.ic_prossimo, principale = true, premi = g.salta)
-            if (s.prossimo != null) Column(Modifier.widthIn(max = 380.dp).clip(RoundedCornerShape(16.dp))
+        // The right lane is separate from preview and transport in landscape; portrait stays above the timeline.
+        if (s.errore == null && (s.salta != null || s.prossimo != null)) Column(
+            bordi.align(if (layout.laterale) Alignment.CenterEnd else Alignment.BottomEnd)
+                .padding(end = 24.dp, bottom = if (layout.laterale) 0.dp else sollevato)
+                .widthIn(max = layout.offerteLargo.dp).heightIn(max = layout.offerteAlto(s.comandi).dp)
+                .verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp), Alignment.End) {
+            if (s.prossimo != null) Column(Modifier.clip(RoundedCornerShape(16.dp))
                 .background(Colori.pannello.copy(alpha = .96f)).border(1.dp, Colori.bordo, RoundedCornerShape(16.dp)).padding(14.dp), Arrangement.spacedBy(10.dp)) {
                 Text(s.prossimo, color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Riga { Pulsante(stringResource(R.string.watch_now), R.drawable.ic_play, principale = true, premi = g.prossimo); Pulsante(stringResource(R.string.cancel), premi = g.annullaProssimo) }
+                if (layout.offerteLargo < 280f) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Pulsante(stringResource(R.string.cancel), premi = g.annullaProssimo)
+                        Pulsante(stringResource(R.string.watch_now), R.drawable.ic_play, principale = true, premi = g.prossimo)
+                    }
+                } else Riga { Pulsante(stringResource(R.string.watch_now), R.drawable.ic_play, principale = true, premi = g.prossimo); Pulsante(stringResource(R.string.cancel), premi = g.annullaProssimo) }
             }
+            if (s.salta != null) Pulsante(s.salta, R.drawable.ic_prossimo, principale = true, premi = g.salta)
         }
         s.indicatore?.let { (luce, valore) -> Indicatore(luce, valore, Modifier.align(if (luce) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 40.dp)) }
         if (s.errore != null) Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .85f)).padding(32.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
@@ -245,10 +287,11 @@ private fun Grande(icona: Int, nome: String, lato: Int, premi: () -> Unit) =
 
 /** Un pezzo del foglio preparato dal PC. I fogli restano in memoria: spostarsi avanti e indietro non li richiede. */
 @Composable
-private fun ImmagineBarra(a: Anteprime, secondi: Double) {
+private fun ImmagineBarra(a: Anteprime, secondi: Double, largo: Float, alto: Float) {
     val p = a.punto(secondi)
+    val scala = minOf(1f, largo / a.largo.coerceAtLeast(1), alto / a.alto.coerceAtLeast(1))
     val foglio = coil.compose.rememberAsyncImagePainter(coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(LocalImmagine.current(a.url + p.foglio)).size(coil.size.Size.ORIGINAL).build())
-    Box(Modifier.size(a.largo.dp, a.alto.dp).clip(RoundedCornerShape(10.dp)).background(Colori.pannello).drawWithContent {
+    Box(Modifier.size((a.largo * scala).dp, (a.alto * scala).dp).clip(RoundedCornerShape(10.dp)).background(Colori.pannello).drawWithContent {
         val k = size.width / a.largo
         translate(-p.x * k, -p.y * k) { with(foglio) { draw(androidx.compose.ui.geometry.Size(a.largo * a.colonne * k, foglio.intrinsicSize.takeIf { it.isSpecified }?.let { it.height * k } ?: (a.alto * a.righe * k))) } }
     })
@@ -256,7 +299,7 @@ private fun ImmagineBarra(a: Anteprime, secondi: Double) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BarraTempo(s: StatoPlayer, g: GestiPlayer, modifier: Modifier) {
+private fun BarraTempo(s: StatoPlayer, g: GestiPlayer, modifier: Modifier, anteprima: (Double?) -> Unit) {
     var trascina by remember { mutableStateOf(false) }
     var scelta by remember { mutableFloatStateOf(0f) }
     val durata = s.durata.toFloat().coerceAtLeast(1f)
@@ -264,17 +307,9 @@ private fun BarraTempo(s: StatoPlayer, g: GestiPlayer, modifier: Modifier) {
     val nome = stringResource(R.string.position)
     val colori = SliderDefaults.colors(thumbColor = Colori.accento, activeTrackColor = Colori.accento, inactiveTrackColor = Color.White.copy(alpha = .3f))
     val tocchi = remember { MutableInteractionSource() }
-    if (trascina && s.anteprime != null) BoxWithConstraints(modifier) {
-        val largo = s.anteprime.largo.dp
-        val x = ((maxWidth - 130.dp) * (scelta / durata) + 65.dp - largo / 2).coerceIn(0.dp, (maxWidth - largo).coerceAtLeast(0.dp))
-        Column(Modifier.offset(x = x).padding(bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            ImmagineBarra(s.anteprime, scelta.toDouble())
-            Text(orologio(scelta.toInt()), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        }
-    }
     Row(modifier, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Text(orologio(valore.toInt()), color = Color.White, fontSize = 13.sp)
-        Slider(value = valore, onValueChange = { trascina = true; scelta = it; if (s.anteprime == null) g.anteprime() }, onValueChangeFinished = { g.vai(scelta.toDouble()); trascina = false }, valueRange = 0f..durata,
+        Slider(value = valore, onValueChange = { trascina = true; scelta = it; anteprima(it.toDouble()); if (s.anteprime == null) g.anteprime() }, onValueChangeFinished = { g.vai(scelta.toDouble()); trascina = false; anteprima(null) }, valueRange = 0f..durata,
             enabled = s.durata > 0, modifier = Modifier.weight(1f).semantics { contentDescription = nome },
             colors = colori, interactionSource = tocchi, thumb = { SliderDefaults.Thumb(tocchi, colors = colori, thumbSize = DpSize(4.dp, 18.dp)) },
             track = { SliderDefaults.Track(it, Modifier.height(6.dp), enabled = s.durata > 0, colors = colori, drawStopIndicator = null, thumbTrackGapSize = 2.dp) })

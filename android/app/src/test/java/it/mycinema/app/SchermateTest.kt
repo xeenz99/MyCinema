@@ -365,10 +365,55 @@ class ComandiPlayerTest {
         assertTrue(pagina.onNodeWithText("Salta sigla").fetchSemanticsNode().boundsInRoot.left > pagina.onRoot().fetchSemanticsNode().boundsInRoot.width / 2)
     }
 
+    @Test fun offerteRestanoFuoriDaiComandiCentrali() {
+        mostra(stato.copy(salta = "Salta sigla", prossimo = "Prossimo episodio S01E05 · parte fra 8 s"))
+        val pausa = pagina.onNodeWithContentDescription("Pausa")
+        val centrale = pausa.fetchSemanticsNode().boundsInRoot
+        val salta = pagina.onNodeWithText("Salta sigla").performScrollTo()
+        assertTrue(salta.fetchSemanticsNode().boundsInRoot.left >= centrale.right)
+        salta.performClick()
+        val prossimo = pagina.onNodeWithText("Guarda ora").performScrollTo()
+        assertTrue(prossimo.fetchSemanticsNode().boundsInRoot.left >= centrale.right)
+        prossimo.performClick()
+        pausa.performClick()
+        assertEquals(listOf("salta", "prossimo", "pausa"), fatti)
+    }
+
+    @Test
+    @Config(qualifiers = "it-w412dp-h892dp-port-night-xhdpi")
+    fun offerteVerticaliSopraLaBarraESottoLaPausa() {
+        mostra(stato.copy(salta = "Salta sigla", prossimo = "Prossimo episodio S01E05 · parte fra 8 s"))
+        val pausa = pagina.onNodeWithContentDescription("Pausa").fetchSemanticsNode().boundsInRoot
+        val barra = pagina.onNodeWithContentDescription("Posizione nel video").fetchSemanticsNode().boundsInRoot
+        val salta = pagina.onNodeWithText("Salta sigla").performScrollTo()
+        assertTrue(salta.fetchSemanticsNode().boundsInRoot.top >= pausa.bottom)
+        salta.performClick()
+        val prossimo = pagina.onNodeWithText("Guarda ora").performScrollTo()
+        assertTrue(prossimo.fetchSemanticsNode().boundsInRoot.bottom <= barra.top)
+        prossimo.performClick()
+        assertEquals(listOf("salta", "prossimo"), fatti)
+    }
+
+    @Test fun corsiePlayerSeparanoAnteprimaOfferteECaricamento() {
+        for ((w, h) in listOf(892f to 412f, 740f to 360f, 568f to 320f)) {
+            val l = DisposizionePlayer(w, h, 24f)
+            assertTrue(l.laterale)
+            assertTrue(20f + 24f + l.anteprimaLargo < (w - 276f) / 2f)
+            assertTrue(w - 24f - 24f - l.offerteLargo >= (w + 276f) / 2f)
+            assertTrue(l.offerteAlto(true) <= h - 216f)
+        }
+        for ((w, h) in listOf(412f to 892f, 320f to 568f)) {
+            val l = DisposizionePlayer(w, h)
+            assertTrue(!l.laterale)
+            assertTrue(80f + l.anteprimaAlto + 24f <= h / 2f - 40f)
+            assertTrue(h - 110f - l.offerteAlto(true) > h / 2f + 40f)
+        }
+    }
+
     @Test fun prossimoEpisodio() {
         mostra(stato.copy(prossimo = "Prossimo episodio S01E05 · parte fra 8 s"))
         foto("20-player-prossimo")
-        pagina.onNodeWithText("Guarda ora").performClick()
+        pagina.onNodeWithText("Guarda ora").performScrollTo().performClick()
         assertEquals(listOf("prossimo"), fatti)
     }
 

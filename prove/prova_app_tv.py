@@ -184,7 +184,45 @@ class App(Prova):
         self.premi("playpausa")
         self.verifica(self.b.js("return SIM.stato") == "PLAYING", "the media key resumes")
 
+    def sovrapposizioni_player(self):
+        self.b.js("Player.mostra()")
+        self.attendi("Player.comandi&&document.querySelector('.p-centro')")
+        # Exercise simultaneous preview/buffering/controls without moving the real playback clock.
+        r = self.b.js(r"""
+const p=Player, saved={cerca:p.cerca,saltoDa:p.saltoDa,attesa:p.attesa,anteprime:p.anteprime,testoSub:p.testoSub,leggiAnteprime:p.leggiAnteprime};
+const focus=document.activeElement, results=[];
+const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
+const overlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+try {
+  p.cerca=30;p.saltoDa=0;p.attesa=true;p.testoSub='First line\nSecond line\nThird line';
+  p.leggiAnteprime=()=>{};
+  for(const [w,h] of [[320,180],[180,320],[0,0]]) {
+    p.anteprime=w?{chi:chi(p.cosa),largo:w,alto:h,colonne:4,righe:4,passo:5,fogli:1}:null;
+    p.aggiorna();
+    const salto=document.querySelector('#p-salto'), attesa=document.querySelector('#p-attesa');
+    const buttons=[...document.querySelectorAll('.p-centro button')];
+    const targets=[...buttons,document.querySelector('.barra-punto'),document.querySelector('#p-sub')];
+    const preview=rect(salto), spinner=rect(attesa), img=salto.querySelector('.anteprima');
+    const hit=buttons.every(e=>{const r=rect(e);return e.contains(document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2));});
+    const old=salto.firstElementChild;p.aggiorna();
+    results.push({visible:!salto.hidden&&!attesa.hidden,buttons:buttons.length,preview,spinner,
+      clear:!overlap(preview,spinner)&&targets.every(e=>!overlap(preview,rect(e))&&!overlap(spinner,rect(e))),
+      image:w?Boolean(img&&rect(img).width<=240.01&&rect(img).height<=144.01
+        &&Math.abs(parseFloat(img.style.backgroundSize)-rect(img).width*4)<.05
+        &&Math.abs(parseFloat(img.style.backgroundPositionX)+rect(img).width*2)<.05
+        &&Math.abs(parseFloat(img.style.backgroundPositionY)+rect(img).height)<.05):!img,
+      hit,stable:old===salto.firstElementChild,focus:document.activeElement===focus});
+  }
+  p.cerca=null;p.attesa=false;p.aggiorna();
+  return {results,closed:document.querySelector('#p-salto').hidden&&document.querySelector('#p-attesa').hidden};
+} finally {Object.assign(p,saved);p.aggiorna();}
+""")
+        self.verifica(r["closed"] and len(r["results"]) == 3 and all(
+            x["visible"] and x["buttons"] == 3 and x["clear"] and x["image"] and x["hit"]
+            and x["stable"] and x["focus"] for x in r["results"]), f"TV preview and buffering never cover the controls/subtitles: {r}")
+
     def comandi(self):
+        self.sovrapposizioni_player()
         self.premi("avanti", volte=4)
         self.attendi("SIM.salti.length===1", "four presses, one jump")
         self.verifica(39000 < self.b.js("return SIM.salti[0]") < 50000, "forty seconds forward")

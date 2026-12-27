@@ -233,7 +233,8 @@ const Player = {
     const d = this.anteprime;
     if (!d || d.chi !== chi(this.cosa)) { this.leggiAnteprime(this.giro); return ""; }
     const x = Regole.anteprima(d, pos);
-    return `<i class="anteprima" style="width:${d.largo * 1.5}px;height:${d.alto * 1.5}px;background-size:${d.largo * d.colonne * 1.5}px auto;background-position:-${x.x * 1.5}px -${x.y * 1.5}px;background-image:url('${Pc.media("/api/anteprima?" + d.chi + "&n=" + x.foglio)}')"></i>`;
+    const scala = Math.min(1, 240 / d.largo, 144 / d.alto);
+    return `<i class="anteprima" style="width:${d.largo * scala}px;height:${d.alto * scala}px;background-size:${d.largo * d.colonne * scala}px auto;background-position:-${x.x * scala}px -${x.y * scala}px;background-image:url('${Pc.media("/api/anteprima?" + d.chi + "&n=" + x.foglio)}')"></i>`;
   },
   battito(giro) {
     this.leggiAnteprime(giro);
@@ -510,9 +511,15 @@ const Player = {
     const fine = $("#p-fine"), resta = this.durata() - pos;
     if (fine) { const testo = resta > 0 ? tr("finisce_alle", Regole.ora(new Date(Date.now() + resta * 1000))) : ""; if (fine.textContent !== testo) fine.textContent = testo; }
     const salto = $("#p-salto"), scarto = this.cerca === null ? 0 : Math.round(this.cerca - this.saltoDa);
-    if (salto) { salto.hidden = this.cerca === null; if (this.cerca !== null) salto.innerHTML = `${this.immagine(this.cerca)}<b>${scarto < 0 ? "−" : "+"}${Math.abs(scarto) < 60 ? Math.abs(scarto) + " s" : orologio(Math.abs(scarto))}</b><span>${orologio(pos)}</span>`; }
+    if (salto) {
+      salto.hidden = this.cerca === null;
+      if (this.cerca !== null) {
+        const html = `${this.immagine(this.cerca)}<div><b>${scarto < 0 ? "−" : "+"}${Math.abs(scarto) < 60 ? Math.abs(scarto) + " s" : orologio(Math.abs(scarto))}</b><span>${orologio(pos)}</span></div>`;
+        if (salto.contenuto !== html) { salto.innerHTML = html; salto.contenuto = html; }
+      }
+    }
     if (sub) { sub.textContent = this.testoSub; sub.classList.toggle("alto", Boolean(this.comandi)); }
-    if (attesa) attesa.hidden = !this.attesa;
+    if (attesa) { attesa.hidden = !this.attesa; attesa.classList.toggle("con-comandi", Boolean(this.comandi)); }
     if (!offerta) return;
     const conta = this.offriProssimo && this.conto > 0;
     const cosa = this.offriProssimo ? "prossimo" : this.salta ? this.salta.tipo : "";

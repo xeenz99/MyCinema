@@ -1,4 +1,42 @@
-# Novità della versione 1.8.0-beta.35
+# Novità della versione 1.8.0-beta.36
+
+## Correzioni importanti
+
+- «Continua a guardare» propone l'episodio più recente in base alla cronologia, senza dare automaticamente la precedenza a una vecchia ripresa. I punti dei singoli episodi e lo storico restano separati.
+- Android conserva i progressi offline finché il PC ne conferma la ricezione; le risposte incomplete o negative non eliminano i punti in attesa. La scheda della serie usa il punto locale più recente disponibile.
+- La Home Android offline aggiorna le riprese già ammesse e non ripropone un episodio superato o completato. I nuovi episodi entrano in Home dopo la conferma del PC.
+- «Sono arrivato qui» e il suo annullamento sono protetti da modifiche concorrenti, cambi di profilo e vecchi progressi inviati in ritardo. I backup e il riconoscimento delle serie rispettano anche queste protezioni.
+
+## COSA PROVARE
+
+- **PC** — Su una serie di prova con più episodi parziali, controlla che Home e scheda propongano quello visto più recentemente. Verifica che tornare intenzionalmente a un episodio precedente conservi il suo punto.
+- **Telefono** — Su Android guarda un episodio scaricato senza rete, torna alla Home e poi riconnettiti. Verifica punto, episodio e storico sul PC. Su iPhone controlla la ripresa della stessa serie quando il PC è disponibile.
+- **TV** — Apri la stessa serie, verifica la ripresa proposta e riprendi dal punto corretto; controlla che la coda e il passaggio a fine episodio funzionino normalmente.
+
+## Problemi noti
+
+- Questa correzione non ricostruisce punti di visione già persi. Un ripristino da un backup precedente alla nuova protezione non può ricostruire scelte successive.
+- Su Android, dopo un invio confermato ma un aggiornamento della Home non riuscito, la vecchia schermata può rimanere visibile fino alla successiva lettura dal PC.
+- I controlli automatici non sostituiscono le prove sui dispositivi reali.
+
+- L'app iPhone è ancora una versione di prova. Può svegliare il PC solo sulla rete di casa e solo se è in sospensione, non se è spento.
+- Lo spegnimento con il PC già in sospensione richiede che Windows permetta i timer di riattivazione.
+- Le immagini sulla barra compaiono un po' alla volta: il PC le prepara quando è libero.
+- L'episodio o il film chiesto su un altro telefono si scarica quando quel telefono apre MyCinema.
+- Sull'iPhone, nei video scaricati, i sottotitoli delle scene straniere non aspettano il cambio di inquadratura.
+- Fuori casa MyCinema non si raggiunge: si guardano i video scaricati sul telefono.
+- Nel player dell'app mancano "Allunga solo i bordi" e la nitidezza.
+- Sul telefono i sottotitoli dei Blu-ray si vedono solo quando il file viene letto direttamente.
+- Le sigle si trovano solo nelle stagioni con almeno due episodi. Con una libreria grande la prima ricerca dura ore, un po' alla volta.
+- Gli scaricamenti sul telefono partono solo se la rete ha anche Internet: è una regola di Android. Con il Wi-Fi di casa senza linea restano allo 0%.
+- Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
+- Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
+- Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
+- Torrent lenti durante lo streaming: causa non ancora trovata.
+- La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
+- Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
+
+## Novità della versione 1.8.0-beta.35
 
 ## Novità
 

@@ -1,5 +1,11 @@
 # Registro delle modifiche
 
+## [1.8.0-beta.36](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.36)
+
+- Ripresa degli episodi in ordine di visione effettiva, senza doppie proposte della stessa serie.
+- Progressi Android offline conservati fino alla conferma e Home offline più coerente.
+- Protezioni di «Sono arrivato qui», annullamento, riconoscimento serie e backup. [Cosa provare](NOVITA.md).
+
 ## [1.8.0-beta.33](https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.33)
 
 - Di notte il PC si spegne anche se Windows lo aveva già messo in sospensione, e non chiude più a forza gli altri programmi.

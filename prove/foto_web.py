@@ -952,7 +952,13 @@ def verifica_impostazioni_dom():
           const esito={}, pausa=ms=>new Promise(ok=>setTimeout(ok,ms));
           const attendi=async (f,nome)=>{ for(let i=0;i<120;i++){ const v=f(); if(v) return v; await pausa(50); } throw new Error("attesa scaduta: "+nome); };
           const casa=()=>attendi(()=>location.hash==='#/home' && $('#film-home .card') && $('.hero h1'),'home');
+          let fase='', destinazione='';
           const scheda=()=>attendi(()=>$('.scheda-indietro') && $('.scheda-info h1'),'scheda');
+          const apriScheda=async (p,nome)=>{
+            fase=nome; destinazione=p.href;
+            esito.linkConnesso=p.link.isConnected;
+            p.link.click(); await scheda();
+          };
           const alto=()=>Math.round(contenuto.scrollTop), dove=href=>{const a=$$('#scopri-libreria a.card, #scopri-libreria .card > a.card-link').find(x=>x.getAttribute('href')===href).getBoundingClientRect(); return [Math.round(a.top),Math.round(a.left)];};
           const prepara=async ()=>{
             const riga=await attendi(()=>$('#scopri-libreria .scorri'),'libreria');
@@ -967,11 +973,11 @@ def verifica_impostazioni_dom():
           try {
             location.hash='#/home'; await casa();
             for(const [nome,torna] of [['pulsante',()=>$('.scheda-indietro').click()],['cronologia',()=>history.back()]]){
-              const p=await prepara(); p.link.click(); await scheda(); esito[nome+'Scheda']=alto();
+              const p=await prepara(); await apriScheda(p,nome); esito[nome+'Scheda']=alto();
               torna(); await casa(); await pausa(400);
               esito[nome]=[p.scorso,p.punto,dove(p.href),document.activeElement?.getAttribute('href')===p.href];
             }
-            const p=await prepara(); p.link.click(); await scheda();
+            const p=await prepara(); await apriScheda(p,'menu');
             $('#barra a[data-pagina="home"]').click(); await casa(); await pausa(400);
             esito.menu=alto();
             // Bell: open, content, keyboard dismissal, read state and destination.
@@ -989,7 +995,13 @@ def verifica_impostazioni_dom():
             via.click(); await attendi(()=>$$('#pannello-notifiche .notifica').length===esito.voci-1,'una in meno');
             $('[data-notifiche-via]').click(); await attendi(()=>$('#pannello-notifiche .notifiche-vuote')&&!$('#pannello-notifiche .notifica'),'tutte via');
             esito.cancellate=(await api('/api/pagina?nome=notifiche')).voci.length===0; document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-          } catch(e) { esito.errore=String(e); }
+          } catch(e) {
+            esito.errore=String(e);
+            esito.diagnosi={fase,rotta:rotta().pagina,destinazione:destinazione.split('/')[1]||'',
+              rottaAttesa:location.hash===destinazione,linkConnesso:esito.linkConnesso,
+              home:!!$('#scopri-libreria'),scheda:!!$('.scheda-info'),indietro:!!$('.scheda-indietro'),
+              titolo:!!$('.scheda-info h1'),attesa:!!$('.attesa'),modale:!!$('#modale:not([hidden])')};
+          }
           location.hash='#/impostazioni/backup';
           await attendi(()=>$('.impostazioni-menu') && $('#b-bk-ora') && !$('#impostazioni-backup').hidden,'impostazioni');
           return esito;

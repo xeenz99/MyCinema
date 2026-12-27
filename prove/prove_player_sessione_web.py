@@ -680,6 +680,8 @@ try {
         episodi = coordinate + app[app.index("function disegnaEpisodi("):app.index("function schedaEpisodio(")]
         marcatura = app[app.index("async function segnaVisto("):app.index("async function extra(")]
         misure = app[app.index('  const comandi = $(".player-comandi", root);'):app.index("  const fmt = ", app.index('  const comandi = $(".player-comandi", root);'))]
+        inizio_offerte = app.index('<div class="player-offerte">')
+        offerte = app[inizio_offerte:app.index('<div id="player-errore"', inizio_offerte)]
         css = (web / "app.css").read_text(encoding="utf-8")
         pagina = f'<!doctype html><meta charset="utf-8"><style>{css}</style>' + """
 <div id="contenuto"><div style="height:420px"></div><div id="episodi" class="episodi"></div><div style="height:1400px"></div></div><pre id="esito">NON ESEGUITO</pre>
@@ -736,14 +738,27 @@ window.addEventListener("load", async () => { try {
   const root = document.createElement("section"), stato = {};
   root.className = "player-web player-pc";
   root.innerHTML = `<div class="player-palco"><video class="player-video"></video>
-    <button class="player-salta">Salta sigla</button><div class="player-prossimo">Prossimo episodio</div></div>
+    """ + offerte + """</div>
     <div class="player-comandi"><button>Play</button><input type="range" data-azione="barra"></div>`;
   document.body.append(root);
+  const salta = $("[data-salta]", root), prossimo = $(".player-prossimo", root);
+  salta.textContent = "Salta sigla";
+  $("[data-prossimo-testo]", prossimo).textContent = "Prossimo episodio";
+  salta.hidden = prossimo.hidden = false;
 """ + misure + """
   const verificaSpazio = () => {
     const top = comandi.getBoundingClientRect().top;
-    for (const el of $$(".player-salta,.player-prossimo",root))
-      verifica(el.getBoundingClientRect().bottom + 9 <= top, "sovrapposizione con i comandi: " + el.className);
+    const a=salta.getBoundingClientRect(), b=prossimo.getBoundingClientRect();
+    verifica(a.width>0 && a.height>0 && b.width>0 && b.height>0, "offerte nascoste");
+    verifica(!(a.left<b.right && a.right>b.left && a.top<b.bottom && a.bottom>b.top), "offerte sovrapposte");
+    for (const el of [salta,prossimo]) {
+      const r=el.getBoundingClientRect();
+      verifica(r.bottom + 9 <= top, "sovrapposizione con i comandi: " + el.className + " " + JSON.stringify({bottom:r.bottom,top}));
+    }
+    for (const el of [salta,...prossimo.querySelectorAll("button")]) {
+      const r=el.getBoundingClientRect(), hit=document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2);
+      verifica(el.contains(hit), "offerta non raggiungibile: " + el.className);
+    }
   };
   verificaSpazio();
   comandi.style.paddingBottom = "120px";

@@ -216,6 +216,16 @@ class ProveRiprese(Preparazione):
         self.assertEqual([v["episodio"] for v in self.dati._attivita()["continua"]], [2])
         self.assertEqual(self.dati._scelta_ripresa(self.archivio.analisi[0])[0]["posizione_s"], 300)
 
+    def test_vetrina_tendenze_distingue_prossimo_da_parziale(self):
+        self.dati.tendenze = [{"tipo": "serie", "id": 123, "sfondo": "img"}]
+        serie = [{"id": "dark", "tmdb": 123, "da_vedere": {"st": 0, "ep": 2}}]
+        for posizione in (0, 250):
+            punto = {"serie": "dark", "st": 0, "ep": 2, "st_visuale": 1, "ep_visuale": 4, "punto_s": posizione}
+            azione = self.dati._titoli_del_momento(serie, [], [punto])[0]["azione"]
+            self.assertEqual((azione["st"], azione["ep"], azione["st_visuale"], azione["ep_visuale"],
+                              azione.get("nuovo", False)), (0, 2, 1, 4, posizione == 0))
+        self.assertTrue(self.dati._titoli_del_momento(serie, [], [])[0]["azione"]["nuovo"])
+
     def test_episodio_recente_prevale_su_vecchi_parziali(self):
         """One shared target follows playback chronology, not episode number or point presence."""
         serie = self.archivio.analisi[0]
@@ -231,8 +241,11 @@ class ProveRiprese(Preparazione):
             prima = riprese.tutte(), visti.carica()
             voce = self.dati._scelta_ripresa(serie)[0]
             self.assertEqual((voce["episodio"], voce.get("posizione_s", 0)), (ep, pos))
-            home = [c for c in self.dati.home()["continua"] if c.get("serie") == "dark"]
+            dati = self.dati.home()
+            home = [c for c in dati["continua"] if c.get("serie") == "dark"]
             self.assertEqual([(c["ep"], c["punto_s"]) for c in home], [(ep, pos)])
+            azione = next(t["azione"] for t in dati["evidenza"] if t["id"] == "dark")
+            self.assertEqual((azione["st"], azione["ep"], azione.get("nuovo", False)), (1, ep, pos == 0))
             self.assertEqual((riprese.tutte(), visti.carica()), prima)
 
         punto(2, 300, 900, "TV")
@@ -339,7 +352,9 @@ class ProveRiprese(Preparazione):
     def test_nascondi_prossimo_episodio_non_perde_sequenza(self):
         self.manda({"serie": "dark", "st": 1, "ep": 1, "pos": 2900, "durata": 3000, "quando": self.ora})
         voce = self.dati._voce_ripresa({"serie": "dark", "st": 1, "ep": 2})
-        self.assertEqual(self.dati.home()["continua"][0]["ep"], 2)
+        home = self.dati.home()
+        self.assertEqual(home["continua"][0]["ep"], 2)
+        self.assertEqual(home["evidenza"][0]["azione"], {"st": 1, "ep": 2, "nuovo": True})
         r = riprese.nascondi_home(voce)
         self.assertEqual(self.dati.home()["continua"], [])
         self.assertEqual(self.dati._scelta_ripresa(self.archivio.analisi[0])[0]["episodio"], 2)

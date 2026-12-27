@@ -102,7 +102,7 @@ struct PaginaHome: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     if stato.muto { VStack(spacing: 12) { Text(tr("Il PC non risponde: quello che vedi è di prima.", "The PC does not answer: this is what it said before.")).foregroundColor(Colori.stella); TastiSveglia() }.frame(maxWidth: .infinity).padding(18) }
-                    if let e = h.evidenza.first { Evidenza(t: e, ripresa: h.punti.first { $0.titolo == e.titolo }) }
+                    if let e = h.evidenza.first { Evidenza(t: e, ripresa: h.punti.first { $0.corrisponde(e) }) }
                     if !h.continua.isEmpty {
                         Fila(nome: tr("Continua a guardare", "Continue watching")) {
                             ForEach(h.continua) { r in
@@ -152,7 +152,7 @@ struct Evidenza: View {
                 if !t.motivo.isEmpty { Text(t.motivo.uppercased()).font(.caption.weight(.bold)).foregroundColor(Colori.accento) }
                 Text(t.titolo).font(.system(size: 30, weight: .heavy)).lineLimit(2)
                 HStack(spacing: 10) {
-                    if let r = ripresa, r.puoiGuardare { Button { stato.guarda = DaGuardare(cosa: r.cosa, nome: r.nome, da: nil) } label: { Label(tr("Riprendi", "Resume"), systemImage: "play.fill") }.buttonStyle(Pieno()) }
+                    if let r = ripresa, r.puoiGuardare { Button { stato.guarda = DaGuardare(cosa: r.cosa, nome: r.nome, da: nil) } label: { Label(r.etichetta, systemImage: "play.fill") }.buttonStyle(Pieno()) }
                     if let p = t.pagina { NavigationLink(value: p) { Text(tr("Apri", "Open")) }.buttonStyle(Pieno(principale: false)) }
                 }.frame(maxWidth: 380)
             }.padding(18)

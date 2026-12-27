@@ -7,6 +7,31 @@ from pathlib import Path
 
 
 class ProveSessioneWeb(unittest.TestCase):
+    def test_vetrina_guarda_riprendi_e_speciali(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web" / "app.js").read_text(encoding="utf-8")
+        funzioni = app[app.index("function puntoRipresa("):app.index("function testoSaga(")]
+        funzioni += app[app.index("function azioneHero("):app.index("function avviaHero(")]
+        script = r"""
+const assert = require("node:assert/strict");
+const tr = (k, fallback) => fallback, sxey = (st, ep) => st + "/" + ep;
+""" + funzioni + r"""
+const film = {tipo:"film", id:"f", percentuale:25};
+assert.deepEqual(azioneHero(film, [{film:"other",punto_s:900},{film:"f",punto_s:0,pct:25}]), {cosa:{film:"f"},testo:"Watch"});
+assert.equal(azioneHero(film, [{film:"f",punto_s:80}]).testo,"Resume 1:20");
+assert.equal(azioneHero(film, []).testo,"Resume"); // older Home payload
+const serie = {tipo:"anime", id:"s", azione:{st:0,ep:3,st_visuale:2,ep_visuale:12,nuovo:true}};
+assert.deepEqual(azioneHero(serie, []),{cosa:{serie:"s",st:0,ep:3},testo:"Watch 2/12"});
+serie.azione.nuovo = false;
+assert.equal(azioneHero(serie, []).testo,"Resume 2/12");
+assert.equal(azioneHero({...serie, online:true}, []),null);
+assert.equal(azioneHero({...serie, azione:{}}, []),null);
+"""
+        risultato = subprocess.run([node, "-"], input=script, capture_output=True, text=True, timeout=15, encoding="utf-8")
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+
     def test_guarda_su_esclude_se_stesso_e_scarta_risposte_vecchie(self):
         node = shutil.which("node")
         if not node:

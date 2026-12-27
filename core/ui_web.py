@@ -714,7 +714,7 @@ class Dati:
             ripresa = riprese.get(mio["id"])
             origine = ripresa or mio.get("da_vedere") or {}
             azione = {k: origine[k] for k in campi if k in origine}
-            if azione and not ripresa:
+            if azione and not (ripresa or {}).get("punto_s"):
                 azione["nuovo"] = True
             out.append(dict(mio, motivo="Titoli del momento", azione=azione))
         return out
@@ -828,8 +828,10 @@ class Dati:
             b = per_id.get(k) if c["tipo"] == "episodio" else next((f for f in film if f["id"] == k), None)
             if b and k not in presi:
                 presi.add(k)
-                evidenza.append(dict(b, motivo="Continua a guardare",
-                                     azione={k: c[k] for k in ("st", "ep", "st_visuale", "ep_visuale") if k in c} if c["tipo"] == "episodio" else {}))
+                azione = {k: c[k] for k in ("st", "ep", "st_visuale", "ep_visuale") if k in c} if c["tipo"] == "episodio" else {}
+                if azione and not c.get("punto_s"):
+                    azione["nuovo"] = True
+                evidenza.append(dict(b, motivo="Continua a guardare", azione=azione))
         for b in momento:
             if b["id"] not in presi:
                 presi.add(b["id"])

@@ -276,7 +276,12 @@ private fun SchedaRipresa(r: Ripresa, gesti: Gesti, gestibile: Boolean) {
         if (r.film != null) gesti.guardaFilm(r.film, r.titolo) else gesti.guardaEpisodio(r.serie!!, r.st, r.ep, r.titolo)
     }
     val scheda = { gesti.apri(Titolo(r.film ?: r.serie!!, if (r.film != null) "film" else "serie", r.titolo, r.poster, r.sfondo, "", "", emptyList(), "", false, 0, 0, 0, "", false, null, null, null)) }
-    val descrizione = stringResource(if (r.punto > 0) R.string.resume_at else R.string.watch_episode, r.titolo)
+    val descrizione = when {
+        !r.puoiGuardare -> stringResource(R.string.details)
+        r.punto > 0 -> stringResource(R.string.resume_at, orologio(r.punto))
+        r.film != null -> stringResource(R.string.watch)
+        else -> stringResource(R.string.watch_episode, sigla(r.stVisuale, r.epVisuale))
+    }
     Column(Modifier.width(250.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16 / 9f).clip(RoundedCornerShape(14.dp))
             .clickable(role = Role.Button, onClickLabel = descrizione, onClick = if (r.puoiGuardare) guarda else scheda)) {

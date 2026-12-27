@@ -78,6 +78,17 @@ struct Ripresa: Identifiable {
         if case .episodio(_, let st, let ep) = c { sotto = sigla(o.intero("st_visuale") ?? st, o.intero("ep_visuale") ?? ep) } else { sotto = "" }
     }
     var nome: String { sotto.isEmpty ? titolo : titolo + " · " + sotto }
+    func corrisponde(_ t: Titolo) -> Bool {
+        guard !t.online else { return false }
+        switch cosa {
+        case .film(let id): return t.film && t.id == id
+        case .episodio(let id, _, _): return !t.film && t.id == id
+        }
+    }
+    var etichetta: String {
+        if !sotto.isEmpty { return (punto > 0 ? tr("Riprendi ", "Resume ") : tr("Guarda ", "Watch ")) + sotto }
+        return punto > 0 ? tr("Riprendi", "Resume") + " " + orologio(Double(punto)) : tr("Guarda", "Watch")
+    }
 }
 
 struct Home {

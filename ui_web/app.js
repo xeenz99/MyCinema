@@ -444,7 +444,7 @@ function puntoRipresa(secondi) {
 }
 function etichettaRipresa(c) {
   if (c.punto_s > 0) return tr("home.resume_at", "Resume {time}").replace("{time}", puntoRipresa(c.punto_s));
-  return c.pct ? tr("web.resume", "Resume") : tr("web.watch", "Watch");
+  return c.punto_s == null && c.pct ? tr("web.resume", "Resume") : tr("web.watch", "Watch");
 }
 function testoSaga(saga) {
   const visti = saga.parti.filter((p) => p.visto).length;
@@ -770,7 +770,7 @@ async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
     ${Object.entries(FILE_HOME).map(([chiave, disegna]) => `<div id="${chiave}-home" tabindex="-1">${disegna(d[chiave])}</div>${chiave === "continua" ? window.htmlScopri?.() || "" : ""}`).join("")}
     <div id="vuoto-home" ${d.serie.length || d.anime.length || d.film.length ? "hidden" : ""}><div class="vuoto"><h2>${tr("web.libreria_vuota", "La libreria è vuota")}</h2>${tr("web.scegli_cartella_impostazioni", "Scegli la cartella dei film in Impostazioni.")}</div></div>
   </div>`;
-  if (ev.length) avviaHero(ev);
+  if (ev.length) avviaHero(ev, d.riprese || d.continua || []);
   collegaFile();
   if (!offline) window.caricaScopriHome?.();
   if (offline) mostraAvvisoHome(true, true);
@@ -778,7 +778,15 @@ async function paginaHome({ silenziosa = false, valida = () => true } = {}) {
   if (silenziosa) contenuto.scrollTo({ top: y, behavior: "instant" });
   return !offline;
 }
-function avviaHero(ev) {
+function azioneHero(t, riprese) {
+  const a = t.azione;
+  if (t.online) return null;
+  if (t.tipo === "film") return { cosa: { film: t.id }, testo: etichettaRipresa(riprese.find(r => r.film === t.id) || { pct: t.percentuale }) };
+  if (a?.st == null || a?.ep == null) return null;
+  return { cosa: { serie: t.id, st: a.st, ep: a.ep },
+    testo: (a.nuovo ? tr("home.watch_episode", "Watch {episode}") : tr("home.resume_episode", "Resume {episode}")).replace("{episode}", sxey(a.st_visuale ?? a.st, a.ep_visuale ?? a.ep)) };
+}
+function avviaHero(ev, riprese) {
   let i = 0, toccoX = null;
   const hero = $(".hero");
   const punti = $$(".hero-punti button");
@@ -801,7 +809,7 @@ function avviaHero(ev) {
     const t = ev[i];
     const motivi = {"Continua a guardare": "web.continua_guardare", "Appena arrivato": "web.appena_arrivato",
                     "Dalla tua libreria": "web.from_library", "Titoli del momento": "home.trending_now"};
-    const guarda = t.online ? null : t.tipo === "film" ? { film: t.id } : (t.azione && t.azione.st ? { serie: t.id, st: t.azione.st, ep: t.azione.ep } : null);
+    const guarda = azioneHero(t, riprese);
     $("#hero-testi").innerHTML = `
       <div class="hero-motivo">${esc(tr(motivi[t.motivo], t.motivo || ""))}</div>
       <h1>${esc(t.titolo)}</h1>
@@ -809,7 +817,7 @@ function avviaHero(ev) {
       ${t.online ? `<div class="hero-assente">${tr("home.not_on_pc", "Not on your PC")}</div>` : ""}
       <p class="trama">${esc(t.trama || "")}</p>
       <div class="azioni">
-        ${guarda ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify(guarda))}' data-nome="${esc(t.titolo)}">${ICONE.play}${t.azione && t.azione.st ? (t.azione.nuovo ? tr("home.watch_episode", "Watch {episode}") : tr("home.resume_episode", "Resume {episode}")).replace("{episode}", sxey(t.azione.st_visuale ?? t.azione.st, t.azione.ep_visuale ?? t.azione.ep)) : etichettaRipresa({ pct: t.percentuale })}</button>` : ""}
+        ${guarda ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify(guarda.cosa))}' data-nome="${esc(t.titolo)}">${ICONE.play}${esc(guarda.testo)}</button>` : ""}
         ${t.online ? `<button type="button" class="b b-primario" data-hero-lista ${t.in_lista ? "disabled" : ""}>${t.in_lista ? tr("web.in_lista", "In list") : tr("home.add_to_catch_up", "Add to To Catch Up")}</button>` : ""}
         ${!t.online && t.tipo === "film" ? pulsanteCoda(t.id, t.titolo) : ""}
         <a class="b b-vetro" href="${t.online ? linkTitolo(t.tipo, t.tmdb) : (t.tipo === "film" ? "#/film/" : "#/serie/") + encodeURIComponent(t.id)}">${ICONE.info}${tr("web.dettagli", "Dettagli")}</a>

@@ -1566,23 +1566,26 @@ a.mini-poster { display: block; flex-shrink: 0; }
   .player-comandi [data-azione="successivo"], .player-comandi [data-azione="guarda-tv"] { order: 8; flex: 1 1 calc(50% - 4px); min-width: 0; font-size: 12px; }
 }
 
-/* Carta «Prossimo episodio» sopra il video, in basso a destra */
-.player-prossimo { position: absolute; z-index: 3; right: 14px; bottom: 14px; max-width: min(420px, calc(100% - 28px)); display: flex; flex-direction: column;
+/* Player offers share a layout so neither actionable control can cover the other. */
+.player-offerte { position: absolute; z-index: 3; right: 14px; bottom: 14px; display: flex; flex-direction: column;
+  align-items: flex-end; gap: 8px; max-width: min(420px, calc(100% - 28px)); pointer-events: none; }
+.player-offerte:not(:has(> :not([hidden]))) { display: none; }
+.player-offerte > * { pointer-events: auto; max-width: 100%; }
+.player-prossimo { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere;
   gap: 10px; padding: 12px 14px; border-radius: 14px; background: rgba(12,12,18,.92); border: 1px solid rgba(255,255,255,.15); color: #fff; font-size: 14px; }
 .player-prossimo[hidden] { display: none; }
-.player-prossimo-azioni { display: flex; gap: 8px; }
+.player-prossimo-azioni { display: flex; flex-wrap: wrap; gap: 8px; }
 .player-prossimo-azioni .bp { min-height: 44px; flex: 1 1 auto; }
-@media (max-height: 560px) {
-  .player-prossimo { bottom: auto; top: 58px; right: 12px; }   /* in orizzontale sopra i comandi, che stanno in basso */
-}
-
-/* «Salta sigla» / «Salta riassunto»: in basso a destra sopra il video, visibile anche con i comandi nascosti */
-.player-salta { position: absolute; z-index: 3; right: 14px; bottom: 14px; min-height: 44px; padding: 0 18px; border-radius: 999px;
+.player-salta { min-height: 44px; padding: 0 18px; border-radius: 999px; overflow-wrap: anywhere;
   border: 1px solid rgba(255,255,255,.35); background: rgba(12,12,18,.88); color: #fff; font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
 .player-salta[hidden] { display: none; }
 .player-salta:hover, .player-salta:focus-visible { background: var(--accento); border-color: transparent; }
 @media (max-height: 560px) {
-  .player-salta { bottom: auto; top: 58px; right: 12px; }
+  .player-offerte { bottom: auto; top: 58px; right: 12px; flex-direction: row; align-items: flex-start; justify-content: flex-end; max-width: calc(100% - 24px); }
+  .player-prossimo { max-width: min(420px, 100%); }
+}
+@media (max-width: 600px) and (min-height: 561px) {
+  .player-web:not(.player-pc):not(.mini):not(.in-pip) .player-offerte { position: static; width: 100%; max-width: 100%; margin-top: 8px; }
 }
 
 /* Blocco 18 — navigazione Impostazioni */
@@ -1709,7 +1712,7 @@ a.mini-poster { display: block; flex-shrink: 0; }
 }
 .player-sblocca svg { width: 28px; height: 28px; }
 .player-web.bloccato .player-comandi, .player-web.bloccato .player-centro, .player-web.bloccato .player-chiudi,
-.player-web.bloccato .player-titolo, .player-web.bloccato .player-pannello, .player-web.bloccato .player-salta { visibility: hidden; }
+.player-web.bloccato .player-titolo, .player-web.bloccato .player-pannello, .player-web.bloccato .player-offerte { visibility: hidden; }
 .player-web [data-azione="blocca"] svg { width: 20px; height: 20px; }
 /* Il blocco serve solo sui touch: sul PC il pulsante non compare */
 @media (pointer: fine) { .player-web [data-azione="blocca"] { display: none; } }
@@ -1941,7 +1944,7 @@ body.pc-pieno .player-web:not(.mini):not(.in-pip) .player-video, .player-web.pla
 body.pc-pieno .player-web:not(.mini) .player-comandi, .player-web.player-pc:not(.mini) .player-comandi { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; width: auto; margin: 0;
   padding: 30px 24px 16px; background: linear-gradient(transparent, rgba(0,0,0,.88) 45%); }
 @media (min-height: 561px) {
-  :is(body.pc-pieno .player-web, .player-web.player-pc):not(.mini) :is(.player-salta, .player-prossimo) {
+  :is(body.pc-pieno .player-web, .player-web.player-pc):not(.mini) .player-offerte {
     bottom: calc(var(--altezza-comandi, 112px) + 10px);
   }
 }
@@ -2410,9 +2413,10 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
   .player-comandi [data-azione="barra"]::-webkit-slider-thumb { appearance: none; width: 4px; height: 18px; margin-top: 8px; border: 0; border-radius: 2px; background: var(--accento); }
   .player-comandi [data-azione="barra"]:focus-visible { outline: none; }
   .player-comandi [data-azione="barra"]:is(:focus-visible, :hover)::-webkit-slider-thumb { background: #fff; }
-  .player-salta { right: 24px; border: 0; background: #fff; color: #111; font-weight: 700; min-height: 46px; padding: 0 22px; }
+  .player-offerte { right: 24px; max-width: min(420px, calc(100% - 48px)); }
+  .player-salta { border: 0; background: #fff; color: #111; font-weight: 700; min-height: 46px; padding: 0 22px; }
   .player-salta:is(:hover, :focus-visible) { background: var(--accento); }
-  .player-prossimo { right: 24px; padding: 14px; border-radius: 16px; background: rgba(21,21,30,.96); }
+  .player-prossimo { padding: 14px; border-radius: 16px; background: rgba(21,21,30,.96); }
   .player-pannello[data-parte="tracce"] > :not([data-player-audio-wrap], [data-player-sottotitoli-wrap], .player-niente) { display: none; }
   .player-pannello[data-parte="opzioni"] > :is([data-player-audio-wrap], [data-player-sottotitoli-wrap]) { display: none; }
   .player-pannello[data-parte="tracce"]:has([data-player-audio-wrap][hidden]) [data-player-niente="audio"],

@@ -2085,9 +2085,32 @@ if MISURE_PLAYER:
     if misura_player["elementiFuori"]: problemi_player.append(f"elementi fuori: {misura_player['elementiFuori'][:5]}")
     if misura_player["controlliPiccoli"]: problemi_player.append(f"controlli piccoli: {misura_player['controlliPiccoli'][:5]}")
     if misura_player["testiPiccoli"]: problemi_player.append(f"testi sotto 12px: {misura_player['testiPiccoli'][:5]}")
+    def verifica_offerte(misura, schermo):
+        offerte = misura.get("offertePlayer") or {}
+        controlli = offerte.get("controlli", [])
+        if (offerte.get("sovrapposte") is not False or {c.get("azione") for c in controlli} != {"salta", "guarda", "annulla"}
+                or not all(c.get("dentro") and c.get("raggiungibile") for c in controlli)):
+            raise SystemExit(f"Offerte player sovrapposte o non raggiungibili ({schermo}): {offerte}")
+
     if problemi_player:
         raise SystemExit("Player non supera l'audit a 390 px: " + "; ".join(problemi_player))
-    print("responsive player 390px OK")
+    verifica_offerte(misura_player, "390x844")
+    # Same real player and CSS, in a short landscape window and on a desktop.
+    for larg, alt in ((844, 390), (1440, 900)):
+        url = f"{base_query}{sep}misura=1&larghezza={larg}&altezza={alt}&foto_player=1#/home"
+        cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1", "--disable-gpu",
+               "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}", f"--window-size={max(800, larg + 40)},{max(844, alt + 100)}",
+               "--virtual-time-budget=22000", "--dump-dom", url]
+        r = subprocess.run(cmd, timeout=120, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        match = re.search(r'<pre id="misura"[^>]*>(.*?)</pre>', r.stdout or "", re.S)
+        if not match:
+            raise SystemExit(f"Misura offerte player assente ({larg}x{alt})")
+        misura = json.loads(html.unescape(match.group(1)))
+        if misura.get("errore"):
+            raise SystemExit(f"Offerte player non misurate ({larg}x{alt}): {misura}")
+        verifica_offerte(misura, f"{larg}x{alt}")
+        esiti[f"offerte_player_{larg}x{alt}"] = misura["offertePlayer"]
+    print("responsive player 390px OK, simultaneous offers accessible in portrait, landscape and desktop")
 
 
 if MISURE_390 or PARTE == "mutation-collection":

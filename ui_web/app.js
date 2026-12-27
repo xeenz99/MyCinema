@@ -2681,11 +2681,13 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
         <button type="button" data-azione="play" class="player-centro-play" aria-label="${tr("player.pause", "Pause")}">${PIC.pausa}</button>
         <button type="button" data-azione="avanti" aria-label="${nomeSalto(1)}">${segnoSalto(1)}</button>
       </div>
-      <button type="button" class="player-salta" hidden data-salta></button>
-      <div class="player-prossimo" hidden role="status"><span data-prossimo-testo></span><span class="player-prossimo-azioni">
-        <button type="button" class="bp primario" data-prossimo-vai>${tr("player.watch_now", "Watch now")}</button>
-        <button type="button" class="bp" data-prossimo-annulla>${tr("player.cancel", "Cancel")}</button>
-      </span></div>
+      <div class="player-offerte">
+        <button type="button" class="player-salta" hidden data-salta></button>
+        <div class="player-prossimo" hidden role="status"><span data-prossimo-testo></span><span class="player-prossimo-azioni">
+          <button type="button" class="bp primario" data-prossimo-vai>${tr("player.watch_now", "Watch now")}</button>
+          <button type="button" class="bp" data-prossimo-annulla>${tr("player.cancel", "Cancel")}</button>
+        </span></div>
+      </div>
       <div id="player-errore" class="player-errore" hidden><p data-player-messaggio></p><button type="button" class="bp primario" data-player-riprova>${tr("player.retry", "Retry")}</button></div>
     </div>
     <div class="player-comandi">
@@ -4997,7 +4999,32 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
       } else riepilogoOnline = m;
       boxStagioni.querySelector(".altre-stagioni").click();
     }
-    const report = { riepilogoOnline, viewport: { larghezza, altezza: document.documentElement.clientHeight },
+    let offertePlayer = null;
+    if (parametri.get("foto_player") === "1") {
+      const salta = ambito.querySelector("[data-salta]"), prossimo = ambito.querySelector(".player-prossimo");
+      if (salta && prossimo) {
+        const testo = prossimo.querySelector("[data-prossimo-testo]");
+        const prima = [salta.hidden, prossimo.hidden, salta.textContent, testo.textContent];
+        try {
+          salta.textContent = "Salta riassunto"; testo.textContent = "Prossimo episodio: S01E11 · Un titolo lungo";
+          salta.hidden = prossimo.hidden = false;
+          const a = salta.getBoundingClientRect(), b = prossimo.getBoundingClientRect();
+          const bott = [salta, ...prossimo.querySelectorAll("button")];
+          offertePlayer = {
+            sovrapposte: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
+            controlli: bott.map(el => {
+              const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+              return { azione: el.hasAttribute("data-salta") ? "salta" : el.hasAttribute("data-prossimo-vai") ? "guarda" : "annulla",
+                dentro: r.width >= 40 && r.height >= 40 && r.left >= 0 && r.right <= larghezza + 1 && r.top >= 0 && r.bottom <= document.documentElement.clientHeight + 1,
+                raggiungibile: !!hit && (el === hit || el.contains(hit)) };
+            })
+          };
+        } finally {
+          [salta.hidden, prossimo.hidden, salta.textContent, testo.textContent] = prima;
+        }
+      }
+    }
+    const report = { riepilogoOnline, offertePlayer, viewport: { larghezza, altezza: document.documentElement.clientHeight },
       overflowOrizzontale: document.documentElement.scrollWidth > larghezza + 1,
       elementiFuori, controlliPiccoli, testiPiccoli, misurePixel, espansioniRecupero, riepilogoLungo,
       diagnostica: { mobile: matchMedia("(max-width: 640px)").matches,

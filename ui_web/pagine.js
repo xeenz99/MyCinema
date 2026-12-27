@@ -2141,7 +2141,7 @@ const guidaIniziale = (arg) => apri(async () => {
   });
   if ($("#g-cartella")) $("#g-cartella").onclick = (ev) => azioneCartella(ev.currentTarget, async () => { const r = await fai("cartella_media"); if (r.ok) HOME = null; });
   if ($("#g-tmdb")) $("#g-tmdb").onclick = finestraTmdb;
-  $("[data-g-raccolta]").forEach((b) => b.onclick = () => azioneCartella(b, () => fai("raccolta_aggiungi", b.dataset.gRaccolta ? { percorso: b.dataset.gRaccolta } : {})));
+  $$("[data-g-raccolta]").forEach((b) => b.onclick = () => azioneCartella(b, () => fai("raccolta_aggiungi", b.dataset.gRaccolta ? { percorso: b.dataset.gRaccolta } : {})));
   if ($("#g-copia")) $("#g-copia").onclick = (ev) => azioneCartella(ev.currentTarget, () => fai("backup_cartella"));
   $$("[data-g-avvio]").forEach((x) => x.onchange = () => fai("avvio", { valore: x.checked }));
   if (passo === "dispositivi") telefonoWeb();

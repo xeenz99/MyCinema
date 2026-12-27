@@ -104,6 +104,32 @@ class PcTest {
         assertEquals("/api/dispositivi", ricevute.last()["percorso"])
     }
 
+    @Test fun confermaRipreseNonCancellaPuntiOfflineNonConfermati() = runBlocking {
+        val c = org.robolectric.RuntimeEnvironment.getApplication()
+        val scarichi = Scarichi.nuovoPerProve(c)
+        val visioni = Visioni.nuovoPerProve(c, scarichi)
+        val a = Cosa.Episodio("serie-prova", 1, 2)
+        val b = Cosa.Episodio("serie-prova", 1, 11)
+        visioni.annota(a, 300.0, 2400.0, false, 100.0)
+        visioni.annota(b, 600.0, 2400.0, false, 200.0)
+        val prima = visioni.inAttesa()
+        for (finta in listOf("{}", """{"ok":false}""", """{"ok":true,"riprova":"x"}""",
+                """{"ok":true,"riprova":[5]}""", """{"ok":true,"riprova":["0"]}""")) {
+            risposta = Triple(200, finta, emptyMap())
+            assertEquals(false, visioni.sincronizza(pc))
+            assertEquals(prima, visioni.inAttesa())
+            assertEquals(prima, Visioni.nuovoPerProve(c, scarichi).inAttesa())
+        }
+        risposta = Triple(200, """{"ok":true,"riprova":[1]}""", emptyMap())
+        assertTrue(visioni.sincronizza(pc))
+        assertEquals(listOf(prima[1]), visioni.inAttesa())
+        assertEquals(listOf(prima[1]), Visioni.nuovoPerProve(c, scarichi).inAttesa())
+        risposta = Triple(200, """{"ok":true,"riprova":[]}""", emptyMap())
+        assertTrue(visioni.sincronizza(pc))
+        assertTrue(visioni.inAttesa().isEmpty())
+        assertTrue(Visioni.nuovoPerProve(c, scarichi).inAttesa().isEmpty())
+    }
+
     @Test fun idConCaratteriSpeciali() {
         risposta = Triple(200, """{"errore":"x"}""", emptyMap())
         assertThrows(RispostaInattesa::class.java) { runBlocking { pc.film("a&b=c/è") } }

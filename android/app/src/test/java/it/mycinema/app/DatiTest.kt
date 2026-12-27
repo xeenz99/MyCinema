@@ -51,6 +51,26 @@ class DatiTest {
         assertEquals(Esempi.home.continua, Esempi.home.punti)
     }
 
+    @Test fun ripresaLocaleDiSerieMantieneCoordinateEOrdine() {
+        val s = leggiSerie(Esempi.di("serie_divisa"))
+        val prima = s.stagioni[0].episodi[0]
+        val dopo = s.stagioni[1].episodi[0]
+        val a = Cosa.Episodio(s.base.id, prima.st, prima.ep)
+        val b = Cosa.Episodio(s.base.id, dopo.st, dopo.ep)
+        val vecchia = Visione(a.chiave, 300.0, 2400.0, 100.0, false)
+        val nuova = Visione(b.chiave, 900.0, 2400.0, 200.0, false)
+        val c = s.conRipresaLocale(listOf(nuova, vecchia)) { true }
+        assertEquals(DaVedere(2, dopo.n, dopo.st, dopo.ep, true), c.daVedere)
+        assertEquals(s, s.conRipresaLocale(listOf(vecchia, nuova.copy(finito = true))) { true })
+        assertEquals(s, s.conRipresaLocale(listOf(vecchia, nuova.copy(pos = 0.0))) { true })
+        assertEquals(s, s.conRipresaLocale(listOf(vecchia, nuova)) { it == a })
+        assertEquals(DaVedere(1, prima.n, prima.st, prima.ep, true),
+            s.conRipresaLocale(listOf(nuova, vecchia.copy(quando = 300.0))) { true }.daVedere)
+        assertEquals(900, puntoEpisodio(b, nuova, emptyList()))
+        assertEquals(0, puntoEpisodio(b, nuova.copy(finito = true), emptyList()))
+        assertEquals(0, puntoEpisodio(a, nuova, emptyList()))
+    }
+
     @Test fun homeNonPronta() {
         assertEquals(EsitoHome.DaConfigurare, leggiHome(JSONObject("""{"pronta":false,"primo_avvio":true}""")))
         assertEquals(EsitoHome.InLettura("Leggo"), leggiHome(JSONObject("""{"pronta":false,"messaggio":"Leggo","da":3}""")))

@@ -59,12 +59,20 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
         val mandate = inAttesa()
         val corpo = JSONObject().put("conferma_singola", true).put("adesso", ora()).put("dispositivo", Build.MODEL).put("in_corso", inCorso).put("aperto", aperto).put("voci", JSONArray(mandate.map { it.json() }))
         val r = try { pc.posizioni(corpo) } catch (e: CancellationException) { throw e } catch (e: Exception) { return false }
+        // Never discard offline points on an ambiguous or negative acknowledgement.
+        if (r.opt("ok") != true) return@withLock false
+        val riprova = mutableSetOf<Int>()
+        if (r.has("riprova")) {
+            val indici = r.optJSONArray("riprova") ?: return@withLock false
+            for (i in 0 until indici.length()) {
+                val indice = indici.opt(i) as? Int ?: return@withLock false
+                if (indice !in mandate.indices) return@withLock false
+                riprova.add(indice)
+            }
+        }
         val scarto = ora() - r.optDouble("adesso", ora())
         synchronized(this) {
             // Ciò che è cambiato mentre si mandava resta da mandare.
-            val riprova = r.optJSONArray("riprova")?.let { indici ->
-                (0 until indici.length()).map { indici.optInt(it, -1) }.toSet()
-            }.orEmpty()
             mandate.forEachIndexed { i, v -> if (i !in riprova && coda[v.chiave] == v) coda.remove(v.chiave) }
             salva()
         }
@@ -73,11 +81,15 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
     }
 
     /** Un altro dispositivo è andato più avanti: vale anche per la copia che c'è qui. */
-    private fun ricevi(v: Visione) {
+    @Synchronized private fun ricevi(v: Visione) {
         val cosa = Cosa.da(v.chiave) ?: return
-        if (synchronized(this) { coda.containsKey(v.chiave) }) return
+        // Keep the check and update serialized with annota; compare the current copy.
+        if (coda.containsKey(v.chiave)) return
         val qui = scarichi.di(cosa) ?: return
-        if (v.quando > qui.quando + 1) scarichi.ricorda(cosa) { it.copy(posizione = v.pos, quando = v.quando, visto = v.finito) }
+        if (v.quando <= qui.quando + 1) return
+        scarichi.ricorda(cosa) {
+            if (v.quando > it.quando + 1) it.copy(posizione = v.pos, quando = v.quando, visto = v.finito) else it
+        }
     }
 
     private fun salva() {

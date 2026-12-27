@@ -53,6 +53,27 @@ data class Stagione(val n: Int, val visti: Int, val totale: Int, val episodi: Li
 data class DaVedere(val st: Int, val ep: Int, val stFile: Int, val epFile: Int, val aMeta: Boolean)
 data class SchedaSerie(val base: Titolo, val stagioni: List<Stagione>, val daVedere: DaVedere?, val archiviata: Boolean, val giudizio: Int = 0, /** C'è una storia da ricordare. */ val storia: Boolean = false)
 
+/** A pending local point takes precedence over a cached point for the same canonical episode. */
+internal fun puntoEpisodio(cosa: Cosa.Episodio, locale: Visione?, riprese: List<Ripresa>): Int {
+    if (locale?.chiave == cosa.chiave) return if (locale.finito) 0 else locale.pos.toInt().coerceAtLeast(0)
+    return riprese.firstOrNull { it.serie == cosa.serie && it.st == cosa.st && it.ep == cosa.ep }?.punto ?: 0
+}
+
+/** Only an actually playable local partial can override the cached series target.
+ * Never choose an older partial after a more recent completion or explicit reset. */
+internal fun SchedaSerie.conRipresaLocale(inAttesa: List<Visione>, pronta: (Cosa.Episodio) -> Boolean): SchedaSerie {
+    val ultima = inAttesa.filter { (Cosa.da(it.chiave) as? Cosa.Episodio)?.serie == base.id }
+        .maxByOrNull { it.quando } ?: return this
+    if (archiviata || ultima.finito || ultima.pos < 10 || !ultima.pos.isFinite()) return this
+    val cosa = Cosa.da(ultima.chiave) as? Cosa.Episodio ?: return this
+    if (!pronta(cosa)) return this
+    for (stagione in stagioni) {
+        val ep = stagione.episodi.firstOrNull { it.st == cosa.st && it.ep == cosa.ep && !it.arrivo } ?: continue
+        return copy(daVedere = DaVedere(stagione.n, ep.n, ep.st, ep.ep, true))
+    }
+    return this
+}
+
 class RispostaInattesa(messaggio: String) : Exception(messaggio)
 
 internal fun JSONObject.testo(k: String): String = if (isNull(k)) "" else opt(k)?.toString().orEmpty()

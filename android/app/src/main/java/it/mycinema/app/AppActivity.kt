@@ -201,7 +201,10 @@ class AppActivity : ComponentActivity() {
             val detto = visioni.sincronizza(p)   // prima i punti visti qui, così le pagine tornano già giuste
             launch { leggiHome(p) }
             pila.lastOrNull()?.let { leggiPagina(p, it) }
-            if (detto && p === pc) finite.forEach { segni.remove(it); daConfermare.remove(it) }
+            if (detto && p === pc) {
+                val ancoraInAttesa = visioni.inAttesa().map { it.chiave }.toSet()
+                finite.filterNot { it in ancoraInAttesa }.forEach { segni.remove(it); daConfermare.remove(it) }
+            }
         }
     }
 
@@ -756,7 +759,7 @@ class AppActivity : ComponentActivity() {
             "cerca" -> return SchermataCerca(libreria(), risultati, ricercaInCorso, ::cerca, ::indietro, ::vai)
             "impostazioni" -> return Impostazioni(p)
         }
-        Esito(p, pagine[chiave] ?: Lettura.InCorso, { ambito.launch { leggiPagina(p, chiave) } }) { dati, _ ->
+        Esito(p, pagine[chiave] ?: Lettura.InCorso, { ambito.launch { leggiPagina(p, chiave) } }) { dati, vecchio ->
             val continua = libreria()?.punti.orEmpty()
             when (dati) {
                 is SchedaFilm -> {
@@ -769,7 +772,10 @@ class AppActivity : ComponentActivity() {
                 is SchedaSerie -> {
                     val id = dati.base.id
                     val segno = { e: Episodio -> "$chiave/${e.st}/${e.ep}" }
-                    SchermataSerie(dati, { st, ep -> continua.firstOrNull { it.serie == id && it.st == st && it.ep == ep }?.punto ?: 0 }, { segni[segno(it)] ?: it.visto }, gesti,
+                    val scheda = if (vecchio) dati.conRipresaLocale(visioni.inAttesa()) { scarichi.pronto(it) != null } else dati
+                    SchermataSerie(scheda, { st, ep ->
+                        puntoEpisodio(Cosa.Episodio(id, st, ep), visioni.di(Cosa.Episodio(id, st, ep)), continua)
+                    }, { segni[segno(it)] ?: it.visto }, gesti,
                         extra[chiave] ?: Extra(), { e -> scarichi.elenco.firstOrNull { it.chiave == Cosa.Episodio(id, e.st, e.ep).chiave } }, scarichi.seguite[id] ?: 0,
                         { assenti ->
                             assenti.groupBy { it.st }.forEach { (st, eps) ->

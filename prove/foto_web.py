@@ -52,6 +52,46 @@ ATTESA_IMPOSTAZIONI = """new Promise(ok => {
      if(Date.now()>scad) return ok(false); setTimeout(attesa,100); })();
 })"""
 
+def attendi_documento_misura(browser, url, *, report=False, secondi=60):
+    """Wait for the requested document, never a result left by the preceding page."""
+    atteso = json.dumps(url)
+    codice = f"return location.href === new URL({atteso}).href && " + (
+        "(document.getElementById('misura')?.textContent || '')" if report
+        else "document.readyState === 'complete'")
+    limite = time.monotonic() + secondi
+    while time.monotonic() < limite:
+        try:
+            esito = browser.js(codice)
+            if esito:
+                return esito
+        except RuntimeError:
+            pass  # execution context can disappear during navigation
+        time.sleep(.1)
+    return None
+
+
+def naviga_documento_misura(browser, url, nome):
+    risposta = browser.comando("Page.navigate", url=url)
+    if risposta.get("errorText"):
+        # The URL contains a temporary fixture credential; never log it.
+        errore = risposta["errorText"]
+        codice = errore if re.fullmatch(r"net::ERR_[A-Z0-9_]+", errore) else "errore di navigazione"
+        raise SystemExit(f"Navigazione responsive non riuscita ({nome}): {codice}")
+
+
+def diagnostica_misura(browser, url):
+    try:
+        return browser.js("const f=document.querySelector('iframe'); "
+            "let interno=null; try { interno=f?.contentDocument; } catch {} "
+            f"return {{documentoAtteso:location.href===new URL({json.dumps(url)}).href,"
+            " statoDocumento:document.readyState, appScript:!!document.querySelector('script[src=\"/app.js\"]'),"
+            " iframe:!!f, statoIframe:interno?.readyState || null,"
+            " faseIframe:interno?.documentElement?.dataset.misuraFase || null,"
+            " misuraIframe:!!interno?.querySelector('#misura'), misura:!!document.querySelector('#misura')};")
+    except RuntimeError:
+        return {"documentoAccessibile": False}
+
+
 def verifica_screenshot(percorso, nome):
     """Controlla che la cattura esista, non sia vuota e sia un PNG leggibile."""
     if not os.path.isfile(percorso) or os.path.getsize(percorso) < 1024:
@@ -2032,19 +2072,18 @@ if MISURE:
             # il browser senza finestra non scende sotto 500 px: la pagina gira in un riquadro largo «larghezza»
             url = f"{base_query}{sep}misura=1&larghezza={larghezza}&altezza={altezza}{hash_}"
             # Tempo vero, non virtuale: quello virtuale correva mentre il server rispondeva e ogni tanto scadeva da solo.
-            misuratore.comando("Page.navigate", url="about:blank")
+            naviga_documento_misura(misuratore, "about:blank", nome)
+            # Page.navigate returns before the navigation commits. Finish tearing down
+            # the previous app/iframe before clearing origin storage and loading the next.
+            if not attendi_documento_misura(misuratore, "about:blank", secondi=15):
+                raise SystemExit(f"Documento precedente non chiuso: {nome} a {larghezza}px")
             misuratore.comando("Storage.clearDataForOrigin", origin="/".join(base.split("/", 3)[:3]), storageTypes="all")
             misuratore.comando("Emulation.setDeviceMetricsOverride", width=800, height=altezza, deviceScaleFactor=1, mobile=False)
-            misuratore.comando("Page.navigate", url=url)
-            testo, limite = "", time.monotonic() + 60
-            while not testo and time.monotonic() < limite:
-                time.sleep(.1)
-                try:
-                    testo = misuratore.js("return (document.getElementById('misura') || {}).textContent || ''")
-                except RuntimeError:
-                    pass   # la pagina sta cambiando
+            naviga_documento_misura(misuratore, url, nome)
+            testo = attendi_documento_misura(misuratore, url, report=True)
             if not testo:
-                raise SystemExit(f"Misura responsive assente: {nome} a {larghezza}px. {misuratore.errori[-3:]}")
+                raise SystemExit(f"Misura responsive assente: {nome} a {larghezza}px. "
+                                 f"{diagnostica_misura(misuratore, url)}; errori JS: {len(misuratore.errori)}")
             dati = json.loads(testo)
             chiave = f"{nome}@{larghezza}"
             if dati.get("errore"):

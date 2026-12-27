@@ -518,6 +518,33 @@ assert.deepEqual(App.mostrati,["Manca A","Altro PC"]);
 
 @unittest.skipUnless(shutil.which("node"), "needs Node")
 class ContinuaTV(unittest.TestCase):
+    def test_proposta_film_risposta_vecchia_e_coda_svuotata(self):
+        app = (ROOT / "tv" / "js" / "app.js").read_text(encoding="utf-8")
+        funzione = app[app.index("  async filmDopo("):app.index("  /** Un'azione già scritta", app.index("  async filmDopo("))]
+        js = r"""
+const assert=require("node:assert/strict");
+const Player={giro:1,aperto:false};
+let richieste=[],risposte=[],modali=[];
+const Pc={chiedi:p=>{richieste.push(p);return new Promise(r=>risposte.push(r));}};
+const $=()=>null,tr=x=>x,esc=x=>x,pulsante=x=>x,segno=x=>x;
+const App={finestra(html){modali.push(html)}, """ + funzione + r"""};
+(async()=>{
+  const prima=App.filmDopo("fine1");
+  Player.giro=3;
+  risposte.shift()({film:"vecchio",titolo:"Vecchio"});await prima;
+  assert.equal(modali.length,0);
+  const a=App.filmDopo("fine2"), b=App.filmDopo("fine2");
+  risposte.pop()({});await b;
+  risposte.shift()({film:"vecchio",titolo:"Vecchio"});await a;
+  assert.equal(modali.length,0);
+  const c=App.filmDopo("fine2");risposte.shift()({film:"nuovo",titolo:"Nuovo"});await c;
+  assert.equal(modali.length,1);assert.equal(App.dopo.film,"nuovo");
+  Player.aperto=true;const d=App.filmDopo("fine2");risposte.shift()({film:"altro"});await d;assert.equal(modali.length,1);assert.equal(richieste.length,5);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        r = subprocess.run([shutil.which("node"), "-"], input=js, capture_output=True, text=True, timeout=15, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_anteprime_non_pronte_riprova_limitata_durante_seek(self):
         app = (ROOT / "tv" / "js" / "player.js").read_text(encoding="utf-8")
         funzione = app[app.index("  async leggiAnteprime("):app.index("  battito(giro)")]

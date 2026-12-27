@@ -154,9 +154,10 @@ const App = {
   },
   /** Finito un film della Marvel (o di una saga): il prossimo da vedere, se è sul PC. */
   async filmDopo(film) {
+    const giro = Player.giro, richiesta = this.richiestaDopo = (this.richiestaDopo || 0) + 1;
     let p = {};
     try { p = await Pc.chiedi("/api/film_dopo?id=" + encodeURIComponent(film)); } catch (e) { return; }
-    if (!p.film || Player.aperto || $(".finestra")) return;
+    if (!p || !p.film || Player.aperto || Player.giro !== giro || this.richiestaDopo !== richiesta || $(".finestra")) return;
     this.dopo = p;
     this.finestra(`<h2>${tr("prossimo_vedere")}</h2><p>${esc(p.titolo)} · ${esc(p.anno)}</p><p class="nota">${esc(p.gruppo)}</p><div class="azioni" data-riga>${pulsante(segno("play") + tr("guarda"), 'data-fatto="guardaDopo"', "pieno")}${pulsante(tr("chiudi"), 'data-fatto="via"')}</div>`);
   },

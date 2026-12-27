@@ -7,6 +7,38 @@ from pathlib import Path
 
 
 class ProveSessioneWeb(unittest.TestCase):
+    def test_proposta_film_scartata_dopo_nuova_riproduzione_o_coda_vuota(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web" / "app.js").read_text(encoding="utf-8")
+        funzione = app[app.index("let RICHIESTA_FILM_DOPO ="):app.index("async function chiudiPlayer(")]
+        script = r"""
+const assert=require("node:assert/strict");
+let PLAYER=null,GENERAZIONE_PLAYER=1,richieste=[],risposte=[],modali=[];
+const modal={hidden:true}, button={};
+const $=s=>s==="#modale"?modal:button, tr=(k,v)=>v, esc=x=>x, immagine=()=>"", ICONE={};
+const api=p=>{richieste.push(p);return new Promise(r=>risposte.push(r));};
+const apriModale=(t,html)=>{modali.push(html)};
+""" + funzione + r"""
+(async()=>{
+  const a=filmDopo("fine",1);GENERAZIONE_PLAYER=2;
+  risposte.shift()({film:"vecchio",titolo:"Vecchio"});await a;
+  assert.equal(modali.length,0);
+  await filmDopo("fine",1);assert.equal(richieste.length,1);
+  const b=filmDopo("fine2",2),c=filmDopo("fine2",2);
+  risposte.pop()({});await c;
+  risposte.shift()({film:"vecchio",titolo:"Vecchio"});await b;
+  assert.equal(modali.length,0);
+  const d=filmDopo("fine2",2);risposte.shift()({film:"nuovo",titolo:"Nuovo"});await d;
+  assert.equal(modali.length,1);assert.match(modali[0],/Nuovo/);
+  PLAYER={};const e=filmDopo("fine2",2);risposte.shift()({film:"altro"});await e;assert.equal(modali.length,1);assert.equal(richieste.length,5);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        r = subprocess.run([node, "-"], input=script, capture_output=True, text=True, timeout=15, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("filmDopo(filmFinito, playerPrima)", app)
+
     def test_indice_anteprime_riprova_solo_su_interazione_e_senza_risposte_vecchie(self):
         node = shutil.which("node")
         if not node:

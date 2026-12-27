@@ -4064,10 +4064,13 @@ function esciSchermoIntero() {
   }
 }
 // Finito un film della Marvel (o di una saga): il prossimo da vedere, se è sul PC.
-async function filmDopo(id) {
+let RICHIESTA_FILM_DOPO = 0;
+async function filmDopo(id, generazione = GENERAZIONE_PLAYER) {
+  if (generazione !== GENERAZIONE_PLAYER) return;
+  const richiesta = ++RICHIESTA_FILM_DOPO;
   let p;
   try { p = await api("/api/film_dopo?id=" + encodeURIComponent(id)); } catch (e) { return; }
-  if (!(p.film || p.serie) || PLAYER || !$("#modale").hidden) return;
+  if (!p || !(p.film || p.serie) || PLAYER || generazione !== GENERAZIONE_PLAYER || richiesta !== RICHIESTA_FILM_DOPO || !$("#modale").hidden) return;
   apriModale(tr("web.next_to_watch", "Next to watch"), `<div class="film-dopo">${immagine(p.poster, p.titolo)}<div><b>${esc(p.titolo)}</b><p>${esc(p.anno)} · ${esc(p.gruppo)}</p>
     <button type="button" class="bp primario" id="b-film-dopo">${ICONE.play || ""}${p.serie ? tr("start.open", "Open") : tr("player.watch_now", "Watch now")}</button></div></div>`);
   $("#b-film-dopo").onclick = () => { chiudiModale(); if (p.serie) { location.hash = "#/serie/" + encodeURIComponent(p.serie); return; } apriPlayer({ film: p.film }, p.titolo, null); };
@@ -4087,7 +4090,7 @@ async function chiudiPlayer(aggiornaScheda = true) {
     && REVISIONE_VISTI === vistiPrima && !SALVATAGGI_VISTI);
   const conferma = aggiornaScheda && (valida() || rotta().pagina === "home");
   const filmFinito = aggiornaScheda && stato.dati?.film && Number(stato.info?.durata_secondi) > 0 && posizione >= stato.info.durata_secondi * .9 ? stato.dati.film : null;
-  if (filmFinito) setTimeout(() => filmDopo(filmFinito), 1200);
+  if (filmFinito) setTimeout(() => filmDopo(filmFinito, playerPrima), 1200);
   stato.chiuso = true;
   android("playerAttivo", false);
   stato.sid = null;

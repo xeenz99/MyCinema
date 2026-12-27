@@ -567,6 +567,15 @@ class App(Prova):
         self.foto("18-film-coda-pollici")
         self.b.js("App.home=null;App.pila=['home'];App.disegna()")
         self.testo("Your queue")
+        # Use the real PC endpoint, not the previously mocked saga suggestion.
+        self.verifica(self.sul_pc("/api/fai", {"azione": "coda", "cosa": "suggerimenti", "valore": False})["ok"], "related suggestions off")
+        self.b.js("await App.filmDopo('thor2011')")
+        self.attendi("document.querySelector('.finestra [data-fatto=guardaDopo]')", "queued film offered")
+        self.verifica(self.b.js("return App.dopo.film") == "ironman32013", "the current PC queue wins")
+        self.b.js("App.via()")
+        self.verifica(self.sul_pc("/api/fai", {"azione": "coda", "cosa": "togli", "film": "ironman32013"})["ok"], "removed from PC queue")
+        self.b.js("await App.filmDopo('thor2011')")
+        self.verifica(self.b.js("return !(document.querySelector('.finestra'))"), "empty PC queue and suggestions off: no old offer on TV")
         # The plots come from TMDB, which the test does not have.
         self.b.js("window.P_=Pc.pagina;Pc.pagina=function(n){return n==='storia'?Promise.resolve({titolo:'Dark',fino:{st:1,ep:3},stagioni:[{n:1,episodi:[1,2,3].map(n=>({n,titolo:'Episode '+n,trama:'Something happens in Winden. '.repeat(8)}))}]}):P_.apply(Pc,arguments)};App.pila=['home','storia/dark'];App.disegna()")
         self.testo("Up to S01E03")

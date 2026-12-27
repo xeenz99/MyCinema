@@ -71,6 +71,44 @@ class DatiTest {
         assertEquals(0, puntoEpisodio(a, nuova, emptyList()))
     }
 
+    @Test fun homeOfflineAggiornaSoloRipreseGiaAmmesse() {
+        val h = Esempi.home
+        val r = h.continua.first { it.film != null }
+        val v = Visione(Cosa.Film(r.film!!).chiave, 1200.0, 2400.0, 200.0, false)
+        val aggiornata = h.conRipreseLocali(listOf(v))
+        assertEquals(r.copy(punto = 1200, pct = 50, resto = 20), aggiornata.continua.first { it.film == r.film })
+        assertEquals(h.continua.filter { it.film != r.film }, aggiornata.continua.filter { it.film != r.film })
+        val nascosta = h.copy(continua = emptyList(), riprese = h.continua).conRipreseLocali(listOf(v))
+        assertTrue(nascosta.continua.isEmpty())
+        assertEquals(1200, nascosta.punti.first { it.film == r.film }.punto)
+        assertTrue(h.conRipreseLocali(listOf(v.copy(finito = true))).continua.none { it.film == r.film })
+        assertEquals(h, h.conRipreseLocali(listOf(v.copy(pos = Double.NaN))))
+    }
+
+    @Test fun homeOfflineNonRiproponeEpisodioSuperato() {
+        val h = Esempi.home
+        val r = h.continua.first { it.serie != null }
+        val id = r.serie!!
+        val a = Cosa.Episodio(id, r.st, r.ep)
+        val b = Cosa.Episodio(id, r.st, r.ep + 1)
+        val t = h.evidenza.first { !it.online }.copy(id = id, tipo = "serie",
+            azione = Azione(r.st, r.ep, r.stVisuale, r.epVisuale, false), motivo = "Continua a guardare")
+        val origine = h.copy(evidenza = listOf(t), continua = listOf(r), riprese = listOf(r))
+        val prima = Visione(a.chiave, 300.0, 2400.0, 100.0, false)
+        val dopo = Visione(b.chiave, 900.0, 2400.0, 200.0, false)
+        val aggiornata = origine.conRipreseLocali(listOf(dopo, prima))
+        assertTrue(aggiornata.continua.isEmpty())
+        assertTrue(aggiornata.punti.isEmpty())
+        assertNull(aggiornata.evidenza.single().azione)
+        assertEquals("", aggiornata.evidenza.single().motivo)
+        assertEquals(aggiornata, origine.conRipreseLocali(listOf(prima, dopo.copy(finito = true))))
+        val stessa = origine.conRipreseLocali(listOf(dopo, prima.copy(quando = 300.0)))
+        assertEquals(r.copy(punto = 300, pct = 12, resto = 35), stessa.continua.single())
+        assertEquals(r.stVisuale, stessa.continua.single().stVisuale)
+        assertEquals(t.azione, stessa.evidenza.single().azione)
+        assertEquals(listOf(r), origine.continua)
+    }
+
     @Test fun homeNonPronta() {
         assertEquals(EsitoHome.DaConfigurare, leggiHome(JSONObject("""{"pronta":false,"primo_avvio":true}""")))
         assertEquals(EsitoHome.InLettura("Leggo"), leggiHome(JSONObject("""{"pronta":false,"messaggio":"Leggo","da":3}""")))

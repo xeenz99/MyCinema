@@ -30,6 +30,53 @@ data class Home(
     val riprese: List<Ripresa>? = null,
 ) { val punti get() = riprese ?: continua; val vuota get() = serie.isEmpty() && anime.isEmpty() && film.isEmpty() }
 
+/** Presentation only: reconcile the last server snapshot with unacknowledged local playback.
+ * Do not add rows (the server owns admission/hiding) or rewrite the stored episode coordinates. */
+internal fun Home.conRipreseLocali(inAttesa: List<Visione>): Home {
+    val valide = inAttesa.filter { it.quando.isFinite() && it.pos.isFinite() && it.pos >= 0 }
+    if (valide.isEmpty()) return this
+    val perChiave = valide.groupBy { it.chiave }.mapValues { (_, v) -> v.maxByOrNull { it.quando }!! }
+    val perSerie = perChiave.values.filter { it.finito || it.pos >= 10 }.mapNotNull { v ->
+        (Cosa.da(v.chiave) as? Cosa.Episodio)?.let { it.serie to v }
+    }.groupBy({ it.first }, { it.second }).mapValues { (_, v) -> v.maxByOrNull { it.quando }!! }
+
+    fun superata(cosa: Cosa): Boolean {
+        val diretta = perChiave[cosa.chiave]
+        val ultima = (cosa as? Cosa.Episodio)?.let { perSerie[it.serie] }
+        return (ultima != null && ultima.chiave != cosa.chiave &&
+            (diretta == null || ultima.quando > diretta.quando)) ||
+            (diretta != null && (diretta.finito || diretta.pos < 10))
+    }
+    fun aggiorna(r: Ripresa): Ripresa? {
+        val cosa = r.film?.let { Cosa.Film(it) } ?: r.serie?.let { Cosa.Episodio(it, r.st, r.ep) } ?: return r
+        if (superata(cosa)) return null
+        val v = perChiave[cosa.chiave] ?: return r
+        val durata = v.durata.takeIf { it.isFinite() && it > 0 }
+        val punto = if (durata != null) v.pos.coerceAtMost(durata) else v.pos
+        return r.copy(punto = punto.toInt(), pct = durata?.let { ((punto / it) * 100).toInt().coerceIn(0, 100) } ?: 0,
+            resto = durata?.let { kotlin.math.ceil((it - punto) / 60).toInt() })
+    }
+
+    val nuove = continua.mapNotNull(::aggiorna)
+    val tutti = riprese?.mapNotNull(::aggiorna)
+    val puntiAggiornati = tutti ?: nuove
+    val vetrina = evidenza.map { t ->
+        if (t.online) t else if (t.film) {
+            if (superata(Cosa.Film(t.id)) && t.motivo == "Continua a guardare") t.copy(motivo = "") else t
+        } else {
+            val a = t.azione
+            // A cached action is not evidence that the newly watched episode is admitted or playable.
+            if (a != null && superata(Cosa.Episodio(t.id, a.st, a.ep)))
+                t.copy(azione = null, motivo = if (t.motivo == "Continua a guardare") "" else t.motivo)
+            else if (a != null && puntiAggiornati.any { it.serie == t.id && it.st == a.st && it.ep == a.ep && it.punto >= 10 } &&
+                perChiave[Cosa.Episodio(t.id, a.st, a.ep).chiave] != null)
+                t.copy(azione = a.copy(nuovo = false))
+            else t
+        }
+    }
+    return copy(evidenza = vetrina, continua = nuove, riprese = tutti)
+}
+
 sealed interface EsitoHome {
     data class Pronta(val home: Home) : EsitoHome
     data class InLettura(val messaggio: String) : EsitoHome

@@ -741,7 +741,8 @@ class AppActivity : ComponentActivity() {
                     Scheda.FILM -> SchermataElenco(getString(R.string.movies), esito.home.film, apri = gesti.apri)
                     else -> {
                         val stato = rememberLazyListState()
-                        SchermataHome(esito.home, scopri, gesti, vecchio, stato)
+                        val mostrata = if (vecchio) esito.home.conRipreseLocali(visioni.inAttesa()) else esito.home
+                        SchermataHome(mostrata, scopri, gesti, vecchio, stato)
                         BarraAlta(stato, notificheNuove, ::vai)
                     }
                 }

@@ -530,7 +530,7 @@ def prova_recupero_richiede_decodifica_e_identita_attuali():
             raccolta._prepara_acquisizione(v, firma, firma)
             os.rename(da, a)
             s = raccolta.stato(strict=True)
-            s["sostituzioni"][a] = {"origine": a, "sorgente": da, "cartella": "quarantena"}
+            s.setdefault("sostituzioni", {})[a] = {"origine": a, "sorgente": da, "cartella": "quarantena"}
             raccolta.salva_stato(s)
             with patch.object(raccolta.qualita, "riproducibile", return_value=raccolta.qualita.DECODE_ERRORE) as prova:
                 assert raccolta._recupera_acquisizioni(lambda _: None, eventi.extend, stop=stop) == []

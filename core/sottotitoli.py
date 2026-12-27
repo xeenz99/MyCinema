@@ -7,13 +7,12 @@ stagione ed episodio (o per film). Salva «Episodio.it.srt» accanto al video: t
 
 import json
 import os
-import shutil
 import struct
 import urllib.error
 import urllib.parse
 import urllib.request
 
-from core import impostazioni, rete_sicura
+from core import file_sottotitoli, impostazioni, rete_sicura
 from core.versione import VERSIONE
 
 API = "https://api.opensubtitles.com/api/v1"
@@ -168,8 +167,33 @@ def cerca(percorso, serie=None, stagione=None, episodio=None, titolo=None, anno=
     return out
 
 
+def _host_download(url):
+    host = rete_sicura.host_https(url)
+    return bool(host and (host == "opensubtitles.com" or host.endswith(".opensubtitles.com")
+                          or host == "opensubtitles.org" or host.endswith(".opensubtitles.org")))
+
+
+class _RedirectDownload(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _host_download(newurl):
+            if fp is not None:
+                fp.close()
+            raise rete_sicura.DestinazioneNonConsentita()
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _apri_download(link):
+    if not _host_download(link):
+        raise rete_sicura.DestinazioneNonConsentita()
+    # The download token is part of the link; never attach API/account headers.
+    req = urllib.request.Request(link, headers={"User-Agent": f"MyCinema v{VERSIONE}"})
+    return urllib.request.build_opener(_RedirectDownload()).open(req, timeout=30)
+
+
 def scarica(percorso, file_id):
     """Scarica il sottotitolo scelto accanto al video come «nome.it.srt». Restituisce il percorso."""
+    dest = os.path.splitext(percorso)[0] + ".it.srt"
+    attesa = file_sottotitoli.identita(dest)
     token = accedi()
     try:
         r = _chiama("POST", "/download", {"file_id": file_id}, token=token, base=_token["base"])
@@ -182,8 +206,7 @@ def scarica(percorso, file_id):
     link = r.get("link")
     if not link:
         raise RuntimeError("OpenSubtitles non ha dato il file da scaricare")
-    with urllib.request.urlopen(urllib.request.Request(link, headers={"User-Agent": f"MyCinema v{VERSIONE}"}),
-                                timeout=30) as resp:
+    with _apri_download(link) as resp:
         dati = resp.read(5 * 1024 * 1024 + 1)
     if len(dati) > 5 * 1024 * 1024 or b"-->" not in dati.replace(b"\x00", b""):
         raise RuntimeError("OpenSubtitles ha mandato un file che non è un sottotitolo")
@@ -193,12 +216,7 @@ def scarica(percorso, file_id):
             break
         except UnicodeDecodeError:
             continue
-    dest = os.path.splitext(percorso)[0] + ".it.srt"
-    if os.path.exists(dest) and not os.path.exists(dest + ".bak"):
-        shutil.copy2(dest, dest + ".bak")   # quello che c'era può essere tuo
-    with open(dest + ".mycinema_tmp", "w", encoding="utf-8") as f:
-        f.write(testo)
-    os.replace(dest + ".mycinema_tmp", dest)
+    file_sottotitoli.pubblica(dest, (testo,), attesa, backup=True)
     return dest
 
 

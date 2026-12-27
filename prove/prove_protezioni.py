@@ -281,6 +281,56 @@ class CredenzialiAPI(unittest.TestCase):
                         attese.append((consentita, "Bearer token-sintetico"))
                     self.assertEqual(richieste, attese)
 
+    def test_download_valida_ogni_redirect_senza_credenziali(self):
+        import io
+        import urllib.request
+        from email.message import Message
+        from urllib.response import addinfourl
+        from core import rete_sicura
+
+        origine = "https://www.opensubtitles.com/download/test"
+        consentita = "https://static.opensubtitles.com/file.srt"
+        for destinazione, permessa in ((consentita, True), ("https://example.invalid/x", False),
+                ("http://www.opensubtitles.com/x", False), ("https://127.0.0.1/x", False),
+                ("https://utente@www.opensubtitles.com/x", False), ("https://www.opensubtitles.com:444/x", False)):
+            richieste = []
+            class Trasporto(urllib.request.HTTPHandler, urllib.request.HTTPSHandler):
+                def https_open(self, req):
+                    richieste.append((req.full_url, {k.lower() for k, v in req.header_items()}))
+                    headers = Message()
+                    if req.full_url == origine:
+                        headers["Location"] = destinazione
+                        risposta = addinfourl(io.BytesIO(b""), headers, req.full_url, 302)
+                        risposta.msg = "Found"
+                    else:
+                        risposta = addinfourl(io.BytesIO(b"ok"), headers, req.full_url, 200)
+                        risposta.msg = "OK"
+                    return risposta
+                http_open = https_open
+
+            vero = urllib.request.build_opener
+            with self.subTest(destinazione=destinazione), \
+                    patch.object(urllib.request, "build_opener", lambda *h: vero(*h, urllib.request.ProxyHandler({}), Trasporto())):
+                if permessa:
+                    with sottotitoli._apri_download(origine) as risposta:
+                        self.assertEqual(risposta.read(), b"ok")
+                else:
+                    with self.assertRaises(rete_sicura.DestinazioneNonConsentita):
+                        sottotitoli._apri_download(origine)
+                self.assertEqual([url for url, _ in richieste], [origine, consentita] if permessa else [origine])
+                for _, intestazioni in richieste:
+                    self.assertFalse(intestazioni & {"authorization", "api-key", "cookie"})
+
+    def test_download_rifiuta_host_iniziale_prima_di_aprire(self):
+        import urllib.request
+        from core import rete_sicura
+        with patch.object(urllib.request, "build_opener") as rete:
+            for url in ("https://example.invalid/", "https://opensubtitles.com.evil.invalid/",
+                        "http://www.opensubtitles.com/", "https://127.0.0.1/"):
+                with self.assertRaises(rete_sicura.DestinazioneNonConsentita):
+                    sottotitoli._apri_download(url)
+            rete.assert_not_called()
+
     def test_api_rifiuta_destinazione_iniziale_prima_di_aprire(self):
         import urllib.request
         from core import rete_sicura, tmdb
@@ -335,7 +385,7 @@ class FileAccantoAiVideo(unittest.TestCase):
             def __enter__(self): return self
             def __exit__(self, *a): return False
         with patch.object(sottotitoli, "accedi", lambda **k: "t"), patch.dict(sottotitoli._token, {"base": "b"}), \
-                patch.object(sottotitoli, "_chiama", lambda *a, **k: {"link": "https://x"}), patch.object(sottotitoli.urllib.request, "urlopen", lambda *a, **k: Risposta()):
+                patch.object(sottotitoli, "_chiama", lambda *a, **k: {"link": "https://www.opensubtitles.com/download/test"}), patch.object(sottotitoli, "_apri_download", lambda *a, **k: Risposta()):
             return sottotitoli.scarica(str(self.casa / "Film.mkv"), 1)
 
     def test_sottotitolo(self):
@@ -350,6 +400,54 @@ class FileAccantoAiVideo(unittest.TestCase):
         self.assertEqual((self.casa / "Film.it.srt.bak").read_text(encoding="utf-8"), "il mio")
         sincronia_sub.scrivi_srt(str(mio), [[1, 2, "Dopo"]])
         self.assertEqual((mio.read_text(encoding="utf-8").splitlines()[2], sorted(p.name for p in self.casa.iterdir())), ("Dopo", ["Film.it.srt", "Film.it.srt.bak"]))
+
+    def test_sottotitolo_rifiuta_scrittura_obsoleta_e_preserva_backup(self):
+        from core import file_sottotitoli
+        mio = self.casa / "Film.it.srt"
+        mio.write_text("originale", encoding="utf-8")
+        attesa = file_sottotitoli.identita(mio)
+        file_sottotitoli.pubblica(mio, ("primo aggiornamento",), attesa, backup=True)
+        with self.assertRaises(OSError):
+            file_sottotitoli.pubblica(mio, ("obsoleto",), attesa, backup=True)
+        self.assertEqual(mio.read_text(encoding="utf-8"), "primo aggiornamento")
+        self.assertEqual((self.casa / "Film.it.srt.bak").read_text(encoding="utf-8"), "originale")
+        file_sottotitoli.pubblica(mio, ("secondo",), file_sottotitoli.identita(mio), backup=True)
+        self.assertEqual((self.casa / "Film.it.srt.bak").read_text(encoding="utf-8"), "originale")
+        self.assertEqual(sorted(p.name for p in self.casa.iterdir()), ["Film.it.srt", "Film.it.srt.bak"])
+
+    def test_sottotitolo_arrivato_durante_download_non_sovrascritto(self):
+        from core import file_sottotitoli
+        mio = self.casa / "Film.it.srt"
+        self.assertIsNone(file_sottotitoli.identita(mio))
+        file_sottotitoli.pubblica(mio, ("arrivato",), None, backup=True)
+        with self.assertRaises(OSError):
+            file_sottotitoli.pubblica(mio, ("obsoleto",), None, backup=True)
+        self.assertEqual(mio.read_text(encoding="utf-8"), "arrivato")
+        self.assertEqual(list(self.casa.iterdir()), [mio])
+
+    def test_sottotitolo_errore_disco_non_tocca_originale(self):
+        from core import file_sottotitoli
+        mio = self.casa / "Film.it.srt"
+        mio.write_text("originale", encoding="utf-8")
+        for effetti in ([OSError("disco pieno")], [None, OSError("backup fallito")]):
+            with patch.object(file_sottotitoli.os, "fsync", side_effect=effetti):
+                with self.assertRaises(OSError):
+                    file_sottotitoli.pubblica(mio, ("nuovo",), file_sottotitoli.identita(mio), backup=True)
+            self.assertEqual(mio.read_text(encoding="utf-8"), "originale")
+            self.assertEqual(list(self.casa.iterdir()), [mio])
+
+    def test_riallineamento_non_tocca_sottotitolo_cambiato_durante_analisi(self):
+        mio = self.casa / "Film.it.srt"
+        mio.write_text("originale", encoding="utf-8")
+        nuovo = "1\n00:00:01,000 --> 00:00:02,000\nNuovo\n"
+        def calcola(*a, **k):
+            mio.write_text(nuovo, encoding="utf-8")
+            return {"spostamento": 1.0, "rapporto": 1.0, "sicuro": True}
+        with patch.object(sincronia_sub, "calcola", side_effect=calcola):
+            with self.assertRaises(OSError):
+                sincronia_sub.sincronizza("video", str(mio), "ffmpeg")
+        self.assertEqual(mio.read_text(encoding="utf-8"), nuovo)
+        self.assertEqual(list(self.casa.iterdir()), [mio])
 
     def test_audio_convertito(self):
         intero = {"audio": [1, 2], "durata": 100.0}

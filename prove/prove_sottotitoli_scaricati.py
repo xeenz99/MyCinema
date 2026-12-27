@@ -12,6 +12,7 @@ import unittest
 import urllib.error
 import wave
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,7 +51,7 @@ class ProveOpenSubtitles(Cartella):
         self.applica(patch.object(sottotitoli, "_dpapi", side_effect=lambda dati, cifra=True: dati[::-1]))
         self.applica(patch.object(sottotitoli, "_token", {"valore": None, "base": sottotitoli.API}))
         self.applica(patch.object(sottotitoli, "_apri_api", side_effect=self.apri))
-        self.applica(patch("urllib.request.urlopen", side_effect=self.apri))
+        self.applica(patch("urllib.request.build_opener", return_value=SimpleNamespace(open=self.apri)))
         sottotitoli.salva_account(" chiave ", " io ", "segreta")
         self.video = self.dir / "Dark - S01E01.mkv"
         self.video.write_bytes(os.urandom(200_000))
@@ -74,7 +75,7 @@ class ProveOpenSubtitles(Cartella):
 
     def test_scarica_il_migliore_accanto_al_video(self):
         self.risposte = [{"data": [self.voce(1, scaricati=900), self.voce(2, scaricati=5000, ia=True), self.voce(3, uguale=True, scaricati=1)]},
-                         {"token": "T", "base_url": "vip.opensubtitles.com"}, {"link": "https://dl.test/x"}, "1\n00:00:01,000 --> 00:00:02,000\nCosì è".encode("cp1252")]
+                         {"token": "T", "base_url": "vip.opensubtitles.com"}, {"link": "https://www.opensubtitles.com/download/test"}, "1\n00:00:01,000 --> 00:00:02,000\nCosì è".encode("cp1252")]
         srt, uguale = sottotitoli.scarica_migliore(str(self.video), serie="Dark", stagione=1, episodio=1)
         self.assertEqual((Path(srt).name, uguale, Path(srt).read_text(encoding="utf-8")), ("Dark - S01E01.it.srt", True, "1\n00:00:01,000 --> 00:00:02,000\nCosì è"))
         cerca, entra, scarica, link = self.richieste
@@ -82,7 +83,8 @@ class ProveOpenSubtitles(Cartella):
         self.assertIn("season_number=1", cerca[1])
         self.assertEqual(entra[2], {"username": "io", "password": "segreta"})
         self.assertEqual((scarica[1], scarica[2], scarica[3]["Authorization"]), ("https://vip.opensubtitles.com/api/v1/download", {"file_id": 3}, "Bearer T"))
-        self.assertNotIn("Authorization", link[3])   # the file comes from another host: no credentials there
+        self.assertEqual(link[1], "https://www.opensubtitles.com/download/test")
+        self.assertFalse({k.lower() for k in link[3]} & {"authorization", "api-key", "cookie"})
 
     def test_ordine_automatici_in_fondo_e_film_per_id(self):
         self.risposte = [{"data": [self.voce(1, scaricati=9, ia=True), self.voce(2, scaricati=3), self.voce(3, scaricati=7)]}]
@@ -92,7 +94,7 @@ class ProveOpenSubtitles(Cartella):
 
     def test_sessione_scaduta_rientra_una_volta_sola(self):
         sottotitoli._token["valore"] = "vecchio"
-        self.risposte = [401, {"token": "nuovo"}, {"link": "https://dl.test/x"}, b"1\n00:00:01,000 --> 00:00:02,000\na"]
+        self.risposte = [401, {"token": "nuovo"}, {"link": "https://www.opensubtitles.com/download/test"}, b"1\n00:00:01,000 --> 00:00:02,000\na"]
         sottotitoli.scarica(str(self.video), 7)
         self.assertEqual(self.richieste[2][3]["Authorization"], "Bearer nuovo")
         self.risposte = [401, {"token": "nuovo"}, 401]

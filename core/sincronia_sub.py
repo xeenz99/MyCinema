@@ -8,12 +8,13 @@ abbastanza sicuro non tocco niente. Il file originale resta accanto come «.srt.
 
 import os
 import re
-import shutil
 import subprocess
 import threading
 import time
 
 import numpy as np
+
+from core import file_sottotitoli
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PASSO = 0.01            # 10 ms
@@ -55,12 +56,14 @@ def _tempo(s):
     return f"{h:02d}:{m:02d}:{sec:02d},{ms:03d}"
 
 
-def scrivi_srt(percorso, blocchi):
-    tmp = os.fspath(percorso) + ".mycinema_tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        for i, (a, b, t) in enumerate(blocchi, 1):
-            f.write(f"{i}\n{_tempo(a)} --> {_tempo(b)}\n{t}\n\n")
-    os.replace(tmp, percorso)
+_IDENTITA_CORRENTE = object()
+
+
+def scrivi_srt(percorso, blocchi, *, attesa=_IDENTITA_CORRENTE, backup=False):
+    if attesa is _IDENTITA_CORRENTE:
+        attesa = file_sottotitoli.identita(percorso)
+    righe = (f"{i}\n{_tempo(a)} --> {_tempo(b)}\n{t}\n\n" for i, (a, b, t) in enumerate(blocchi, 1))
+    file_sottotitoli.pubblica(percorso, righe, attesa, backup=backup)
 
 
 # --------------------------------------------------------------------------- segnali
@@ -192,6 +195,7 @@ def calcola(video, srt, ffmpeg, stop=None, timeout=4 * 60 * 60):
 
 def sincronizza(video, srt, ffmpeg, forza=False, stop=None, timeout=4 * 60 * 60):
     """Riallinea il sottotitolo. Restituisce una frase su cosa ha fatto."""
+    attesa = file_sottotitoli.identita(srt)
     r = calcola(video, srt, ffmpeg, stop=stop, timeout=timeout)
     if abs(r["spostamento"]) < 0.15 and r["rapporto"] == 1.0:
         return "già in sincrono"
@@ -200,9 +204,7 @@ def sincronizza(video, srt, ffmpeg, forza=False, stop=None, timeout=4 * 60 * 60)
     blocchi = leggi_srt(srt)
     nuovi = [[a * r["rapporto"] + r["spostamento"], b * r["rapporto"] + r["spostamento"], t] for a, b, t in blocchi]
     nuovi = [b for b in nuovi if b[1] > 0]
-    if not os.path.exists(srt + ".bak"):
-        shutil.copy2(srt, srt + ".bak")
-    scrivi_srt(srt, nuovi)
+    scrivi_srt(srt, nuovi, attesa=attesa, backup=True)
     testo = f"spostato di {r['spostamento']:+.2f} s"
     if r["rapporto"] != 1.0:
         testo += " e corretta la velocità (25/23,976 fps)"

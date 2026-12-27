@@ -1,4 +1,47 @@
-# Novità della versione 1.8.0-beta.36
+# Novità della versione 1.8.0-beta.37
+
+## Miglioramenti e correzioni
+
+- **Player su PC, telefono e TV:** le anteprime della barra di avanzamento vengono ricercate di nuovo quando necessario, senza bloccare la riproduzione. Anteprime, caricamento e offerte di sigla o episodio successivo hanno spazi separati per ridurre le sovrapposizioni.
+- **Home e ripresa:** i nuovi episodi mostrano l'azione corretta, anche per gli speciali; i film mostrano il punto effettivo di ripresa.
+- **Coda film:** PC e TV ignorano risposte tardive riferite a una richiesta o riproduzione precedente. Se la coda è vuota e i suggerimenti collegati sono disattivati, non vengono proposti nuovi film dalla vecchia coda.
+- **Raccolta e lavoro in background:** recupero più prudente dei trasferimenti interrotti, controlli dei file e gestione adattiva del carico anche durante lo streaming. Nessuna nuova scansione completa richiesta all'avvio del player.
+- **Configurazione iniziale:** passaggi facoltativi espliciti, cartella della libreria obbligatoria e indicazioni più chiare per backup, rete domestica e risparmio energetico.
+
+## COSA PROVARE
+
+- **PC** — Riproduci un film mentre la Raccolta lavora; controlla la fluidità, l'avanzamento del trasferimento e le anteprime. Verifica la configurazione guidata, senza cambiare la libreria esistente.
+- **Telefono** — Su Android e iPhone riprendi un film o un episodio; prova la barra di avanzamento in verticale e in orizzontale, i comandi e le offerte di fine episodio.
+- **TV** — Anche su un televisore 4K, verifica che anteprima, pausa, caricamento e sottotitoli non si sovrappongano. Avanza più volte verso fine film; con la coda svuotata sul PC e suggerimenti disattivati, controlla che non venga proposto un vecchio film.
+
+## Problemi noti
+
+- Il collaudo simulato non sostituisce la verifica su dispositivi fisici; prestazioni effettive e disposizione degli elementi sui televisori 4K restano da verificare.
+- La verifica dei campioni video non garantisce l'integrità di ogni fotogramma. I recuperi non verificabili vengono rinviati.
+- Un'offerta già visualizzata a fine film non viene chiusa automaticamente se la coda viene modificata; le nuove richieste usano lo stato corrente.
+
+- Questa correzione non ricostruisce punti di visione già persi. Un ripristino da un backup precedente alla nuova protezione non può ricostruire scelte successive.
+- Su Android, dopo un invio confermato ma un aggiornamento della Home non riuscito, la vecchia schermata può rimanere visibile fino alla successiva lettura dal PC.
+- I controlli automatici non sostituiscono le prove sui dispositivi reali.
+
+- L'app iPhone è ancora una versione di prova. Può svegliare il PC solo sulla rete di casa e solo se è in sospensione, non se è spento.
+- Lo spegnimento con il PC già in sospensione richiede che Windows permetta i timer di riattivazione.
+- Le immagini sulla barra compaiono un po' alla volta: il PC le prepara quando è libero.
+- L'episodio o il film chiesto su un altro telefono si scarica quando quel telefono apre MyCinema.
+- Sull'iPhone, nei video scaricati, i sottotitoli delle scene straniere non aspettano il cambio di inquadratura.
+- Fuori casa MyCinema non si raggiunge: si guardano i video scaricati sul telefono.
+- Nel player dell'app mancano "Allunga solo i bordi" e la nitidezza.
+- Sul telefono i sottotitoli dei Blu-ray si vedono solo quando il file viene letto direttamente.
+- Le sigle si trovano solo nelle stagioni con almeno due episodi. Con una libreria grande la prima ricerca dura ore, un po' alla volta.
+- Gli scaricamenti sul telefono partono solo se la rete ha anche Internet: è una regola di Android. Con il Wi-Fi di casa senza linea restano allo 0%.
+- Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
+- Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
+- Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
+- Torrent lenti durante lo streaming: causa non ancora trovata.
+- La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
+- Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
+
+## Novità della versione 1.8.0-beta.36
 
 ## Correzioni importanti
 

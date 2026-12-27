@@ -195,16 +195,24 @@ DECODE_TEMPO = "la prova di riproduzione non è finita"
 DECODE_STOP = "controllo interrotto"
 
 
-def _prova_processo(cmd, stop, timeout):
+def _prova_processo(cmd, stop, timeout, ritmo=None):
     """Bound the probe/decoder and reap it before releasing Collection ownership."""
     flags = controllo_file.NO_WINDOW | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+    if ritmo is not None:
+        cmd = ritmo.comando(cmd)
     with subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           text=True, encoding="utf-8", errors="replace", creationflags=flags) as p:
         scadenza = time.monotonic() + timeout
+        precedente = None
         try:
             while True:
                 if stop is not None and stop.is_set():
                     raise InterruptedError(DECODE_STOP)
+                if ritmo is not None:
+                    bassa = ritmo.pressione()
+                    if bassa != precedente:
+                        ritmo.priorita_processo(p, bassa)
+                        precedente = bassa
                 resta = scadenza - time.monotonic()
                 if resta <= 0:
                     raise subprocess.TimeoutExpired(cmd[0], timeout)
@@ -221,11 +229,13 @@ def _prova_processo(cmd, stop, timeout):
                 p.communicate()
 
 
-def riproducibile(percorso, durata=None, stop=None, prima=None):
+def riproducibile(percorso, durata=None, stop=None, prima=None, *, app=None):
     """Strict sampled decode at start/middle/tail, not a full-stream integrity proof."""
     ffmpeg, ffprobe = controllo_file._strumento("ffmpeg"), controllo_file._strumento("ffprobe")
     if not ffmpeg or not ffprobe:
         return DECODE_STRUMENTI
+    from core import coordinatore
+    ritmo = coordinatore.RitmoAnalisi(stop, app=app) if app is not None else None
 
     def verifica_stop():
         if (stop is not None and stop.is_set()) or (prima is not None and not prima()):
@@ -235,7 +245,7 @@ def riproducibile(percorso, durata=None, stop=None, prima=None):
         verifica_stop()
         if durata is None:
             code, out, err = _prova_processo([ffprobe, "-v", "error", "-select_streams", "V:0", "-show_entries",
-                                             "stream=duration:format=duration", "-of", "json", percorso], stop, 60)
+                                             "stream=duration:format=duration", "-of", "json", percorso], stop, 60, ritmo)
             if code or err.strip():
                 return DECODE_DURATA
             dati = json.loads(out)
@@ -262,7 +272,7 @@ def riproducibile(percorso, durata=None, stop=None, prima=None):
             verifica_stop()
             code, out, err = _prova_processo([ffmpeg, "-nostdin", "-v", "error", "-xerror", "-threads", "2",
                                               "-ss", f"{punto:.3f}", "-i", percorso, "-t", str(finestra), "-map", "0:V:0",
-                                              "-map", "0:a:0?", "-f", "null", "-progress", "pipe:1", "-"], stop, 180)
+                                              "-map", "0:a:0?", "-f", "null", "-progress", "pipe:1", "-"], stop, 180, ritmo)
             fotogrammi = [int(x) for x in re.findall(r"^frame=\s*(\d+)", out or "", re.M)]
             if code or err.strip() or not fotogrammi or fotogrammi[-1] < 1:
                 return DECODE_ERRORE
@@ -506,7 +516,7 @@ def togli_copia(copia, altre, app=None, stop=None):
     resta = None
     for a in altre:
         try:
-            if superstite_valido(a) and not riproducibile(a["percorso"], a["scheda"].get("durata"), stop) and superstite_valido(a):
+            if superstite_valido(a) and not riproducibile(a["percorso"], a["scheda"].get("durata"), stop, app=app) and superstite_valido(a):
                 resta = a
                 break
         except OSError:

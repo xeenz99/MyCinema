@@ -344,6 +344,77 @@ class ProveSostituzione(unittest.TestCase):
         self.assertTrue(any("file cambiato durante il controllo" in m for m in messaggi))
         self.assertTrue(os.path.isfile(da) and not os.path.lexists(a))
 
+    def test_recupero_riprova_decodifica_reale(self):
+        da = os.path.join(self.sorg, "ripresa.mkv")
+        a = os.path.join(self.film, "ripresa.mkv")
+        self.metti("piccolo", da)
+        v = {"sorgente": da, "destinazione": a, "modo": "sposta", "dimensione": os.path.getsize(da),
+             "rel": "ripresa.mkv", "nuovo": "ripresa.mkv", "cartella": self.sorg, "tipo": "film"}
+        firma = raccolta._impronta(da)
+        raccolta._prepara_acquisizione(v, firma, firma)
+        os.rename(da, a)
+        self.assertEqual(raccolta._recupera_acquisizioni(lambda _: None, app=self.app), [v])
+        self.assertFalse(raccolta.stato(strict=True)["in_attesa"])
+        self.assertEqual(Path(a).read_bytes(), Path(self.modelli["piccolo"]).read_bytes())
+        # Simulated interrupted journal with an unreadable publication that
+        # matches its recorded identity. No new history or removal is allowed.
+        bad = os.path.join(self.sorg, "danneggiato.mkv")
+        dest = os.path.join(self.film, "danneggiato.mkv")
+        dati = b"unreadable media" * 2048
+        Path(bad).write_bytes(dati)
+        v = dict(v, sorgente=bad, destinazione=dest, dimensione=len(dati), rel="danneggiato.mkv", nuovo="danneggiato.mkv")
+        firma = raccolta._impronta(bad)
+        raccolta._prepara_acquisizione(v, firma, firma)
+        os.rename(bad, dest)
+        self.assertEqual(raccolta._recupera_acquisizioni(lambda _: None, app=self.app), [])
+        self.assertIn(bad, raccolta.stato(strict=True)["in_attesa"])
+        self.assertEqual(len(raccolta.stato(strict=True)["storico"]), 1)
+        self.assertEqual(Path(dest).read_bytes(), dati)
+
+    def test_decodifica_adatta_carico_e_priorita(self):
+        from core import coordinatore, peso
+        self.app.guardando = True
+        comandi, priorita = [], []
+        avvia = subprocess.Popen
+        def traccia(cmd, *args, **kw):
+            comandi.append(cmd)
+            return avvia(cmd, *args, **kw)
+        with patch.object(qualita.subprocess, "Popen", side_effect=traccia), \
+                patch.object(coordinatore, "_pressione_cpu", return_value=.95), \
+                patch.object(peso, "in_affanno", return_value=False), \
+                patch.object(coordinatore.RitmoAnalisi, "priorita_processo", side_effect=lambda p, bassa: priorita.append(bassa)):
+            self.assertEqual(qualita.riproducibile(self.modelli["piccolo"], app=self.app), "")
+        decodifiche = [c for c in comandi if "-i" in c]
+        self.assertEqual(len(decodifiche), 3)
+        for cmd in decodifiche:
+            self.assertEqual(cmd[cmd.index("-readrate") + 1], "4")
+            self.assertEqual(cmd[cmd.index("-threads") + 1], "1")
+        self.assertTrue(priorita and all(priorita))
+
+        # A child already running changes I/O priority on a playback transition
+        # without being restarted or suspended.
+        priorita.clear()
+        class Processo:
+            returncode = 0
+            pronto = False
+            def __enter__(self): return self
+            def __exit__(self, *exc): pass
+            def poll(self): return 0 if self.pronto else None
+            def communicate(p, timeout=None):
+                if not p.pronto:
+                    self.app.guardando = False
+                    p.pronto = True
+                    raise subprocess.TimeoutExpired("fixture", timeout)
+                return "ok", ""
+        processo = Processo()
+        ritmo = coordinatore.RitmoAnalisi(None, app=self.app)
+        with patch.object(qualita.subprocess, "Popen", return_value=processo) as avvii, \
+                patch.object(peso, "in_affanno", return_value=False), \
+                patch.object(ritmo, "priorita_processo", side_effect=lambda p, bassa: priorita.append(bassa)):
+            self.assertEqual(qualita._prova_processo(["fixture"], None, 2, ritmo), (0, "ok", ""))
+        self.assertEqual(priorita, [True, False])
+        avvii.assert_called_once()
+
     def test_stop_interrompe_e_riassorbe_processo_di_verifica(self):
         stop = threading.Event()
         processi = []

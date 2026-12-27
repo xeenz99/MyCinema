@@ -388,7 +388,7 @@ def _valuta_sostituzione(voce, v, trovato, destinazione, app=None, stop=None):
         return
     if esito != qualita.MIGLIORE or not qualita.automatica() or not id_tmdb:
         return
-    ostacolo = qualita.vietato(vecchio, app) or qualita.riproducibile(voce["sorgente"], nuova.get("durata"), stop)
+    ostacolo = qualita.vietato(vecchio, app) or qualita.riproducibile(voce["sorgente"], nuova.get("durata"), stop, app=app)
     if ostacolo:
         voce["motivo"] += f" · per ora la lascio qui: {ostacolo}"
         return
@@ -447,7 +447,10 @@ def _recupera_sostituzioni(log):
         try:
             if os.path.lexists(dest):
                 if not os.path.lexists(j["sorgente"]):
-                    _togli_sostituzione(dest)
+                    with _blocco:
+                        pendenti = stato(strict=True).get("in_attesa", {})
+                        if not any(_stessa_destinazione(p["voce"]["destinazione"], dest) for p in pendenti.values()):
+                            _togli_sostituzione(dest)
                 continue
             if not os.path.isdir(os.path.dirname(j["origine"])):
                 continue   # disco scollegato: non so niente
@@ -761,7 +764,7 @@ def trasferisci(voce, log=print, avanzamento=None, stop=None, app=None, prepara=
             return False
         if fase:
             fase("decodifica", 0, 1)
-        motivo = qualita.riproducibile(da, stop=stop, prima=ritmo.prima if ritmo is not None else None)
+        motivo = qualita.riproducibile(da, stop=stop, prima=ritmo.prima if ritmo is not None else None, app=app)
         if motivo:
             log(f"  {motivo}: {voce['rel']}")
             return False
@@ -1551,53 +1554,79 @@ def _notifica_acquisizione(v, dopo, app=None):
             logging.exception("aggiornamento dopo acquisizione Raccolta")
 
 
-def _recupera_acquisizioni(log, dopo=None, app=None):
-    """Riconcilia esclusivamente le operazioni già pubblicate e comprovate.
-    I file non terminati restano nella sorgente e sono riclassificati dal normale giro.
-    Non cancella né sposta file durante il recupero."""
+def _firma_acquisizione_pubblicata(da, p):
+    """Match the journal's publication proof and capture the current full signature."""
+    v = p["voce"]
+    try:
+        # An inaccessible source volume does not prove that the original is gone.
+        if not p["finale"][1] or not os.path.isdir(v["cartella"]):
+            return None
+        finale = _impronta(v["destinazione"])
+        if list(finale[:4]) != p["finale"]:
+            return None
+        try:
+            originale = list(_impronta(da))
+        except FileNotFoundError:
+            originale = None
+        if v["modo"] == "sposta":
+            if originale is not None:
+                return None
+        elif originale != p["originale"]:
+            return None
+        return finale
+    except OSError:
+        return None
+
+
+def _recupera_acquisizioni(log, dopo=None, app=None, stop=None):
+    """Revalidate interrupted publications during the normal Collection round.
+    No media is moved or deleted, and the journal lock is not held during decoding."""
     recuperate = []
     with _blocco:
-        s = stato(strict=True)
-        for da, p in list(s.get("in_attesa", {}).items()):
-            v = p["voce"]
-            try:
-                # Una directory/volume non accessibile non dimostra l'assenza del file.
-                if (not p["finale"][1] or not os.path.isdir(v["cartella"])
-                        or list(_impronta(v["destinazione"])[:4]) != p["finale"]):
-                    continue
-                try:
-                    originale = list(_impronta(da))
-                except FileNotFoundError:
-                    originale = None
-                if v["modo"] == "sposta":
-                    if originale is not None:
-                        continue
-                elif originale != p["originale"]:
-                    continue
-            except OSError:
+        pendenti = list(stato(strict=True).get("in_attesa", {}).items())
+    for da, p in pendenti:
+        if _interrotto(stop):
+            break
+        v = p["voce"]
+        firma = _firma_acquisizione_pubblicata(da, p)
+        if firma is None:
+            continue
+        destinazione = v["destinazione"]
+        if os.path.splitext(destinazione)[1].lower() in catalogo.VIDEO:
+            ritmo = _ritmo(destinazione, destinazione, app, stop)
+            motivo = qualita.riproducibile(destinazione, stop=stop,
+                                          prima=ritmo.prima if ritmo is not None else None, app=app)
+            if motivo:
+                # The only copy may already be in the library. Keep its journal,
+                # do not announce success or attempt a destructive repair.
+                log(f"  recupero da verificare: {v['nuovo']} ({motivo})")
+                continue
+        with _blocco:
+            s = stato(strict=True)
+            if (_interrotto(stop) or s.get("in_attesa", {}).get(da) != p
+                    or _firma_acquisizione_pubblicata(da, p) != firma):
                 continue
             _registra_acquisizione(s, v)
             _evento_trasferimento(s, v, "recuperato", "pubblicazione_verificata", p.get("diagnostica_id"))
+            salva_stato(s)
             recuperate.append(v)
-        # Admission guarantees no active Collection transfer during this reconciliation.
-        # An unfinished attempt is diagnostic evidence, not proof of file loss.
+        log(f"  acquisizione già completata, recupero lo storico: {v['nuovo']}")
+        _notifica_acquisizione(v, dopo, app)
+    with _blocco:
+        s = stato(strict=True)
+        # Admission guarantees no active Collection transfer during reconciliation.
+        # An unfinished attempt remains diagnostic evidence, not proof of file loss.
         abbandonate = False
         for evento in s.get("diagnostica_trasferimenti", []):
             if evento["esito"] == "in_corso":
                 evento.update(esito="interrotto", motivo="arresto_non_confermato")
                 abbandonate = True
-        if recuperate:
-            salva_stato(s)
-        elif abbandonate:
+        if abbandonate:
             try:
                 salva_stato(s)
             except OSError:
                 logging.warning("Raccolta: diagnostica recupero non salvata")
-    for v in recuperate:
-        log(f"  acquisizione già completata, recupero lo storico: {v['nuovo']}")
-        _notifica_acquisizione(v, dopo, app)
     return recuperate
-
 
 PASSI = {"copia": (0.0, 0.6, "copia"), "verifica": (0.6, 0.98, "controllo della copia"), "conclusione": (0.98, 0.98, "concludo")}
 
@@ -1728,7 +1757,9 @@ def _raccogli(destinazione, log, avanzamento, adesso, stop=None, app=None, dopo=
     global _esaminata
     if _interrotto(stop):
         return [], list(stato()["da_controllare"].values())
-    riusciti = _recupera_acquisizioni(log, dopo, app)
+    riusciti = _recupera_acquisizioni(log, dopo, app, stop)
+    if _interrotto(stop):
+        return riusciti, list(stato(strict=True)["da_controllare"].values())
     _recupera_sostituzioni(log)
     _recupera_annullamenti(log)
     s = stato(strict=True)
@@ -1797,7 +1828,7 @@ def sostituisci(voce, stop=None, app=None, dopo=None, log=print):
             corrente = stato(strict=True)["da_controllare"].get(voce.get("sorgente"))
             if corrente != voce or not voce.get("sostituisce") or not confermabile(voce, _destinazione_attuale()):
                 raise OSError("La proposta è cambiata: ricontrolla il file prima di confermare")
-        ostacolo = qualita.vietato(voce["sostituisce"]["percorso"], app) or qualita.riproducibile(voce["sorgente"], stop=stop)
+        ostacolo = qualita.vietato(voce["sostituisce"]["percorso"], app) or qualita.riproducibile(voce["sorgente"], stop=stop, app=app)
         if ostacolo:
             raise OSError(ostacolo)
         v = dict(voce, sostituisce=dict(voce["sostituisce"], autorizzata="a mano"))

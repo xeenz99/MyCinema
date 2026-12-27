@@ -517,6 +517,56 @@ def prova_recupero_dopo_pubblicazione():
                 assert eventi_diagnostici[0]["esito"] == "recuperato"
 
 
+def prova_recupero_richiede_decodifica_e_identita_attuali():
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as d:
+        _, _, (v,) = _voci_progresso(d, 1)
+        da, a = v["sorgente"], v["destinazione"]
+        dati = Path(da).read_bytes()
+        stop = threading.Event()
+        eventi = []
+        with patch.object(raccolta, "_file_stato", return_value=os.path.join(d, "stato.json")):
+            firma = raccolta._impronta(da)
+            raccolta._prepara_acquisizione(v, firma, firma)
+            os.rename(da, a)
+            s = raccolta.stato(strict=True)
+            s["sostituzioni"][a] = {"origine": a, "sorgente": da, "cartella": "quarantena"}
+            raccolta.salva_stato(s)
+            with patch.object(raccolta.qualita, "riproducibile", return_value=raccolta.qualita.DECODE_ERRORE) as prova:
+                assert raccolta._recupera_acquisizioni(lambda _: None, eventi.extend, stop=stop) == []
+                assert prova.call_args.args[0] == a
+            raccolta._recupera_sostituzioni(lambda _: None)
+            s = raccolta.stato(strict=True)
+            assert da in s["in_attesa"] and a in s["sostituzioni"]
+            assert not s["storico"] and not s["fatti"] and not eventi
+            assert Path(a).read_bytes() == dati and not os.path.exists(da)
+            def interrotto(*args, **kw):
+                stop.set()
+                return ""
+            with patch.object(raccolta.qualita, "riproducibile", side_effect=interrotto):
+                assert raccolta._recupera_acquisizioni(lambda _: None, eventi.extend, stop=stop) == []
+            stop.clear()
+            assert not raccolta.stato(strict=True)["storico"]
+            def cambiato(*args, **kw):
+                # The candidate is no longer the same file at the end of decoding.
+                Path(a).write_bytes(dati + b"x")
+                return ""
+            with patch.object(raccolta.qualita, "riproducibile", side_effect=cambiato):
+                assert raccolta._recupera_acquisizioni(lambda _: None, eventi.extend, stop=stop) == []
+            assert not raccolta.stato(strict=True)["storico"] and not eventi
+            assert Path(a).read_bytes() == dati + b"x"
+            # Start a new verified journal for the now-current file.
+            Path(a).write_bytes(dati)
+            firma = raccolta._impronta(a)
+            raccolta._prepara_acquisizione(v, firma, firma)
+            with patch.object(raccolta.qualita, "riproducibile", return_value=""):
+                assert raccolta._recupera_acquisizioni(lambda _: None, eventi.extend, stop=stop) == [v]
+            s = raccolta.stato(strict=True)
+            assert len(s["storico"]) == 1 and eventi == [v]
+            assert not s["in_attesa"] and not s["sostituzioni"]
+            assert Path(a).read_bytes() == dati and not os.path.exists(da)
+
+
 def prova_recupero_non_riconosce_destinazione_diversa():
     with tempfile.TemporaryDirectory() as d:
         sorg, dest, (v,) = _voci_progresso(d, 1)
@@ -1699,6 +1749,7 @@ if __name__ == "__main__":
         prova_coda_salva_e_notifica_ogni_file()
         prova_arresto_durante_seconda_acquisizione()
         prova_recupero_dopo_pubblicazione()
+        prova_recupero_richiede_decodifica_e_identita_attuali()
         prova_recupero_non_riconosce_destinazione_diversa()
         prova_alias_non_elimina_file()
         prova_temporaneo_collegato_non_sovrascrive_file()

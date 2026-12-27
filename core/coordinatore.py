@@ -367,15 +367,17 @@ class RitmoAnalisi:
     get a finite input rate while watching; an already running child changes
     Windows I/O priority without being suspended or restarted.
     """
-    def __init__(self, stop, guardando=False):
+    def __init__(self, stop, guardando=False, *, app=None):
         self.stop, self.guardando, self.gioco = stop, guardando, False
+        self.app = app
 
     def blocchi(self, percorso):
         return RitmoRaccolta(percorso, percorso, self, self.stop)
 
     def pressione(self):
         from core import peso
-        return self.guardando or peso.in_affanno()
+        return (self.guardando or getattr(self.app, "guardando", False)
+                or getattr(self.app, "gioco", False) or peso.in_affanno())
 
     def comando(self, comando):
         # Only FFmpeg inputs (not ffprobe). Never alter the playback command.

@@ -557,13 +557,16 @@ class ProveSostituzione(unittest.TestCase):
         (g,) = qualita.doppioni(self.lib)
         copia, altra = (next(c for c in g["copie"] if c["percorso"] == p) for p in (a, b))
 
-        def cambia(*args):
+        def cambia(percorso, durata, stop, *, app):
+            self.assertEqual(percorso, b)
+            self.assertIs(app, self.app)
             st = os.stat(b)
             os.utime(b, ns=(st.st_atime_ns, st.st_mtime_ns + 2_000_000_000))
             return ""
-        with patch.object(qualita, "riproducibile", side_effect=cambia):
-            with self.assertRaises(OSError):
+        with patch.object(qualita, "riproducibile", side_effect=cambia) as prova:
+            with self.assertRaisesRegex(OSError, "l'altra copia non si riproduce, ha un difetto noto o è cambiata"):
                 qualita.togli_copia(copia, [altra], self.app)
+            prova.assert_called_once()
         self.assertTrue(os.path.exists(a) and os.path.exists(b))
         self.assertEqual(self.quarantena(), [])
 

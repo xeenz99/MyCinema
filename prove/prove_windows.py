@@ -137,7 +137,14 @@ def _():
                              "Anime/Sakamoto Days (2025)/S01/Episode 1 S01E01 [1080p].mp4"], online=True)
     assert m["Serie/The Last of Us/S01/Abbandonata S01E07 [720p].mkv"] == \
         "Serie TV/The Last of Us/Stagione 01/The Last of Us - S01E07 - Abbandonata.mkv", m
-    assert m["Anime/Sakamoto Days (2025)/S01/Episode 1 S01E01 [1080p].mp4"].startswith("Anime/Sakamoto Days/"), m
+    # The explicit premiere year is part of the series identity; do not strip it.
+    assert m["Anime/Sakamoto Days (2025)/S01/Episode 1 S01E01 [1080p].mp4"] == \
+        "Anime/Sakamoto Days (2025)/Stagione 01/Sakamoto Days (2025) - S01E01.mp4", m
+    edizioni = catalogo.nuovi_nomi(["Anime/Serie fixture (1999)/S01/Episode 1 S01E01.mp4",
+                                    "Anime/Serie fixture (2011)/S01/Episode 1 S01E01.mp4"])
+    assert set(edizioni.values()) == {
+        "Anime/Serie fixture (1999)/Stagione 01/Serie fixture (1999) - S01E01.mp4",
+        "Anime/Serie fixture (2011)/Stagione 01/Serie fixture (2011) - S01E01.mp4"}, edizioni
     online = catalogo.controlla_online(["The Last of Us", "Sakamoto Days", "Abbandonata xyz"])
     assert online["The Last of Us"] == "The Last of Us", online
     assert online["Abbandonata xyz"] == "", online

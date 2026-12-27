@@ -950,8 +950,10 @@ class Dati:
 
     def _scelte_ripresa_serie(self, indice, attivita, voci):
         """Un'unica scelta per Home e scheda, senza cambiare i progressi."""
+        from core import visti
+
         riprese = {id(v) for v in attivita.get("continua") or []}
-        scelte = {}
+        scelte, parziali = {}, {}
         for voce in voci:
             if voce.get("tipo") != "episodio":
                 continue
@@ -963,13 +965,25 @@ class Dati:
                 continue
             ripresa = id(voce) in riprese
             disponibile = bool(serie["locale"].get(st, {}).get(ep))
-            # Una ripresa di un episodio già visto può essere residua: prima
-            # la visione in corso non conclusa, poi l'episodio successivo.
-            priorita = 0 if ripresa and not voce.get("visto") else 2 if ripresa else 1
-            peso = (not disponibile, priorita)
+            # A stale partial must not outrank a newer completed episode.
+            # Keep the legacy order when timestamps are absent or equal.
+            residua = ripresa and bool(voce.get("visto"))
+            istante = visti._istante(voce.get("ultima_visione"))
+            peso = (not disponibile, residua, istante is None,
+                    -istante if istante is not None else 0, not ripresa)
             sid = id(serie)
             if sid not in scelte or peso < scelte[sid][2]:
                 scelte[sid] = (voce, ripresa, peso)
+            if ripresa and not residua:
+                k = sid, st, ep
+                if k not in parziali or peso < parziali[k][2]:
+                    parziali[k] = (voce, ripresa, peso)
+        # When the next episode is already partially watched, keep its point.
+        for sid, (voce, ripresa, peso) in scelte.items():
+            if not ripresa:
+                parziale = parziali.get((sid, voce["stagione"], voce["episodio"]))
+                if parziale:
+                    scelte[sid] = (parziale[0], True, peso)
         return scelte
 
     def _scelta_ripresa(self, s):

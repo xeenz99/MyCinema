@@ -115,6 +115,42 @@ class ProveRiprese(Preparazione):
         self.assertEqual([v["episodio"] for v in self.dati._attivita()["continua"]], [2])
         self.assertEqual(self.dati._scelta_ripresa(self.archivio.analisi[0])[0]["posizione_s"], 300)
 
+    def test_episodio_recente_prevale_su_vecchi_parziali(self):
+        """One shared target follows playback chronology, not episode number or point presence."""
+        serie = self.archivio.analisi[0]
+        serie["locale"][1] = {n: f"e{n}.mkv" for n in range(1, 13)}
+
+        def punto(ep, pos, prima, dispositivo):
+            voce = self.dati._voce_ripresa({"serie": "dark", "st": 1, "ep": ep})
+            riprese.registra([dict(voce, posizione_s=pos, durata_s=3000,
+                                   quando=self.ora - prima, secondi_home=60)],
+                             dispositivo, ripristino=True)
+
+        def scelta(ep, pos):
+            prima = riprese.tutte(), visti.carica()
+            voce = self.dati._scelta_ripresa(serie)[0]
+            self.assertEqual((voce["episodio"], voce.get("posizione_s", 0)), (ep, pos))
+            home = [c for c in self.dati.home()["continua"] if c.get("serie") == "dark"]
+            self.assertEqual([(c["ep"], c["punto_s"]) for c in home], [(ep, pos)])
+            self.assertEqual((riprese.tutte(), visti.carica()), prima)
+
+        punto(2, 300, 900, "TV")
+        punto(8, 600, 600, "S24")
+        scelta(8, 600)
+        self.manda({"serie": "dark", "st": 1, "ep": 10, "pos": 2900,
+                    "durata": 3000, "quando": self.ora - 300}, dispositivo="TV")
+        scelta(11, 0)
+        # Also keep a valid older point of the very episode suggested next.
+        punto(11, 500, 400, "PC")
+        scelta(11, 500)
+        punto(11, 900, 200, "S24")
+        scelta(11, 900)
+        punto(2, 450, 100, "TV")
+        scelta(2, 450)  # intentional return to an earlier episode
+        self.assertEqual(self.continua(), {("Dark", 1, 2): 450.0, ("Dark", 1, 8): 600.0,
+                                          ("Dark", 1, 11): 900.0})
+        self.assertIn((1, 10), visti.episodi_visti(visti.carica(), "Dark"))
+
     def test_gia_visto_e_lasciato_di_nuovo_a_meta(self):
         """Owner, beta.30: a finished film taken back to the middle said «Watch» on the TV and was not in «Continue watching»."""
         ep = {"serie": "dark", "st": 1, "ep": 1}

@@ -36,6 +36,27 @@ final class DatiProve: XCTestCase {
         XCTAssertEqual(h.punti.first?.punto, 2899)
         XCTAssertEqual(Esempi.home.punti.first?.punto, Esempi.home.continua.first?.punto)
     }
+    func testVetrinaRipreseIdentitaEtichette() throws {
+        let film = Titolo(J(["id": "film-1", "tipo": "film", "titolo": "Stesso titolo"]))
+        let altro = Titolo(J(["id": "film-2", "tipo": "film", "titolo": "Stesso titolo"]))
+        let serie = Titolo(J(["id": "film-1", "tipo": "serie", "titolo": "Stesso titolo"]))
+        let online = Titolo(J(["id": "film-1", "tipo": "film", "online": true]))
+        let fermo = try XCTUnwrap(Ripresa(J(["film": "film-1", "punto_s": 0, "pct": 21, "puoi_guardare": true])))
+        XCTAssertTrue(fermo.corrisponde(film))
+        XCTAssertFalse(fermo.corrisponde(altro))
+        XCTAssertFalse(fermo.corrisponde(serie))
+        XCTAssertFalse(fermo.corrisponde(online))
+        XCTAssertEqual(fermo.etichetta, tr("Guarda", "Watch"))
+        let parziale = try XCTUnwrap(Ripresa(J(["film": "film-1", "punto_s": 80])))
+        XCTAssertEqual(parziale.etichetta, tr("Riprendi", "Resume") + " " + orologio(80))
+        let speciale = try XCTUnwrap(Ripresa(J(["serie": "film-1", "st": 0, "ep": 3, "st_visuale": 2, "ep_visuale": 12, "punto_s": 0])))
+        XCTAssertTrue(speciale.corrisponde(serie))
+        XCTAssertFalse(speciale.corrisponde(film))
+        XCTAssertEqual(speciale.cosa, .episodio(serie: "film-1", st: 0, ep: 3))
+        XCTAssertEqual(speciale.etichetta, tr("Guarda ", "Watch ") + sigla(2, 12))
+        let ripreso = try XCTUnwrap(Ripresa(J(["serie": "film-1", "st": 0, "ep": 3, "punto_s": 120])))
+        XCTAssertEqual(ripreso.etichetta, tr("Riprendi ", "Resume ") + sigla(0, 3))
+    }
     func testCerca() {
         XCTAssertEqual(cercaTitoli(Esempi.home.tutti, "CITTA nebbia").first?.id, "nebbia")
         XCTAssertTrue(cercaTitoli(Esempi.home.tutti, "  ").isEmpty)
@@ -281,9 +302,12 @@ final class RegoleNuoveProve: XCTestCase {
     private weak var ora: Motore?
     /// What the player was doing, for whoever reads the log.
     private func stato() -> String {
-        guard let m = ora, let i = m.player.currentItem else { return "no item, error: \(ora?.errore ?? "-") \(ora?.pc.ultimoGuasto.prefix(500) ?? "")" }
-        let l = i.errorLog()?.events.suffix(3).map { "\($0.errorStatusCode) \($0.errorDomain) \($0.errorComment ?? "") \($0.uri ?? "")" } ?? []
-        return "pos \(m.pos) attesa \(m.attesa) status \(i.status.rawValue) rate \(m.player.rate) error \(m.errore ?? "-") \(i.error.map { "\($0 as NSError)" } ?? "") log \(l) flow \(m.video?.flusso.prefix(40) ?? "")"
+        guard let m = ora, let i = m.player.currentItem else { return "no item, error: \(ora?.errore ?? "-")" }
+        let l = i.errorLog()?.events.suffix(3).map { "\($0.errorStatusCode) \($0.errorDomain)" } ?? []
+        let e = (i.error as NSError?).map { "\($0.domain) \($0.code)" } ?? "-"
+        let flusso = m.video.map { $0.sessione.isEmpty ? "direct/local" : "prepared" } ?? "-"
+        let accessi = i.accessLog()?.events.last
+        return "pos \(m.pos) attesa \(m.attesa) status \(i.status.rawValue) control \(m.player.timeControlStatus.rawValue) rate \(m.player.rate) error \(m.errore ?? "-") \(e) log \(l) flow \(flusso) duration \(m.durata) bytes \(accessi?.numberOfBytesTransferred ?? 0) stalls \(accessi?.numberOfStalls ?? 0) bitrate \(accessi?.observedBitrate ?? 0)"
     }
     private func finche(_ cosa: String, _ secondi: Double = 40, _ vero: () -> Bool) async throws {
         let fine = Date().addingTimeInterval(secondi)
@@ -331,8 +355,8 @@ final class RegoleNuoveProve: XCTestCase {
         ora = h
         h.avvia(20)
         try await finche("HEVC plays from the middle") { h.pos > 23 || h.errore != nil }
-        XCTAssertNil(h.errore)
-        XCTAssertEqual(h.player.currentItem?.presentationSize.width, 1280)
+        XCTAssertNil(h.errore, stato())
+        XCTAssertEqual(h.player.currentItem?.presentationSize.width, 1280, stato())
         h.vai(45)
         try await finche("HEVC after a jump") { h.pos > 47 && !h.attesa }
         h.chiudi()
@@ -343,7 +367,8 @@ final class RegoleNuoveProve: XCTestCase {
         ora = c
         c.avvia(0)
         try await finche("converted film plays", 150) { c.pos > 2 || c.errore != nil }
-        XCTAssertNil(c.errore)
+        XCTAssertNil(c.errore, stato())
+        XCTAssertGreaterThan(c.pos, 2, stato())
         c.chiudi()
         try await Task.sleep(nanoseconds: 1_000_000_000)
 

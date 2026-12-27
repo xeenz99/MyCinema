@@ -17,6 +17,7 @@ CREDITI = 600         # in un film lungo il 90% cade ben prima della fine: senza
 MINIMO = 10           # secondi: con meno il video è stato solo aperto
 SOGLIA_HOME_FILM = 120
 SOGLIA_HOME_EPISODIO = 60
+ATTESA_FALLBACK_NATIVO = 35  # native progress normally arrives every 10 s; tolerate delayed acknowledgements
 MASSIMO = 400         # voci tenute: le più recenti
 _blocco = threading.RLock()
 _vivi = {}            # dispositivo -> quando si è fatto sentire e quando stava riproducendo
@@ -211,20 +212,23 @@ def _secondi_home(prima, dopo):
     if not prima or prima.get("finito"):
         return 0
     base = _contatore_home(prima, limite if (prima.get("posizione_s") or 0) >= MINIMO else 0)
-    if prima.get("dispositivo") != dopo["dispositivo"]:
+    if (prima.get("dispositivo") != dopo["dispositivo"]
+            or bool(prima.get("fallback_nativo")) != bool(dopo.get("fallback_nativo"))):
         return base
     return min(limite, round(base + _tempo_osservato(prima, dopo), 1))
 
 
 def _tempo_osservato(prima, dopo):
-    if not prima or prima.get("finito") or prima.get("dispositivo") != dopo["dispositivo"] or dopo["dispositivo"] in visioni.SENZA_VISIONE:
+    if (not prima or prima.get("finito") or prima.get("dispositivo") != dopo["dispositivo"]
+            or bool(prima.get("fallback_nativo")) != bool(dopo.get("fallback_nativo"))
+            or dopo["dispositivo"] in visioni.SENZA_VISIONE):
         return 0
     passati = dopo["quando"] - prima["quando"]
     fatti = dopo["posizione_s"] - (prima.get("posizione_s") or 0)
     return min(fatti, passati) if 0 < passati <= 60 and 0 < fatti <= passati * 2.1 + 6 else 0
 
 
-def registra(voci, dispositivo="", *, ripristino=False):
+def registra(voci, dispositivo="", *, ripristino=False, fallback_nativo=False):
     """voci: identità del titolo più posizione_s, durata_s e quando (secondi, orologio del PC).
 
     Ritorna quelle accettate: una visione più vecchia di quella già nota non cambia niente."""
@@ -240,6 +244,11 @@ def registra(voci, dispositivo="", *, ripristino=False):
         for v in voci:
             k = chiave(v)
             prima = registro.get(k)
+            # A native conversion ping must not replace a recent real player report.
+            # Check under the same lock as publication to avoid races with /api/posizioni.
+            if (fallback_nativo and prima and not prima.get("fallback_nativo")
+                    and 0 <= v["quando"] - prima["quando"] <= ATTESA_FALLBACK_NATIVO):
+                continue
             # Un'ora nel futuro viene da quando l'orologio del PC era sbagliato: non deve bloccare i punti veri.
             if prima and v["quando"] <= prima["quando"] <= ora + 60:
                 continue
@@ -249,6 +258,8 @@ def registra(voci, dispositivo="", *, ripristino=False):
             registro[k] = dict({c: v.get(c) for c in ("tipo", "titolo", "anno", "serie", "stagione", "episodio", "percorso")},
                                posizione_s=round(float(v["posizione_s"]), 1), durata_s=round(durata, 1), quando=v["quando"],
                                dispositivo=str(dispositivo)[:60], finito=finito)
+            if fallback_nativo:
+                registro[k]["fallback_nativo"] = True
             registro[k]["secondi_home"] = (_contatore_home(v, soglia_home(v)) if ripristino
                                           else _secondi_home(prima, registro[k]))
             nascosta = nascoste.get(k)
@@ -264,7 +275,8 @@ def registra(voci, dispositivo="", *, ripristino=False):
                     else:
                         nascoste[k] = dict(nascosta, secondi=secondi)
             accettate.append(registro[k])
-            if dispositivo not in visioni.SENZA_VISIONE:
+            if (dispositivo not in visioni.SENZA_VISIONE
+                    and (not prima or bool(prima.get("fallback_nativo")) == bool(fallback_nativo))):
                 guardati.append((registro[k], visioni.da_avanzamento(prima, registro[k], ora)))
         if accettate:
             if len(registro) > MASSIMO:

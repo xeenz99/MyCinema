@@ -144,7 +144,7 @@ class ProvePlayer(unittest.TestCase):
         self.p.sessions[sid] = sessione(dal_pc=False)
         self.p.ping(sid, "10", sequenza="1")
         self.p.chiudi(sid)
-        self.assertEqual(self.punti, [(10.0, 6000)])   # the TV and the phone say it themselves
+        self.assertEqual(self.punti, [(10.0, 6000, False, False, True)])   # fallback only; native app owns the finished mark
 
     def test_sessione_inesistente_rifiutata(self):
         for sid in ("", "x", "a" * 32, "../" + "a" * 29, None):

@@ -378,7 +378,7 @@ class Dati:
             logging.exception("titoli di coda non letti")
             return 0
 
-    def annota_punto(self, corpo, pos, durata, fine=False, fermo=False):
+    def annota_punto(self, corpo, pos, durata, fine=False, fermo=False, fallback_nativo=False):
         """Dal player del PC e della web app, mentre si guarda e alla chiusura."""
         from core import riprese
         voce = self._voce_ripresa({k: int(v) if k in ("st", "ep") else v for k, v in corpo.items()})
@@ -388,7 +388,9 @@ class Dati:
             nota = riprese.di(voce)
             accettate = [nota] if nota and nota.get("dispositivo") == "MyCinema" else []
         else:
-            accettate = riprese.registra([dict(voce, posizione_s=pos, durata_s=durata, quando=time.time(), coda_s=self._coda_di(voce, durata))], "MyCinema")
+            punti = [dict(voce, posizione_s=pos, durata_s=durata, quando=time.time(), coda_s=self._coda_di(voce, durata))]
+            accettate = (riprese.registra(punti, "MyCinema", fallback_nativo=True)
+                         if fallback_nativo else riprese.registra(punti, "MyCinema"))
         if fine:
             self._dopo_visione(accettate)
 

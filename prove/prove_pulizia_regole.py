@@ -105,6 +105,24 @@ class SoloSeGuardato(Libreria):
         self.guarda(*((t, t) for t in range(0, 8480, 10)))
         self.assertEqual(self.via(), ["Ultron (2015)"])
 
+    def test_film_tv_convertito_completato_candidato_dopo_giorno(self):
+        import datetime as dt
+        for t in range(0, 121, 10):
+            # Two transport paths send the same progress during converted playback.
+            with patch("core.riprese.time.time", return_value=self.ora + t):
+                riprese.registra([dict(self.voce, posizione_s=t, durata_s=120,
+                                      quando=self.ora + t)], "MyCinema", fallback_nativo=True)
+            with patch("core.riprese.time.time", return_value=self.ora + t + .1):
+                riprese.registra([dict(self.voce, posizione_s=t, durata_s=120,
+                                      quando=self.ora + t + .1)], "TV Samsung")
+        self.assertTrue(riprese.di(self.voce)["finito"])
+        self.assertTrue(visioni.guardato_davvero("Ultron", 120, 2015))
+        visti.segna_film("Ultron", True, 2015,
+                         data=dt.datetime.fromtimestamp(self.ora + 120, dt.timezone.utc).isoformat())
+        self.assertEqual([x["percorso"] for x in pulizia_visti.da_cancellare_in_automatico(
+            str(self.lib))], [str(self.film)])
+        self.assertTrue(self.film.is_file())  # candidate only, never delete fixture
+
     def test_a_velocita_doppia_vale(self):
         self.guarda(*((t, 2 * t) for t in range(0, 4240, 10)))
         self.assertEqual(self.via(), ["Ultron (2015)"])

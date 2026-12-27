@@ -159,3 +159,5 @@ See active checkpoint for full residual inventory. Initial 22/22 coverage, not f
 - B38.2b film cleanup: `prove/prove_pulizia_regole.py::SoloSeGuardato.test_film_guardato_con_grafia_diversa_stesso_anno` verifies actual playback under case/separator variants, exact year and media type, insufficient evidence and competing copies remain protected.
 
 - B38.2a follow-up: `prove/prove_windows.py` (series from folder and TVmaze) now checks the exact year-qualified output and nested same-title editions remain separate; existing online checks unchanged.
+
+- B38.2b native progress: `prove/prove_visioni_dispositivi.py::Storico.test_native_conversion_ping_preserves_actual_viewing_and_fallback`, `prove/prove_pulizia_regole.py::SoloSeGuardato.test_film_tv_convertito_completato_candidato_dopo_giorno`, native callback contract in `prove/prove_player.py`; interleaved conversion/native points, fallback outage and reconnect, verified actual viewing and safe next-day candidate only.

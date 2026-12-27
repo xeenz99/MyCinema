@@ -42,6 +42,52 @@ class Storico(Base):
         self.assertAlmostEqual(r["secondi_totali"], 40, delta=1)
         self.assertEqual(len(visioni._dati()["sessioni"]), 1)
 
+    def test_native_conversion_ping_preserves_actual_viewing_and_fallback(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from core.player import GestorePlayer
+        from core.ui_web import Dati
+        d = SimpleNamespace(_voce_ripresa=lambda _: FILM, _coda_di=lambda *a: 0,
+                            _dopo_visione=Mock())
+        with patch("core.player.threading.Thread"):
+            player = GestorePlayer(al_punto=lambda *a: Dati.annota_punto(d, *a))
+        self.addCleanup(player.chiudi_tutte)
+        sid = "a" * 32
+        player.sessions[sid] = {"lavoro": Mock(), "titolo": {"film": "x"}, "durata": 9000,
+                                "dal_pc": False, "last": time.monotonic(), "in_visione": time.monotonic()}
+        da = time.time() - 1000
+        # The ping and the TV's own report arrive interleaved throughout the film.
+        for n in range(5):
+            pos = n * 10
+            with patch("core.riprese.time.time", return_value=da + pos):
+                player.ping(sid, pos, sequenza=n + 1)
+            with patch("core.riprese.time.time", return_value=da + pos + .1):
+                riprese.registra([dict(FILM, posizione_s=pos, durata_s=9000, quando=da + pos + .1)], "TV Samsung")
+        self.assertAlmostEqual(visioni.riproduzione()["secondi_totali"], 40, delta=1)
+        self.assertEqual(riprese.di(FILM)["dispositivo"], "TV Samsung")
+        self.assertFalse(riprese.di(FILM).get("fallback_nativo"))
+        # When the native reports disappear, server pings still retain the resume point.
+        with patch("core.riprese.time.time", return_value=da + 90):
+            player.ping(sid, 90, sequenza=6)
+        self.assertEqual(riprese.di(FILM)["posizione_s"], 90)
+        self.assertTrue(riprese.di(FILM)["fallback_nativo"])
+        self.assertAlmostEqual(visioni.riproduzione()["secondi_totali"], 40, delta=1)
+        with patch("core.riprese.time.time", return_value=da + 100):
+            player.ping(sid, 100, sequenza=7)
+        self.assertAlmostEqual(visioni.riproduzione()["secondi_totali"], 50, delta=1)
+        # Reconnection must not count the same interval again, and the next ping cannot replace it.
+        with patch("core.riprese.time.time", return_value=da + 100.1):
+            riprese.registra([dict(FILM, posizione_s=100, durata_s=9000, quando=da + 100.1)], "TV Samsung")
+        with patch("core.riprese.time.time", return_value=da + 110):
+            player.ping(sid, 110, sequenza=8)
+        with patch("core.riprese.time.time", return_value=da + 110.1):
+            riprese.registra([dict(FILM, posizione_s=110, durata_s=9000, quando=da + 110.1)], "TV Samsung")
+        self.assertAlmostEqual(visioni.riproduzione()["secondi_totali"], 60, delta=1)
+        self.assertEqual(riprese.di(FILM)["posizione_s"], 110)
+        self.assertEqual(riprese.di(FILM)["dispositivo"], "TV Samsung")
+        self.assertFalse(visioni.guardato_davvero("Dune", 9000, 2021))
+        d._dopo_visione.assert_not_called()
+
     def test_telefono_senza_rete_e_segni_a_mano(self):
         self.guarda(FILM, [(0, 3000)], "Telefono", time.time() - 7200)
         riprese.dimentica([EP], True)

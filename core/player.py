@@ -239,7 +239,12 @@ class GestorePlayer:
             return
         sessione["pos_annotata"] = pos
         try:
-            self.al_punto(sessione["titolo"], pos, sessione.get("durata") or 0, *((True, prima is not None and abs(pos - prima) < .5) if fine else ()))
+            if sessione.get("dal_pc", False):
+                self.al_punto(sessione["titolo"], pos, sessione.get("durata") or 0,
+                              *((True, prima is not None and abs(pos - prima) < .5) if fine else ()))
+            else:
+                # Native apps send their own authoritative resume points. This ping is only a fallback.
+                self.al_punto(sessione["titolo"], pos, sessione.get("durata") or 0, False, False, True)
         except Exception:
             logging.exception("punto di ripresa non annotato")
 

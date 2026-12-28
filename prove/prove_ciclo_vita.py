@@ -565,6 +565,7 @@ class ProveCicloVita(unittest.TestCase):
                 modulo_media.locandina("https://image.tmdb.org/t/p/w500/copertina.jpg", stop=stop)
             apri.assert_not_called()
             self.assertFalse(os.path.exists(os.path.join(cartella, "locandine")))
+            self.assertFalse(os.path.exists(os.path.join(cartella, "cache")))
 
     def test_locandina_completa_viene_pubblicata_solo_a_fine_download(self):
         import tempfile
@@ -577,9 +578,27 @@ class ProveCicloVita(unittest.TestCase):
              mock.patch.object(modulo_media, "_apri_locandina", return_value=risposta):
             percorso = modulo_media.locandina("https://image.tmdb.org/t/p/w500/copertina.jpg")
             self.assertTrue(os.path.isfile(percorso))
+            self.assertEqual(os.path.dirname(percorso), os.path.join(cartella, "cache", "locandine"))
             with open(percorso, "rb") as file:
                 self.assertEqual(file.read(), b"immagine")
             self.assertFalse(any(n.endswith(".part") for n in os.listdir(os.path.dirname(percorso))))
+
+    def test_locandina_legacy_riutilizzata_senza_rete(self):
+        import tempfile
+        from core import media as modulo_media
+        with tempfile.TemporaryDirectory() as cartella, \
+             mock.patch.object(modulo_media.android, "cartella_dati", return_value=cartella), \
+             mock.patch.object(modulo_media, "_apri_locandina") as apri:
+            import re
+            url = "https://image.tmdb.org/t/p/w500/copertina.jpg"
+            vecchia = os.path.join(cartella, "locandine")
+            os.makedirs(vecchia)
+            percorso = os.path.join(vecchia, re.sub(r"[^a-z0-9]+", "_", url.lower())[-80:] + ".jpg")
+            with open(percorso, "wb") as file:
+                file.write(b"immagine")
+            self.assertEqual(modulo_media.locandina(url), percorso)
+            apri.assert_not_called()
+            self.assertFalse(os.path.exists(os.path.join(cartella, "cache")))
 
     def test_arresto_thread_completo_rileva_worker_residui(self):
         from core.ciclo_vita import arresto_thread_completo

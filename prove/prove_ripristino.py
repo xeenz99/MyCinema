@@ -61,12 +61,15 @@ class ProveRipristino(unittest.TestCase):
         self.scrivi(self.attiva, "impostazioni.json", '{"tema":"Scuro"}')
         self.scrivi(self.attiva, "vecchio.json", '{"da":"eliminare"}')
         self.scrivi(self.attiva, "locandine/cache.txt", "da conservare")
+        self.scrivi(self.attiva, "cache/anteprime/indice.json", '{"fogli":1}')
 
         self.assertTrue(backup.ripristina_mycinema("2026-12-13 12.00.00"))
         with open(os.path.join(self.attiva, "impostazioni.json"), encoding="utf-8") as f:
             self.assertEqual(f.read(), '{"tema":"Chiaro"}')
         self.assertFalse(os.path.exists(os.path.join(self.attiva, "vecchio.json")))
         self.assertTrue(os.path.isfile(os.path.join(self.attiva, "locandine", "cache.txt")))
+        with open(os.path.join(self.attiva, "cache", "anteprime", "indice.json"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), '{"fogli":1}')
         sicurezza = [n for n in os.listdir(self.base) if n.startswith("Sicurezza ripristino ")]
         self.assertEqual(len(sicurezza), 1)
         self.assertTrue(os.path.isfile(os.path.join(self.base, sicurezza[0], "MyCinema", "vecchio.json")))

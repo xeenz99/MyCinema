@@ -16,7 +16,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from core import android, catalogo, identificazioni, impostazioni, tmdb, rete_sicura
+from core import android, cache_layout, catalogo, identificazioni, impostazioni, tmdb, rete_sicura
 from core.sincronizza import elenco_locale
 
 API = "https://api.tvmaze.com"
@@ -831,7 +831,7 @@ def locandina(url, lato=180, stop=None):
     if not immagine_permessa(url):
         return None
     _controlla_stop(stop)
-    cartella = os.path.join(android.cartella_dati(), "locandine")
+    cartella = cache_layout.cartella(android.cartella_dati(), "locandine")
     os.makedirs(cartella, exist_ok=True)
     nome = re.sub(r"[^a-z0-9]+", "_", url.lower())[-80:] + ".jpg"
     p = os.path.join(cartella, nome)
@@ -911,7 +911,7 @@ def comprimi_immagine(percorso, qualita=82):
 def compatta_locandine(limite=LIMITE_LOCANDINE, stop=None):
     """Una volta in sottofondo: comprime le copertine già scaricate e, se la cartella supera il limite,
     cancella le meno usate (si riscaricano da sole quando servono). Ritorna (byte prima, byte dopo)."""
-    cartella = os.path.join(android.cartella_dati(), "locandine")
+    cartella = cache_layout.cartella(android.cartella_dati(), "locandine")
     if not os.path.isdir(cartella):
         return 0, 0
     file = []

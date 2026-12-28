@@ -10,7 +10,7 @@ import os
 import shutil
 import time
 
-from core import android, cartelli, controllo_file, diretto, peso
+from core import android, cache_layout, cartelli, controllo_file, diretto, peso
 
 VERSIONE = 2  # Rebuild old low-resolution preview sheets, never the source video.
 COLONNE = RIGHE = 5
@@ -21,7 +21,7 @@ LIBERI = 5 * 1024 ** 3        # sotto questo spazio libero sul disco non se ne f
 
 
 def cartella():
-    return os.path.join(android.cartella_dati(), "anteprime")
+    return cache_layout.cartella(android.cartella_dati(), "anteprime")
 
 
 def _posto(percorso):

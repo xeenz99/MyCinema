@@ -36,6 +36,11 @@ class SincroniaTest {
 
     @Before fun apri() {
         contesto = RuntimeEnvironment.getApplication()
+        // Which scope the PC is in now is asked before every upload: here an older PC answers, without scopes.
+        server.dispatcher = object : okhttp3.mockwebserver.QueueDispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) =
+                if (domanda(request.body.clone().readUtf8())) MockResponse().setBody("""{"ok":true}""") else super.dispatch(request)
+        }
         server.start(java.net.InetAddress.getByName("127.0.0.1"), 0)
         pc = Pc("http://127.0.0.1:${server.port}/", "1", sessione)
         scarichi = Scarichi.nuovoPerProve(contesto)
@@ -44,7 +49,8 @@ class SincroniaTest {
     @After fun chiudi() = server.shutdown()
 
     private fun rispondi(riprese: String = "[]", scarto: Double = 0.0) = server.enqueue(MockResponse().setBody("""{"ok":true,"adesso":${Visioni.ora() - scarto},"riprese":$riprese}"""))
-    private fun inviato() = JSONObject(server.takeRequest().body.readUtf8()).getJSONArray("voci")
+    private fun domanda(corpo: String) = "\"recupero_ambito_solo\":true" in corpo
+    private fun inviato(): org.json.JSONArray { while (true) { val c = server.takeRequest().body.readUtf8(); if (!domanda(c)) return JSONObject(c).getJSONArray("voci") } }
 
     /** Beta 30: finito un episodio e passati al dopo, uscendo il primo non risultava ancora visto. */
     /** The picture shown over the bar comes from the right sheet and the right place. */
@@ -72,7 +78,7 @@ class SincroniaTest {
         visioni.annota(film, 600.0, 6000.0)
         server.enqueue(MockResponse().setResponseCode(500))
         assertFalse(visioni.sincronizza(pc))
-        server.takeRequest()
+        assertEquals(1, inviato().length())
         val dopo = Visioni.nuovoPerProve(contesto, scarichi)
         assertEquals(600.0, dopo.di(film)!!.pos, 0.0)
         rispondi()

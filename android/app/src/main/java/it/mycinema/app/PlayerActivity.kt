@@ -174,7 +174,23 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         riprovato = false
         sigleSaltate.clear()
         dorme = false
+        origine = null
+        visione++
         apri(posizione, null)
+    }
+
+    /** The scope this viewing belongs to. Decided at its start and kept when the same video is opened again for a fault, a track or the quality. */
+    private var origine: String? = null
+    private var visione = 0
+
+    private fun origineDellaCopia(s: Scaricato) {
+        if (origine != null) return
+        origine = s.ambito
+        val p = pc ?: return
+        if (Ambiti.valido(s.ambito)) return
+        // Downloaded before scopes were recorded: only the PC reachable now, at the start, can say whose viewing this is.
+        val questa = visione
+        ambito.launch { val a = Ambiti.scopri(p, aperto = true); if (questa == visione && Ambiti.valido(a)) origine = a }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -346,6 +362,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         orientamento()
         locale = scarichi.pronto(c)
         locale?.let { s ->
+            origineDellaCopia(s)
             player.trackSelectionParameters = preferenzeTracce()
             val inizio = da ?: s.posizione.takeIf { !RegoleScarichi.finito(it, s.durata) } ?: 0.0
             avvia(MediaItem.Builder().setUri(Uri.fromFile(scarichi.file(s))).setMediaMetadata(dati()).build(), inizio)
@@ -357,6 +374,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
                 val dispositivo = if (soloConversione) "h264,aac" else dispositivo()
                 val v = p.video(c, dispositivo, lato(), da, audio, soloConversione, linguaAudio, qualita(), ridotta)
                 video = v
+                if (origine == null) origine = v.ambito
                 // Le scelte del PC valgono anche per i video scaricati. Le sigle: qui può essere stato deciso altro.
                 prefs.edit().putInt("pc_salto", v.salto).putInt("pc_prossimo_dopo", v.prossimoDopo).putBoolean("pc_salta_sigle", v.saltaSigle).putBoolean("pc_torna_indietro", v.tornaIndietro).apply()
                 stato = stato.copy(salto = v.salto, saltaDaSolo = prefs.getBoolean("player_salta_sigle", v.saltaSigle))
@@ -479,7 +497,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         val pos = fino ?: posizione()
         // Fermi sullo stesso punto non è una visione nuova: chi intanto è andato avanti altrove ha ragione lui.
         if (!dorme && annotato?.let { (chi, dove) -> chi == c.chiave && kotlin.math.abs(dove - pos) < .5 } != true) {
-            visioni.annota(c, pos, durata(), RegoleScarichi.finito(pos, durata(), segmenti()))
+            visioni.annota(c, pos, durata(), RegoleScarichi.finito(pos, durata(), segmenti()), ambito = origine.orEmpty())
             annotato = c.chiave to pos
         }
         val p = pc ?: return
@@ -599,7 +617,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         val base = nome.replace(Regex("\\s*·?\\s*S\\d+E\\d+.*$"), "")
         // Un episodio lasciato ai titoli di coda è finito, anche se mancano minuti.
         if (finito) {
-            visioni.annota(c, durata(), durata(), finito = true)
+            visioni.annota(c, durata(), durata(), finito = true, ambito = origine.orEmpty())
             pc?.let { p -> CHIUSURE.launch { if (!visioni.sincronizza(p)) Avvisi.inviaDopo(applicationContext) } }
             iniziato = false
         }

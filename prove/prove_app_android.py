@@ -97,13 +97,33 @@ class RipreseConfermate(unittest.TestCase):
 
     def test_scoperta_scoped_prima_di_eventi_offline(self):
         codice = (APP / "Visioni.kt").read_text(encoding="utf-8")
+        domanda = codice.split("fun domanda(", 1)[1].split("suspend fun scopri(", 1)[0]
+        self.assertIn('.put("recupero_ambito_solo", true)', domanda)
+        self.assertIn('.put("voci", JSONArray())', domanda)
         invio = codice.split("suspend fun sincronizza(", 1)[1]
-        self.assertIn('.put("recupero_ambito_solo", true)', invio)
-        self.assertIn('.put("voci", JSONArray())', invio)
+        self.assertLess(invio.index("pc.posizioni(Ambiti.domanda(inCorso, aperto))"), invio.index("pc.posizioni(corpo)"))
+        self.assertLess(invio.index("tutte.filter { Ambiti.spetta(it.ambito, attuale) }"), invio.index("pc.posizioni(corpo)"))
+        self.assertIn("JSONArray(mandate.map { it.json() })", invio)   # never the scope of the single points
         self.assertLess(invio.index("confermate.preparaAmbito(scoperta, corpo)"), invio.index("pc.posizioni(corpo)"))
         self.assertLess(invio.index("confermate.confermaAmbito(corpo, r)"), invio.index("coda.remove("))
         self.assertIn('corpo.put("adesso", ora())', invio)
-        self.assertIn('if (i !in riprova && coda[v.chiave] == v)', invio)
+        self.assertIn('if (i !in riprova && coda[v.posto] == v)', invio)
+
+
+    def test_ambito_di_origine_di_video_e_copie(self):
+        """The scope is taken when a playback or a download starts, and follows every point and every new download of the same copy."""
+        player = (APP / "PlayerActivity.kt").read_text(encoding="utf-8")
+        self.assertEqual(player.count("visioni.annota("), player.count("ambito = origine.orEmpty())"))
+        self.assertIn("if (origine == null) origine = v.ambito", player)
+        self.assertEqual(player.count("origine = null"), 1)   # only for a new viewing, never when the same one is reopened
+        self.assertIn("origine = null", player.split("private fun apriDa(", 1)[1].split("private fun origineDellaCopia(", 1)[0])
+        app = (APP / "AppActivity.kt").read_text(encoding="utf-8")
+        prendi = app.split("private suspend fun prendi(", 1)[1]
+        self.assertLess(prendi.index("Ambiti.scopri(p)"), prendi.index("scarichi.prepara("))
+        for codice in (app, (APP / "Scarichi.kt").read_text(encoding="utf-8")):
+            for riga in codice.splitlines():
+                if "s.poster, s.automatico" in riga:   # the same copy, downloaded again
+                    self.assertIn("s.ambito", riga)
 
 
 class TestiNelleDueLingue(unittest.TestCase):

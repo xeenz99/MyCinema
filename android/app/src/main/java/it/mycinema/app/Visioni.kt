@@ -9,8 +9,41 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** Un punto raggiunto su questo telefono. [quando] in secondi, orologio del telefono: il PC corregge la differenza. */
-data class Visione(val chiave: String, val pos: Double, val durata: Double, val quando: Double, val finito: Boolean) {
+/**
+ * The opaque installation/profile scope declared by the PC when a playback or a download started, never the one found at upload.
+ * Empty: a PC or a point of an earlier version, without scopes. [AMBIGUO]: the PC could not tell. Otherwise 64 hexadecimal digits.
+ */
+internal object Ambiti {
+    const val AMBIGUO = "null"
+    private val FORMA = Regex("[a-f0-9]{64}")
+    fun valido(a: String) = FORMA.matches(a)
+    fun di(o: JSONObject, k: String = "recupero_ambito"): String = if (!o.has(k)) "" else (o.opt(k) as? String)?.takeIf(::valido) ?: AMBIGUO
+
+    /** Whether a pending point may go to the PC that now declares [attuale]. The others stay on the phone, untouched. */
+    fun spetta(origine: String, attuale: String) = when (attuale) {
+        "" -> origine.isEmpty()
+        AMBIGUO -> origine.isEmpty() || origine == AMBIGUO
+        else -> origine == attuale
+    }
+
+    fun domanda(inCorso: Boolean = false, aperto: Boolean = false): JSONObject = JSONObject().put("recupero_ambito_solo", true)
+        .put("conferma_singola", true).put("recupero_confermato", true).put("adesso", Visioni.ora()).put("dispositivo", Build.MODEL)
+        .put("in_corso", inCorso).put("aperto", aperto).put("voci", JSONArray())
+
+    /** Read-only question at the moment of a download or of the start of a copy that has no scope yet. */
+    suspend fun scopri(pc: Pc, aperto: Boolean = false): String = try {
+        val sessione = pc.cookie()
+        val r = pc.posizioni(domanda(aperto = aperto))
+        if (r.opt("ok") != true || pc.cookie() != sessione) AMBIGUO else di(r)
+    } catch (e: CancellationException) { throw e } catch (e: Exception) { AMBIGUO }
+}
+
+/** Un punto raggiunto su questo telefono. [quando] in secondi, orologio del telefono: il PC corregge la differenza. [ambito]: vedi [Ambiti]. */
+data class Visione(val chiave: String, val pos: Double, val durata: Double, val quando: Double, val finito: Boolean, val ambito: String = "") {
+    /** One pending point per title and scope: the same episode in two profiles is two points. */
+    val posto: String get() = if (ambito.isEmpty()) chiave else "$ambito|$chiave"
+    fun registro(): JSONObject = json().apply { if (ambito.isNotEmpty()) put("ambito", ambito) }
+    /** For the PC, which only needs the scope once and never those of the other points. */
     fun json(): JSONObject = JSONObject().put("pos", pos).put("durata", durata).put("quando", quando).put("finito", finito).apply {
         when (val c = Cosa.da(chiave)) {
             is Cosa.Film -> put("film", c.id)
@@ -22,7 +55,7 @@ data class Visione(val chiave: String, val pos: Double, val durata: Double, val 
         fun da(o: JSONObject): Visione? {
             val cosa = o.testoONull("film")?.let { Cosa.Film(it) }
                 ?: o.testoONull("serie")?.let { s -> Cosa.Episodio(s, o.intero("st") ?: return null, o.intero("ep") ?: return null) } ?: return null
-            return Visione(cosa.chiave, o.optDouble("pos", 0.0), o.optDouble("durata", 0.0), o.optDouble("quando", 0.0), o.optBoolean("finito"))
+            return Visione(cosa.chiave, o.optDouble("pos", 0.0), o.optDouble("durata", 0.0), o.optDouble("quando", 0.0), o.optBoolean("finito"), Ambiti.di(o, "ambito"))
         }
     }
 }
@@ -136,18 +169,23 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
     private val invio = Mutex()
     private val finite = LinkedHashSet<String>()
 
-    init { runCatching { JSONArray(registro.readText()).oggetti().mapNotNull(Visione::da).forEach { coda[it.chiave] = it } } }
+    init { runCatching { JSONArray(registro.readText()).oggetti().mapNotNull(Visione::da).forEach { coda[it.posto] = it } } }
 
+    /** Everything the PC has not confirmed, also the points held for another profile or of unknown origin. */
     @Synchronized fun inAttesa(): List<Visione> = coda.values.toList()
-    @Synchronized fun di(cosa: Cosa): Visione? = coda[cosa.chiave]
+    /** Origins that did not belong to the PC and profile of the last exchange. */
+    private var trattenuti = emptySet<String>()
+    /** Without the points held at the last exchange: asking again at once would change nothing. */
+    @Synchronized fun daMandare(): List<Visione> = coda.values.filter { it.ambito !in trattenuti }
+    @Synchronized fun di(cosa: Cosa): Visione? = daMandare().filter { it.chiave == cosa.chiave }.maxByOrNull { it.quando }
 
     /** I titoli finiti qui da quando lo si è chiesto l'ultima volta: le pagine li segnano subito, senza aspettare il PC. */
     @Synchronized fun prendiFinite(): List<String> = finite.toList().also { finite.clear() }
 
     /** Annota: vale anche se il telefono si spegne subito dopo. */
-    @Synchronized fun annota(cosa: Cosa, pos: Double, durata: Double, finito: Boolean = RegoleScarichi.finito(pos, durata), adesso: Double = ora()) {
-        val v = Visione(cosa.chiave, pos, durata, adesso, finito)
-        coda[v.chiave] = v
+    @Synchronized fun annota(cosa: Cosa, pos: Double, durata: Double, finito: Boolean = RegoleScarichi.finito(pos, durata), adesso: Double = ora(), ambito: String = "") {
+        val v = Visione(cosa.chiave, pos, durata, adesso, finito, ambito)
+        coda[v.posto] = v
         if (finito) finite.add(v.chiave) else finite.remove(v.chiave)
         salva()
         scarichi.ricorda(cosa) { it.copy(posizione = pos, durata = if (durata > 0) durata else it.durata, quando = adesso, visto = finito) }
@@ -156,16 +194,21 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
     /** Manda e riceve. false se il PC non risponde: si riprova alla prossima occasione. */
     suspend fun sincronizza(pc: Pc, inCorso: Boolean = false, aperto: Boolean = false): Boolean = invio.withLock {
         val sessione = pc.cookie()
-        val mandate = inAttesa()
-        val corpo = JSONObject().put("conferma_singola", true).put("recupero_confermato", true).put("adesso", ora()).put("dispositivo", Build.MODEL).put("in_corso", inCorso).put("aperto", aperto).put("voci", JSONArray(mandate.map { it.json() }))
+        val tutte = inAttesa()
+        val corpo = JSONObject().put("conferma_singola", true).put("recupero_confermato", true).put("adesso", ora()).put("dispositivo", Build.MODEL).put("in_corso", inCorso).put("aperto", aperto)
+        var attuale = ""
+        var mandate = emptyList<Visione>()
         val r = try {
-            if (confermate.haCopie()) {
-                val scoperta = pc.posizioni(JSONObject().put("recupero_ambito_solo", true)
-                    .put("conferma_singola", true).put("recupero_confermato", true)
-                    .put("adesso", corpo.get("adesso")).put("dispositivo", Build.MODEL)
-                    .put("in_corso", inCorso).put("aperto", aperto).put("voci", JSONArray()))
-                if (pc.cookie() != sessione || !confermate.preparaAmbito(scoperta, corpo)) return@withLock false
+            if (confermate.haCopie() || tutte.isNotEmpty() || scarichi.elenco.any { it.ambito.isNotEmpty() }) {
+                val scoperta = pc.posizioni(Ambiti.domanda(inCorso, aperto))
+                if (pc.cookie() != sessione || scoperta.opt("ok") != true) return@withLock false
+                attuale = Ambiti.di(scoperta)
+                // A PC that cannot identify itself is accepted only while nothing was ever confirmed for a scope.
+                if (attuale == Ambiti.AMBIGUO) { if (!scoperta.isNull("recupero_ambito") || confermate.haCopie()) return@withLock false }
+                else if (!confermate.preparaAmbito(scoperta, corpo)) return@withLock false
             }
+            mandate = tutte.filter { Ambiti.spetta(it.ambito, attuale) }
+            corpo.put("voci", JSONArray(mandate.map { it.json() }))
             corpo.put("adesso", ora()) // correct clock offset at upload, not at discovery
             pc.posizioni(corpo)
         } catch (e: CancellationException) { throw e } catch (e: Exception) { return false }
@@ -184,19 +227,22 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
         val scarto = ora() - r.optDouble("adesso", ora())
         synchronized(this) {
             // Ciò che è cambiato mentre si mandava resta da mandare.
-            mandate.forEachIndexed { i, v -> if (i !in riprova && coda[v.chiave] == v) coda.remove(v.chiave) }
+            mandate.forEachIndexed { i, v -> if (i !in riprova && coda[v.posto] == v) coda.remove(v.posto) }
+            trattenuti = coda.values.map { it.ambito }.filterNot { Ambiti.spetta(it, attuale) }.toSet()
             salva()
         }
-        r.oggetti("riprese").mapNotNull(Visione::da).forEach { ricevi(it.copy(quando = it.quando + scarto)) }
+        r.oggetti("riprese").mapNotNull(Visione::da).forEach { ricevi(it.copy(quando = it.quando + scarto), attuale) }
         true
     }
 
     /** Un altro dispositivo è andato più avanti: vale anche per la copia che c'è qui. */
-    @Synchronized private fun ricevi(v: Visione) {
+    @Synchronized private fun ricevi(v: Visione, attuale: String) {
         val cosa = Cosa.da(v.chiave) ?: return
         // Keep the check and update serialized with annota; compare the current copy.
-        if (coda.containsKey(v.chiave)) return
+        if (coda.values.any { it.chiave == v.chiave }) return
         val qui = scarichi.di(cosa) ?: return
+        // A copy downloaded in one profile does not follow what is watched in another.
+        if (Ambiti.valido(qui.ambito) && qui.ambito != attuale) return
         if (v.quando <= qui.quando + 1) return
         scarichi.ricorda(cosa) {
             if (v.quando > it.quando + 1) it.copy(posizione = v.pos, quando = v.quando, visto = v.finito) else it
@@ -205,7 +251,7 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
 
     private fun salva() {
         val temporaneo = File(registro.path + ".nuovo")
-        temporaneo.writeText(JSONArray(coda.values.map { it.json() }).toString())
+        temporaneo.writeText(JSONArray(coda.values.map { it.registro() }).toString())
         if (!temporaneo.renameTo(registro)) { registro.writeText(temporaneo.readText()); temporaneo.delete() }
     }
 

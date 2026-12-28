@@ -464,7 +464,8 @@ class AppActivity : ComponentActivity() {
     }
 
     private suspend fun prendi(p: Pc, cosa: Cosa, titolo: String, sotto: String, poster: String?, t: Taglia, automatico: Boolean = false) {
-        if (t.largo > 0) scarichi.prepara(p, cosa, titolo, sotto, poster, t.largo, t.byte, automatico) else scarichi.scarica(p, cosa, titolo, sotto, poster, automatico, cavo)
+        val origine = Ambiti.scopri(p)   // asked before downloading: offline there is nobody to ask
+        if (t.largo > 0) scarichi.prepara(p, cosa, titolo, sotto, poster, t.largo, t.byte, automatico, origine) else scarichi.scarica(p, cosa, titolo, sotto, poster, automatico, cavo, ambito = origine)
         if (automatico) return
         visioni.sincronizza(p)   // la copia parte dal punto di adesso, anche se poi il PC si spegne
         avviso(if (t.largo > 0) getString(R.string.download_preparing, "$titolo $sotto".trim()) else if (scarichi.aspettaWifi) getString(R.string.download_waits, titolo) else getString(R.string.download_started, "$titolo $sotto".trim()))
@@ -679,7 +680,7 @@ class AppActivity : ComponentActivity() {
             while (p != null) {
                 delay(30_000)
                 if (!visibile) continue
-                if (visioni.inAttesa().isNotEmpty() && visioni.sincronizza(p)) rileggi()
+                if (visioni.daMandare().isNotEmpty() && visioni.sincronizza(p)) rileggi()
                 val r = runCatching { p.revisione() }.getOrNull() ?: continue
                 if (nota != null && nota != r) rileggi()
                 nota = r
@@ -846,7 +847,7 @@ class AppActivity : ComponentActivity() {
                 scarichi.soloWifi = solo
                 preferenze++
                 // Quelli fermi per la rete ripartono con la nuova regola.
-                if (!solo) scarichi.elenco.filter { it.stato == Scaricato.Stato.IN_ATTESA_WIFI }.forEach { s -> s.cosa?.let { c -> scarichi.togli(s.chiave); scarichi.scarica(p, c, s.titolo, s.sotto, s.poster, s.automatico, largo = s.largo) } }
+                if (!solo) scarichi.elenco.filter { it.stato == Scaricato.Stato.IN_ATTESA_WIFI }.forEach { s -> s.cosa?.let { c -> scarichi.togli(s.chiave); scarichi.scarica(p, c, s.titolo, s.sotto, s.poster, s.automatico, largo = s.largo, ambito = s.ambito) } }
             }, saltaSigle = { prefs.edit().putBoolean("player_salta_sigle", it).apply(); preferenze++ },
             indirizzo = { chiediIndirizzo = true }, sveglia = if (prefs.getString("mac", null) == null) null else ({ sveglia(); avviso(getString(R.string.waking)) }),
             esci = {

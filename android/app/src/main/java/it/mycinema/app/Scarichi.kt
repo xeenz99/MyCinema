@@ -19,6 +19,7 @@ data class Scaricato(
     val byte: Long = 0, val totale: Long = 0, val durata: Double = 0.0, val posizione: Double = 0.0, val quando: Double = 0.0,
     val visto: Boolean = false, val automatico: Boolean = false, val cavo: Boolean = false, val segmenti: List<Segmento> = emptyList(),
     /** Copia adattata a uno schermo largo così (0: il file com'è), e a che punto è il PC nel prepararla. */ val largo: Int = 0, val frazione: Double = 0.0,
+    /** The scope in which it was downloaded (see [Ambiti]): what is watched offline belongs there. */ val ambito: String = "",
 ) {
     enum class Stato { PREPARO, IN_CODA, IN_CORSO, IN_ATTESA_WIFI, PRONTO, FALLITO }
     val cosa get() = Cosa.da(chiave)
@@ -28,7 +29,7 @@ data class Scaricato(
 
     fun json(): JSONObject = JSONObject().put("chiave", chiave).put("titolo", titolo).put("sotto", sotto).put("poster", poster ?: "").put("file", file)
         .put("lavoro", lavoro).put("stato", stato.name).put("byte", byte).put("totale", totale).put("durata", durata).put("posizione", posizione)
-        .put("quando", quando).put("visto", visto).put("automatico", automatico).put("cavo", cavo).put("largo", largo)
+        .put("quando", quando).put("visto", visto).put("automatico", automatico).put("cavo", cavo).put("largo", largo).put("ambito", ambito)
         .put("segmenti", JSONArray(segmenti.map { JSONObject().put("tipo", it.tipo).put("inizio", it.inizio).put("fine", it.fine) }))
 
     companion object {
@@ -37,7 +38,8 @@ data class Scaricato(
             return Scaricato(o.testo("chiave"), o.testo("titolo"), o.testo("sotto"), o.testoONull("poster"), o.testo("file"), o.optLong("lavoro", -1),
                 runCatching { Stato.valueOf(o.testo("stato")) }.getOrDefault(Stato.FALLITO), o.optLong("byte"), o.optLong("totale"), o.optDouble("durata", 0.0),
                 o.optDouble("posizione", 0.0), o.optDouble("quando", 0.0), o.optBoolean("visto"), o.optBoolean("automatico"), o.optBoolean("cavo"),
-                o.oggetti("segmenti").map { Segmento(it.testo("tipo"), it.optDouble("inizio"), it.optDouble("fine")) }, o.optInt("largo"))
+                o.oggetti("segmenti").map { Segmento(it.testo("tipo"), it.optDouble("inizio"), it.optDouble("fine")) }, o.optInt("largo"),
+                ambito = o.testo("ambito").let { if (it.isEmpty() || Ambiti.valido(it)) it else Ambiti.AMBIGUO })
         }
     }
 }
@@ -142,7 +144,7 @@ class Scarichi private constructor(private val contesto: Context) {
     fun pronto(cosa: Cosa) = di(cosa)?.takeIf { it.stato == Scaricato.Stato.PRONTO && file(it).isFile }
     fun spazioLibero(): Long = cartella.usableSpace
 
-    fun scarica(pc: Pc, cosa: Cosa, titolo: String, sotto: String, poster: String?, automatico: Boolean = false, cavo: String? = null, largo: Int = 0) {
+    fun scarica(pc: Pc, cosa: Cosa, titolo: String, sotto: String, poster: String?, automatico: Boolean = false, cavo: String? = null, largo: Int = 0, ambito: String = "") {
         val prima = di(cosa)
         if (prima != null && prima.stato != Scaricato.Stato.FALLITO) return
         if (prima != null) togli(prima.chiave)
@@ -154,17 +156,17 @@ class Scarichi private constructor(private val contesto: Context) {
             .setDestinationUri(Uri.fromFile(File(cartella, nome)))
         pc.intestazioni().forEach { (k, v) -> richiesta.addRequestHeader(k, v) }
         val lavoro = servizio.enqueue(richiesta)
-        cambia(elenco + Scaricato(cosa.chiave, titolo, sotto, poster, nome, lavoro, automatico = automatico, cavo = cavo != null, largo = largo))
+        cambia(elenco + Scaricato(cosa.chiave, titolo, sotto, poster, nome, lavoro, automatico = automatico, cavo = cavo != null, largo = largo, ambito = ambito))
     }
 
     /** La copia adattata: la prepara il PC, che può metterci anche un'ora; poi si scarica da sola, anche ad app chiusa. */
-    suspend fun prepara(pc: Pc, cosa: Cosa, titolo: String, sotto: String, poster: String?, largo: Int, byte: Long, automatico: Boolean = false) {
+    suspend fun prepara(pc: Pc, cosa: Cosa, titolo: String, sotto: String, poster: String?, largo: Int, byte: Long, automatico: Boolean = false, ambito: String = "") {
         val prima = di(cosa)
         if (prima != null && prima.stato != Scaricato.Stato.FALLITO) return
         pc.preparaScarico(cosa, largo)   // se il PC non risponde si ferma qui, con il suo errore
         if (prima != null) togli(prima.chiave)
         if (cosa.chiave in rifiutati) rifiutati = rifiutati - cosa.chiave
-        cambia(elenco + Scaricato(cosa.chiave, titolo, sotto, poster, "in-preparazione", -1, Scaricato.Stato.PREPARO, totale = byte, automatico = automatico, largo = largo))
+        cambia(elenco + Scaricato(cosa.chiave, titolo, sotto, poster, "in-preparazione", -1, Scaricato.Stato.PREPARO, totale = byte, automatico = automatico, largo = largo, ambito = ambito))
         Avvisi.guardaPreparati(contesto, 60)
     }
 
@@ -178,7 +180,7 @@ class Scarichi private constructor(private val contesto: Context) {
             when (o?.testo("stato")) {
                 "pronto" -> { val dove = elenco.indexOfFirst { it.chiave == s.chiave }
                     cambia(elenco.filter { it.chiave != s.chiave })
-                    scarica(pc, cosa, s.titolo, s.sotto, s.poster, s.automatico, largo = s.largo)
+                    scarica(pc, cosa, s.titolo, s.sotto, s.poster, s.automatico, largo = s.largo, ambito = s.ambito)
                     val nuovo = elenco.last(); cambia(elenco.dropLast(1).toMutableList().apply { add(dove.coerceIn(0, size), nuovo) }) }
                 "nuovo" -> { pc.preparaScarico(cosa, s.largo); attesa = minOf(attesa ?: 60L, 60L) }   // il PC è stato riavviato: da capo
                 "coda", "preparo" -> { val f = o.optDouble("frazione", 0.0)
@@ -197,7 +199,7 @@ class Scarichi private constructor(private val contesto: Context) {
         val cosa = s.cosa ?: return
         val dove = elenco.indexOf(s)
         togli(s.chiave)
-        scarica(pc, cosa, s.titolo, s.sotto, s.poster, s.automatico, cavo, s.largo)
+        scarica(pc, cosa, s.titolo, s.sotto, s.poster, s.automatico, cavo, s.largo, s.ambito)
         val nuovo = elenco.last()   // resta al suo posto nell'elenco, con quello che si sapeva
         cambia(elenco.dropLast(1).toMutableList().apply { add(dove.coerceIn(0, size), nuovo.copy(posizione = s.posizione, quando = s.quando, durata = s.durata, segmenti = s.segmenti)) })
     }

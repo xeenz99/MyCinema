@@ -42,7 +42,12 @@ def _config_recupero(dati):
     """Use an existing backup directory; never create a new destination on a player ping."""
     from core import android, backup
     import hashlib
-    base = backup.destinazione()
+    try:
+        base = backup.destinazione()
+    except RuntimeError as exc:
+        # Unreadable profile preferences must not make Home or playback reads fail.
+        # Do not mistake the failed lookup for an unconfigured backup on writes.
+        raise registri.Illeggibile("Resume backup configuration unavailable") from exc
     if not base or not os.path.isdir(base):
         return None
     base = os.path.realpath(base)

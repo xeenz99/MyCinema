@@ -141,6 +141,25 @@ class RecuperoRiprese(unittest.TestCase):
             rr.riconcilia_registro(self.locale, raw, self.indipendente, *self.scope)
         self.assertEqual(registri.leggi(str(self.locale), dict), recuperata)
 
+    def test_preferenze_backup_illeggibili_lettura_senza_scritture(self):
+        from core import backup, registri, riprese_recupero as rr
+        snapshot = self.snapshot(600, reset_serie={"serie (1999)|regolari": 190},
+                                 nascoste_home={"film|prova|2020": {"id": "azione", "quando": 190}})
+        for raw in (snapshot["dati"], rr.nel_registro(snapshot)):
+            with self.subTest(protetto=rr.CHIAVE_RECUPERO in raw):
+                registri.scrivi(str(self.locale), raw)
+                originale = self.locale.read_bytes()
+                with patch.object(riprese, "_file", return_value=str(self.locale)), \
+                        patch.object(riprese, "_letto", (None, None, {}, {}, {})), \
+                        patch.object(backup, "destinazione", side_effect=RuntimeError("preferences unreadable")):
+                    self.assertEqual(riprese._carica(), raw["voci"])
+                    self.assertEqual(riprese._letto[3], raw["nascoste_home"])
+                    self.assertEqual(riprese._letto[4], raw["reset_serie"])
+                    with self.assertRaises(registri.Illeggibile):
+                        riprese._carica(True)
+                    self.assertEqual(self.locale.read_bytes(), originale)
+                    self.assertFalse(self.indipendente.exists())
+
 
 
 class Preparazione(Base):

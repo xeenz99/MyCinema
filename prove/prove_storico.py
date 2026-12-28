@@ -155,6 +155,50 @@ class ProveRegistroIndipendente(unittest.TestCase):
             self.assertEqual(visti.carica()["serie"][catalogo.chiave("Serie fixture (2011)")],
                              prima["serie"][catalogo.chiave("Serie fixture (2011)")])
 
+    def test_remake_visti_tolti_a_mano_e_vecchia_edizione_recuperata(self):
+        """Owner, 29 Dec: 62 episodes of 1999 ended on the 2011 card; he took them all off there and saw only the first of 2011."""
+        from core import archivio, tmdb
+        from core.ui_web_pagine import Pagine
+        vecchia = "Hunter x Hunter (1999)"
+        scheda = {"id": 11, "name": "Hunter × Hunter", "premiered": "1999-10-16", "stato_it": "Conclusa",
+                  "_embedded": {"episodes": [{"season": 1, "number": n} for n in range(1, 63)]}}
+        gruppo = {"11": {"principale": "Hunter x Hunter", "nomi": ["Hunter x Hunter", "Hunter × Hunter"]}}
+        # How the PC may call the 2011 series, and what it may still remember of the old one.
+        casi = [("Hunter x Hunter (2011)", {}, {}), ("Hunter x Hunter", {}, {}),
+                ("Hunter x Hunter", {"22": {"principale": "Hunter x Hunter", "nomi": ["Hunter x Hunter", "HunterxHunter (2011)"]}}, {}),
+                ("Hunter x Hunter (2011)", gruppo, {}), ("Hunter x Hunter (2011)", {}, {"Hunter x Hunter": 11})]
+        for n, (nuova, gruppi, manuali) in enumerate(casi):
+            with self.subTest(n=n, nuova=nuova):
+                visti.profili.imposta_attivo(visti.profili.crea(f"Caso {n}")["id"])
+                with patch.object(identificazioni, "_file", return_value=self.root / f"identita{n}.json"):
+                    identificazioni.ricorda_gruppi_serie(gruppi, {})
+                    for nome, sid in manuali.items():
+                        identificazioni.salva("serie", nome, sid)
+                    visti.segna_episodi(nuova, 1, range(1, 63))
+                    visti.segna_episodi(nuova, 1, range(1, 63), False)
+                    visti.segna(nuova, 1, 1)
+                    pagina = object.__new__(Pagine)
+                    pagina.app = SimpleNamespace()
+                    with (patch.object(tmdb, "attivo", return_value=True), patch.object(tmdb, "cerca_serie", return_value=11),
+                          patch.object(tmdb, "scheda_serie", return_value=scheda)):
+                        piano = pagina.fai({"azione": "recupero_storico_anteprima", "titolo": "Hunter x Hunter", "anno": "1999",
+                                            "stagione": 1, "dal": 1, "al": 62})
+                        self.assertEqual(len(piano.get("da_aggiungere", [])), 62, piano)
+                        self.assertEqual(pagina.fai({"azione": "recupero_storico_conferma", "token": piano["token"], "conferma": True}),
+                                         {"ok": True, "aggiunti": 62})
+                    d = visti.carica()
+                    self.assertEqual(visti.episodi_visti(d, nuova), {(1, 1)})
+                    self.assertEqual(len(visti.episodi_visti(d, vecchia)), 62)
+                    presenti, _ = archivio.presenti([{"nome": nuova, "locale": {}}], [])
+                    self.assertEqual([(s["nome"], s["visti"]) for s in archivio.non_piu_sul_pc(d, presenti, set())[0]], [(vecchia, 62)])
+        # If the old group still has its own history, nothing is doubled.
+        with patch.object(identificazioni, "_file", return_value=self.root / "identita-piena.json"):
+            visti.profili.imposta_attivo(self.a)
+            identificazioni.ricorda_gruppi_serie(gruppo, {})
+            visti.segna("Hunter x Hunter", 1, 1)
+            with self.assertRaises(ValueError):
+                visti.anteprima_recupero_edizione(vecchia, 11, scheda, [(1, 2)])
+
     def test_recupero_storico_web_rifiuta_catalogo_cambiato_e_token_scaduto(self):
         from core import tmdb
         from core.ui_web_pagine import Pagine

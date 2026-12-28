@@ -292,7 +292,9 @@ def _piano_recupero_edizione(d, nome, id_tmdb, scheda, episodi):
         raise ValueError("Identità dell'edizione non verificata.")
     k = catalogo.chiave(nome)
     gruppi = identificazioni.gruppi_serie(rigoroso=True)
-    if str(id_tmdb) in gruppi or any(catalogo.chiave(n) == k for g in gruppi.values() for n in g["nomi"]):
+    # An old group of this same edition without a single watched episode has nothing to contradict:
+    # it is what remains after its card was taken by a remake. With history of its own, that one comes first.
+    if (str(id_tmdb) in gruppi and episodi_visti(d, gruppi[str(id_tmdb)]["principale"])) or any(catalogo.chiave(n) == k for g in gruppi.values() for n in g["nomi"]):
         raise ValueError("Risolvere prima il gruppo di identificazioni.")
     manuale = identificazioni.leggi("serie", nome)
     if manuale and manuale["id"] != id_tmdb:

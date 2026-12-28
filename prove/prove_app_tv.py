@@ -466,6 +466,69 @@ const Pc={sessione:"s1",indirizzo:"pc1",nomeTv:()=>"TV",chiedi:async (_url,body)
 
 
     @unittest.skipUnless(shutil.which("node"), "node missing")
+    def test_copia_del_pc_custodita_e_restituita(self):
+        """The TV keeps the closed copy of the PC, gives it back once when the PC has gone back, then sends its own points."""
+        pc = (ROOT / "tv/js/pc.js").read_text(encoding="utf-8")
+        punti = pc[pc.index("const Punti = {"):pc.index("const Pc = {")]
+        js = r"""
+const assert=require("node:assert/strict"), dati=new Map(), invii=[], Registro={scrivi(){}};
+let pieno=false;
+const Memoria={leggi:k=>dati.get(k)||"",scrivi:(k,v)=>{if(!pieno||k!=="copie-pc")dati.set(k,v);}};
+const a="a".repeat(64), b="b".repeat(64), h="c".repeat(64), t="d".repeat(16);
+let attivo=a, rev=5, indietro=false, accetta=true, dopo;
+const ric=()=>({versione:1,ambito:attivo,revisione:rev,impronta:h,tratto:t});
+const Pc={sessione:"s1",indirizzo:"pc1",nomeTv:()=>"TV",chiedi:async (_url,x)=>{
+  if(x.recupero_ambito_solo) return {ok:true,recupero_ambito:attivo};
+  invii.push(x);
+  if(x.recupero_pacchetto!==undefined){
+    if(dopo) dopo();
+    if(!accetta) return {ok:false,riprova:[],recupero_stato:"copia_non_valida"};
+    indietro=false;rev=9;return {ok:true,riprova:[],riprese:[],recupero:ric()};
+  }
+  if(indietro) return {ok:false,riprova:x.voci.map((_,i)=>i),recupero_stato:"conflitto"};
+  return Object.assign({ok:true,riprova:[],riprese:[],recupero:ric()},x.recupero_copia?{recupero_pacchetto:"COPIA-"+attivo[0]+rev}:{});
+}};
+""" + punti + r"""
+const p=(pos,quando,ambito=a)=>({film:"x",pos,durata:3600,quando,finito:false,ambito});
+const copie=()=>JSON.parse(Memoria.leggi("copie-pc")||"{}");
+(async()=>{
+  Punti.tieni(p(1,1));await Punti.manda({aperto:true,in_corso:true});
+  assert.equal("recupero_copia" in invii.at(-1),false);assert.deepEqual(copie(),{});   // never while watching
+  rev=6;await Punti.manda({aperto:false});
+  assert.deepEqual(copie(),{[a]:"COPIA-a6"});
+  rev=7;await Punti.manda({aperto:false});
+  assert.deepEqual(copie(),{[a]:"COPIA-a7"});                                          // one only
+  // The PC goes back: its copy first, then the point that was waiting.
+  indietro=true;Punti.tieni(p(900,2));
+  let n=invii.length;await Punti.manda();
+  const giro=invii.slice(n);
+  assert.deepEqual(giro.map(x=>x.recupero_pacchetto||x.voci.length),[1,"COPIA-a7",1]);
+  assert.equal(giro[0].recupero_precedente.tratto,t);
+  assert.deepEqual(giro[1].voci,[]);assert.equal(giro[1].recupero_ambito,a);
+  assert.equal(giro[2].recupero_precedente.revisione,9);
+  assert.deepEqual(Punti.leggi(),{});assert.deepEqual(copie(),{[a]:"COPIA-a9"});
+  // Refused: one attempt per exchange, the point stays.
+  indietro=true;accetta=false;Punti.tieni(p(950,3));
+  n=invii.length;await Punti.manda();
+  assert.equal(invii.length,n+2);assert.equal(Object.keys(Punti.leggi()).length,1);
+  // Another profile has no copy of its own: that of A is never offered to it.
+  attivo=b;Punti.tieni(p(10,4,b));
+  n=invii.length;await Punti.manda();
+  assert.equal(invii.length,n+1);
+  // Paired elsewhere in the meantime: nothing goes on.
+  attivo=a;accetta=true;dopo=()=>{Pc.sessione="s2";};
+  n=invii.length;await Punti.manda();
+  assert.equal(invii.length,n+2);assert.equal(Object.values(Punti.leggi()).filter(x=>x.ambito===a).length,1);
+  // No room for the copy: the points are confirmed all the same.
+  dopo=undefined;pieno=true;rev=10;await Punti.manda();
+  assert.equal(Object.values(Punti.leggi()).filter(x=>x.ambito===a).length,0);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        r = subprocess.run([shutil.which("node"), "-"], input=js, capture_output=True,
+                           text=True, timeout=15, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    @unittest.skipUnless(shutil.which("node"), "node missing")
     def test_punti_in_attesa_isolati_per_ambito(self):
         """Same title in two profiles, points of older versions and of an unidentified PC: nothing is relabelled, replayed or lost."""
         pc = (ROOT / "tv/js/pc.js").read_text(encoding="utf-8")

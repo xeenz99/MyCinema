@@ -4,17 +4,26 @@ A recovery copy is an entire registry, not a batch of playback events. Choosing
 one never invokes viewing accounting or derives deletion evidence. Callers must
 bind the scope to a verified installation and profile before using this layer.
 """
+import base64
 import copy
 import hashlib
 import json
 import os
 import re
+import secrets
 import threading
+import zlib
 
 from core import registri
 
 MASSIMO_BYTE = 8 * 1024 * 1024
+MASSIMO_PACCHETTO = 1024 * 1024
+MASSIMO_TRATTI = 200
 _blocco = threading.RLock()
+# Every start of MyCinema writes its revisions under a new mark. After a rollback the PC reuses the
+# same numbers under another mark: a device that remembers the old ones can tell, even when the
+# PC has already gone further.
+_TRATTO = secrets.token_hex(8)
 
 
 class ConflittoRiprese(ValueError):
@@ -66,12 +75,36 @@ def _dati_validi(dati):
             raise ConflittoRiprese("Invalid resume reset")
 
 
+def _tratti_validi(tratti, revisione):
+    if not isinstance(tratti, list) or not 0 < len(tratti) <= MASSIMO_TRATTI:
+        return False
+    prima = 0
+    for t in tratti:
+        if (not isinstance(t, list) or len(t) != 2 or type(t[0]) is not int or not prima < t[0] <= revisione
+                or not isinstance(t[1], str) or not re.fullmatch(r"[a-f0-9]{16}", t[1])):
+            return False
+        prima = t[0]
+    return True
+
+
+def tratto(copia, revisione):
+    """The start of MyCinema that wrote [revisione], None if it is not known any more."""
+    return next((t for da, t in reversed(copia.get("tratti") or []) if da <= revisione), None)
+
+
+def _prosegui(tratti, revisione):
+    if tratti and tratti[-1][1] == _TRATTO:
+        return copy.deepcopy(tratti)
+    return (copy.deepcopy(tratti) + [[revisione, _TRATTO]])[-MASSIMO_TRATTI:]
+
+
 def valida(copia, server, profilo):
     _scope(server, profilo)
-    if (not isinstance(copia, dict) or set(copia) != {"versione", "server", "profilo", "revisione", "dati", "sha256"}
+    if (not isinstance(copia, dict) or set(copia) - {"tratti"} != {"versione", "server", "profilo", "revisione", "dati", "sha256"}
             or type(copia["versione"]) is not int or copia["versione"] != 1
             or copia["server"] != server or copia["profilo"] != profilo
             or type(copia["revisione"]) is not int or not 0 < copia["revisione"] < 2**53
+            or "tratti" in copia and not _tratti_validi(copia["tratti"], copia["revisione"])
             or _impronta(copia) != copia["sha256"]):
         raise ConflittoRiprese("Invalid or foreign recovery copy")
     _dati_validi(copia["dati"])
@@ -98,8 +131,9 @@ def avanza(dati, server, profilo, precedente=None):
         valida(precedente, server, profilo)
         if precedente["dati"] == dati:
             return copy.deepcopy(precedente)
-    copia = dict(versione=1, server=server, profilo=profilo,
-                 revisione=1 if precedente is None else precedente["revisione"] + 1,
+    revisione = 1 if precedente is None else precedente["revisione"] + 1
+    copia = dict(versione=1, server=server, profilo=profilo, revisione=revisione,
+                 tratti=_prosegui([] if precedente is None else precedente.get("tratti") or [], revisione),
                  dati=copy.deepcopy(dati))
     copia["sha256"] = _impronta(copia)
     return valida(copia, server, profilo)
@@ -220,16 +254,19 @@ def ambito(server, profilo):
 def ricevuta(copia):
     """Opaque comparison metadata only: it is not proof of authenticity."""
     scope = ambito(copia["server"], copia["profilo"])
-    return {"versione": 1, "ambito": scope, "revisione": copia["revisione"], "impronta": copia["sha256"]}
+    return {"versione": 1, "ambito": scope, "revisione": copia["revisione"], "impronta": copia["sha256"],
+            **({"tratto": tratto(copia, copia["revisione"])} if copia.get("tratti") else {})}
 
 
 def confronta_ricevuta(precedente, autorevole):
     """An untrusted client can stop its own upload, never authorize recovery."""
-    if (not isinstance(precedente, dict) or set(precedente) != {"versione", "ambito", "revisione", "impronta"}
+    if (not isinstance(precedente, dict) or set(precedente) - {"tratto"} != {"versione", "ambito", "revisione", "impronta"}
             or type(precedente["versione"]) is not int or precedente["versione"] != 1
             or type(precedente["revisione"]) is not int or not 0 < precedente["revisione"] < 2**53
             or any(not isinstance(precedente[k], str) or not re.fullmatch(r"[a-f0-9]{64}", precedente[k])
-                   for k in ("ambito", "impronta"))):
+                   for k in ("ambito", "impronta"))
+            or "tratto" in precedente and (not isinstance(precedente["tratto"], str)
+                                           or not re.fullmatch(r"[a-f0-9]{16}", precedente["tratto"]))):
         return "ricevuta_non_valida"
     if autorevole is None:
         return "copia_pc_non_disponibile"
@@ -238,6 +275,76 @@ def confronta_ricevuta(precedente, autorevole):
         return "ambito_diverso"
     if precedente["revisione"] > corrente["revisione"]:
         return "cliente_piu_recente"
+    noto = tratto(autorevole, precedente["revisione"])
+    if noto and precedente.get("tratto") and noto != precedente["tratto"]:
+        return "conflitto"   # same numbers, another history: the PC went back and then went on
     if precedente["revisione"] == corrente["revisione"] and precedente["impronta"] != corrente["impronta"]:
         return "conflitto"
     return "allineato" if precedente["revisione"] == corrente["revisione"] else "pc_piu_recente"
+
+
+def pacchetto(copia, cifra):
+    """The complete copy for a paired device, which keeps it without being able to read or alter it."""
+    testo = base64.b64encode(cifra(zlib.compress(_serializza(copia), 6))).decode("ascii")
+    if len(testo) > MASSIMO_PACCHETTO:
+        raise ConflittoRiprese("Recovery package too large")
+    return testo
+
+
+def apri_pacchetto(testo, server, profilo, decifra):
+    """Only what this same PC wrote for this same profile; anything else is refused."""
+    if not isinstance(testo, str) or not 0 < len(testo) <= MASSIMO_PACCHETTO:
+        raise ConflittoRiprese("Invalid recovery package")
+    try:
+        lettore = zlib.decompressobj()
+        contenuto = lettore.decompress(decifra(base64.b64decode(testo, validate=True)), MASSIMO_BYTE)
+        if not lettore.eof:
+            raise ConflittoRiprese("Recovery package too large or incomplete")
+        copia = json.loads(contenuto)
+    except ConflittoRiprese:
+        raise
+    except (OSError, ValueError, UnicodeError, zlib.error) as exc:
+        raise ConflittoRiprese("Unreadable recovery package") from exc
+    return valida(copia, server, profilo)
+
+
+def unisci(pc, altra, server, profilo, ora, superata):
+    """The PC after a rollback and the newer copy kept by a device: None if there is nothing to recover.
+
+    If the PC only went back, the newer copy is taken whole, with its removals. If it also went on, every
+    title and episode keeps its most recent event, never the furthest position; resets are never undone.
+    [superata(voce, reset)]: whether a series reset came after that event."""
+    valida(pc, server, profilo)
+    valida(altra, server, profilo)
+    stessa = tratto(pc, altra["revisione"])
+    if altra["revisione"] <= pc["revisione"] and stessa and stessa == tratto(altra, altra["revisione"]):
+        return None
+    prima = tratto(altra, pc["revisione"])
+    solo_indietro = (altra["revisione"] > pc["revisione"] and prima is not None
+                     and prima == tratto(pc, pc["revisione"]))
+    if solo_indietro:
+        dati, tratti = copy.deepcopy(altra["dati"]), altra["tratti"]
+    else:
+        a, b, tratti = pc["dati"], altra["dati"], pc.get("tratti") or []
+
+        def recente(campo, quando):
+            fine = copy.deepcopy(a.get(campo, {}))
+            for k, v in b.get(campo, {}).items():
+                if quando(v) <= ora + 60 and (k not in fine or quando(v) > quando(fine[k])):
+                    fine[k] = copy.deepcopy(v)
+            return fine
+        reset = recente("reset_serie", lambda v: v)
+        voci = {k: v for k, v in recente("voci", lambda v: v["quando"]).items()
+                if a["voci"].get(k) == v and reset == a.get("reset_serie", {}) or not superata(v, reset)}
+        nascoste = recente("nascoste_home", lambda v: v.get("quando") or 0)
+        if len(voci) > 400:
+            voci = dict(sorted(voci.items(), key=lambda x: -x[1]["quando"])[:400])
+        dati = {"versione": 1, "voci": voci, **({"nascoste_home": nascoste} if nascoste else {}),
+                **({"reset_serie": reset} if reset else {})}
+        if dati == a:
+            return None
+    revisione = max(pc["revisione"], altra["revisione"]) + 1
+    nuova = dict(versione=1, server=server, profilo=profilo, revisione=revisione,
+                 tratti=_prosegui(tratti, revisione), dati=dati)
+    nuova["sha256"] = _impronta(nuova)
+    return valida(nuova, server, profilo)

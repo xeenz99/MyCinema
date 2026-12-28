@@ -430,6 +430,64 @@ def ricevuta_recupero():
             raise registri.Illeggibile("Resume recovery receipt unavailable") from exc
 
 
+def pacchetto_recupero():
+    """The complete registry, encrypted by Windows for this account: a device can only keep it. None if not available."""
+    from core.sottotitoli import _dpapi
+    with profili.mantieni_attivo(), _blocco:
+        try:
+            dati = registri.leggi(_file(), dict, rigorosa=True)
+            intestazione = dati.get(riprese_recupero.CHIAVE_RECUPERO)
+            if not isinstance(intestazione, dict):
+                return None
+            copia = riprese_recupero.dal_registro(dati, intestazione.get("server"), profili.id_attivo())
+            return riprese_recupero.pacchetto(copia, _dpapi)
+        except (OSError, AttributeError, riprese_recupero.ConflittoRiprese):
+            logging.exception("copia delle riprese per i dispositivi non preparata")
+            return None
+
+
+def ripristina_pacchetto(testo):
+    """After Windows went back: take the newer points from the copy a paired device kept.
+
+    True if the PC now holds them, also when it already did. It never counts as viewing: no watched mark,
+    history or cleanup permission comes from here."""
+    global _revisione, _letto
+    from core.sottotitoli import _dpapi
+    with profili.mantieni_attivo(), _blocco:
+        try:
+            _carica(True)   # both copies of the PC agree before comparing
+            percorso = _file()
+            prima = registri.leggi(percorso, dict, rigorosa=True)
+            config = _config_recupero(prima)
+            if config is None:
+                return False
+            indipendente, server, profilo = config
+            pc = riprese_recupero.dal_registro(prima, server, profilo)
+            altra = riprese_recupero.apri_pacchetto(testo, server, profilo, lambda d: _dpapi(d, cifra=False))
+            if pc is None or pc != riprese_recupero.leggi(indipendente, server, profilo):
+                return False
+            alias = _alias_reset_serie()
+
+            def superata(v, reset):
+                if v["tipo"] != "episodio":
+                    return False
+                nome, scope = catalogo.chiave(v["serie"]), "speciali" if v["stagione"] == 0 else "regolari"
+                return v["quando"] <= max((reset.get(f"{n}|{scope}", 0) for n in alias.get(nome, (nome,))), default=0)
+            nuova = riprese_recupero.unisci(pc, altra, server, profilo, time.time(), superata)
+            if nuova is None:
+                return True
+            registri.scrivi(percorso + ".prima-del-recupero", prima)   # one only, the last
+            riprese_recupero.salva(indipendente, nuova, server, profilo, attesa=pc)
+            registri.scrivi(percorso, riprese_recupero.nel_registro(nuova))
+        except (OSError, AttributeError, KeyError, TypeError, riprese_recupero.ConflittoRiprese):
+            logging.exception("riprese non recuperate dalla copia del dispositivo")
+            return False
+        _letto = (None, None, {}, {}, {})
+        _revisione += 1
+        logging.info("riprese recuperate dalla copia di un dispositivo")
+        return True
+
+
 def verifica_ricevuta_recupero(precedente):
     """Read-only preflight against the independently persisted PC generation.
 

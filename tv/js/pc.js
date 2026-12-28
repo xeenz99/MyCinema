@@ -91,13 +91,34 @@ const Punti = {
       if (r.revisione < prima.revisione) return false;
       if (r.revisione === prima.revisione) return r.impronta === prima.impronta;
     } else if (Object.keys(archivio).length >= 8) return false; // never evict a different profile
-    archivio[r.ambito] = {revisione:r.revisione,impronta:r.impronta,voci};
+    archivio[r.ambito] = Object.assign({revisione:r.revisione,impronta:r.impronta,voci}, /^[a-f0-9]{16}$/.test(r.tratto) ? {tratto:r.tratto} : {});
     const testo = JSON.stringify(archivio);
     if (testo.length > 512000) return false;
     Memoria.scrivi("punti-confermati", testo);
     return Memoria.leggi("punti-confermati") === testo; // storage errors must not discard pending uploads
   },
-  async manda(stato) {
+  /** The complete copy the PC gives to keep, closed: it opens only there, and serves only if Windows goes back in time. One per scope. */
+  custodisci(esito) {
+    const r = esito.recupero, testo = esito.recupero_pacchetto;
+    if (!r || typeof testo !== "string" || !testo || testo.length > 400000) return;
+    try {
+      const copie = JSON.parse(Memoria.leggi("copie-pc") || "{}");
+      copie[r.ambito] = testo;
+      const nuovo = JSON.stringify(copie);
+      if (Object.keys(copie).length <= 8 && nuovo.length <= 1000000) Memoria.scrivi("copie-pc", nuovo);
+    } catch (e) { /* senza copia si continua come prima */ }
+  },
+  /** The PC went back: it gets its own copy again. Points still waiting are sent afterwards, by the next exchange. */
+  async restituisci(ambito, sessione, indirizzo) {
+    let copia;
+    try { copia = JSON.parse(Memoria.leggi("copie-pc") || "{}")[ambito]; } catch (e) { return false; }
+    if (typeof copia !== "string" || !copia) return false;
+    const esito = await Pc.chiedi("/api/posizioni", {recupero_ambito:ambito, recupero_pacchetto:copia, conferma_singola:true, recupero_confermato:true,
+      adesso:Date.now() / 1000, dispositivo:Pc.nomeTv(), aperto:false, in_corso:false, voci:[]});
+    if (sessione !== Pc.sessione || indirizzo !== Pc.indirizzo || !esito || esito.ok !== true || !esito.recupero || esito.recupero.ambito !== ambito) return false;
+    return this.conferma(esito);
+  },
+  async manda(stato, ripresa) {
     const sessione = Pc.sessione, indirizzo = Pc.indirizzo, mandati = this.leggi(), attesa = Object.keys(mandati);
     if (!attesa.length && !stato) return;
     const corpo = Object.assign({ conferma_singola: true, recupero_confermato: true, adesso: Date.now() / 1000, dispositivo: Pc.nomeTv(), in_corso: false, aperto: false, voci: [] }, stato);
@@ -118,14 +139,19 @@ const Punti = {
           corpo.recupero_ambito = attuale;
           const prima = archivio && archivio[attuale];
           if (prima) corpo.recupero_precedente = {versione:1,ambito:attuale,revisione:prima.revisione,impronta:prima.impronta};
+          if (prima && prima.tratto) corpo.recupero_precedente.tratto = prima.tratto;
         }
       } // Legacy PC: no scope discovery protocol, retain existing ACK behaviour.
     }
     const chiavi = attesa.filter((k) => this.spetta(mandati[k], attuale));
     if (!chiavi.length && !stato) return;
     corpo.voci = chiavi.map((k) => { const v = Object.assign({}, mandati[k]); delete v.ambito; return v; });
+    if (corpo.recupero_ambito && !corpo.aperto) corpo.recupero_copia = true; // not during playback
     corpo.adesso = Date.now() / 1000; // clock offset is measured at upload, not at discovery
     const esito = await Pc.chiedi("/api/posizioni", corpo);
+    if (!ripresa && sessione === Pc.sessione && indirizzo === Pc.indirizzo && esito && esito.ok === false && corpo.recupero_ambito &&
+        ["cliente_piu_recente", "conflitto", "copia_pc_non_disponibile"].includes(esito.recupero_stato) &&
+        await this.restituisci(corpo.recupero_ambito, sessione, indirizzo)) return this.manda(stato, true);
     const ora = this.leggi();   // ciò che è cambiato intanto resta da mandare
     // A successful HTTP exchange alone is not an acknowledgement of persistent progress.
     if (sessione !== Pc.sessione || indirizzo !== Pc.indirizzo || !esito || esito.ok !== true || !Array.isArray(esito.riprova) ||
@@ -133,6 +159,7 @@ const Punti = {
     if (corpo.recupero_precedente && !esito.recupero) return;
     if (corpo.recupero_ambito && esito.recupero && esito.recupero.ambito !== corpo.recupero_ambito) return;
     if (!this.conferma(esito)) return;
+    this.custodisci(esito);
     const riprova = new Set(esito.riprova);
     chiavi.forEach((k, i) => { if (!riprova.has(i) && JSON.stringify(ora[k]) === JSON.stringify(mandati[k])) delete ora[k]; });
     Memoria.scrivi("punti", Object.keys(ora).length ? JSON.stringify(ora) : "");

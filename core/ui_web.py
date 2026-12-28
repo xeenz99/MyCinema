@@ -567,7 +567,14 @@ class Dati:
                 if ambito is None or corpo["recupero_ambito"] != ambito:
                     return {"ok": False, "adesso": ora, "accettate": 0, "riprova": list(range(len(inviate))),
                             "recupero_stato": "ambito_diverso"}
-            if "recupero_precedente" in corpo:
+            if "recupero_pacchetto" in corpo:
+                # Sent by a device only after this PC refused its receipt. Needs the exact scope and carries no events.
+                fatto = ("recupero_ambito" in corpo and not inviate
+                         and riprese.ripristina_pacchetto(corpo["recupero_pacchetto"]))
+                if not fatto:
+                    return {"ok": False, "adesso": ora, "accettate": 0, "riprova": list(range(len(inviate))),
+                            "recupero_stato": "copia_non_valida"}
+            elif "recupero_precedente" in corpo:
                 confronto = riprese.verifica_ricevuta_recupero(corpo["recupero_precedente"])
                 if confronto not in ("allineato", "pc_piu_recente"):
                     # No replay, no watched mark, no acknowledged upload on a suspected rollback.
@@ -601,9 +608,12 @@ class Dati:
                     else:
                         risposta[indice] = reset
             ricevuta = riprese.ricevuta_recupero() if corpo.get("recupero_confermato") is True else None
+            pacchetto = riprese.pacchetto_recupero() if ricevuta is not None and corpo.get("recupero_copia") is True else None
         esito = {"ok": True, "adesso": ora, "accettate": len(accettate), "riprese": risposta, "riprova": riprova}
         if ricevuta is not None:
             esito["recupero"] = ricevuta
+        if pacchetto:
+            esito["recupero_pacchetto"] = pacchetto
         return esito
 
     def riproduci(self, corpo, dispositivo, lingua="", chi=""):

@@ -173,7 +173,7 @@ class RecuperoRiprese(unittest.TestCase):
             self.assertIsNone(riprese.ricevuta_recupero())
             registri.scrivi(str(self.locale), rr.nel_registro(prima))
             r = riprese.ricevuta_recupero()
-            self.assertEqual(set(r), {"versione", "ambito", "revisione", "impronta"})
+            self.assertEqual(set(r), {"versione", "ambito", "revisione", "impronta", "tratto"})
             self.assertEqual(r["revisione"], 1)
             self.assertNotIn(self.scope[0], json.dumps(r))
             self.assertNotIn(self.scope[1], json.dumps(r))
@@ -184,6 +184,123 @@ class RecuperoRiprese(unittest.TestCase):
                 with self.assertRaises(registri.Illeggibile):
                     riprese.ricevuta_recupero()
 
+
+    def test_ripristino_windows_recupera_dalla_copia_del_dispositivo(self):
+        """Both copies of the PC go back: the points return from the package of a device, with the true order of the events."""
+        import shutil
+        from contextlib import nullcontext
+        from core import registri, riprese_recupero as rr, sottotitoli
+        ora = time.time()
+
+        def ep(n, pos, quando, finito=False, serie="Dark"):
+            v = dict(tipo="episodio", titolo=None, anno=None, serie=serie, stagione=1, episodio=n, percorso="C:/x.mkv",
+                     posizione_s=pos, durata_s=1400, quando=ora - 10000 + quando, finito=finito, dispositivo="TV")
+            return riprese.chiave(v), v
+        def dpapi(dati, cifra=True):
+            if cifra:
+                return b"PC" + dati[::-1]
+            if dati[:2] != b"PC":
+                raise OSError("DPAPI")
+            return dati[2:][::-1]
+        scritti = []
+        for p in (patch.object(riprese, "_file", return_value=str(self.locale)),
+                  patch.object(riprese, "_config_recupero", return_value=(str(self.indipendente), *self.scope)),
+                  patch.object(riprese, "_letto", (None, None, {}, {}, {})),
+                  patch.object(riprese, "_alias_reset_serie", return_value={}),
+                  patch.object(riprese.profili, "mantieni_attivo", side_effect=lambda: nullcontext()),
+                  patch.object(riprese.profili, "id_attivo", return_value=self.scope[1]),
+                  patch.object(riprese.visioni, "aggiungi", side_effect=lambda *a, **k: scritti.append(a)),
+                  patch.object(sottotitoli, "_dpapi", side_effect=dpapi)):
+            self.enterContext(p)
+
+        def avvio(segno):
+            self.enterContext(patch.object(rr, "_TRATTO", segno * 16))
+            riprese._letto = (None, None, {}, {}, {})
+        def scrivi(*voci, togli=(), **altro):
+            registro = {k: v for k, v in riprese._carica(True).items() if k not in togli}
+            registro.update(voci)
+            riprese._salva(registro, **altro)
+        def foto():
+            dove = Path(self.cartella.name) / ("foto" + str(len(list(Path(self.cartella.name).glob("foto*")))))
+            shutil.copytree(self.locale.parent, dove / "pc")
+            shutil.copytree(self.indipendente.parent, dove / "backup")
+            return dove
+        def torna(dove):
+            for nome in ("pc", "backup"):
+                shutil.rmtree(Path(self.cartella.name) / nome)
+                shutil.copytree(dove / nome, Path(self.cartella.name) / nome)
+
+        avvio("a")
+        scrivi(ep(5, 1200, 100), ep(8, 50, 90))
+        vecchia = foto()
+        avvio("b")
+        scrivi(ep(5, 1400, 200, True), ep(6, 1400, 300, True), togli=[ep(8, 0, 0)[0]])
+        scrivi(ep(7, 300, 400))                       # deliberately further back than it will be on the PC
+        copia, ricevuta = riprese.pacchetto_recupero(), riprese.ricevuta_recupero()
+        atteso = riprese._carica(True)
+        self.assertNotIn("Dark", copia)
+
+        # 1. Only gone back: the newer copy whole, with its removals; and once is enough.
+        torna(vecchia)
+        avvio("c")
+        self.assertEqual(riprese.verifica_ricevuta_recupero(ricevuta), "cliente_piu_recente")
+        self.assertTrue(riprese.ripristina_pacchetto(copia))
+        self.assertEqual(riprese._carica(True), atteso)
+        dopo = riprese.ricevuta_recupero()
+        self.assertGreater(dopo["revisione"], ricevuta["revisione"])
+        self.assertEqual(riprese.verifica_ricevuta_recupero(ricevuta), "pc_piu_recente")
+        self.assertTrue(riprese.ripristina_pacchetto(copia))
+        self.assertEqual(riprese.ricevuta_recupero(), dopo)
+        self.assertEqual(json.loads(Path(str(self.locale) + ".prima-del-recupero").read_text(encoding="utf-8"))["voci"][ep(5, 0, 0)[0]]["posizione_s"], 1200)
+
+        # 2. Gone back and then gone on, past the number the device remembers: the PC notices all the same.
+        torna(vecchia)
+        avvio("d")
+        for i in range(6):
+            scrivi(ep(7, 900 + i, 350 + i))           # older than the device, further ahead
+        scrivi(ep(9, 60, 500))                        # newer than everything
+        self.assertGreater(riprese.ricevuta_recupero()["revisione"], ricevuta["revisione"])
+        self.assertEqual(riprese.verifica_ricevuta_recupero(ricevuta), "conflitto")
+        self.assertTrue(riprese.ripristina_pacchetto(copia))
+        r = {v["episodio"]: (v["posizione_s"], v["finito"]) for v in riprese._carica(True).values()}
+        self.assertEqual({k: r[k] for k in (5, 6, 7, 9)}, {5: (1400, True), 6: (1400, True), 7: (300, False), 9: (60, False)})
+        stabile = riprese.ricevuta_recupero()
+        self.assertTrue(riprese.ripristina_pacchetto(copia))   # another device with the same copy
+        self.assertEqual(riprese.ricevuta_recupero(), stabile)
+
+        # 3. A reset chosen after going back wins over what the device remembers.
+        torna(vecchia)
+        avvio("e")
+        scrivi(ep(8, 40, 95), togli=[ep(5, 0, 0)[0]], reset={riprese._chiave_reset_serie("Dark", 1): ora - 10000 + 350})
+        self.assertTrue(riprese.ripristina_pacchetto(copia))
+        self.assertEqual({v["episodio"] for v in riprese._carica(True).values() if v["quando"] > ora - 10000 + 99}, {7})
+
+        # 4. Nothing from another PC, another profile, altered or cut: and nothing is written.
+        prima = self.locale.read_bytes(), self.indipendente.read_bytes()
+        altro = rr.pacchetto(rr.avanza({"versione": 1, "voci": dict([ep(1, 5, 1)])}, self.scope[0], "profilo-b"), dpapi)
+        import base64
+        for cattivo in (altro, copia[:-8], "", "x", None, 7, base64.b64encode(b"finto").decode(), "A" * (rr.MASSIMO_PACCHETTO + 4)):
+            with self.assertLogs(level="ERROR"):
+                self.assertFalse(riprese.ripristina_pacchetto(cattivo))
+        self.assertEqual((self.locale.read_bytes(), self.indipendente.read_bytes()), prima)
+        # 5. Independent copy not writable: the local one does not move either.
+        torna(vecchia)
+        avvio("f")
+        riprese._carica(True)
+        prima = self.locale.read_bytes()
+        with patch.object(rr, "salva", side_effect=OSError("disk")), self.assertLogs(level="ERROR"):
+            self.assertFalse(riprese.ripristina_pacchetto(copia))
+        self.assertEqual(self.locale.read_bytes(), prima)
+        self.assertEqual(scritti, [])                 # recovered is not watched
+
+    @unittest.skipUnless(os.name == "nt", "Windows encryption")
+    def test_pacchetto_cifrato_da_windows(self):
+        from core import riprese_recupero as rr, sottotitoli
+        copia = self.snapshot(600)
+        testo = rr.pacchetto(copia, sottotitoli._dpapi)
+        self.assertEqual(rr.apri_pacchetto(testo, *self.scope, lambda d: sottotitoli._dpapi(d, cifra=False)), copia)
+        with self.assertRaises(rr.ConflittoRiprese):
+            rr.apri_pacchetto(testo[:40] + ("A" if testo[40] != "A" else "B") + testo[41:], *self.scope, lambda d: sottotitoli._dpapi(d, cifra=False))
 
     def test_ambito_disponibile_senza_backup(self):
         from contextlib import nullcontext
@@ -450,6 +567,28 @@ class ProveRiprese(Preparazione):
             verifica.assert_called_once_with(ricevuta)
             registra.assert_not_called()
             dopo.assert_not_called()
+
+    def test_posizioni_pacchetto_solo_su_richiesta_e_senza_eventi(self):
+        ricevuta = {"versione": 1, "ambito": "a" * 64, "revisione": 1, "impronta": "b" * 64}
+        voce = {"film": self.id, "pos": 600, "durata": 3600, "quando": self.ora}
+        with patch.object(riprese, "ricevuta_recupero", return_value=ricevuta), \
+                patch.object(riprese, "ambito_recupero", return_value="a" * 64), \
+                patch.object(riprese, "pacchetto_recupero", return_value="COPIA") as prepara, \
+                patch.object(riprese, "ripristina_pacchetto", return_value=True) as ripristina:
+            self.assertNotIn("recupero_pacchetto", self.manda(recupero_confermato=True))
+            prepara.assert_not_called()
+            self.assertEqual(self.manda(recupero_confermato=True, recupero_copia=True)["recupero_pacchetto"], "COPIA")
+            # Without the scope, with another one, or together with events: refused before touching anything.
+            for altro, voci in (({}, []), ({"recupero_ambito": "c" * 64}, []), ({"recupero_ambito": "a" * 64}, [voce])):
+                r = self.manda(*voci, recupero_pacchetto="COPIA", **altro)
+                self.assertFalse(r["ok"])
+                self.assertEqual(r["riprova"], list(range(len(voci))))
+            ripristina.assert_not_called()
+            r = self.manda(recupero_pacchetto="COPIA", recupero_ambito="a" * 64, recupero_confermato=True)
+            self.assertEqual((r["ok"], r["recupero"], r["accettate"]), (True, ricevuta, 0))
+            ripristina.assert_called_once_with("COPIA")
+            ripristina.return_value = False
+            self.assertEqual(self.manda(recupero_pacchetto="COPIA", recupero_ambito="a" * 64)["recupero_stato"], "copia_non_valida")
 
     def test_posizioni_ricevuta_solo_su_richiesta(self):
         ricevuta = {"versione": 1, "ambito": "a" * 64, "revisione": 1, "impronta": "b" * 64}

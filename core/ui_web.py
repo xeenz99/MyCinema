@@ -268,7 +268,8 @@ class Dati:
         esatta = next((s for s in analisi if self._id_serie(s) == sid), None)
         if esatta:
             return esatta
-        alias = [s for s in analisi if sid in {catalogo.chiave(n) for n in s.get("alias", [])}]
+        alias = [s for s in analisi if not s.get("riconciliazione_incerta")
+                 and sid in {catalogo.chiave(n) for n in s.get("alias", [])}]
         return alias[0] if len(alias) == 1 else None
 
     def _attivita(self):
@@ -293,7 +294,7 @@ class Dati:
             if s is None or id(s) in viste or v["data"] < limite:
                 continue
             viste.add(id(s))
-            gia = visti.episodi_visti(d, s["nome"], s.get("alias", []))
+            gia = visti.episodi_visti(d, s["nome"], () if s.get("riconciliazione_incerta") else s.get("alias", []))
             qui = v["stagione"], v["episodio"]
             dopo = next((x for x in sorted((st, ep) for st, eps in s["locale"].items() for ep in eps if st > 0) if x > qui and x not in gia), None)
             if qui in gia and dopo:
@@ -1101,9 +1102,12 @@ class Dati:
                   else media.scheda_serie(nome, media._carica_cache()))
         except Exception:
             sc = None
+        if sc and (not archivio._anno_serie_coerente(nome, (sc.get("premiered") or "")[:4])
+                   or (storico.get("tmdb") and sc.get("id") != storico["tmdb"])):
+            sc = None  # Do not let a fresh lookup replace the archived edition identity.
         s = media.descrivi_serie(nome, {}, sc, storico.get("tipo") == "anime")
         if not sc:
-            s["info"] = {"nome": storico.get("titolo") or nome, "anno": storico.get("anno"),
+            s["info"] = {"nome": storico.get("titolo") or nome, "anno": storico.get("anno") or catalogo.anno_serie(nome),
                          "immagine": storico.get("immagine"), "trama": storico.get("trama"),
                          "voto": storico.get("voto"), "generi": storico.get("generi"),
                          "id": storico.get("tmdb"), "fonte": "tmdb" if storico.get("tmdb") else None}
@@ -1186,8 +1190,8 @@ class Dati:
                     stagione = per_st.setdefault(e["season"], {})
                     stagione[e["number"]] = dict(stagione.get(e["number"], {}),
                                                   **{k: v for k, v in e.items() if v is not None and v != ""})
-        gia = visti.episodi_visti(visti.carica(), s["nome"],
-                                  (*s.get("alias", []), (s.get("info") or {}).get("nome")))
+        alias = () if s.get("riconciliazione_incerta") else (*s.get("alias", []), (s.get("info") or {}).get("nome"))
+        gia = visti.episodi_visti(visti.carica(), s["nome"], alias)
         # La cronologia resta consultabile anche con il catalogo online indisponibile
         # o incompleto. Mantieni i numeri realmente registrati, senza inventare episodi.
         for st, dati in (s.get("stagioni") or {}).items():

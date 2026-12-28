@@ -321,6 +321,48 @@ class ProveRiconciliazione(unittest.TestCase):
         self.assertEqual(s["stagioni"][1]["visti"], [2])
         self.assertEqual(self.profilo.read_bytes(), self.vecchi_visti)
 
+    def test_scheda_archiviata_non_usa_episodi_del_remake(self):
+        vecchia, nuova = "Hunter x Hunter (1999)", "Hunter x Hunter (2011)"
+        storico = visti.carica()
+        storico["serie"][catalogo.chiave(vecchia)] = {
+            "nome": vecchia, "episodi": {f"1x{ep}": "manuale" for ep in range(1, 63)}}
+        visti.salva(storico)
+        prima = self.profilo.read_bytes()
+        sc_nuova = dict(scheda(12, anno="2011"), name=nuova)
+        s = media.descrivi_serie(nuova, {1: self.file(nuova, range(1, 19))}, sc_nuova, True)
+        media.applica_visti([s])
+        self.assertEqual(s["n_visti"], 0)
+        dati = self._dati([s])
+        sid = catalogo.chiave(vecchia)
+        for errata in (sc_nuova, dict(sc_nuova, premiered="")):
+            with self.subTest(premiered=errata["premiered"]), patch.object(media, "scheda_serie", return_value=errata):
+                archiviata, _ = dati._serie_archiviata(sid, storico)
+                self.assertIsNone(archiviata["_scheda"])
+                self.assertEqual(archiviata["info"]["anno"], "1999")
+                self.assertEqual(archiviata["n_visti"], 62)
+                dettaglio = dati.serie(sid)
+                self.assertEqual(dettaglio["anno"], "1999")
+                self.assertEqual(len(dettaglio["stagioni"][0]["episodi"]), 62)
+                self.assertTrue(all(ep["visto"] and not ep["hai"] for ep in dettaglio["stagioni"][0]["episodi"]))
+        corretta = dict(scheda(11, anno="1999"), name=vecchia)
+        with patch.object(media, "scheda_serie", return_value=corretta):
+            archiviata, _ = dati._serie_archiviata(sid, storico)
+        self.assertIs(archiviata["_scheda"], corretta)
+        self.assertEqual(archiviata["info"]["id"], 11)
+        self.assertEqual(self.profilo.read_bytes(), prima)
+
+    def test_dettaglio_incerto_non_espone_alias_di_altra_serie(self):
+        sc = dict(scheda(), name=ERRATO)
+        s = dict(media.descrivi_serie(ORIGINALE, {1: self.secondo}, sc),
+                 riconciliazione_incerta=True, alias=[ERRATO])
+        media.applica_visti([s])
+        dati = self._dati([s])
+        self.assertIsNone(dati._trova_serie(catalogo.chiave(ERRATO)))
+        with patch.object(tmdb, "scheda_serie", return_value=sc):
+            dettaglio = dati.serie(dati._id_serie(s))
+        self.assertEqual([ep["n"] for ep in dettaglio["stagioni"][0]["episodi"] if ep["visto"]], [2])
+        self.assertEqual(self.profilo.read_bytes(), self.vecchi_visti)
+
     def test_profili_tombstone_storico_senza_file_e_nessuna_scrittura_di_visione(self):
         serie = self.scansiona(lambda *_: scheda())
         nome = serie[0]["nome"]

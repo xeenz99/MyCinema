@@ -39,6 +39,43 @@ class VisioniConfermateTest {
         } finally { dir.deleteRecursively() }
     }
 
+    @Test fun scambiaSoloLaRicevutaDellAmbitoAttivo() {
+        val dir = Files.createTempDirectory("resume-scope").toFile()
+        try {
+            val f = dir.resolve("confermate.json")
+            val store = VisioniConfermate(f)
+            assertFalse(store.haCopie())
+            assertTrue(store.conserva(risposta(5, 600, scope = a)))
+            assertTrue(store.conserva(risposta(7, 1200, scope = b)))
+            val prima = f.readText()
+            assertTrue(store.haCopie())
+            val corpo = JSONObject().put("voci", JSONArray().put(JSONObject().put("film", "offline").put("quando", 123)))
+            val voci = corpo.getJSONArray("voci").toString()
+            fun scoperta(scope: Any) = JSONObject().put("ok", true).put("recupero_ambito", scope)
+            assertTrue(store.preparaAmbito(scoperta(a), corpo))
+            val ricevuta = corpo.getJSONObject("recupero_precedente")
+            assertEquals(4, ricevuta.length())
+            assertEquals(a, ricevuta.getString("ambito"))
+            assertEquals(5L, ricevuta.getLong("revisione"))
+            assertEquals(voci, corpo.getJSONArray("voci").toString())
+            assertFalse(store.confermaAmbito(corpo, JSONObject().put("ok", true)))
+            assertFalse(store.confermaAmbito(corpo, risposta(8, 900, scope = b)))
+            assertTrue(store.confermaAmbito(corpo, risposta(6, 900, scope = a)))
+            val altro = JSONObject()
+            assertTrue(store.preparaAmbito(scoperta(b), altro))
+            assertEquals(7L, altro.getJSONObject("recupero_precedente").getLong("revisione"))
+            val nuovo = JSONObject()
+            assertTrue(store.preparaAmbito(scoperta(h), nuovo))
+            assertEquals(h, nuovo.getString("recupero_ambito"))
+            assertFalse(nuovo.has("recupero_precedente"))
+            assertFalse(store.preparaAmbito(scoperta(JSONObject.NULL), JSONObject()))
+            assertTrue(store.preparaAmbito(JSONObject().put("ok", true), JSONObject()))
+            assertEquals(prima, f.readText())
+            f.writeText("rotto")
+            assertFalse(store.preparaAmbito(scoperta(a), JSONObject()))
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun nonSovrascriveRegistroIlleggibileONonValido() {
         val dir = Files.createTempDirectory("resume-confirmed-invalid").toFile()
         try {

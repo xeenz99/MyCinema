@@ -95,6 +95,16 @@ class RipreseConfermate(unittest.TestCase):
         self.assertLess(invio.index("confermate.conserva(r)"), invio.index("coda.remove("))
         self.assertIn('File(contesto.filesDir, "visioni-confermate.json")', codice)
 
+    def test_scoperta_scoped_prima_di_eventi_offline(self):
+        codice = (APP / "Visioni.kt").read_text(encoding="utf-8")
+        invio = codice.split("suspend fun sincronizza(", 1)[1]
+        self.assertIn('.put("recupero_ambito_solo", true)', invio)
+        self.assertIn('.put("voci", JSONArray())', invio)
+        self.assertLess(invio.index("confermate.preparaAmbito(scoperta, corpo)"), invio.index("pc.posizioni(corpo)"))
+        self.assertLess(invio.index("confermate.confermaAmbito(corpo, r)"), invio.index("coda.remove("))
+        self.assertIn('corpo.put("adesso", ora())', invio)
+        self.assertIn('if (i !in riprova && coda[v.chiave] == v)', invio)
+
 
 class TestiNelleDueLingue(unittest.TestCase):
     def test_stesse_chiavi_segnaposto_e_nessun_testo_inutile(self):

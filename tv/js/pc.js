@@ -97,6 +97,7 @@ const Punti = {
         if (prima) corpo.recupero_precedente = {versione:1,ambito,revisione:prima.revisione,impronta:prima.impronta};
       } // Legacy PC: no scope discovery protocol, retain existing ACK behaviour.
     }
+    corpo.adesso = Date.now() / 1000; // clock offset is measured at upload, not at discovery
     const esito = await Pc.chiedi("/api/posizioni", corpo);
     const ora = this.leggi();   // ciò che è cambiato intanto resta da mandare
     // A successful HTTP exchange alone is not an acknowledgement of persistent progress.

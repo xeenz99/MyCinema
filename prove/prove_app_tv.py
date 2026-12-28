@@ -401,10 +401,12 @@ const registro=()=>JSON.parse(Memoria.leggi("punti-confermati")||"{}");
 const assert=require("node:assert/strict"), dati=new Map(), invii=[];
 const Memoria={leggi:k=>dati.get(k)||"",scrivi:(k,v)=>dati.set(k,v)};
 const a="a".repeat(64), b="b".repeat(64), h="c".repeat(64);
-let attivo=a, rifiuta=true, cambio=false, ricevuta=false;
+let attivo=a, rifiuta=true, cambio=false, ricevuta=false, adesso=1000;
+Date.now=()=>adesso;
 const Pc={sessione:"s1",indirizzo:"pc1",nomeTv:()=>"TV",chiedi:async (_url,body)=>{
   invii.push(body);
   if(body.recupero_ambito_solo) {
+    adesso+=2000;
     if(cambio) Pc.sessione="s2";
     return {ok:true,recupero_ambito:attivo};
   }
@@ -424,6 +426,7 @@ const Pc={sessione:"s1",indirizzo:"pc1",nomeTv:()=>"TV",chiedi:async (_url,body)
   assert.equal(invii.length,2);
   assert.deepEqual(invii[0].voci,[]);
   assert.equal(invii[1].recupero_ambito,a);
+  assert.equal(invii[1].adesso,invii[0].adesso+2); // discovery time does not shift offline timestamps
   assert.deepEqual(invii[1].recupero_precedente,{versione:1,ambito:a,revisione:5,impronta:h});
   assert.deepEqual(invii[1].voci,[nuovo]);
   assert.deepEqual(Object.values(Punti.leggi()),[nuovo]);

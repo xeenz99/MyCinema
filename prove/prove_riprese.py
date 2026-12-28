@@ -453,6 +453,29 @@ class ProveRiprese(Preparazione):
         self.assertEqual((r["accettate"], self.continua()), (0, {"Prova": 600.0}))
         self.assertEqual([(v["film"], v["pos"]) for v in r["riprese"]], [(self.id, 600.0)])   # la TV scopre di essere indietro
 
+    def test_episodi_offline_si_integrano_dopo_controllo_rollback(self):
+        self.archivio.analisi[0]["locale"][1] = {n: f"e{n}.mkv" for n in range(1, 8)}
+        def punto(ep, pos, prima):
+            return {"serie": "dark", "st": 1, "ep": ep, "pos": pos, "durata": 3000,
+                    "quando": self.ora - prima}
+        self.manda(punto(5, 2900, 400), dispositivo="TV")
+        self.manda(punto(7, 900, 20), dispositivo="Android")
+        offline = [punto(6, 2900, 200), punto(7, 1200, 100)]
+        ricevuta = {"versione": 1, "ambito": "a"*64, "revisione": 20, "impronta": "b"*64}
+        with patch.object(riprese, "verifica_ricevuta_recupero", return_value="cliente_piu_recente"):
+            r = self.manda(*offline, dispositivo="iPhone", recupero_precedente=ricevuta)
+            self.assertEqual((r["ok"], r["riprova"]), (False, [0, 1]))
+            self.assertNotIn((1, 6), visti.episodi_visti(visti.carica(), "Dark"))
+        # After the authoritative generation has been reconciled, retry genuine
+        # offline events, not the previously confirmed snapshot.
+        with patch.object(riprese, "verifica_ricevuta_recupero", return_value="allineato"):
+            r = self.manda(*offline, dispositivo="iPhone", recupero_precedente=ricevuta)
+            self.assertEqual((r["ok"], r["riprova"]), (True, []))
+        self.assertTrue({(1, 5), (1, 6)} <= set(visti.episodi_visti(visti.carica(), "Dark")))
+        ep7 = self.dati._voce_ripresa({"serie": "dark", "st": 1, "ep": 7})
+        self.assertEqual(riprese.di(ep7)["posizione_s"], 900)
+        self.assertNotIn((1, 7), visti.episodi_visti(visti.carica(), "Dark"))
+
     def test_basta_poco_per_riprendere(self):
         """A minute watched offline, sent later: it is the resume point of every device, even in a long movie."""
         def manda(pos, prima):

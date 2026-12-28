@@ -35,6 +35,52 @@ internal class VisioniConfermate(private val file: File) {
     private fun intero(v: Any?) = numero(v, 9007199254740991.0)?.takeIf { it == kotlin.math.floor(it) }
     private fun id(v: Any?) = v is String && v.isNotEmpty() && v.length <= 512
 
+    @Synchronized fun haCopie(): Boolean =
+        file.exists() || File(file.path + ".bak").exists() || File(file.path + ".new").exists()
+
+    private fun leggiArchivio(): JSONObject {
+        val archivio = try {
+            val dati = atomico.readFully()
+            require(dati.size <= 512000 * 4)
+            JSONObject(dati.toString(Charsets.UTF_8))
+        } catch (e: java.io.FileNotFoundException) {
+            if (haCopie()) throw e
+            JSONObject()
+        }
+        require(archivio.length() <= 8 && archivio.keys().asSequence().all { hex(it) })
+        return archivio
+    }
+
+    /** Send only comparison metadata for the scope returned by the paired PC. */
+    @Synchronized fun preparaAmbito(scoperta: JSONObject, corpo: JSONObject): Boolean {
+        if (scoperta.opt("ok") != true) return false
+        if (!scoperta.has("recupero_ambito")) return true // legacy PC
+        val ambito = scoperta.opt("recupero_ambito") as? String ?: return false
+        if (!hex(ambito)) return false
+        return try {
+            val archivio = leggiArchivio()
+            val precedente = if (archivio.has(ambito)) {
+                val prima = archivio.getJSONObject(ambito)
+                val revisione = intero(prima.opt("revisione"))?.takeIf { it > 0 } ?: return false
+                val impronta = prima.opt("impronta")
+                if (!hex(impronta) || prima.optJSONArray("voci") == null) return false
+                JSONObject().put("versione", 1).put("ambito", ambito)
+                    .put("revisione", revisione.toLong()).put("impronta", impronta)
+            } else null
+            corpo.put("recupero_ambito", ambito)
+            if (precedente != null) corpo.put("recupero_precedente", precedente)
+            true
+        } catch (e: Exception) { false }
+    }
+
+    /** A negotiated prior copy requires a durable receipt in the matching scope. */
+    fun confermaAmbito(corpo: JSONObject, esito: JSONObject): Boolean {
+        if (corpo.has("recupero_precedente") && !esito.has("recupero")) return false
+        if (corpo.has("recupero_ambito") && esito.has("recupero") &&
+            esito.optJSONObject("recupero")?.opt("ambito") != corpo.opt("recupero_ambito")) return false
+        return true
+    }
+
     @Synchronized fun conserva(esito: JSONObject): Boolean {
         if (!esito.has("recupero")) return true
         return try {
@@ -59,12 +105,7 @@ internal class VisioniConfermate(private val file: File) {
                 else v.put("serie", p.getString("serie")).put("st", p.get("st")).put("ep", p.get("ep"))
                 voci.put(v)
             }
-            val archivio = try { JSONObject(atomico.readFully().toString(Charsets.UTF_8)) }
-                catch (e: java.io.FileNotFoundException) {
-                    if (file.exists() || File(file.path + ".bak").exists() || File(file.path + ".new").exists()) return false
-                    JSONObject()
-                }
-            if (archivio.keys().asSequence().any { !hex(it) }) return false
+            val archivio = leggiArchivio()
             if (archivio.has(ambito)) {
                 val prima = archivio.getJSONObject(ambito)
                 val precedente = intero(prima.opt("revisione")) ?: return false
@@ -117,7 +158,17 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
         val sessione = pc.cookie()
         val mandate = inAttesa()
         val corpo = JSONObject().put("conferma_singola", true).put("recupero_confermato", true).put("adesso", ora()).put("dispositivo", Build.MODEL).put("in_corso", inCorso).put("aperto", aperto).put("voci", JSONArray(mandate.map { it.json() }))
-        val r = try { pc.posizioni(corpo) } catch (e: CancellationException) { throw e } catch (e: Exception) { return false }
+        val r = try {
+            if (confermate.haCopie()) {
+                val scoperta = pc.posizioni(JSONObject().put("recupero_ambito_solo", true)
+                    .put("conferma_singola", true).put("recupero_confermato", true)
+                    .put("adesso", corpo.get("adesso")).put("dispositivo", Build.MODEL)
+                    .put("in_corso", inCorso).put("aperto", aperto).put("voci", JSONArray()))
+                if (pc.cookie() != sessione || !confermate.preparaAmbito(scoperta, corpo)) return@withLock false
+            }
+            corpo.put("adesso", ora()) // correct clock offset at upload, not at discovery
+            pc.posizioni(corpo)
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { return false }
         // Never discard offline points on an ambiguous or negative acknowledgement.
         if (pc.cookie() != sessione || r.opt("ok") != true || (r.has("recupero") && !r.has("riprova"))) return@withLock false
         val riprova = mutableSetOf<Int>()
@@ -129,7 +180,7 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
                 riprova.add(indice)
             }
         }
-        if (!confermate.conserva(r)) return@withLock false
+        if (!confermate.confermaAmbito(corpo, r) || !confermate.conserva(r)) return@withLock false
         val scarto = ora() - r.optDouble("adesso", ora())
         synchronized(this) {
             // Ciò che è cambiato mentre si mandava resta da mandare.

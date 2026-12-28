@@ -409,7 +409,8 @@ def coordinata_visuale(s, st, ep):
 
 def chiavi_serie(serie):
     """Identità locali e titolo di catalogo riconosciuti da cronologia, Home e archivio."""
-    nomi = [serie["nome"], (serie.get("info") or {}).get("nome") or "", *serie.get("alias", [])]
+    nomi = [serie["nome"]] if serie.get("riconciliazione_incerta") else [
+        serie["nome"], (serie.get("info") or {}).get("nome") or "", *serie.get("alias", [])]
     return {k for nome in nomi if catalogo.alias_stessa_edizione(serie["nome"], nome)
             and (k := catalogo.chiave(nome))}
 
@@ -426,16 +427,23 @@ def riconcilia_serie(analisi):
     """Unisce file della stessa opera verificata, senza scrivere sui file o sui profili."""
     from collections import defaultdict
     registrati = identificazioni.gruppi_serie()
-    conosciuti = {nome: id_tmdb for id_tmdb, voce in registrati.items() for nome in voce["nomi"]}
+    univoci = identificazioni.gruppi_serie_non_ambigui(registrati)
+    conflitti = {sid for sid, voce in registrati.items() if univoci.get(sid) != voce}
+    nomi_incerti = {catalogo.chiave(n) for sid in conflitti for n in registrati[sid]["nomi"]}
+    conosciuti = {nome: id_tmdb for id_tmdb, voce in univoci.items() for nome in voce["nomi"]}
     per_id, indipendenti, attuali, aggiornati = defaultdict(list), [], {}, {}
     parti = [p for s in analisi for p in (s.get("componenti") or [s])]
     for s in parti:
         info_serie = s.get("info") or {}
         trovato = info_serie.get("id")
         verificato = str(trovato) if info_serie.get("fonte") == "tmdb" and type(trovato) is int and trovato > 0 else None
+        id_tmdb = verificato or conosciuti.get(s["nome"])
+        if id_tmdb in conflitti or catalogo.chiave(s["nome"]) in nomi_incerti:
+            # Do not merge a contested legacy group or silently rewrite its evidence.
+            indipendenti.append(dict(s, riconciliazione_incerta=True))
+            continue
         if verificato:
             attuali[s["nome"]] = verificato
-        id_tmdb = verificato or conosciuti.get(s["nome"])
         if id_tmdb:
             per_id[id_tmdb].append(s)
         else:
@@ -538,7 +546,8 @@ def applica_visti(analisi, d=None):
     d = d or visti.carica()
     for s in analisi:
         nome_ufficiale = (s.get("info") or {}).get("nome")
-        gia = visti.episodi_visti(d, s["nome"], (*s.get("alias", []), nome_ufficiale))
+        alias = () if s.get("riconciliazione_incerta") else (*s.get("alias", []), nome_ufficiale)
+        gia = visti.episodi_visti(d, s["nome"], alias)
         # Conserva anche le stagioni senza file quando il catalogo online non risponde.
         s["visti_archiviati"] = sum(1 for st, _ in gia if st and st not in s["stagioni"])
         mancanti = 0

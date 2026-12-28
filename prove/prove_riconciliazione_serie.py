@@ -286,13 +286,40 @@ class ProveRiconciliazione(unittest.TestCase):
         self.assertTrue(Path(copia).is_file() and Path(self.primo[3]).is_file())
 
     def test_omonimi_id_distinti_e_anni_contraddittori_restavano_separati(self):
-        due = self.scansiona(lambda n, *a: scheda(11 if n == ORIGINALE else 12))
+        due = self.scansiona(lambda n, *a: scheda(11 if catalogo.chiave(n) == catalogo.chiave(ORIGINALE) else 12))
         self.assertEqual(len(due), 2)
         self.assertFalse(identificazioni.gruppi_serie())
         due = self.scansiona(lambda n, *a: scheda(11, anno="2013" if n == ORIGINALE else "2015"))
         self.assertEqual(len(due), 2)
         self.assertTrue(all(s["riconciliazione_incerta"] for s in due))
         self.assertFalse(identificazioni.gruppi_serie())
+
+    def test_scansione_non_unisce_gruppi_legacy_con_alias_condiviso(self):
+        gruppi = {
+            "11": {"principale": ORIGINALE, "nomi": [ORIGINALE, "Alias comune"]},
+            "12": {"principale": ERRATO, "nomi": [ERRATO, "Alias.comune"]},
+        }
+        identificazioni.ricorda_gruppi_serie(gruppi, {})
+        prima = self.registro.read_bytes()
+        alias = self.file("Alias comune", [26])
+        due = self.scansiona(lambda *_: None)
+        self.assertEqual(len(due), 3)
+        self.assertTrue(all(s["riconciliazione_incerta"] for s in due))
+        self.assertEqual({catalogo.chiave(s["nome"]): s["locale"][1] for s in due},
+                         {catalogo.chiave(ORIGINALE): self.secondo, catalogo.chiave(ERRATO): self.primo,
+                          catalogo.chiave("Alias comune"): alias})
+        self.assertEqual(self.registro.read_bytes(), prima)
+        # Even with catalogue metadata the contested groups remain separate.
+        verificate = self.scansiona(lambda n, *a: scheda(11 if n == ORIGINALE else 12))
+        self.assertEqual(len(verificate), 3)
+        self.assertTrue(all(s["riconciliazione_incerta"] for s in verificate))
+        self.assertEqual(self.registro.read_bytes(), prima)
+        # An uncertain card must not attach the other edition's historical labels.
+        s = dict(media.descrivi_serie(ORIGINALE, {1: self.secondo}, scheda()), riconciliazione_incerta=True, alias=[ERRATO])
+        self.assertEqual(media.chiavi_serie(s), {catalogo.chiave(ORIGINALE)})
+        media.applica_visti([s])
+        self.assertEqual(s["stagioni"][1]["visti"], [2])
+        self.assertEqual(self.profilo.read_bytes(), self.vecchi_visti)
 
     def test_profili_tombstone_storico_senza_file_e_nessuna_scrittura_di_visione(self):
         serie = self.scansiona(lambda *_: scheda())

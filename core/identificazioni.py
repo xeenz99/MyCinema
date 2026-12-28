@@ -120,8 +120,26 @@ def ricorda_gruppi_serie(gruppi, identita_verificate):
 
 
 
+def gruppi_serie_non_ambigui(gruppi):
+    """Read-only projection for viewing history; never persist guessed associations."""
+    proprietari = {}
+    for id_tmdb, voce in gruppi.items():
+        for nome in voce["nomi"]:
+            k = catalogo.chiave(nome)
+            if k:
+                proprietari.setdefault(k, set()).add(id_tmdb)
+    esito = {}
+    for id_tmdb, voce in gruppi.items():
+        nomi = [n for n in voce["nomi"] if proprietari.get(catalogo.chiave(n)) == {id_tmdb}]
+        if voce["principale"] in nomi:
+            esito[id_tmdb] = {"principale": voce["principale"], "nomi": nomi}
+        # If the canonical history key itself is ambiguous, do not pick a new
+        # canonical key or transfer any viewing records automatically.
+    return esito
+
+
 def indice_gruppi_serie():
-    return {nome: voce for voce in gruppi_serie().values() for nome in voce["nomi"]}
+    return {nome: voce for voce in gruppi_serie_non_ambigui(gruppi_serie()).values() for nome in voce["nomi"]}
 
 
 def riferimento_correzione_serie(locale, scheda):

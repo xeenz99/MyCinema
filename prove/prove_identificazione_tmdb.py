@@ -173,6 +173,30 @@ class ProveIdentificazione(unittest.TestCase):
               patch.object(tmdb, "chiama", side_effect=api)):
             self.assertIsNone(tmdb.cerca_serie("Shared Title"))
 
+    def test_shared_legacy_alias_is_not_used_for_history_or_archived_cards(self):
+        gruppi = {
+            "101": {"principale": "Serie A", "nomi": ["Serie A", "Alias comune", "Alias A"]},
+            "202": {"principale": "Serie B", "nomi": ["Serie B", "Alias comune", "Alias.comune"]},
+            "303": {"principale": "Titolo condiviso", "nomi": ["Titolo condiviso", "Alias C"]},
+            "404": {"principale": "Serie D", "nomi": ["Serie D", "Titolo condiviso"]},
+        }
+        identificazioni.ricorda_gruppi_serie(gruppi, {})
+        indice = identificazioni.indice_gruppi_serie()
+        for nome in ("Alias comune", "Alias.comune", "Alias C", "Titolo condiviso"):
+            self.assertNotIn(nome, indice)
+        self.assertEqual(indice["Serie A"]["nomi"], ["Serie A", "Alias A"])
+        self.assertEqual(visti._nomi_verificati("ALIAS COMUNE"), ("ALIAS COMUNE", ("ALIAS COMUNE",)))
+        storia = {"serie": {catalogo.chiave(nome): {"nome": nome, "episodi": {f"1x{ep}": "manuale"}}
+                            for nome, ep in (("Serie A", 1), ("Alias A", 2), ("Serie B", 3), ("Alias comune", 4))},
+                  "film": {}, "tolti": {}}
+        self.assertEqual(visti.episodi_visti(storia, "Serie A"), {(1, 1), (1, 2)})
+        self.assertEqual(visti.episodi_visti(storia, "Serie B"), {(1, 3)})
+        self.assertEqual(visti.episodi_visti(storia, "Alias comune"), {(1, 4)})
+        with patch.object(archivio, "carica", return_value={"serie": {}, "film": {}}):
+            schede, _ = archivio.non_piu_sul_pc(storia, {catalogo.chiave("Serie B")}, set())
+        self.assertEqual({v["nome"]: v["visti"] for v in schede}, {"Serie A": 2, "Alias comune": 1})
+        self.assertEqual(identificazioni.gruppi_serie(), gruppi)  # original evidence untouched
+
     def test_collection_reuses_verified_alias_and_library_identity(self):
         identificazioni.ricorda_gruppi_serie(
             {"101": {"principale": "Solo Leveling", "nomi": ["Solo Leveling", "Ore dake Level Up na Ken"]}}, {})

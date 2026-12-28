@@ -179,7 +179,7 @@ def non_piu_sul_pc(dv, presenti_serie, presenti_film):
     Ritorna (serie, film): liste di {"chiave", "nome", "visti", "anno"?, "scheda"|None}."""
     arch = carica()
     from core import identificazioni, visti
-    associazioni = identificazioni.gruppi_serie()
+    associazioni = identificazioni.gruppi_serie_non_ambigui(identificazioni.gruppi_serie())
     per_nome = {catalogo.chiave(n): v for v in associazioni.values() for n in v["nomi"]
                 if catalogo.alias_stessa_edizione(v["principale"], n)}
     serie, gia = [], set()

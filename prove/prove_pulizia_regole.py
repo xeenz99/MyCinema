@@ -30,6 +30,85 @@ class Libreria(Cartella):
 
 
 
+class TitoliRecuperati(Libreria):
+    """Owner, 29 Dec: after a Windows rollback the marks come back, but deleting those videos needs his yes."""
+    def setUp(self):
+        super().setUp()
+        visioni._letto = None
+        self.addCleanup(setattr, visioni, "_letto", None)
+        self.ep = {n: self.file(f"Serie TV/Dark/Stagione 01/Dark - S01E0{n}.mkv", b"x" * (10 + n)) for n in range(1, 5)}
+        self.film = self.file("Film/Ultron (2015).mkv")
+        self.quando = time.time() - 3 * 86400
+
+    def voce(self, n, quando=None):
+        if n == "film":
+            return {"tipo": "film", "titolo": "Ultron", "anno": 2015, "quando": quando or self.quando, "finito": True}
+        return {"tipo": "episodio", "serie": "Dark", "stagione": 1, "episodio": n, "quando": quando or self.quando, "finito": True}
+
+    def recupera(self, *quali):
+        riprese._spunte_recuperate([self.voce(n) for n in quali])
+
+    def giro(self):
+        """What the automatic cleanup does: (deletes, has to ask, asks now for the first time)."""
+        chiedere = []
+        via = pulizia_visti.da_cancellare_in_automatico(str(self.lib), da_chiedere=chiedere)
+        nuovi = pulizia_visti.aggiorna_da_decidere(chiedere)
+        return [sorted(Path(v["percorso"]).name for v in x) for x in (via, pulizia_visti.da_decidere(), nuovi)]
+
+    def test_si_chiede_una_volta_e_si_cancella_solo_con_un_si(self):
+        self.recupera(1, 2, "film")
+        self.assertEqual(visti.episodi_visti(visti.carica(), "Dark"), {(1, 1), (1, 2)})
+        self.assertTrue(visti.film_visto(visti.carica(), "Ultron", 2015))
+        # 2 is the last one watched: the usual rule keeps it, so there is nothing to ask about it.
+        attesi = ["Dark - S01E01.mkv", "Ultron (2015).mkv"]
+        self.assertEqual(self.giro(), [[], attesi, attesi])
+        self.assertEqual(self.giro(), [[], attesi, []])
+        self.assertEqual(pulizia_visti.decidi([str(self.film)], False), 1)
+        self.assertEqual(self.giro(), [[], attesi[:1], []])
+        self.assertEqual(pulizia_visti.decidi([str(self.ep[1])], True), 1)
+        self.assertEqual(self.giro(), [attesi[:1], [], []])
+        self.assertIn(pulizia_visti._norma(str(self.film)), pulizia_visti.tenuti())
+        # Yes is not above the other rules: kept afterwards by hand, it stays.
+        pulizia_visti.tieni([str(self.ep[1])])
+        self.assertEqual(self.giro(), [[], [], []])
+
+    def test_il_si_vale_per_quel_file(self):
+        self.recupera(1, 2)
+        self.giro()
+        self.ep[1].write_bytes(b"another video")
+        self.assertEqual(pulizia_visti.decidi([str(self.ep[1])], True), 0)   # changed after it was shown
+        self.assertEqual(self.giro()[0::2], [[], ["Dark - S01E01.mkv"]])      # asked again
+        self.assertEqual(pulizia_visti.decidi([str(self.ep[1]), "C:/inventato.mkv"], True), 1)
+        self.assertEqual(self.giro()[0], ["Dark - S01E01.mkv"])
+        self.ep[1].write_bytes(b"yet another one")
+        self.assertEqual(self.giro()[0], [])
+
+    def test_visto_di_nuovo_o_tolto_dopo(self):
+        visti.segna("Dark", 1, 3, False)               # «not watched» today: later than the recovered viewing
+        visti.segna_film("Ultron", False, 2015)
+        self.recupera(1, 2, 3, "film")
+        self.assertEqual(visti.episodi_visti(visti.carica(), "Dark"), {(1, 1), (1, 2)})
+        self.assertFalse(visti.film_visto(visti.carica(), "Ultron", 2015))
+        # Marked by hand or really watched already: the date stays and nothing is asked.
+        visti.segna("Dark", 1, 1)
+        self.recupera(1)
+        self.assertEqual(visti.carica()["serie"]["dark"]["episodi"]["1x1"], "manuale")
+        self.assertEqual(self.giro(), [["Dark - S01E01.mkv"], [], []])
+
+    def test_storico_ricostruito_in_altro_modo_non_si_chiede(self):
+        """Marks rebuilt from the Settings (Hunter x Hunter) have the same date but were never part of this question."""
+        for n in (1, 2):
+            visti.segna("Dark", 1, n, data=visti.RECUPERATO)
+        self.assertEqual(self.giro(), [[], [], []])
+
+    def test_scelte_illeggibili_niente_spunte(self):
+        Path(pulizia_visti._file_stato()).parent.mkdir(parents=True, exist_ok=True)
+        Path(pulizia_visti._file_stato()).write_text("{", encoding="utf-8")
+        with self.assertLogs(level="ERROR"):
+            self.recupera(1)
+        self.assertEqual(visti.episodi_visti(visti.carica(), "Dark"), set())
+
+
 class SoloSeGuardato(Libreria):
     """Owner, 25 Dec: a film cut after 52 minutes was taken as watched and deleted for ever."""
     def setUp(self):

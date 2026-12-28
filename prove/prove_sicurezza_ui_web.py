@@ -224,7 +224,7 @@ def prova_elenco_azioni_dal_telefono():
     # when the PC sleeps is decided on the PC: the phone only gets the "are you awake" choice
     assert remoto == {"backup_tentativo": "15/12/2026", "versione": "1.7.14", "riposo": {"sonno": "notte"}}
     for nome in ("backup_ripristina", "backup_ora", "esci", "installa_aggiornamento", "profilo_usa", "telefono_pin",
-                 "profilo_attiva", "profilo_crea", "profilo_elimina", "profilo_migra", "backup_ripristina_profilo",
+                 "profilo_attiva", "profilo_crea", "profilo_elimina", "pulizia_decidi", "profilo_migra", "backup_ripristina_profilo",
                  "raccolta_destinazione", "raccolta_annulla", "raccolta_modo"):
         r = Pagine.fai(p, {"azione": nome, "_remoto": True})
         assert r == {"ok": False, "errore": "Questa si fa dal PC."}, (nome, r)

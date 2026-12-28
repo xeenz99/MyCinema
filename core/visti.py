@@ -395,6 +395,42 @@ def _istante(valore):
         return None
 
 
+def recupera_finiti(voci):
+    """After Windows went back: the marks of what the PC knew as finished, taken from its own copy kept by a device.
+
+    [voci]: finished resume points. They get the date RECUPERATO, which never allows an automatic deletion by itself.
+    A later «not watched» wins. Returns the points that got the mark back."""
+    with profili.mantieni_attivo(), _blocco:
+        d, messi = carica(rigorosa=True), []
+        for v in voci:
+            if v["tipo"] == "film":
+                if film_visto(d, v["titolo"], v.get("anno")):
+                    continue
+                tolti = d.get("reset_film") or {}
+                chiavi = chiavi_del_film(tolti, v["titolo"], v.get("anno"))
+                soglie = [_istante(tolti[k].get("quando")) for k in chiavi]
+                if any(x is None or x >= v["quando"] for x in soglie):
+                    continue
+                _metti_film(d["film"], v["titolo"], v.get("anno"), {"nome": v["titolo"], "anno": v.get("anno"), "data": RECUPERATO})
+                for k in chiavi:
+                    del tolti[k]
+                if "reset_film" in d and not tolti:
+                    del d["reset_film"]
+            else:
+                serie, st, ep = v["serie"], v["stagione"], v["episodio"]
+                if (st, ep) in episodi_visti(d, serie):
+                    continue
+                _, nomi = _nomi_verificati(serie)
+                quando = datetime.fromtimestamp(v["quando"], timezone.utc).isoformat()
+                if not _verifica_reset(d, nomi, _ep(st, ep), {"ultima_visione": quando})[0]:
+                    continue
+                segna(serie, st, ep, True, data=RECUPERATO, d=d)
+            messi.append(v)
+        if messi:
+            salva(d)
+        return messi
+
+
 def _verifica_reset(d, nomi, e, voce):
     """Verifica la data di visione senza modificare il registro dei reset."""
     chiavi = {catalogo.chiave(n) for n in nomi}

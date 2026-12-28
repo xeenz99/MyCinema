@@ -321,8 +321,15 @@ def _cancella_in_automatico(app, stop=None):
             logging.warning("Pulizia automatica sospesa: %s", "serve un backup recente" if ostacolo == "backup" else "disco backup non indipendente o non verificato")
             return
         avanti = max(1, min(5, int(imp.get("auto_cancella_dopo", 1))))
+        da_chiedere = []
         voci = pulizia_visti.da_cancellare_in_automatico(cartella_media(), avanti,
-                                                         subito=imp.get("cancella_finiti") == "subito")
+                                                         subito=imp.get("cancella_finiti") == "subito", da_chiedere=da_chiedere)
+        with profili.mantieni_attivo():
+            nuovi = pulizia_visti.aggiorna_da_decidere(da_chiedere) if profili.contesto_attivo() == contesto else []
+        if nuovi and (stop is None or not stop.is_set()):
+            nomi = ", ".join(v["titolo"] for v in nuovi[:3]) + (f" e altri {len(nuovi) - 3}" if len(nuovi) > 3 else "")
+            app.after(0, lambda: app.notifica("Titoli recuperati: li cancello?", f"{nomi}. Dopo il ripristino di Windows risultano visti: "
+                                                                                  "scegli in Impostazioni › Pulizia se cancellarli o tenerli."))
         voci += pulizia_visti.residui_serie_finite(cartella_media())
         for voce in voci:
             voce['identita_file'] = pulizia_visti.identita_file(voce['percorso'])

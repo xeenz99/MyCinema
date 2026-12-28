@@ -180,8 +180,10 @@ class DispositiviInsieme(Preparazione):
         self.assertEqual(riprese.ricevuta_recupero(), ricevuta)
         self.assertFalse([1 for _d, c, _r in self.richieste if "recupero_pacchetto" in c])
         self.assertEqual(self.stato(), atteso)
-        # Taken back from a device, episode 5 is a resume state, not a new viewing.
-        self.assertNotIn(5, self.visti())
+        # Taken back from a device, episode 5 is watched again, but it is not a new viewing: deleting it will be asked.
+        self.assertEqual(self.visti(), {1, 5, 6})
+        date = visti.carica()["serie"]["dark"]["episodi"]
+        self.assertEqual([date["1x5"] == visti.RECUPERATO, date["1x6"] == visti.RECUPERATO], [True, False])
         self.assertFalse([v for v in visioni._dati()["sessioni"] if v["titolo"].endswith("S01E05")])
 
     def test_reset_voluto_resiste_a_dispositivi_vecchi_e_al_ripristino(self):
@@ -197,10 +199,12 @@ class DispositiviInsieme(Preparazione):
         self.manda("iphone", "tv")                    # both now also keep the choice
         self.assertEqual(self.attesa("iphone"), [])
         self.assertNotIn(4, {k for k, v in self.stato().items() if v[0]})
+        self.assertEqual(self.visti(), {1})   # «I am at 2»: only what comes before
         self.windows_torna(punto)
         self.assertEqual(self.stato()[4], (1000, False))
         self.manda("tv", "iphone")
         self.assertEqual({k: v for k, v in self.stato().items() if v[0]}, {k: v for k, v in dopo.items() if v[0]})
+        self.assertEqual(self.visti(), set())   # a mark without any resume point is not in the copy: nothing is invented
         # The same, but before the devices are back the PC is used for a whole film: its count is beyond theirs.
         ricordata = riprese.ricevuta_recupero()["revisione"]
         self.windows_torna(punto)

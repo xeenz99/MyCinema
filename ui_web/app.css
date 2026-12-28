@@ -431,7 +431,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 
 /* ---------------------------------------------------------------- finestra (Guarda su…) */
 .modale { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; }
-.modale[hidden] { display: none; }
+.modale[hidden], #pul-recuperati[hidden] { display: none; }
 .modale-fondo { position: absolute; inset: 0; background: rgba(0, 0, 0, .6); backdrop-filter: blur(6px); animation: appare .2s; }
 .modale-scatola {
   position: relative; width: min(480px, 92vw); padding: 28px; border-radius: 22px; background: rgba(22, 22, 32, .92);

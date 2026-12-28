@@ -449,8 +449,8 @@ def pacchetto_recupero():
 def ripristina_pacchetto(testo):
     """After Windows went back: take the newer points from the copy a paired device kept.
 
-    True if the PC now holds them, also when it already did. It never counts as viewing: no watched mark,
-    history or cleanup permission comes from here."""
+    True if the PC now holds them, also when it already did. It never counts as viewing: finished titles get
+    back their mark, but no history, and deleting them will always need a yes."""
     global _revisione, _letto
     from core.sottotitoli import _dpapi
     with profili.mantieni_attivo(), _blocco:
@@ -474,18 +474,33 @@ def ripristina_pacchetto(testo):
                 nome, scope = catalogo.chiave(v["serie"]), "speciali" if v["stagione"] == 0 else "regolari"
                 return v["quando"] <= max((reset.get(f"{n}|{scope}", 0) for n in alias.get(nome, (nome,))), default=0)
             nuova = riprese_recupero.unisci(pc, altra, server, profilo, time.time(), superata)
-            if nuova is None:
-                return True
-            registri.scrivi(percorso + ".prima-del-recupero", prima)   # one only, the last
-            riprese_recupero.salva(indipendente, nuova, server, profilo, attesa=pc)
-            registri.scrivi(percorso, riprese_recupero.nel_registro(nuova))
+            if nuova is not None:
+                registri.scrivi(percorso + ".prima-del-recupero", prima)   # one only, the last
+                riprese_recupero.salva(indipendente, nuova, server, profilo, attesa=pc)
+                registri.scrivi(percorso, riprese_recupero.nel_registro(nuova))
         except (OSError, AttributeError, KeyError, TypeError, riprese_recupero.ConflittoRiprese):
             logging.exception("riprese non recuperate dalla copia del dispositivo")
             return False
-        _letto = (None, None, {}, {}, {})
-        _revisione += 1
-        logging.info("riprese recuperate dalla copia di un dispositivo")
+        ora = (nuova or pc)["dati"]["voci"]
+        _spunte_recuperate([v for k, v in altra["dati"]["voci"].items() if v.get("finito") and ora.get(k) == v])
+        if nuova is not None:
+            _letto = (None, None, {}, {}, {})
+            _revisione += 1
+            logging.info("riprese recuperate dalla copia di un dispositivo")
         return True
+
+
+def _spunte_recuperate(finiti):
+    """The watched marks lost with the files of the PC come back; deleting those videos will be asked, never decided alone.
+
+    First the note that they are to be asked, then the marks: an interruption can only ask once too often."""
+    from core import pulizia_visti, visti
+    try:
+        if finiti:
+            pulizia_visti.segna_recuperati([chiave(v) for v in finiti])
+            visti.recupera_finiti(finiti)
+    except Exception:   # the resume points are already safe: the marks are tried again with the next copy
+        logging.exception("spunte dei titoli recuperati non rimesse")
 
 
 def verifica_ricevuta_recupero(precedente):

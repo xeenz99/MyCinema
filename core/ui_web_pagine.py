@@ -2317,6 +2317,26 @@ class Pagine:
         self.dati._ricordo.pop("pulizia", None)
         return {"pulizia": self.dati._cache("pulizia", 600, self._pulizia)}
 
+    def p_pulizia_recuperati(self, q):
+        """I titoli tornati visti dopo un ripristino di Windows: si cancellano solo con un sì."""
+        from core import pulizia_visti
+        return {"voci": [{"percorso": v["percorso"], "titolo": v["titolo"], "peso": gb(v["dimensione"])} for v in pulizia_visti.da_decidere()]}
+
+    def a_pulizia_decidi(self, c):
+        from core import pulizia_visti
+        percorsi = c.get("percorsi")
+        if type(c.get("cancella")) is not bool or not isinstance(percorsi, list) or not all(isinstance(p, str) for p in percorsi):
+            return {"ok": False, "errore": "Scelta non valida."}
+        try:
+            quanti = pulizia_visti.decidi(percorsi, c["cancella"])
+        except OSError:
+            logging.exception("scelta sui titoli recuperati")
+            return {"ok": False, "errore": "Scelta non salvata. Riprova tra poco."}
+        self.dati._ricordo.pop("pulizia", None)
+        if not quanti:
+            return {"ok": False, "errore": "Questi video sono cambiati: controlla di nuovo l'elenco."}
+        return {"ok": True, "testo": "Li tolgo alla prossima pulizia automatica" if c["cancella"] else "Li tengo"}
+
     def a_pulizia_tieni(self, c):
         from core import pulizia_visti
         pulizia_visti.tieni(c.get("percorsi") or [])

@@ -271,6 +271,78 @@ def non_tenere(percorsi):
         salva(s)
 
 
+# --------------------------------------------------------------------------- titoli recuperati: si chiede
+def segna_recuperati(chiavi):
+    """Titles whose mark came back after Windows went back: ready to be deleted only with a yes, one by one."""
+    with profili.mantieni_attivo():
+        s = stato(rigorosa=True)
+        noti = s.setdefault("recuperati", [])
+        nuovi = [k for k in chiavi if k not in noti]
+        if nuovi:
+            s["recuperati"] = (noti + nuovi)[-1000:]
+            salva(s)
+
+
+def _confermato(s, percorso):
+    """The yes is for that file, not for another one that takes its place."""
+    attesa = (s.get("conferme") or {}).get(_norma(percorso))
+    try:
+        return bool(attesa) and list(identita_file(percorso)) == list(attesa)
+    except OSError:
+        return False
+
+
+def aggiorna_da_decidere(voci):
+    """What the automatic cleanup would delete if these marks were normal. Returns only those never asked before."""
+    with profili.mantieni_attivo():
+        s = stato(rigorosa=True)
+        prima = s.get("da_decidere") or []
+        noti = {_norma(v["percorso"]): list(v["identita"]) for v in prima}
+        ora = []
+        for v in voci:
+            try:
+                ora.append({"percorso": v["percorso"], "titolo": v["titolo"], "dimensione": v["dimensione"],
+                            "identita": list(identita_file(v["percorso"]))})
+            except OSError:
+                continue
+        if ora != prima:
+            s["da_decidere"] = ora
+            salva(s)
+        return [v for v in ora if noti.get(_norma(v["percorso"])) != v["identita"]]
+
+
+def da_decidere():
+    tieni = tenuti()
+    return [v for v in stato().get("da_decidere") or [] if os.path.isfile(v["percorso"]) and _norma(v["percorso"]) not in tieni]
+
+
+def decidi(percorsi, cancella_pure):
+    """Yes: the automatic cleanup may take it, with all its other checks. No: kept, and never asked again. Returns how many."""
+    scelti = {_norma(p) for p in percorsi}
+    with profili.mantieni_attivo():
+        s = stato(rigorosa=True)
+        voci = [v for v in s.get("da_decidere") or [] if _norma(v["percorso"]) in scelti]
+        fatte = 0
+        for v in voci:
+            try:
+                uguale = list(identita_file(v["percorso"])) == list(v["identita"])
+            except OSError:
+                uguale = False
+            if cancella_pure and not uguale:
+                continue   # no longer the video that was shown
+            if cancella_pure:
+                s.setdefault("conferme", {})[_norma(v["percorso"])] = v["identita"]
+            elif v["percorso"] not in s["tieni"]:
+                s["tieni"].append(v["percorso"])
+            fatte += 1
+        s["da_decidere"] = [v for v in s.get("da_decidere") or [] if _norma(v["percorso"]) not in scelti]
+        conferme = s.get("conferme") or {}
+        for p in [p for p in conferme if not os.path.exists(p)]:
+            del conferme[p]
+        salva(s)
+        return fatte
+
+
 # --------------------------------------------------------------------------- cancellazione
 def _nel_cestino(percorsi):
     """Sposta nel Cestino di Windows (si può recuperare). True se è andato tutto bene."""
@@ -962,10 +1034,10 @@ def _dal_giorno_dopo(data):
         return True
 
 
-def _guardato_davvero(data, voce, percorso):
+def _guardato_davvero(data, voce, percorso, s=None):
     """Per cancellare da soli non basta che un lettore dica «finito»: serve averlo guardato. Segnato a mano, decide la persona."""
     if data == visti.RECUPERATO:
-        return False  # A reconstructed history is never automatic deletion evidence.
+        return s is not None and _confermato(s, percorso)  # A reconstructed history is never automatic deletion evidence: only a yes for that file.
     if "T" not in str(data or ""):
         return True
     from core import analisi_video, riprese, visioni
@@ -976,12 +1048,13 @@ def _guardato_davvero(data, voce, percorso):
     return False
 
 
-def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
+def da_cancellare_in_automatico(cartella, avanti=1, subito=False, da_chiedere=None):
     """Da cancellare da soli: gli episodi visti quando hai visto anche i `avanti` episodi che vengono dopo
     (nella stessa serie, anche a cavallo tra stagioni), dal giorno dopo averli visti — così l'ultimo episodio
     visto resta sempre e quelli di oggi si possono rivedere — e i film visti fino alla fine, dal giorno dopo.
-    Mai quelli che hai scelto di tenere, mai gli episodi andati avanti mentre dormivi."""
-    from core import identificazioni, sonno
+    Mai quelli che hai scelto di tenere, mai gli episodi andati avanti mentre dormivi.
+    [da_chiedere]: lista che riceve i titoli recuperati che passerebbero tutti gli altri controlli."""
+    from core import identificazioni, riprese, sonno
     if not cartella or not os.path.isdir(cartella):
         return []
     try:
@@ -1025,7 +1098,16 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
         return bool(anno and catalogo.anno_serie(nome) != anno)
 
     serie, film = media.libreria(cartella)
-    out = []
+    out, sospesi = [], []
+    recuperati = set(s.get("recuperati") or [])
+
+    def ammesso(data, voce, percorso, scheda):
+        if _guardato_davvero(data, voce, percorso, s):
+            return True
+        if data == visti.RECUPERATO and riprese.chiave(voce) in recuperati:
+            sospesi.append(dict(scheda, percorso=percorso, dimensione=os.path.getsize(percorso), sicuro=True))
+        return False
+
     for nome, stagioni in serie.items():
         # Una singola cartella non rappresenta più tutta la serie. Non decidere la cancellazione su di essa.
         if catalogo.chiave(nome) in riconciliate:
@@ -1049,7 +1131,8 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
             if (protetto(p) or titolo in dormivi or visti.in_corso_di_nuovo(nome, st, ep)
                     or not os.path.exists(p) or edizione_incerta(nome, p)):
                 continue
-            if not _guardato_davvero(date_ep.get(f"{st}x{ep}"), {"tipo": "episodio", "serie": nome, "stagione": st, "episodio": ep}, p):
+            if not ammesso(date_ep.get(f"{st}x{ep}"), {"tipo": "episodio", "serie": nome, "stagione": st, "episodio": ep}, p,
+                           {"serie": nome, "stagione": st, "episodio": ep, "titolo": titolo}):
                 continue
             out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": nome, "stagione": st,
                         "episodio": ep, "titolo": titolo, "sicuro": True, "fonte": "visto, e anche il successivo"})
@@ -1066,7 +1149,8 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
                     continue
                 if (d.get("revisione_storico") and not _data_verificabile(date.get(f"{st}x{ep}"))) or (not subito and not _dal_giorno_dopo(date.get(f"{st}x{ep}"))):
                     continue
-                if not _guardato_davvero(date.get(f"{st}x{ep}"), {"tipo": "episodio", "serie": nome, "stagione": st, "episodio": ep}, p):
+                if not ammesso(date.get(f"{st}x{ep}"), {"tipo": "episodio", "serie": nome, "stagione": st, "episodio": ep}, p,
+                               {"serie": nome, "stagione": st, "episodio": ep, "titolo": titolo}):
                     continue
                 out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": nome, "stagione": st,
                             "episodio": ep, "titolo": titolo, "sicuro": True, "fonte": "serie finita"})
@@ -1098,8 +1182,13 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
             giorno = None   # segnato a mano: vale subito
         if giorno and giorno >= oggi and not subito:
             continue
-        if not _guardato_davvero(v.get("data"), {"tipo": "film", "titolo": titolo, "anno": anno}, p):
+        if not ammesso(v.get("data"), {"tipo": "film", "titolo": titolo, "anno": anno}, p,
+                       {"serie": "Film", "stagione": None, "episodio": None, "titolo": f"{titolo} ({anno})"}):
             continue
         out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": "Film", "stagione": None,
                     "episodio": None, "titolo": f"{titolo} ({anno})", "sicuro": True, "fonte": "film visto"})
+    if da_chiedere is not None and sospesi:
+        # A file with several episodes is asked only when all of them qualify.
+        chiesti = {_norma(v["percorso"]) for v in sospesi}
+        da_chiedere += [v for v in _file_completi(serie, sospesi + out) if _norma(v["percorso"]) in chiesti]
     return _file_completi(serie, out)

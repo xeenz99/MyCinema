@@ -24,6 +24,7 @@ class ProvePuliziaRimandata(unittest.TestCase):
         self.pulizia = MagicMock()
         self.pulizia.da_cancellare_in_automatico.return_value = []
         self.pulizia.residui_serie_finite.return_value = []
+        self.pulizia.aggiorna_da_decidere.return_value = []
         import core
         from core import identificazioni, backup
         self.enterContext(patch.object(backup, "indipendenza_fisica", return_value=True))
@@ -38,6 +39,19 @@ class ProvePuliziaRimandata(unittest.TestCase):
         attive = [funzione("cancella_in_automatico"), funzione("_cancella_in_automatico")]
         exec(compile(ast.Module(body=attive, type_ignores=[]), "compiti", "exec"), spazio)
         self.f = spazio["cancella_in_automatico"]
+
+    def test_titoli_recuperati_avviso_e_nessuna_cancellazione(self):
+        app = SimpleNamespace(guardando=False, after=lambda _ms, fn: fn(), notifica=MagicMock())
+        titoli = [{"titolo": f"Dark S01E0{n}"} for n in range(1, 6)]
+        self.pulizia.aggiorna_da_decidere.return_value = titoli
+        self.f(app)
+        (titolo, testo), _ = app.notifica.call_args
+        self.assertEqual(titolo, "Titoli recuperati: li cancello?")
+        self.assertIn("Dark S01E03 e altri 2", testo)
+        self.pulizia.cancella.assert_not_called()
+        self.pulizia.aggiorna_da_decidere.return_value = []   # already asked
+        self.f(app)
+        app.notifica.assert_called_once()
 
     def test_mentre_guardi_aspetta(self):
         app = SimpleNamespace(guardando=True)
@@ -64,13 +78,13 @@ class ProvePuliziaRimandata(unittest.TestCase):
         film = {"percorso": "F:/Film/Film fixture.mkv", "titolo": "Film fixture"}
         protetto = {"percorso": "F:/Film/Film protetto.mkv", "titolo": "Film protetto"}
         self.pulizia.da_cancellare_in_automatico.side_effect = (
-            lambda cartella, avanti, subito=False: [film, protetto] if subito else [])
+            lambda cartella, avanti, subito=False, da_chiedere=None: [film, protetto] if subito else [])
         self.pulizia.cancella.return_value = (1, [])
         with patch.object(identificazioni, "percorsi_protetti",
                           return_value={identificazioni.percorso_canonico(protetto["percorso"])}):
             self.f(app)
             self.pulizia.cancella.assert_not_called()
-            self.pulizia.da_cancellare_in_automatico.assert_called_once_with("F:/Film", 1, subito=False)
+            self.pulizia.da_cancellare_in_automatico.assert_called_once_with("F:/Film", 1, subito=False, da_chiedere=[])
             app.guardando = True
             self.preferenze["cancella_finiti"] = "subito"
             self.f(app)
@@ -79,7 +93,7 @@ class ProvePuliziaRimandata(unittest.TestCase):
             app.guardando = False
             self.f(app)
             self.assertFalse(app._pulizia_in_attesa)
-            self.pulizia.da_cancellare_in_automatico.assert_called_with("F:/Film", 1, subito=True)
+            self.pulizia.da_cancellare_in_automatico.assert_called_with("F:/Film", 1, subito=True, da_chiedere=[])
             self.pulizia.cancella.assert_called_once()
             self.assertEqual(self.pulizia.cancella.call_args.args[0], [film])
 
@@ -176,7 +190,7 @@ class ProvePuliziaRimandata(unittest.TestCase):
         pagina = SimpleNamespace(app=app)
         film = {"percorso": "F:/Film/Film fixture.mkv", "titolo": "Film fixture"}
         self.pulizia.da_cancellare_in_automatico.side_effect = (
-            lambda cartella, avanti, subito=False: [film] if subito else [])
+            lambda cartella, avanti, subito=False, da_chiedere=None: [film] if subito else [])
         self.pulizia.cancella.return_value = (1, [])
         self.f(app)
         self.pulizia.cancella.assert_not_called()

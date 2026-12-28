@@ -167,3 +167,5 @@ See active checkpoint for full residual inventory. Initial 22/22 coverage, not f
 - B38.1/S7: `prove/prove_versioni.py::ProveInstallazione.test_download_pacchetto_rifiuta_redirect_estranei_prima_della_connessione` uses actual urllib redirect processing with a synthetic transport, two valid download routes, forbidden second-hop destinations and initial host refusal. Isolated execution/syntax passed; full CI pending. No live release package acceptance.
 
 - B38.4: `prove/prove_app_tv.py::SaltiTV` actual JS-player regressions for shared band analysis, stale title responses, retry on timeout, latest explicit format selection and crop after conversion fallback (graphical subtitle protection retained). Isolated Node passed; full CI pending. Physical Samsung/video acceptance separate.
+
+- B38.1/S7: `prove/prove_limite_aggiornamenti.py::ProveLimiteAggiornamenti.test_metadati_github_redirect_solo_https_stesso_host` exercises actual urllib redirects, preserves cached prior release and normal retry throttling after denied destinations; all six cache/limit tests passed in isolated harness with actual translations and unrelated module stubs. Full CI pending.

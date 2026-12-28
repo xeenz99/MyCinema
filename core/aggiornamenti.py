@@ -173,7 +173,7 @@ def _risposta_github(percorso, timeout, tipo):
         _TENTATIVI_GITHUB[percorso] = ora
         richiesta = urllib.request.Request("https://api.github.com/repos/" + percorso, headers=UA)
         try:
-            with urllib.request.urlopen(richiesta, timeout=timeout) as risposta:
+            with rete_sicura.apri_api(richiesta, {"api.github.com"}, timeout) as risposta:
                 dati = json.loads(risposta.read().decode())
                 intestazioni = getattr(risposta, "headers", {})
                 if intestazioni.get("X-RateLimit-Remaining") == "0":
@@ -192,7 +192,7 @@ def _risposta_github(percorso, timeout, tipo):
             if errore.code == 404 and "/releases/tags/" in percorso:
                 return None
             raise ControlloNonDisponibile("updates.check_failed") from None
-        except (OSError, ValueError):
+        except (OSError, ValueError, rete_sicura.DestinazioneNonConsentita):
             raise ControlloNonDisponibile("updates.check_failed") from None
         if not isinstance(dati, tipo) or (tipo is list and not all(isinstance(v, dict) for v in dati)):
             raise ControlloNonDisponibile("updates.check_failed")

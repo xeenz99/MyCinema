@@ -191,6 +191,70 @@ struct Visione: Codable, Equatable {
     var corpo: [String: Any] { cosa.corpo.merging(["pos": pos, "durata": durata, "quando": quando, "finito": finito]) { a, _ in a } }
 }
 
+/// Confirmed projections are not pending playback events or authorization to restore a PC.
+struct VisioniConfermate {
+    let file: URL
+    private func hex(_ v: Any?) -> Bool {
+        guard let s = v as? String else { return false }
+        return s.utf8.count == 64 && s.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+    }
+    private func numero(_ v: Any?, _ max: Double) -> Double? {
+        guard let n = v as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
+        let d = n.doubleValue
+        return d.isFinite && d >= 0 && d <= max ? d : nil
+    }
+    private func intero(_ v: Any?) -> Int? {
+        guard let d = numero(v, 9007199254740991), d.rounded(.down) == d else { return nil }
+        return Int(d)
+    }
+    private func id(_ v: Any?) -> String? {
+        guard let s = v as? String, !s.isEmpty, s.utf16.count <= 512 else { return nil }
+        return s
+    }
+    func conserva(_ esito: J) -> Bool {
+        if esito.d["recupero"] == nil { return true }
+        guard let r = esito.ogg("recupero"), intero(r.d["versione"]) == 1,
+              let ambito = r.d["ambito"] as? String, hex(ambito), let impronta = r.d["impronta"] as? String, hex(impronta),
+              let revisione = intero(r.d["revisione"]), revisione > 0,
+              let punti = esito.d["riprese"] as? [[String: Any]], punti.count <= 500 else { return false }
+        var voci: [[String: Any]] = []
+        for p in punti {
+            let film = id(p["film"]), serie = id(p["serie"])
+            guard (film != nil) != (serie != nil), let pos = numero(p["pos"], 86400),
+                  let durata = numero(p["durata"], 86400), let quando = numero(p["quando"], 253402300799), quando > 0,
+                  let finito = p["finito"] as? NSNumber, CFGetTypeID(finito) == CFBooleanGetTypeID() else { return false }
+            var v: [String: Any] = ["pos": pos, "durata": durata, "quando": quando, "finito": finito]
+            if let film { v["film"] = film }
+            else {
+                guard let serie, let st = intero(p["st"]), let ep = intero(p["ep"]) else { return false }
+                v["serie"] = serie; v["st"] = st; v["ep"] = ep
+            }
+            voci.append(v)
+        }
+        do {
+            var archivio: [String: Any]
+            do {
+                guard let a = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any] else { return false }
+                archivio = a
+            } catch let e as NSError where e.domain == NSCocoaErrorDomain && e.code == NSFileReadNoSuchFileError {
+                archivio = [:]
+            }
+            guard archivio.keys.allSatisfy({ hex($0) }) else { return false }
+            if let precedente = archivio[ambito] {
+                guard let prima = precedente as? [String: Any], let rev = intero(prima["revisione"]),
+                      hex(prima["impronta"]), prima["voci"] is [[String: Any]], revisione >= rev else { return false }
+                if revisione == rev { return impronta == prima["impronta"] as? String }
+            } else if archivio.count >= 8 { return false }
+            archivio[ambito] = ["revisione": revisione, "impronta": impronta, "voci": voci]
+            let dati = try JSONSerialization.data(withJSONObject: archivio)
+            guard dati.count <= 512000 else { return false }
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try dati.write(to: file, options: .atomic)
+            return try Data(contentsOf: file) == dati
+        } catch { return false }
+    }
+}
+
 /// Quello che si guarda qui, finché MyCinema sul PC non lo sa. Resta anche se il PC è spento o l'app viene chiusa.
 actor Visioni {
     static let qui = Visioni(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("visioni.json"))
@@ -208,11 +272,22 @@ actor Visioni {
         await MainActor.run { Scarichi.qui.ricorda(cosa) { $0.posizione = p; if d > 0 { $0.durata = d }; $0.visto = f; $0.quando = q } }
     }
     @discardableResult func sincronizza(_ pc: Pc, inCorso: Bool = false, aperto: Bool = false) async -> Bool {
+        let sessione = pc.gettone
         let mandate = inAttesa()
-        let corpo: [String: Any] = ["adesso": Date().timeIntervalSince1970, "dispositivo": "iPhone", "in_corso": inCorso, "aperto": aperto, "conferma_singola": true, "voci": mandate.map(\.corpo)]
+        let corpo: [String: Any] = ["adesso": Date().timeIntervalSince1970, "dispositivo": "iPhone", "in_corso": inCorso, "aperto": aperto, "conferma_singola": true, "recupero_confermato": true, "voci": mandate.map(\.corpo)]
         guard let r = try? await pc.chiedi("/api/posizioni", corpo: corpo) else { return false }
+        guard sessione == pc.gettone, let ok = r.d["ok"] as? NSNumber,
+              CFGetTypeID(ok) == CFBooleanGetTypeID(), ok.boolValue,
+              let indici = r.d["riprova"] as? [NSNumber] else { return false }
+        var riprova = Set<Int>()
+        for n in indici {
+            guard CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite,
+                  n.doubleValue >= 0, n.doubleValue < Double(mandate.count),
+                  n.doubleValue.rounded(.down) == n.doubleValue else { return false }
+            riprova.insert(n.intValue)
+        }
+        guard VisioniConfermate(file: file.deletingPathExtension().appendingPathExtension("confermate.json")).conserva(r) else { return false }
         let scarto = Date().timeIntervalSince1970 - (r.num("adesso") > 0 ? r.num("adesso") : Date().timeIntervalSince1970)
-        let riprova = Set(r.d["riprova"] as? [Int] ?? [])
         for (i, v) in mandate.enumerated() where !riprova.contains(i) && coda[v.cosa] == v { coda[v.cosa] = nil }   // ciò che è cambiato intanto resta da mandare
         salva()
         // Un altro dispositivo è andato più avanti: vale anche per la copia che c'è qui.

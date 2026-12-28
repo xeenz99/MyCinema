@@ -86,6 +86,16 @@ class AppTuttaNativa(unittest.TestCase):
         self.assertEqual([p for p in sorted(pagine) if not hasattr(Pagine, "p_" + p)], [])
 
 
+class RipreseConfermate(unittest.TestCase):
+    def test_persistenza_prima_di_ack(self):
+        codice = (APP / "Visioni.kt").read_text(encoding="utf-8")
+        invio = codice.split("suspend fun sincronizza(", 1)[1]
+        self.assertIn('.put("recupero_confermato", true)', invio)
+        self.assertLess(invio.index("pc.cookie() != sessione"), invio.index("confermate.conserva(r)"))
+        self.assertLess(invio.index("confermate.conserva(r)"), invio.index("coda.remove("))
+        self.assertIn('File(contesto.filesDir, "visioni-confermate.json")', codice)
+
+
 class TestiNelleDueLingue(unittest.TestCase):
     def test_stesse_chiavi_segnaposto_e_nessun_testo_inutile(self):
         def leggi(cartella):

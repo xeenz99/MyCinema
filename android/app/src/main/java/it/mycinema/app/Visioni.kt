@@ -27,12 +27,70 @@ data class Visione(val chiave: String, val pos: Double, val durata: Double, val 
     }
 }
 
+/** Confirmed projections are not pending playback events or authorization to restore a PC. */
+internal class VisioniConfermate(private val file: File) {
+    private val atomico = android.util.AtomicFile(file)
+    private fun hex(v: Any?) = v is String && v.matches(Regex("[a-f0-9]{64}"))
+    private fun numero(v: Any?, max: Double): Double? = (v as? Number)?.toDouble()?.takeIf { it.isFinite() && it >= 0 && it <= max }
+    private fun intero(v: Any?) = numero(v, 9007199254740991.0)?.takeIf { it == kotlin.math.floor(it) }
+    private fun id(v: Any?) = v is String && v.isNotEmpty() && v.length <= 512
+
+    @Synchronized fun conserva(esito: JSONObject): Boolean {
+        if (!esito.has("recupero")) return true
+        return try {
+            val r = esito.getJSONObject("recupero")
+            val ambito = r.opt("ambito") as? String ?: return false
+            val impronta = r.opt("impronta")
+            val revisione = intero(r.opt("revisione"))?.takeIf { it > 0 } ?: return false
+            if (intero(r.opt("versione")) != 1.0 || !hex(ambito) || !hex(impronta)) return false
+            val punti = esito.getJSONArray("riprese")
+            if (punti.length() > 500) return false
+            val voci = JSONArray()
+            for (i in 0 until punti.length()) {
+                val p = punti.getJSONObject(i)
+                val film = id(p.opt("film")); val serie = id(p.opt("serie"))
+                if (film == serie || (serie && (intero(p.opt("st")) == null || intero(p.opt("ep")) == null))) return false
+                val pos = numero(p.opt("pos"), 86400.0) ?: return false
+                val durata = numero(p.opt("durata"), 86400.0) ?: return false
+                val quando = numero(p.opt("quando"), 253402300799.0)?.takeIf { it > 0 } ?: return false
+                val finito = p.opt("finito") as? Boolean ?: return false
+                val v = JSONObject().put("pos", pos).put("durata", durata).put("quando", quando).put("finito", finito)
+                if (film) v.put("film", p.getString("film"))
+                else v.put("serie", p.getString("serie")).put("st", p.get("st")).put("ep", p.get("ep"))
+                voci.put(v)
+            }
+            val archivio = try { JSONObject(atomico.readFully().toString(Charsets.UTF_8)) }
+                catch (e: java.io.FileNotFoundException) {
+                    if (file.exists() || File(file.path + ".bak").exists() || File(file.path + ".new").exists()) return false
+                    JSONObject()
+                }
+            if (archivio.keys().asSequence().any { !hex(it) }) return false
+            if (archivio.has(ambito)) {
+                val prima = archivio.getJSONObject(ambito)
+                val precedente = intero(prima.opt("revisione")) ?: return false
+                if (!hex(prima.opt("impronta")) || prima.optJSONArray("voci") == null) return false
+                if (revisione < precedente) return false
+                if (revisione == precedente) return impronta == prima.opt("impronta")
+            } else if (archivio.length() >= 8) return false
+            archivio.put(ambito, JSONObject().put("revisione", revisione.toLong()).put("impronta", impronta).put("voci", voci))
+            val testo = archivio.toString()
+            if (testo.length > 512000) return false
+            val dati = testo.toByteArray(Charsets.UTF_8)
+            val out = atomico.startWrite()
+            try { out.write(dati); atomico.finishWrite(out) }
+            catch (e: Exception) { atomico.failWrite(out); return false }
+            atomico.readFully().contentEquals(dati)
+        } catch (e: Exception) { false }
+    }
+}
+
 /**
  * Quello che si guarda qui, finché MyCinema sul PC non lo sa. Il PC è il punto d'incontro di telefono, TV e computer:
  * tiene per ogni titolo la visione più recente e la rimanda a chi si collega.
  */
 class Visioni private constructor(contesto: Context, private val scarichi: Scarichi) {
     private val registro = File(contesto.filesDir, "visioni.json")
+    private val confermate = VisioniConfermate(File(contesto.filesDir, "visioni-confermate.json"))
     private val coda = LinkedHashMap<String, Visione>()
     private val invio = Mutex()
     private val finite = LinkedHashSet<String>()
@@ -56,11 +114,12 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
 
     /** Manda e riceve. false se il PC non risponde: si riprova alla prossima occasione. */
     suspend fun sincronizza(pc: Pc, inCorso: Boolean = false, aperto: Boolean = false): Boolean = invio.withLock {
+        val sessione = pc.cookie()
         val mandate = inAttesa()
-        val corpo = JSONObject().put("conferma_singola", true).put("adesso", ora()).put("dispositivo", Build.MODEL).put("in_corso", inCorso).put("aperto", aperto).put("voci", JSONArray(mandate.map { it.json() }))
+        val corpo = JSONObject().put("conferma_singola", true).put("recupero_confermato", true).put("adesso", ora()).put("dispositivo", Build.MODEL).put("in_corso", inCorso).put("aperto", aperto).put("voci", JSONArray(mandate.map { it.json() }))
         val r = try { pc.posizioni(corpo) } catch (e: CancellationException) { throw e } catch (e: Exception) { return false }
         // Never discard offline points on an ambiguous or negative acknowledgement.
-        if (r.opt("ok") != true) return@withLock false
+        if (pc.cookie() != sessione || r.opt("ok") != true || (r.has("recupero") && !r.has("riprova"))) return@withLock false
         val riprova = mutableSetOf<Int>()
         if (r.has("riprova")) {
             val indici = r.optJSONArray("riprova") ?: return@withLock false
@@ -70,6 +129,7 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
                 riprova.add(indice)
             }
         }
+        if (!confermate.conserva(r)) return@withLock false
         val scarto = ora() - r.optDouble("adesso", ora())
         synchronized(this) {
             // Ciò che è cambiato mentre si mandava resta da mandare.

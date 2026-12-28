@@ -114,6 +114,17 @@ class PezzoLento(unittest.TestCase):
             self.assertEqual(conversione.PezzoInArrivo(type("L", (), {"mp4": False, "pezzo": staticmethod(rotto)})(), 0).read(9), b"")
 
 
+class RipreseConfermate(unittest.TestCase):
+    def test_persistenza_prima_di_ack(self):
+        codice = (ROOT / "ios/MyCinema/Pc.swift").read_text(encoding="utf-8")
+        invio = codice.split("func sincronizza(", 1)[1]
+        self.assertIn('"recupero_confermato": true', invio)
+        self.assertLess(invio.index("sessione == pc.gettone"), invio.index(".conserva(r)"))
+        self.assertLess(invio.index(".conserva(r)"), invio.index("coda[v.cosa] = nil"))
+        self.assertIn('appendingPathExtension("confermate.json")', invio)
+        self.assertIn('let indici = r.d["riprova"] as? [NSNumber]', invio)
+
+
 class Progetto(unittest.TestCase):
     def test_permessi_e_esempi(self):
         p = plistlib.loads((ROOT / "ios/Info.plist").read_bytes())

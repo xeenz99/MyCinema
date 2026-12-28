@@ -130,6 +130,33 @@ final class DatiProve: XCTestCase {
         for x in ["http://altrove/x", "//altrove/x", "", nil] as [String?] { XCTAssertNil(pc.media(x)) }
         XCTAssertEqual(pc.media("/img?u=a")?.absoluteString, "http://127.0.0.1:9/img?u=a&b=")
     }
+    func testVisioniConfermateGenerazioniEAmbiti() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let f = dir.appendingPathComponent("confermate.json")
+        let a = String(repeating: "a", count: 64), b = String(repeating: "b", count: 64), h = String(repeating: "c", count: 64)
+        func risposta(_ rev: Int, _ pos: Int, _ ambito: String, _ hash: String) -> J {
+            J(["recupero": ["versione": 1, "ambito": ambito, "revisione": rev, "impronta": hash],
+               "riprese": [["film": "prova", "pos": pos, "durata": 3600, "quando": 100, "finito": false]]])
+        }
+        XCTAssertTrue(VisioniConfermate(file: f).conserva(risposta(1, 1200, a, h)))
+        XCTAssertTrue(VisioniConfermate(file: f).conserva(risposta(2, 600, a, h)))
+        let prima = try Data(contentsOf: f)
+        XCTAssertFalse(VisioniConfermate(file: f).conserva(risposta(1, 1200, a, h)))
+        XCTAssertFalse(VisioniConfermate(file: f).conserva(risposta(2, 900, a, b)))
+        XCTAssertEqual(try Data(contentsOf: f), prima)
+        XCTAssertTrue(VisioniConfermate(file: f).conserva(risposta(1, 50, b, h)))
+        let d = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: f)) as? [String: [String: Any]])
+        XCTAssertEqual(d.count, 2)
+        XCTAssertEqual((d[a]?["voci"] as? [[String: Any]])?.first?["pos"] as? Int, 600)
+        XCTAssertTrue(VisioniConfermate(file: f).conserva(J([:])))
+        XCTAssertFalse(VisioniConfermate(file: f).conserva(risposta(3, -1, a, h)))
+        try Data("rotto".utf8).write(to: f)
+        XCTAssertFalse(VisioniConfermate(file: f).conserva(risposta(3, 10, a, h)))
+        XCTAssertEqual(try Data(contentsOf: f), Data("rotto".utf8))
+        XCTAssertFalse(VisioniConfermate(file: f.appendingPathComponent("blocked")).conserva(risposta(1, 10, a, h)))
+    }
+
     func testVisioniRestano() async throws {
         let f = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         await Visioni(f).annota(.episodio(serie: "x", st: 1, ep: 2), 95, 100)

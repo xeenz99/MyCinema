@@ -724,7 +724,9 @@ class ProvePuntoDalPc(Preparazione):
         self.dati.posizioni({"adesso": self.ora, "dispositivo": "TV", "voci": [{"film": self.id, "pos": 1200, "durata": 6000, "quando": self.ora - 60}]})
 
     def apri(self, sid):
-        self.player._registra_sessione(sid, {"lavoro": MagicMock(), "mode": "copia", "last": time.monotonic(), "in_visione": 0, "titolo": {"film": self.id}, "durata": 6000})
+        from core import profili
+        self.player._registra_sessione(sid, {"lavoro": MagicMock(), "mode": "copia", "last": time.monotonic(), "in_visione": 0, "titolo": {"film": self.id}, "durata": 6000,
+                                             "contesto_profilo": profili.contesto_attivo()})
 
     def tv(self):
         return self.dati._ripresa_di(self.dati._voce_ripresa({"film": self.id}))
@@ -745,11 +747,29 @@ class ProvePuntoDalPc(Preparazione):
     def test_fermo_in_pausa_non_copre_chi_va_avanti(self):
         self.apri("a" * 32)
         self.player.ping("a" * 32, "2000", True, sequenza=1)
+        self.assertEqual(self.tv(), 2000)
         ora = time.time() + 1
         self.dati.posizioni({"adesso": ora, "dispositivo": "TV", "voci": [{"film": self.id, "pos": 2500, "durata": 6000, "quando": ora}]})
         with patch.object(time, "time", lambda: ora + 30):
             self.player.ping("a" * 32, "2000", True, sequenza=2)
             self.player.chiudi("a" * 32, "2000", sequenza=3)
+        self.assertEqual(self.tv(), 2500)
+
+    def test_sessione_senza_profilo_o_con_revisione_obsoleta_non_scrive(self):
+        from core import profili
+        origine = profili.contesto_attivo()
+        self.apri("a" * 32)
+        self.player.sessions["a" * 32].pop("contesto_profilo")
+        self.player.ping("a" * 32, "2000", False, sequenza=1)
+        self.player.chiudi("a" * 32, "3000", sequenza=2)
+        self.assertEqual(self.tv(), 1200)
+        self.apri("b" * 32)
+        with patch.object(profili, "contesto_attivo", return_value=(origine[0], origine[1] + 2)):
+            self.player.ping("b" * 32, "2000", False, sequenza=1)
+            self.player.chiudi("b" * 32, "3000", sequenza=2)
+        self.assertEqual(self.tv(), 1200)
+        self.apri("c" * 32)
+        self.player.chiudi("c" * 32, "2500", sequenza=1)
         self.assertEqual(self.tv(), 2500)
 
     def test_senza_un_punto_si_parte_dall_inizio(self):

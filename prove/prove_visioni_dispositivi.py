@@ -54,7 +54,8 @@ class Storico(Base):
         self.addCleanup(player.chiudi_tutte)
         sid = "a" * 32
         player.sessions[sid] = {"lavoro": Mock(), "titolo": {"film": "x"}, "durata": 9000,
-                                "dal_pc": False, "last": time.monotonic(), "in_visione": time.monotonic()}
+                                "dal_pc": False, "last": time.monotonic(), "in_visione": time.monotonic(),
+                                "contesto_profilo": profili.contesto_attivo()}
         da = time.time() - 1000
         # The ping and the TV's own report arrive interleaved throughout the film.
         for n in range(5):

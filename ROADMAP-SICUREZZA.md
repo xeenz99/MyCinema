@@ -35,3 +35,5 @@ Owner approved stability, file integrity and application security. S7 remaining:
 - B38.1/S7: Windows/source update package downloader now validates every HTTPS redirect against separate GitHub release asset and source archive host allowlists. Initial repository/tag validation and installer SHA-256 checks unchanged. Synthetic urllib route regression passed in isolation; full CI and live CDN compatibility pending. GitHub metadata redirect audit remains pending.
 
 - B38.1/S7 GitHub release metadata follows only same-host HTTPS redirects via existing API transport. Denied destinations produce the existing translated check failure, preserve prior good cache and retry interval. Actual synthetic multi-hop regression and all six isolated cache/limit tests passed. Full CI pending; no live service acceptance.
+
+- B38.1 metadata CI 52301410110: all six limit/redirect tests and security job passed; Windows failed on stale transport mock in backup release preference test. Corrected fixture, preserved assertions and verified host/timeout in isolated actual-method test; corrective CI pending. No weakening of transport protection.

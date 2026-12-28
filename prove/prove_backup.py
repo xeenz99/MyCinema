@@ -561,12 +561,14 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
         risposta.__enter__.return_value.read.return_value = json.dumps(releases).encode("utf-8")
         with mock.patch.object(aggiornamenti, "repo", return_value="demo/installer-pronto"), \
              mock.patch.object(aggiornamenti, "installato", return_value=True), \
-             mock.patch.object(aggiornamenti.urllib.request, "urlopen", return_value=risposta) as apri:
+             mock.patch.object(aggiornamenti.rete_sicura, "apri_api", return_value=risposta) as apri:
             info = aggiornamenti.controlla(canale="beta")
         self.assertEqual(info["versione"], "8.9.0-beta.1")
         self.assertTrue(info["beta"])
         self.assertEqual(info["installer"], "https://esempio.invalid/setup.exe")
         self.assertIn("/releases?per_page=100", apri.call_args.args[0].full_url)
+        self.assertEqual(apri.call_args.args[1], {"api.github.com"})
+        self.assertEqual(apri.call_args.args[2], 10)
         # quando anche la 9.0.0 ha l'installer, vince lei (la più nuova)
         releases[1]["assets"] = [{"name": "MyCinema_Setup_9.0.0.exe", "browser_download_url": "https://esempio.invalid/9.exe"}]
         risposta.__enter__.return_value.read.return_value = json.dumps(releases).encode("utf-8")
@@ -574,7 +576,7 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
         with mock.patch.object(aggiornamenti, "repo", return_value="demo/installer-pronto"), \
              mock.patch.object(aggiornamenti.time, "monotonic", return_value=dopo_scadenza), \
              mock.patch.object(aggiornamenti, "installato", return_value=True), \
-             mock.patch.object(aggiornamenti.urllib.request, "urlopen", return_value=risposta):
+             mock.patch.object(aggiornamenti.rete_sicura, "apri_api", return_value=risposta):
             info = aggiornamenti.controlla(canale="beta")
         self.assertEqual(info["versione"], "9.0.0")
         self.assertFalse(info["beta"])

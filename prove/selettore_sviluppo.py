@@ -94,7 +94,8 @@ _registra(LIBRERIA | GRAFICA, "prove/prove_sottotitoli_scaricati.py", "prove/pro
 _registra(STORICO, "prove/prove_pulizia_regole.py")
 _registra(STORICO, "prove/prove_blocchi.py")
 _registra(STORICO, "core/conversione.py", "prove/prove_conversione.py", "prove/prova_player_pc.py", "strumenti/scarica_ffmpeg.py")
-_registra(STORICO | ANDROID | GRAFICA, "core/riprese.py", "core/diretto.py", "prove/prove_riprese.py")
+_registra(STORICO | ANDROID | GRAFICA, "core/riprese.py", "core/diretto.py", "prove/prove_riprese.py",
+    "prove/prove_dispositivi_insieme.py")
 _registra(STORICO,
     "prove/prove_pulizia_visti.py", "prove/prove_quarantena.py", "prove/prove_residui_serie.py",
     "prove/prove_pulizia_rimandata.py", "core/pulizia_visti.py", "core/da_vedere.py",

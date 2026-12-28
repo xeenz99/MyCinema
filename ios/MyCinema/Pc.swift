@@ -198,11 +198,46 @@ final class Pc {
     }
 }
 
+/// The opaque installation/profile scope declared by the PC when a playback or a download started, never the one found at upload.
+/// nil: a PC or a point of an earlier version, without scopes. [ambiguo]: the PC could not tell. Otherwise 64 hexadecimal digits.
+enum Ambiti {
+    static let ambiguo = "null"
+    static func valido(_ a: String?) -> Bool { a.map { $0.utf8.count == 64 && $0.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) } } ?? false }
+    static func di(_ o: J, _ k: String = "recupero_ambito") -> String? {
+        guard let x = o.d[k] else { return nil }
+        let a = x as? String
+        return valido(a) ? a : ambiguo
+    }
+    /// Whether a pending point may go to the PC that now declares [attuale]. The others stay on the phone, untouched.
+    static func spetta(_ origine: String?, _ attuale: String?) -> Bool {
+        if attuale == ambiguo { return origine == nil || origine == ambiguo }
+        return origine == attuale
+    }
+    static func domanda(inCorso: Bool = false, aperto: Bool = false) -> [String: Any] {
+        ["recupero_ambito_solo": true, "conferma_singola": true, "recupero_confermato": true, "adesso": Date().timeIntervalSince1970,
+         "dispositivo": "iPhone", "in_corso": inCorso, "aperto": aperto, "voci": [[String: Any]]()]
+    }
+    static func vero(_ v: Any?) -> Bool {
+        guard let n = v as? NSNumber, CFGetTypeID(n) == CFBooleanGetTypeID() else { return false }
+        return n.boolValue
+    }
+    /// Read-only question at the moment of a download or of the start of a copy that has no scope yet.
+    static func scopri(_ pc: Pc, aperto: Bool = false) async -> String? {
+        let sessione = pc.gettone
+        guard let r = try? await pc.chiedi("/api/posizioni", corpo: domanda(aperto: aperto), attesa: 10), vero(r.d["ok"]), sessione == pc.gettone else { return ambiguo }
+        return di(r)
+    }
+}
+/// Whose viewing or download it is, once decided: a missing scope is an answer too.
+struct Origine: Equatable { let ambito: String? }
+
 /// Un punto raggiunto su questo iPhone.
 struct Visione: Codable, Equatable {
     let cosa: Cosa
     let pos, durata, quando: Double
     let finito: Bool
+    /// See Ambiti. Optional, so that the points saved by earlier versions are still read. Never sent with the point.
+    var ambito: String?
     var corpo: [String: Any] { cosa.corpo.merging(["pos": pos, "durata": durata, "quando": quando, "finito": finito]) { a, _ in a } }
 }
 
@@ -309,34 +344,55 @@ struct VisioniConfermate {
 actor Visioni {
     static let qui = Visioni(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("visioni.json"))
     private let file: URL
-    private var coda: [Cosa: Visione] = [:]
+    /// One pending point per title and scope: the same episode in two profiles is two points.
+    private struct Posto: Hashable { let cosa: Cosa, ambito: String? }
+    private var coda: [Posto: Visione] = [:]
+    /// Origins that did not belong to the PC and profile of the last exchange.
+    private var trattenuti: Set<String?> = []
     init(_ file: URL) {
         self.file = file
-        for v in (try? JSONDecoder().decode([Visione].self, from: Data(contentsOf: file))) ?? [] { coda[v.cosa] = v }
+        for v in (try? JSONDecoder().decode([Visione].self, from: Data(contentsOf: file))) ?? [] {
+            var v = v
+            if v.ambito != nil, !Ambiti.valido(v.ambito) { v.ambito = Ambiti.ambiguo }
+            coda[Posto(cosa: v.cosa, ambito: v.ambito)] = v
+        }
     }
+    /// Everything the PC has not confirmed, also the points held for another profile or of unknown origin.
     func inAttesa() -> [Visione] { Array(coda.values) }
-    func annota(_ cosa: Cosa, _ pos: Double, _ durata: Double, finito: Bool? = nil) async {
-        coda[cosa] = Visione(cosa: cosa, pos: pos, durata: durata, quando: Date().timeIntervalSince1970, finito: finito ?? Regole.finito(pos, durata))
+    /// Without the points held at the last exchange: asking again at once would change nothing.
+    func daMandare() -> [Visione] { coda.values.filter { !trattenuti.contains($0.ambito) } }
+    func annota(_ cosa: Cosa, _ pos: Double, _ durata: Double, finito: Bool? = nil, ambito: String? = nil) async {
+        let v = Visione(cosa: cosa, pos: pos, durata: durata, quando: Date().timeIntervalSince1970, finito: finito ?? Regole.finito(pos, durata), ambito: ambito)
+        coda[Posto(cosa: cosa, ambito: ambito)] = v
         salva()
-        let p = pos, d = durata, f = coda[cosa]?.finito ?? false, q = coda[cosa]?.quando ?? 0
+        let p = pos, d = durata, f = v.finito, q = v.quando
         await MainActor.run { Scarichi.qui.ricorda(cosa) { $0.posizione = p; if d > 0 { $0.durata = d }; $0.visto = f; $0.quando = q } }
     }
     @discardableResult func sincronizza(_ pc: Pc, inCorso: Bool = false, aperto: Bool = false) async -> Bool {
-        let sessione = pc.gettone
-        let mandate = inAttesa()
-        var corpo: [String: Any] = ["adesso": Date().timeIntervalSince1970, "dispositivo": "iPhone", "in_corso": inCorso, "aperto": aperto, "conferma_singola": true, "recupero_confermato": true, "voci": mandate.map(\.corpo)]
+        await sincronizza({ pc.gettone }, { try await pc.chiedi("/api/posizioni", corpo: $0) }, inCorso: inCorso, aperto: aperto)
+    }
+    /// [gettone]: the pairing, which must not change on the way. [chiedi]: one exchange with the PC.
+    func sincronizza(_ gettone: () -> String?, _ chiedi: ([String: Any]) async throws -> J, inCorso: Bool, aperto: Bool) async -> Bool {
+        let sessione = gettone()
+        let tutte = inAttesa()
+        var corpo: [String: Any] = ["dispositivo": "iPhone", "in_corso": inCorso, "aperto": aperto, "conferma_singola": true, "recupero_confermato": true]
+        var attuale: String?
         let confermate = VisioniConfermate(file: file.deletingPathExtension().appendingPathExtension("confermate.json"))
-        if confermate.haCopie {
-            let scoperta: [String: Any] = ["recupero_ambito_solo": true, "conferma_singola": true, "recupero_confermato": true,
-                                           "adesso": Date().timeIntervalSince1970, "dispositivo": "iPhone",
-                                           "in_corso": inCorso, "aperto": aperto, "voci": [[String: Any]]()]
-            guard let risposta = try? await pc.chiedi("/api/posizioni", corpo: scoperta),
-                  sessione == pc.gettone, confermate.preparaAmbito(risposta, &corpo) else { return false }
+        let copieConAmbito = await MainActor.run { Scarichi.qui.elenco.contains { $0.ambito != nil } }
+        if confermate.haCopie || !tutte.isEmpty || copieConAmbito {
+            guard let risposta = try? await chiedi(Ambiti.domanda(inCorso: inCorso, aperto: aperto)),
+                  sessione == gettone(), Ambiti.vero(risposta.d["ok"]) else { return false }
+            attuale = Ambiti.di(risposta)
+            if attuale == Ambiti.ambiguo {
+                // A PC that cannot identify itself is accepted only while nothing was ever confirmed for a scope.
+                guard risposta.d["recupero_ambito"] is NSNull, !confermate.haCopie else { return false }
+            } else if !confermate.preparaAmbito(risposta, &corpo) { return false }
         }
+        let mandate = tutte.filter { Ambiti.spetta($0.ambito, attuale) }
+        corpo["voci"] = mandate.map(\.corpo)
         corpo["adesso"] = Date().timeIntervalSince1970  // correct clock offset at upload, not at discovery
-        guard let r = try? await pc.chiedi("/api/posizioni", corpo: corpo) else { return false }
-        guard sessione == pc.gettone, let ok = r.d["ok"] as? NSNumber,
-              CFGetTypeID(ok) == CFBooleanGetTypeID(), ok.boolValue,
+        guard let r = try? await chiedi(corpo) else { return false }
+        guard sessione == gettone(), Ambiti.vero(r.d["ok"]),
               let indici = r.d["riprova"] as? [NSNumber] else { return false }
         var riprova = Set<Int>()
         for n in indici {
@@ -347,11 +403,14 @@ actor Visioni {
         }
         guard confermate.confermaAmbito(corpo, r), confermate.conserva(r) else { return false }
         let scarto = Date().timeIntervalSince1970 - (r.num("adesso") > 0 ? r.num("adesso") : Date().timeIntervalSince1970)
-        for (i, v) in mandate.enumerated() where !riprova.contains(i) && coda[v.cosa] == v { coda[v.cosa] = nil }   // ciò che è cambiato intanto resta da mandare
+        for (i, v) in mandate.enumerated() where !riprova.contains(i) && coda[Posto(cosa: v.cosa, ambito: v.ambito)] == v { coda[Posto(cosa: v.cosa, ambito: v.ambito)] = nil }   // ciò che è cambiato intanto resta da mandare
+        trattenuti = Set(coda.values.map(\.ambito).filter { !Ambiti.spetta($0, attuale) })
         salva()
+        let ancora = Set(coda.values.map(\.cosa)), adesso = attuale
         // Un altro dispositivo è andato più avanti: vale anche per la copia che c'è qui.
-        let altri = r.lista("riprese").compactMap { o in Cosa(o).map { (cosa: $0, pos: o.num("pos"), quando: o.num("quando") + scarto, finito: o.si("finito")) } }.filter { coda[$0.cosa] == nil }
-        await MainActor.run { for a in altri { Scarichi.qui.ricorda(a.cosa) { if a.quando > $0.quando + 1 { $0.posizione = a.pos; $0.quando = a.quando; $0.visto = a.finito } } } }
+        let altri = r.lista("riprese").compactMap { o in Cosa(o).map { (cosa: $0, pos: o.num("pos"), quando: o.num("quando") + scarto, finito: o.si("finito")) } }.filter { !ancora.contains($0.cosa) }
+        // A copy downloaded in one profile does not follow what is watched in another.
+        await MainActor.run { for a in altri { Scarichi.qui.ricorda(a.cosa) { if a.quando > $0.quando + 1, !Ambiti.valido($0.ambito) || $0.ambito == adesso { $0.posizione = a.pos; $0.quando = a.quando; $0.visto = a.finito } } } }
         return true
     }
     private func salva() {

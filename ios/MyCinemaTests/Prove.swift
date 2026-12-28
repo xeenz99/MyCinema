@@ -213,6 +213,68 @@ final class DatiProve: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: f), Data("rotto".utf8))
     }
 
+    /// What was watched in a profile goes back to that profile only; what has no known origin stays on the phone.
+    func testPuntiTornanoAlLoroProfilo() async throws {
+        let f = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: f) }
+        let a = String(repeating: "a", count: 64), b = String(repeating: "b", count: 64), ep = Cosa.episodio(serie: "nebbia", st: 1, ep: 5)
+        // Saved by an earlier version, without the new field; and one with a damaged origin.
+        struct Prima: Encodable { let cosa: Cosa; let pos, durata, quando: Double; let finito: Bool; var ambito: String? }
+        try JSONEncoder().encode([Prima(cosa: ep, pos: 10, durata: 1400, quando: 1, finito: false), Prima(cosa: ep, pos: 20, durata: 1400, quando: 2, finito: false, ambito: "rotto")]).write(to: f)
+        let v = Visioni(f)
+        await v.annota(ep, 900, 1400, ambito: a)
+        await v.annota(ep, 300, 1400, ambito: b)
+        func restano() async -> [Double] { await Visioni(f).inAttesa().map(\.pos).sorted() }   // as after a restart
+        var ora = await restano()
+        XCTAssertEqual(ora, [10, 20, 300, 900])
+
+        var attivo: Any? = b, inviati: [[String: Any]] = [], ok = true
+        func pc(_ c: [String: Any]) async throws -> J {
+            if c["recupero_ambito_solo"] != nil { var r: [String: Any] = ["ok": true]; if let attivo { r["recupero_ambito"] = attivo }; return J(r) }
+            inviati.append(c)
+            return J(["ok": ok, "adesso": Date().timeIntervalSince1970, "riprova": [NSNumber](), "riprese": [[String: Any]]()])
+        }
+        func punti() -> [Double] { ((inviati.last?["voci"] as? [[String: Any]]) ?? []).compactMap { $0["pos"] as? Double }.sorted() }
+        func manda() async -> Bool { await v.sincronizza({ "s" }, pc, inCorso: false, aperto: false) }
+
+        var esito = await manda()
+        XCTAssertTrue(esito); XCTAssertEqual(punti(), [300]); XCTAssertEqual(inviati.last?["recupero_ambito"] as? String, b)
+        XCTAssertNil((inviati.last?["voci"] as? [[String: Any]])?.first?["ambito"], "the point does not repeat its scope")
+        ora = await restano(); XCTAssertEqual(ora, [10, 20, 900])
+        let insiste = await v.daMandare()
+        XCTAssertTrue(insiste.isEmpty, "nothing to insist on until the profile changes")
+        // Refused by the PC: nothing is lost. Then accepted.
+        attivo = a; ok = false
+        esito = await manda(); XCTAssertFalse(esito)
+        ora = await restano(); XCTAssertEqual(ora, [10, 20, 900])
+        ok = true
+        esito = await manda(); XCTAssertTrue(esito); XCTAssertEqual(punti(), [900])
+        ora = await restano(); XCTAssertEqual(ora, [10, 20])
+        // Malformed scope: nothing leaves. PC of an earlier version: only what was born without a scope. PC that cannot identify itself: also the unknown.
+        let quanti = inviati.count
+        for x in [7, "", String(repeating: "A", count: 64)] as [Any] { attivo = x; esito = await manda(); XCTAssertFalse(esito) }
+        XCTAssertEqual(inviati.count, quanti)
+        await v.annota(ep, 900, 1400, ambito: a)
+        attivo = nil; ok = false
+        esito = await manda(); XCTAssertFalse(esito); XCTAssertEqual(punti(), [10])
+        attivo = NSNull(); ok = true
+        esito = await manda(); XCTAssertTrue(esito); XCTAssertEqual(punti(), [10, 20])
+        ora = await restano(); XCTAssertEqual(ora, [900])
+    }
+
+    func testCopiaScaricataConservaLAmbito() throws {
+        let a = String(repeating: "a", count: 64)
+        var s = Scaricato(cosa: .film("x"), titolo: "X", sotto: "", poster: nil, file: "x.mp4")
+        var o = try XCTUnwrap(try JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as? [String: Any])
+        XCTAssertNil(o["ambito"], "same list as the earlier versions")
+        XCTAssertNil(try JSONDecoder().decode(Scaricato.self, from: JSONSerialization.data(withJSONObject: o)).ambito)
+        s.ambito = a
+        o = try XCTUnwrap(try JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as? [String: Any])
+        XCTAssertEqual(try JSONDecoder().decode(Scaricato.self, from: JSONSerialization.data(withJSONObject: o)).ambito, a)
+        func video(_ x: Any?) throws -> String? { var d: [String: Any] = ["flusso": "/api/scarica?film=x"]; if let x { d["recupero_ambito"] = x }; return try Video(J(d)).ambito }
+        XCTAssertEqual(try video(a), a); XCTAssertEqual(try video(NSNull()), Ambiti.ambiguo); XCTAssertEqual(try video("x"), Ambiti.ambiguo); XCTAssertNil(try video(nil))
+    }
+
     func testVisioniRestano() async throws {
         let f = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         await Visioni(f).annota(.episodio(serie: "x", st: 1, ep: 2), 95, 100)

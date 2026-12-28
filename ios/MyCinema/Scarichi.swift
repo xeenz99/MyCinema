@@ -18,6 +18,8 @@ struct Scaricato: Codable, Identifiable, Equatable {
     var errore = ""
     /// Copia adattata a uno schermo largo così; nil: il file com'è.
     var largo: Int?
+    /// The scope in which it was downloaded (see Ambiti): what is watched offline belongs there. Optional: the lists of earlier versions are still read.
+    var ambito: String?
     var id: Cosa { cosa }
     /// Ancora da finire: si può annullare.
     var aperto: Bool { fase != .pronto && fase != .fallito }
@@ -130,11 +132,14 @@ enum RegoleScarichi {
     @AppStorage("scarica_originale") var originale = false
 
     /// nil se è partito, altrimenti perché no. [largo]: 0 il file com'è, nil come l'ultima volta.
-    @discardableResult func scarica(_ pc: Pc, _ cosa: Cosa, _ titolo: String, _ sotto: String, _ poster: String?, automatico: Bool = false, largo: Int? = nil) async -> String? {
+    @discardableResult func scarica(_ pc: Pc, _ cosa: Cosa, _ titolo: String, _ sotto: String, _ poster: String?, automatico: Bool = false, largo: Int? = nil, origine: Origine? = nil) async -> String? {
         if let p = di(cosa) { if p.fase != .fallito { return nil } }
         if pieno { return tr("Hai raggiunto il limite di \(limiteGb) GB per i video.", "You reached the \(limiteGb) GB limit for videos.") }
         let voluto = largo ?? (originale ? 0 : Scarichi.schermo), giro = annullati
         guard let o = try? await pc.statoScarico(cosa, largo: voluto) else { return tr("Il PC non risponde.", "The PC does not answer.") }
+        // Asked before downloading: offline there is nobody to ask. The same copy downloaded again keeps its own.
+        let ambito: String?
+        if let origine { ambito = origine.ambito } else { ambito = await Ambiti.scopri(pc) }
         if giro != annullati || di(cosa).map({ $0.fase != .fallito }) == true { return nil }   // annullato mentre il PC rispondeva
         let adatto = o.ogg("adatto"), peso = Int64(adatto?.num("byte") ?? o.num("byte"))   // se adattarlo non conviene si prende com'è
         if libero < peso + Scarichi.riserva { return tr("Sul telefono non c'è abbastanza spazio.", "Not enough space on the phone.") }
@@ -143,6 +148,7 @@ enum RegoleScarichi {
         rifiutati.remove(cosa)
         var s = Scaricato(cosa: cosa, titolo: titolo, sotto: sotto, poster: poster, file: Scarichi.nome(cosa))
         s.largo = adatto == nil ? nil : voluto
+        s.ambito = ambito
         s.automatico = automatico; s.durata = o.num("durata"); s.totale = peso; s.segmenti = Video.segmenti(o)
         s.audio = o.ogg("tracce")?.lista("audio").map(Video.traccia) ?? []; s.sottotitoli = o.ogg("tracce")?.lista("sottotitoli").map(Video.traccia) ?? []
         s.posizione = vecchio?.posizione ?? 0; s.quando = vecchio?.quando ?? 0
@@ -195,7 +201,7 @@ enum RegoleScarichi {
             avvia(rete.downloadTask(withResumeData: d), s.file)
             return nil
         }
-        return await scarica(pc, s.cosa, s.titolo, s.sotto, s.poster, automatico: s.automatico, largo: s.largo ?? 0)
+        return await scarica(pc, s.cosa, s.titolo, s.sotto, s.poster, automatico: s.automatico, largo: s.largo ?? 0, origine: Origine(ambito: s.ambito))
     }
     private func ripresa(_ f: String) -> URL { cartella.appendingPathComponent(f + ".ripresa") }
 

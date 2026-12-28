@@ -157,20 +157,39 @@ class RipreseConfermate(unittest.TestCase):
         codice = (ROOT / "ios/MyCinema/Pc.swift").read_text(encoding="utf-8")
         invio = codice.split("func sincronizza(", 1)[1]
         self.assertIn('"recupero_confermato": true', invio)
-        self.assertLess(invio.index("sessione == pc.gettone"), invio.index(".conserva(r)"))
-        self.assertLess(invio.index(".conserva(r)"), invio.index("coda[v.cosa] = nil"))
+        self.assertLess(invio.index("sessione == gettone()"), invio.index(".conserva(r)"))
+        self.assertLess(invio.index(".conserva(r)"), invio.index("coda[Posto(cosa: v.cosa, ambito: v.ambito)] = nil"))
         self.assertIn('appendingPathExtension("confermate.json")', invio)
         self.assertIn('let indici = r.d["riprova"] as? [NSNumber]', invio)
 
     def test_scoperta_scoped_prima_di_eventi_offline(self):
         codice = (ROOT / "ios/MyCinema/Pc.swift").read_text(encoding="utf-8")
         invio = codice.split("func sincronizza(", 1)[1]
-        self.assertIn('"recupero_ambito_solo": true', invio)
-        self.assertIn('"voci": [[String: Any]]()', invio)
-        self.assertLess(invio.index("confermate.preparaAmbito(risposta, &corpo)"), invio.index('corpo: corpo)'))
-        self.assertLess(invio.index("confermate.confermaAmbito(corpo, r)"), invio.index("coda[v.cosa] = nil"))
+        domanda = codice.split("static func domanda(", 1)[1].split("static func vero(", 1)[0]
+        self.assertIn('"recupero_ambito_solo": true', domanda)
+        self.assertIn('"voci": [[String: Any]]()', domanda)
+        self.assertLess(invio.index("chiedi(Ambiti.domanda("), invio.index("chiedi(corpo)"))
+        self.assertLess(invio.index("tutte.filter { Ambiti.spetta($0.ambito, attuale) }"), invio.index("chiedi(corpo)"))
+        self.assertLess(invio.index("confermate.preparaAmbito(risposta, &corpo)"), invio.index("chiedi(corpo)"))
+        self.assertLess(invio.index("confermate.confermaAmbito(corpo, r)"), invio.index("coda[Posto(cosa: v.cosa, ambito: v.ambito)] = nil"))
         self.assertIn('corpo["adesso"] = Date().timeIntervalSince1970', invio)
-        self.assertIn('!riprova.contains(i) && coda[v.cosa] == v', invio)
+        self.assertIn('!riprova.contains(i) && coda[Posto(cosa: v.cosa, ambito: v.ambito)] == v', invio)
+
+
+    def test_ambito_di_origine_di_video_e_copie(self):
+        """The scope is taken when a playback or a download starts, follows every point, and never makes an older saved list unreadable."""
+        cartella = ROOT / "ios/MyCinema"
+        player, scarichi, pc = ((cartella / n).read_text(encoding="utf-8") for n in ("Player.swift", "Scarichi.swift", "Pc.swift"))
+        self.assertEqual(player.count("Visioni.qui.annota("), player.count("finito: finito, ambito: o)"))
+        self.assertEqual(player.count("origine = nil"), 1)   # only for a new viewing, never when the same one is reopened
+        passa = player.split("func passaA(", 1)[1]
+        self.assertLess(passa.index("lasciaSessione(fino: fino)"), passa.index("origine = nil"))   # the last point still belongs to the old one
+        # Swift refuses a whole saved list if a new field is not optional: that would lose every download and pending point.
+        self.assertIn("    var ambito: String?\n", scarichi.split("struct Scaricato:", 1)[1].split("enum EliminaVisti", 1)[0])
+        self.assertIn("    var ambito: String?\n", pc.split("struct Visione:", 1)[1].split("struct VisioniConfermate", 1)[0])
+        scarica = scarichi.split("func scarica(", 1)[1]
+        self.assertLess(scarica.index("Ambiti.scopri(pc)"), scarica.index("elenco.append(s)"))
+        self.assertIn("origine: Origine(ambito: s.ambito))", scarichi.split("func riprova(", 1)[1])
 
 
 class ProssimoEpisodioCompatto(unittest.TestCase):

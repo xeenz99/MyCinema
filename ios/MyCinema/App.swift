@@ -122,7 +122,7 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 30_000_000_000)
                 guard !Task.isCancelled, let self else { return }
-                if self.guarda == nil, let pc = self.pc, await !Visioni.qui.inAttesa().isEmpty, await Visioni.qui.sincronizza(pc) { self.rileggi() }
+                if self.guarda == nil, let pc = self.pc, await !Visioni.qui.daMandare().isEmpty, await Visioni.qui.sincronizza(pc) { self.rileggi() }
                 guard self.guarda == nil, let pc = self.pc, let r = try? await pc.chiedi("/api/visione").testo("revisione") else { continue }
                 if let n = nota, n != r { self.rileggi() }
                 nota = r

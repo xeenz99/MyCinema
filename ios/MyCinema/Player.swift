@@ -29,6 +29,20 @@ import SwiftUI
     private var parole: [(da: Double, a: Double, testo: String)] = []
     /// Il video è una copia sul telefono.
     private(set) var locale = false
+    /// Whose viewing this is. Decided at its start and kept when the same video is opened again for a fault, a track or the quality.
+    private var origine: Origine?
+    private var visione = 0
+    private func origineDellaCopia(_ s: Scaricato) {
+        guard origine == nil else { return }
+        origine = Origine(ambito: s.ambito)
+        if Ambiti.valido(s.ambito) { return }
+        // Downloaded before scopes were recorded: only the PC reachable now, at the start, can say whose viewing this is.
+        let questa = visione, pc = pc
+        Task { [weak self] in
+            let a = await Ambiti.scopri(pc, aperto: true)
+            if let self, self.visione == questa, Ambiti.valido(a) { self.origine = Origine(ambito: a) }
+        }
+    }
     /// Nel riquadro una domanda non si può leggere.
     var inRiquadro: () -> Bool = { false }
     private var sequenza = 0
@@ -98,13 +112,14 @@ import SwiftUI
             do {
                 var v: Video, u: URL
                 if let s = Scarichi.qui.pronto(c) {
-                    locale = true; v = Video(s); u = Scarichi.qui.url(s)
+                    locale = true; origineDellaCopia(s); v = Video(s); u = Scarichi.qui.url(s)
                 } else {
                     locale = false
                     if pc.biglietto.isEmpty { try await pc.apri() }
                     let largo = Int(max(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height))
                     v = try await pc.video(c, posizione: da, audio: traccia, converti: convertito || traccia != nil || compatibile, larghezza: largo, hdr: AVPlayer.eligibleForHDRPlayback && !senzaHdr, lingua: linguaAudio ?? Lingua.codice, qualita: qualita, ridotta: ridotta, compatibile: compatibile)
                     if Task.isCancelled { try? await pc.chiudi(v.sessione, da ?? 0, 1); return }
+                    if origine == nil { origine = Origine(ambito: v.ambito) }
                     UserDefaults.standard.set(v.saltaSigle, forKey: "pc_salta_sigle")   // vale anche per i video scaricati
                     guard let x = pc.media(v.flusso) else { throw Guasto.risposta("flusso") }
                     u = x
@@ -214,8 +229,8 @@ import SwiftUI
     func salvaOra() { salva(aperto: true) }
     private func salva(aperto: Bool, fino: Double? = nil) {
         guard iniziato else { return }
-        let c = cosa, p = fino ?? pos, d = durata, f = aperto && !inPausa, finito = Regole.finito(p, d, video?.segmenti ?? [])
-        Task { await Visioni.qui.annota(c, p, d, finito: finito); await Visioni.qui.sincronizza(pc, inCorso: f, aperto: aperto) }
+        let c = cosa, p = fino ?? pos, d = durata, f = aperto && !inPausa, finito = Regole.finito(p, d, video?.segmenti ?? []), o = origine?.ambito
+        Task { await Visioni.qui.annota(c, p, d, finito: finito, ambito: o); await Visioni.qui.sincronizza(pc, inCorso: f, aperto: aperto) }
     }
     private func lasciaSessione(fino: Double? = nil) {
         richiestaAnteprime.chiudi(); lavoroAnteprime?.cancel(); lavoroAnteprime = nil
@@ -290,6 +305,7 @@ import SwiftUI
         if !annota { iniziato = false }
         lasciaSessione(fino: fino)
         iniziato = false; domanda = nil; dorme = nil; chiesto = false
+        origine = nil; visione += 1
         nome = n; cosa = c; annullato = false; saltate = []; convertito = false; senzaHdr = false; compatibile = false; pos = 0; audio = nil; linguaAudio = nil; ridotta = 0; tentativi = 0; fermoDa = 0
         apri(da, nil)
     }

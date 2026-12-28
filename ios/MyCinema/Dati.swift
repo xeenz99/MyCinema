@@ -250,8 +250,11 @@ struct Video {
     var tornaIndietro = true
     /// Mbit/s a cui il PC lo prepara perché la rete non regge il file com'è; 0 se non serve.
     let banda: Double
+    /// The scope of the profile that opened it (see Ambiti).
+    var ambito: String?
 
     init(_ o: J) throws {
+        ambito = Ambiti.di(o)
         let f = o.opz("flusso_completo") ?? o.testo("flusso")   // con i sottotitoli dentro al flusso
         guard f.hasPrefix("/api/video/") || f.hasPrefix("/api/scarica?") else { throw Guasto.risposta(o.opz("errore") ?? "flusso") }
         flusso = f; sessione = o.testo("sessione"); durata = o.num("durata_secondi"); posizione = o.num("posizione_secondi")
@@ -271,7 +274,7 @@ struct Video {
     }
     /// Un video che sta sul telefono: nessuna sessione con il PC.
     @MainActor init(_ s: Scaricato) {
-        flusso = ""; sessione = ""; durata = s.durata; posizione = s.visto ? 0 : s.posizione; audio = s.audio; sottotitoli = s.sottotitoli
+        ambito = s.ambito; flusso = ""; sessione = ""; durata = s.durata; posizione = s.visto ? 0 : s.posizione; audio = s.audio; sottotitoli = s.sottotitoli
         audioScelto = (s.audio.first { $0.lingua.hasPrefix(Lingua.codice) } ?? s.audio.first)?.indice; sottotitoloScelto = nil
         segmenti = s.segmenti; prossimo = Scarichi.qui.dopo(s).map { ($0.st, $0.ep) }; salto = 10; prossimoDopo = 10; saltaSigle = UserDefaults.standard.bool(forKey: "pc_salta_sigle"); banda = 0
     }

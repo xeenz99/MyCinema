@@ -1,5 +1,6 @@
 """Avvisi beta con impostazioni fittizie e rete simulata."""
 
+import io
 import json
 import unittest
 from unittest.mock import patch
@@ -16,7 +17,7 @@ class ProveAvvisoBeta(unittest.TestCase):
         scrittura = patch.object(notifiche_tel.impostazioni, "imposta", side_effect=AssertionError)
         self.scrivi = scrittura.start()
         self.addCleanup(scrittura.stop)
-        rete = patch.object(notifiche_tel.urllib.request, "urlopen")
+        rete = patch.object(notifiche_tel.rete_sicura, "apri_api")
         self.rete = rete.start()
         self.addCleanup(rete.stop)
         self.rete.return_value.__enter__.return_value.status = 200
@@ -27,6 +28,8 @@ class ProveAvvisoBeta(unittest.TestCase):
     def test_sintesi_e_link_con_priorita_alta(self):
         self.assertIn("accettata", self.avvisa("Prova del\nplayer"))
         self.rete.assert_called_once()
+        self.assertEqual(self.rete.call_args.args[1:], ({"ntfy.sh"}, 15))
+        self.assertEqual(self.rete.call_args.kwargs, {"consenti_redirect": False})
         richiesta = self.rete.call_args.args[0]
         messaggio = json.loads(richiesta.data)
         link = "https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.99"
@@ -58,6 +61,34 @@ class ProveAvvisoBeta(unittest.TestCase):
     def test_priorita_ordinaria_invariata(self):
         notifiche_tel.invia("Prova", "Messaggio", attendi=True)
         self.assertEqual(json.loads(self.rete.call_args.args[0].data)["priority"], 3)
+
+    def test_tutte_le_operazioni_vietano_redirect(self):
+        with patch.object(notifiche_tel, "_avvia", side_effect=lambda fn, *_: fn()):
+            self.assertTrue(notifiche_tel.invia_con_pulsanti("Prova", "Test", [("OK", "ok")]))
+        self.rete.return_value.__enter__.return_value.read.return_value = b""
+        self.assertEqual(notifiche_tel.risposte(), [])
+        self.assertEqual(self.rete.call_count, 2)
+        for chiamata in self.rete.call_args_list:
+            self.assertEqual(chiamata.args[1:], ({"ntfy.sh"}, 15))
+            self.assertEqual(chiamata.kwargs, {"consenti_redirect": False})
+
+    def test_redirect_stesso_host_e_esterno_negati(self):
+        from core import rete_sicura
+        import urllib.request
+        req = urllib.request.Request("https://ntfy.sh/canale-di-prova/json")
+        for destinazione in ("https://ntfy.sh/altro", "https://example.invalid/"):
+            with self.subTest(destinazione=destinazione):
+                corpo = io.BytesIO()
+                handler = rete_sicura._RedirectAPI("ntfy.sh", False)
+                with self.assertRaises(rete_sicura.DestinazioneNonConsentita):
+                    handler.redirect_request(req, corpo, 302, "Found", {}, destinazione)
+                self.assertTrue(corpo.closed)
+
+    def test_risposta_rifiutata_non_avanza_cursore(self):
+        self.rete.side_effect = notifiche_tel.rete_sicura.DestinazioneNonConsentita()
+        with self.assertRaises(notifiche_tel.rete_sicura.DestinazioneNonConsentita):
+            notifiche_tel.risposte()
+        self.scrivi.assert_not_called()
 
 
 if __name__ == "__main__":

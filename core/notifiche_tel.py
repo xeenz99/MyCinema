@@ -10,7 +10,7 @@ import secrets
 import threading
 import urllib.request
 
-from core import impostazioni
+from core import impostazioni, rete_sicura
 
 SERVER = "https://ntfy.sh"
 
@@ -69,7 +69,7 @@ def _pubblica(titolo, testo, canale, stop, click=None, priorita=3):
                                  headers={"Content-Type": "application/json", "User-Agent": "MyCinema"})
     if stop is not None and stop.is_set():
         return 0
-    with urllib.request.urlopen(req, timeout=15) as r:
+    with rete_sicura.apri_api(req, {"ntfy.sh"}, 15, consenti_redirect=False) as r:
         return r.status
 
 
@@ -146,7 +146,7 @@ def invia_con_pulsanti(titolo, testo, pulsanti, stop=None, app=None, *, click=No
                                      headers={"Content-Type": "application/json", "User-Agent": "MyCinema"})
         if stop is not None and stop.is_set():
             return
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with rete_sicura.apri_api(req, {"ntfy.sh"}, 15, consenti_redirect=False) as r:
             return r.status
     _avvia(lambda: _prova(lavora), app, stop, "notifica-pulsanti-telefono")
     return True
@@ -159,7 +159,7 @@ def risposte():
     da = impostazioni.carica().get("ntfy_ultima_risposta") or "12h"
     url = f"{SERVER}/{argomento_risposte()}/json?poll=1&since={da}"
     req = urllib.request.Request(url, headers={"User-Agent": "MyCinema"})
-    with urllib.request.urlopen(req, timeout=15) as r:
+    with rete_sicura.apri_api(req, {"ntfy.sh"}, 15, consenti_redirect=False) as r:
         righe = r.read().decode("utf-8", "replace").splitlines()
     out, ultima = [], None
     for riga in righe:

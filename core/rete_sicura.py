@@ -23,21 +23,22 @@ def host_https(url):
 
 
 class _RedirectAPI(urllib.request.HTTPRedirectHandler):
-    def __init__(self, host):
+    def __init__(self, host, consenti_redirect=True):
         self.host = host
+        self.consenti_redirect = consenti_redirect
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         # A second provider host must be selected by an explicit, validated API response,
         # never by an automatic redirect carrying the current credentials.
-        if host_https(newurl) != self.host:
+        if not self.consenti_redirect or host_https(newurl) != self.host:
             if fp is not None:
                 fp.close()
             raise DestinazioneNonConsentita()
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def apri_api(req, hosts, timeout):
+def apri_api(req, hosts, timeout, *, consenti_redirect=True):
     host = host_https(req.full_url)
     if host is None or host not in hosts:
         raise DestinazioneNonConsentita()
-    return urllib.request.build_opener(_RedirectAPI(host)).open(req, timeout=timeout)
+    return urllib.request.build_opener(_RedirectAPI(host, consenti_redirect)).open(req, timeout=timeout)

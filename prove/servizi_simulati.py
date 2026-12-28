@@ -129,13 +129,13 @@ class Servizi:
         from core import rete_sicura
         self._apri_api = vero_api = rete_sicura.apri_api
 
-        def apri_api(req, hosts, timeout):
+        def apri_api(req, hosts, timeout, *, consenti_redirect=True):
             host = rete_sicura.host_https(req.full_url)
             if host in OSPITI:
                 if host not in hosts:
                     raise rete_sicura.DestinazioneNonConsentita()
                 return apri(req, timeout=timeout)
-            return vero_api(req, hosts, timeout)
+            return vero_api(req, hosts, timeout, consenti_redirect=consenti_redirect)
 
         urllib.request.urlopen = apri
         rete_sicura.apri_api = apri_api

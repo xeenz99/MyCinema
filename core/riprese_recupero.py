@@ -141,3 +141,72 @@ def salva(percorso, copia, server, profilo, *, attesa):
         # Existing atomic JSON writer, with a retained previous generation.
         registri.scrivi(str(percorso), copia)
         return True
+
+
+# Keep the ordinary on-disk registry readable by existing versions. Its recovery
+# header commits to all other fields, including resets, hidden cards and removals.
+CHIAVE_RECUPERO = "recupero_riprese"
+
+
+def dal_registro(dati, server, profilo):
+    if CHIAVE_RECUPERO not in dati:
+        return None
+    intestazione = dati[CHIAVE_RECUPERO]
+    if not isinstance(intestazione, dict) or "dati" in intestazione:
+        raise ConflittoRiprese("Invalid local recovery header")
+    copia = dict(intestazione, dati={k: v for k, v in dati.items() if k != CHIAVE_RECUPERO})
+    return valida(copia, server, profilo)
+
+
+def nel_registro(copia):
+    dati = copy.deepcopy(copia["dati"])
+    dati[CHIAVE_RECUPERO] = {k: v for k, v in copia.items() if k != "dati"}
+    return dati
+
+
+def riconcilia_registro(locale, dati, indipendente, server, profilo, *, attiva=False):
+    """Reconcile the ordinary registry under its owner's profile lock.
+
+    Initially enroll only if requested. An unversioned local registry and a
+    different independent snapshot are ambiguous: never assume it is a rollback.
+    Once enrolled, the independent snapshot must exist before modifying either copy.
+    """
+    precedente = dal_registro(dati, server, profilo)
+    remoto = leggi(indipendente, server, profilo)
+    corpo = dati if dati else {"versione": 1, "voci": {}}
+    if precedente is None:
+        if remoto is None:
+            if not attiva:
+                return dati
+            remoto = avanza(corpo, server, profilo)
+            salva(indipendente, remoto, server, profilo, attesa=None)
+        elif remoto["dati"] != corpo:
+            raise ConflittoRiprese("Unversioned local resume registry differs")
+        # An interrupted initial enrollment can finish only with identical data.
+        registri.scrivi(str(locale), nel_registro(remoto))
+        return nel_registro(remoto)
+    if remoto is None or remoto["revisione"] < precedente["revisione"]:
+        raise ConflittoRiprese("Independent resume copy missing or older")
+    scelta = scegli(precedente, remoto, server, profilo)
+    if scelta != precedente:
+        registri.scrivi(str(locale), nel_registro(scelta))
+    return nel_registro(scelta)
+
+
+def pubblica_registro(locale, prima, dati, indipendente, server, profilo):
+    """Commit independent first. If local publication fails, reconciliation repairs it.
+
+    No progress event is replayed. A stale local baseline cannot overwrite the
+    independent copy even when the new position or timestamp is greater.
+    """
+    precedente = dal_registro(prima, server, profilo)
+    remoto = leggi(indipendente, server, profilo)
+    if precedente is None or precedente != remoto:
+        raise ConflittoRiprese("Resume baseline not reconciled")
+    if registri.leggi(str(locale), dict, rigorosa=True) != prima:
+        raise ConflittoRiprese("Local resume registry changed")
+    nuova = avanza(dati, server, profilo, precedente=precedente)
+    if nuova != precedente:
+        salva(indipendente, nuova, server, profilo, attesa=precedente)
+        registri.scrivi(str(locale), nel_registro(nuova))
+    return nel_registro(nuova)

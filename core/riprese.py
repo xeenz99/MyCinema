@@ -10,7 +10,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from core import catalogo, percorsi_profili, profili, registri, visioni
+from core import catalogo, percorsi_profili, profili, registri, riprese_recupero, visioni
 
 FINITO = 0.9          # prima di questa parte il titolo non è mai visto
 CREDITI = 600         # in un film lungo il 90% cade ben prima della fine: senza titoli di coda conosciuti bastano gli ultimi 10 minuti
@@ -38,6 +38,57 @@ def _firma(percorso):
         return None
 
 
+def _config_recupero(dati):
+    """Use an existing backup directory; never create a new destination on a player ping."""
+    from core import android, backup
+    import hashlib
+    base = backup.destinazione()
+    if not base or not os.path.isdir(base):
+        return None
+    base = os.path.realpath(base)
+    radice = os.path.realpath(android.cartella_dati())
+    if backup._percorsi_sovrapposti(base, radice):
+        return None
+    # MachineGuid survives Windows restore points. Hash locally with the data
+    # root; never expose or transmit the raw Windows identifier.
+    if os.name != "nt":
+        return None
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography",
+                            0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as chiave:
+            identita = winreg.QueryValueEx(chiave, "MachineGuid")[0]
+    except OSError:
+        return None
+    if not isinstance(identita, str) or not identita:
+        return None
+    server = hashlib.sha256((identita + "|" + os.path.normcase(radice)).encode("utf-8")).hexdigest()
+    profilo = profili.id_attivo()
+    percorso = os.path.join(base, "storico-persistente", profilo, "riprese-" + server + ".json")
+    reale = os.path.realpath(percorso)
+    try:
+        dentro = os.path.normcase(os.path.commonpath([base, reale])) == os.path.normcase(base)
+    except ValueError:
+        dentro = False
+    if not dentro or backup._percorsi_sovrapposti(reale, radice):
+        return None
+    return percorso, server, profilo
+
+
+def _sincronizza_recupero(percorso, dati, modifica):
+    try:
+        config = _config_recupero(dati)
+        if config is None:
+            if riprese_recupero.CHIAVE_RECUPERO in dati:
+                raise riprese_recupero.ConflittoRiprese("Independent resume backup unavailable")
+            return dati
+        return riprese_recupero.riconcilia_registro(percorso, dati, *config, attiva=modifica)
+    except (OSError, riprese_recupero.ConflittoRiprese) as exc:
+        # Keep playback reads available, but don't acknowledge an unprotected update
+        # on an enrolled/conflicting registry. The normal client retry queue remains.
+        raise registri.Illeggibile("Resume recovery not available") from exc
+
+
 def _carica(modifica=False):
     """Copia delle voci. La Home chiede le riprese una volta per serie: il file si rilegge solo se è cambiato.
 
@@ -45,14 +96,21 @@ def _carica(modifica=False):
     global _letto
     percorso = _file()
     firma = _firma(percorso)
-    if _letto[0] != percorso or _letto[1] != firma or firma is None:
+    if modifica or _letto[0] != percorso or _letto[1] != firma or firma is None:
         try:
             dati = registri.per_modificare(percorso, dict)
+            dati = _sincronizza_recupero(percorso, dati, modifica)
+            firma = _firma(percorso)
             _letto = (percorso, firma, _voci(dati), _nascoste(dati), _reset_serie(dati))
         except registri.Illeggibile:
             if modifica:
                 raise
-            _letto = (percorso, None, _voci(registri.leggi(percorso, dict)), {}, {})
+            dati = registri.leggi(percorso, dict)
+            try:
+                reset = _reset_serie(dati)
+            except registri.Illeggibile:
+                reset = {}
+            _letto = (percorso, None, _voci(dati), _nascoste(dati), reset)
             return dict(_letto[2])
     return dict(_letto[2])
 
@@ -95,8 +153,20 @@ def _salva(voci, nascoste=None, reset=None):
         nascoste = _nascoste_correnti()
     if reset is None:
         reset = _reset_correnti()
-    registri.scrivi(_file(), {"versione": 1, "voci": voci, **({"nascoste_home": nascoste} if nascoste else {}),
-                              **({"reset_serie": reset} if reset else {})})
+    percorso = _file()
+    dati = {"versione": 1, "voci": voci, **({"nascoste_home": nascoste} if nascoste else {}),
+            **({"reset_serie": reset} if reset else {})}
+    prima = registri.per_modificare(percorso, dict)
+    if riprese_recupero.CHIAVE_RECUPERO not in prima:
+        registri.scrivi(percorso, dati)
+        return
+    try:
+        config = _config_recupero(prima)
+        if config is None or _letto[0] != percorso or _letto[1] != _firma(percorso):
+            raise riprese_recupero.ConflittoRiprese("Resume baseline changed or unavailable")
+        riprese_recupero.pubblica_registro(percorso, prima, dati, *config)
+    except (OSError, riprese_recupero.ConflittoRiprese) as exc:
+        raise registri.Illeggibile("Resume recovery not available") from exc
 
 
 def segna_reset_serie(serie, st):
@@ -246,7 +316,9 @@ def registra(voci, dispositivo="", *, ripristino=False, fallback_nativo=False):
         registro = _carica(True)
         nascoste = _nascoste_correnti()
         try:
-            visioni.recupera(list(registro.values()))
+            dati_attuali = registri.per_modificare(_file(), dict)
+            if riprese_recupero.CHIAVE_RECUPERO not in dati_attuali:
+                visioni.recupera(list(registro.values()))
         except Exception:
             logging.exception("visioni: vecchi punti non recuperati")
         for v in voci:

@@ -95,6 +95,53 @@ class RecuperoRiprese(unittest.TestCase):
             rr.salva(self.indipendente, nuova, *self.scope, attesa=None)
         self.assertFalse(self.indipendente.exists())
 
+    def test_registro_reale_ripristina_copia_e_preserva_reset(self):
+        from core import riprese_recupero as rr, registri
+        config = (str(self.indipendente), *self.scope)
+        with patch.object(riprese, "_file", return_value=str(self.locale)), \
+                patch.object(riprese, "_config_recupero", return_value=config), \
+                patch.object(riprese, "_letto", (None, None, {}, {}, {})):
+            self.assertEqual(riprese._carica(True), {})
+            prima = self.snapshot(1200)["dati"]["voci"]
+            riprese._salva(prima)
+            vecchia = self.locale.read_bytes()
+            riprese._carica(True)
+            nuova = self.snapshot(600)["dati"]["voci"]
+            reset = {"serie (1999)|regolari": 190}
+            riprese._salva(nuova, reset=reset)
+            aggiornata = self.locale.read_bytes()
+            self.locale.write_bytes(vecchia)
+            self.assertEqual(riprese._carica(True), nuova)
+            self.assertEqual(riprese._reset_correnti(), reset)
+            self.assertEqual(self.locale.read_bytes(), aggiornata)
+            self.assertEqual(rr.leggi(self.indipendente, *self.scope)["dati"]["voci"], nuova)
+            with patch.object(riprese, "_config_recupero", return_value=None):
+                with self.assertRaises(registri.Illeggibile):
+                    riprese._carica(True)
+                self.assertEqual(self.locale.read_bytes(), aggiornata)
+
+    def test_bridge_interruzione_e_conflitto_legacy(self):
+        from core import riprese_recupero as rr, registri
+        raw = self.snapshot(100)["dati"]
+        registri.scrivi(str(self.locale), raw)
+        prima = rr.riconcilia_registro(self.locale, raw, self.indipendente, *self.scope, attiva=True)
+        nuova = self.snapshot(200)["dati"]
+        originale = registri.scrivi
+        def scrivi(percorso, dati):
+            if percorso == str(self.locale):
+                raise OSError("local disk failure")
+            return originale(percorso, dati)
+        with patch.object(registri, "scrivi", side_effect=scrivi):
+            with self.assertRaises(OSError):
+                rr.pubblica_registro(self.locale, prima, nuova, self.indipendente, *self.scope)
+        self.assertEqual(registri.leggi(str(self.locale), dict), prima)
+        recuperata = rr.riconcilia_registro(self.locale, prima, self.indipendente, *self.scope)
+        self.assertEqual(rr.dal_registro(recuperata, *self.scope)["dati"], nuova)
+        with self.assertRaises(rr.ConflittoRiprese):
+            rr.riconcilia_registro(self.locale, raw, self.indipendente, *self.scope)
+        self.assertEqual(registri.leggi(str(self.locale), dict), recuperata)
+
+
 
 class Preparazione(Base):
     def setUp(self):

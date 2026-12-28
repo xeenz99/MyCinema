@@ -150,9 +150,13 @@ internal class VisioniConfermate(private val file: File) {
             val testo = archivio.toString()
             if (testo.length > 512000) return false
             val dati = testo.toByteArray(Charsets.UTF_8)
-            val out = atomico.startWrite()
-            try { out.write(dati); atomico.finishWrite(out) }
-            catch (e: Exception) { atomico.failWrite(out); return false }
+            // Same «.new» file AtomicFile reads after an interruption, but a real atomic replacement:
+            // its rename only logs a failure and does not overwrite on every system.
+            val nuovo = File(file.path + ".new")
+            try {
+                java.io.FileOutputStream(nuovo).use { it.write(dati); it.fd.sync() }
+                java.nio.file.Files.move(nuovo.toPath(), file.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } catch (e: Exception) { nuovo.delete(); return false }
             atomico.readFully().contentEquals(dati)
         } catch (e: Exception) { false }
     }

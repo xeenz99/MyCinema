@@ -19,6 +19,72 @@ class ProveRegistroIndipendente(unittest.TestCase):
         self.b = visti.profili.crea("Fixture B")["id"]
         visti.profili.imposta_attivo(self.a)
 
+    def test_recupero_edizione_aggiunge_solo_coordinate_confermate(self):
+        vecchia, nuova = "Hunter x Hunter (1999)", "Hunter x Hunter (2011)"
+        k1, k2 = catalogo.chiave(vecchia), catalogo.chiave(nuova)
+        episodi = [(1, n) for n in range(1, 63)]
+        scheda = {"id": 11, "premiered": "1999-10-16", "stato_it": "Conclusa",
+                  "_embedded": {"episodes": [{"season": st, "number": ep} for st, ep in episodi]}}
+        visti.segna(vecchia, 1, 1, data="2026-12-22")
+        visti.segna(vecchia, 1, 2, visto=False)
+        visti.segna(nuova, 1, 5, data="2026-12-27")
+        d = visti.carica()
+        altro = visti.carica(self.b)
+        locale, copia = Path(visti._file()), Path(visti._registro_indipendente(self.a))
+        prima = locale.read_bytes(), copia.read_bytes()
+        piano = visti.anteprima_recupero_edizione(vecchia, 11, scheda, episodi)
+        self.assertEqual(piano["gia_visti"], ["1x1"])
+        self.assertEqual(piano["reset_da_rispettare"], ["1x2"])
+        self.assertEqual(piano["da_aggiungere"], [f"1x{ep}" for ep in range(3, 63)])
+        self.assertEqual((locale.read_bytes(), copia.read_bytes()), prima)
+        with self.assertRaises(ValueError):
+            visti.applica_recupero_edizione(vecchia, 11, scheda, episodi, piano)
+        self.assertEqual((locale.read_bytes(), copia.read_bytes()), prima)
+        self.assertEqual(visti.applica_recupero_edizione(vecchia, 11, scheda, episodi, piano, conferma=True), 60)
+        dopo = visti.carica()
+        self.assertEqual(dopo["serie"][k1]["episodi"]["1x1"], "2026-12-22")
+        self.assertEqual(dopo["serie"][k1]["episodi"]["1x3"], visti.RECUPERATO)
+        self.assertEqual(len(visti.episodi_visti(dopo, vecchia)), 61)
+        self.assertEqual(dopo["serie"][k2], d["serie"][k2])
+        self.assertEqual(dopo["tolti"], d["tolti"])
+        self.assertEqual(dopo["tolti_quando"], d["tolti_quando"])
+        self.assertEqual(visti.carica(self.b), altro)
+        self.assertEqual(locale.read_bytes(), copia.read_bytes())
+        self.assertFalse(pulizia_visti._data_verificabile(visti.RECUPERATO))
+        self.assertFalse(pulizia_visti._guardato_davvero(visti.RECUPERATO, {}, ""))
+        ripetuto = visti.anteprima_recupero_edizione(vecchia, 11, scheda, episodi)
+        self.assertEqual(visti.applica_recupero_edizione(vecchia, 11, scheda, episodi, ripetuto, conferma=True), 0)
+        self.assertEqual(visti.carica(), dopo)
+
+    def test_recupero_edizione_rifiuta_ambiguita_e_anteprima_obsoleta(self):
+        nome = "Serie fixture (1999)"
+        episodi = [(1, 1)]
+        scheda = {"id": 11, "premiered": "1999-01-01", "stato_it": "Conclusa",
+                  "_embedded": {"episodes": [{"season": 1, "number": 1}]}}
+        for titolo, sid, sc, eps in (
+                ("Serie fixture", 11, scheda, episodi),
+                (nome, 12, scheda, episodi),
+                (nome, 11, dict(scheda, premiered="2011-01-01"), episodi),
+                (nome, 11, scheda, [(1, 2)]),
+                (nome, 11, scheda, [(True, 1)])):
+            with self.subTest(titolo=titolo, sid=sid, eps=eps), self.assertRaises(ValueError):
+                visti.anteprima_recupero_edizione(titolo, sid, sc, eps)
+        piano = visti.anteprima_recupero_edizione(nome, 11, scheda, episodi)
+        visti.segna("Altro titolo (2011)", 1, 1)
+        with self.assertRaises(ValueError):
+            visti.applica_recupero_edizione(nome, 11, scheda, episodi, piano, conferma=True)
+        piano = visti.anteprima_recupero_edizione(nome, 11, scheda, episodi)
+        visti.profili.imposta_attivo(self.b)
+        visti.profili.imposta_attivo(self.a)
+        with self.assertRaises(ValueError):
+            visti.applica_recupero_edizione(nome, 11, scheda, episodi, piano, conferma=True)
+        piano = visti.anteprima_recupero_edizione(nome, 11, scheda, episodi)
+        identificazioni.ricorda_gruppi_serie(
+            {"12": {"principale": nome, "nomi": [nome, "Alias (1999)"]}}, {})
+        with self.assertRaises(ValueError):
+            visti.applica_recupero_edizione(nome, 11, scheda, episodi, piano, conferma=True)
+        self.assertNotIn(catalogo.chiave(nome), visti.carica()["serie"])
+
     def test_indipendenza_fisica_backup(self):
         for dischi, atteso in [((0, 0), False), ((0, 1), True), ((0, None), None)]:
             with patch.object(backup, "_disco_fisico_windows", side_effect=dischi):

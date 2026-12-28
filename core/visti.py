@@ -277,6 +277,81 @@ def segna_episodi(serie, st, episodi, visto=True):
         salva(d)
 
 
+# A confirmed historical completion is not evidence that a present file was watched.
+RECUPERATO = "recuperato"
+
+
+def _piano_recupero_edizione(d, nome, id_tmdb, scheda, episodi):
+    """Plan additions to one explicit edition; never infer or move records from another."""
+    from core import identificazioni
+    anno = catalogo.anno_serie(nome)
+    if (not anno or type(id_tmdb) is not int or id_tmdb <= 0 or not isinstance(scheda, dict)
+            or type(scheda.get("id")) is not int or scheda["id"] != id_tmdb
+            or not isinstance(scheda.get("premiered"), str) or scheda["premiered"][:4] != anno
+            or scheda.get("stato_it") is None):
+        raise ValueError("Identità dell'edizione non verificata.")
+    k = catalogo.chiave(nome)
+    gruppi = identificazioni.gruppi_serie(rigoroso=True)
+    if str(id_tmdb) in gruppi or any(catalogo.chiave(n) == k for g in gruppi.values() for n in g["nomi"]):
+        raise ValueError("Risolvere prima il gruppo di identificazioni.")
+    manuale = identificazioni.leggi("serie", nome)
+    if manuale and manuale["id"] != id_tmdb:
+        raise ValueError("Identificazione manuale in conflitto.")
+    if not _revisione_storico(d) or d.get("conflitto_inventario"):
+        raise ValueError("Occorre uno storico indipendente verificato.")
+    voce = d["serie"].get(k, {})
+    if voce and catalogo.chiave(voce.get("nome") or "") != k:
+        raise ValueError("Identità storica in conflitto.")
+    def coordinate(st, ep):
+        return type(st) is int and type(ep) is int and st > 0 and ep > 0
+    disponibili = set()
+    for e in (scheda.get("_embedded") or {}).get("episodes", []):
+        st, ep = e.get("season"), e.get("number")
+        if e.get("type", "regular") != "regular" or not coordinate(st, ep):
+            continue
+        if (st, ep) in disponibili:
+            raise ValueError("Numerazione del catalogo ambigua.")
+        disponibili.add((st, ep))
+    richiesti = set()
+    for st, ep in episodi:
+        if not coordinate(st, ep) or (st, ep) not in disponibili:
+            raise ValueError("Episodio non verificato per questa edizione.")
+        richiesti.add((st, ep))
+    if not richiesti:
+        raise ValueError("Confermare almeno un episodio.")
+    chiavi = [_ep(st, ep) for st, ep in sorted(richiesti)]
+    tolti = set(d.get("tolti", {}).get(k, [])) | set(d.get("tolti_quando", {}).get(k, {}))
+    esistenti = voce.get("episodi", {})
+    return {"nome": nome, "tmdb": id_tmdb, "contesto": list(profili.contesto_attivo()),
+            "revisione": _revisione_storico(d), "richiesti": chiavi,
+            "da_aggiungere": [e for e in chiavi if e not in esistenti and e not in tolti],
+            "gia_visti": [e for e in chiavi if e in esistenti and e not in tolti],
+            "reset_da_rispettare": [e for e in chiavi if e in tolti]}
+
+
+def anteprima_recupero_edizione(nome, id_tmdb, scheda, episodi):
+    """Preview using a freshly verified TMDB episode catalogue and explicit owner choices."""
+    with profili.mantieni_attivo(), _blocco:
+        return _piano_recupero_edizione(carica(rigorosa=True), nome, id_tmdb, scheda, episodi)
+
+
+def applica_recupero_edizione(nome, id_tmdb, scheda, episodi, anteprima, *, conferma=False):
+    """Add confirmed missing records only; require the unchanged preview and profile."""
+    if conferma is not True:
+        raise ValueError("Conferma esplicita necessaria.")
+    with profili.mantieni_attivo(), _blocco:
+        d = carica(rigorosa=True)
+        piano = _piano_recupero_edizione(d, nome, id_tmdb, scheda, episodi)
+        if piano != anteprima:
+            raise ValueError("Storico o identificazione cambiati: ripetere la verifica.")
+        aggiunti = piano["da_aggiungere"]
+        if aggiunti:
+            voce = d["serie"].setdefault(catalogo.chiave(nome), {"nome": nome, "episodi": {}})
+            voce.setdefault("episodi", {}).update({e: RECUPERATO for e in aggiunti})
+            salva(d)
+        return len(aggiunti)
+
+
 def nome_serie(voce_jf):
     """Il nome della serie come nella Libreria: la cartella del file, se no il nome che ha la voce."""
     from core import identificazioni

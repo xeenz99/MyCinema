@@ -964,6 +964,8 @@ def _dal_giorno_dopo(data):
 
 def _guardato_davvero(data, voce, percorso):
     """Per cancellare da soli non basta che un lettore dica «finito»: serve averlo guardato. Segnato a mano, decide la persona."""
+    if data == visti.RECUPERATO:
+        return False  # A reconstructed history is never automatic deletion evidence.
     if "T" not in str(data or ""):
         return True
     from core import analisi_video, riprese, visioni

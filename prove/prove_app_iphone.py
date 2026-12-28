@@ -173,6 +173,20 @@ class RipreseConfermate(unittest.TestCase):
         self.assertIn('!riprova.contains(i) && coda[v.cosa] == v', invio)
 
 
+class ProssimoEpisodioCompatto(unittest.TestCase):
+    def test_variante_compatta_prima_dello_scroll(self):
+        codice = (ROOT / "ios/MyCinema/Player.swift").read_text(encoding="utf-8")
+        corsia = codice.split("if m.errore == nil, m.domanda == nil, m.salta != nil || m.offreProssimo", 1)[1]
+        self.assertLess(corsia.index("offerte(compatta, ridotta: true).fixedSize"),
+                        corsia.index("ScrollView { offerte(compatta, ridotta: true) }"))
+        scheda = codice.split("struct SchedaProssimo: View", 1)[1].split("struct Comandi: View", 1)[0]
+        self.assertIn('HStack(spacing: 4)', scheda)
+        self.assertIn('azioneCompatta(tr("Annulla", "Cancel")', scheda)
+        self.assertIn('azioneCompatta(tr("Guarda ora", "Watch now")', scheda)
+        self.assertIn("minHeight: 44", scheda)
+        self.assertIn("layout.centroOfferte", corsia)
+
+
 class Progetto(unittest.TestCase):
     def test_permessi_e_esempi(self):
         p = plistlib.loads((ROOT / "ios/Info.plist").read_bytes())

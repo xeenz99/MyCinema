@@ -23,7 +23,7 @@ final class DatiProve: XCTestCase {
     }
 
     func testCorsiePlayerSenzaSovrapposizioni() {
-        for (w, h) in [(844,390),(740,360),(568,320),(390,844),(320,568)] as [(CGFloat,CGFloat)] {
+        for (w, h) in [(844,390),(740,360),(568,320),(650,299),(390,844),(320,568)] as [(CGFloat,CGFloat)] {
             let l = DisposizionePlayer(misura: CGSize(width: w, height: h))
             let trasporto = CGRect(x: (w - 234 - 2*l.spazioCentro)/2, y: h/2-39, width: 234+2*l.spazioCentro, height: 78)
             let spinner = CGRect(x: w/2-20, y: h/2+l.centroCaricamento-20, width: 40, height: 40)
@@ -31,7 +31,7 @@ final class DatiProve: XCTestCase {
                 y: l.laterale ? (h-l.anteprimaAlto-24)/2 : 80, width: l.anteprimaLargo, height: l.anteprimaAlto+24)
             let altezza = l.altezzaOfferte(true)
             let offerte = CGRect(x: w-(l.laterale ? 20 : 26)-l.larghezzaOfferte,
-                y: l.laterale ? (h-altezza)/2 : h-118-altezza, width: l.larghezzaOfferte, height: altezza)
+                y: l.laterale ? (h-altezza)/2 + l.centroOfferte : h-118-altezza, width: l.larghezzaOfferte, height: altezza)
             for (a,b) in [(trasporto,spinner),(trasporto,anteprima),(trasporto,offerte),(spinner,anteprima),(spinner,offerte),(anteprima,offerte)] {
                 XCTAssertFalse(a.intersects(b), "\(w)x\(h): \(a) vs \(b)")
             }
@@ -314,6 +314,21 @@ final class RegoleNuoveProve: XCTestCase {
 
 /// The screens as the phone draws them, with the sample answers.
 @MainActor final class SchermateProve: XCTestCase {
+    func testProssimoEpisodioCompattoEntraNellaCorsia() {
+        for (w, h) in [(844,390),(740,360),(650,299),(568,320)] as [(CGFloat,CGFloat)] {
+            let l = DisposizionePlayer(misura: CGSize(width: w, height: h))
+            for (titolo, dettaglio) in [("Prossimo episodio", "S01E02 · parte fra 5 s"), ("Next episode", "S01E02 · starts in 5 s")] {
+                let v = SchedaProssimo(titolo: titolo, dettaglio: dettaglio, compatta: true, ridotta: true, annulla: {}, guarda: {})
+                    .fixedSize(horizontal: false, vertical: true).frame(width: l.larghezzaOfferte)
+                let reale = UIHostingController(rootView: v).sizeThatFits(in: CGSize(width: l.larghezzaOfferte, height: 1000))
+                XCTAssertGreaterThanOrEqual(reale.height, 60, "Title and actions must be present")
+                XCTAssertLessThanOrEqual(reale.height, l.altezzaOfferte(true), "\(w)x\(h): \(reale.height) > \(l.altezzaOfferte(true))")
+                let fondo = (h + l.altezzaOfferte(true))/2 + l.centroOfferte
+                XCTAssertLessThanOrEqual(fondo, h-108)
+            }
+        }
+    }
+
     /// Every page on a small, a normal and a large phone; the pictures are the normal one's.
     private func foto<V: View>(_ nome: String, orizzontale: Bool = false, _ v: V) async throws {
         if !orizzontale { for (largo, alto) in [(320, 568), (440, 956)] as [(CGFloat, CGFloat)] { try await disegna(nome, CGSize(width: largo, height: alto), 0.6, v, salva: false) } }
@@ -400,7 +415,10 @@ final class RegoleNuoveProve: XCTestCase {
         m.attesa = true; m.offreProssimo = true
         try await foto("5b-player-attesa-offerte", orizzontale: true, Comandi(m: m, formato: .constant(0), pip: {}))
         try await foto("5c-player-attesa-offerte-verticale", Comandi(m: m, formato: .constant(0), pip: {}))
-        m.attesa = false; m.offreProssimo = false
+        m.attesa = false; m.salta = nil; m.conto = 6
+        try await disegna("5d-player-prossimo-compatto", CGSize(width: 650, height: 299), 0.6,
+                         Comandi(m: m, formato: .constant(0), pip: {}), salva: true)
+        m.offreProssimo = false
         try await foto("6-player-tracce", orizzontale: true, Comandi(m: m, formato: .constant(0), pip: {}, foglio: .tracce))
         m.domanda = Motore.Domanda(titolo: "Ti sei addormentato?", testo: "Ho messo in pausa e tengo il punto in cui eri arrivato.", si: "Continua da qui", fai: {}, no: "Torna a S01E02 · 12:40")
         try await foto("16-sei-sveglio", orizzontale: true, Comandi(m: m, formato: .constant(0), pip: {}))

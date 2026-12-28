@@ -94,9 +94,11 @@ class GestorePlayer:
             sessione["last"] = time.monotonic()
             return dict(sessione)
 
-    def info_propria(self, dati, corpo, percorso, info, dispositivo=None, audio=None, posizione=0, larghezza=None, taglio=None, access_suffix="", incidi=None, voci=False, banda=None):
+    def info_propria(self, dati, corpo, percorso, info, dispositivo=None, audio=None, posizione=0, larghezza=None, taglio=None, access_suffix="", incidi=None, voci=False, banda=None, contesto_profilo=None):
         """Il video preparato da MyCinema (core/conversione.py)."""
-        from core import conversione, diretto
+        from core import conversione, diretto, profili
+        if contesto_profilo is None:
+            contesto_profilo = profili.contesto_attivo()
         inizio = time.monotonic()
         try:
             lavoro = conversione.Conversione(percorso, info, dispositivo, audio, larghezza, taglio, incidi, voci, banda)
@@ -114,7 +116,7 @@ class GestorePlayer:
             self._registra_sessione(sid, {
                 "lavoro": lavoro, "dal_pc": dispositivo is None, "titolo": dict(corpo), "durata": lavoro.durata, "mode": lavoro.modalita,
                 "avviata": False, "pos": None, "richiesta": inizio, "preparata": time.monotonic(), "last": time.monotonic(),
-                "in_visione": time.monotonic(), "access_suffix": access_suffix})
+                "in_visione": time.monotonic(), "access_suffix": access_suffix, "contesto_profilo": contesto_profilo})
         except ErrorePlayer:
             lavoro.chiudi()
             raise
@@ -237,14 +239,20 @@ class GestorePlayer:
         fine = fine and sessione.get("dal_pc", False)
         if not fine and prima is not None and abs(pos - prima) < .5:
             return
-        sessione["pos_annotata"] = pos
         try:
-            if sessione.get("dal_pc", False):
-                self.al_punto(sessione["titolo"], pos, sessione.get("durata") or 0,
-                              *((True, prima is not None and abs(pos - prima) < .5) if fine else ()))
-            else:
-                # Native apps send their own authoritative resume points. This ping is only a fallback.
-                self.al_punto(sessione["titolo"], pos, sessione.get("durata") or 0, False, False, True)
+            from core import profili
+            # A conversion may outlive the active profile, including A → B → A.
+            # Guard the callback itself, not just the earlier profile lookup.
+            with profili.mantieni_attivo():
+                if sessione.get("contesto_profilo") != profili.contesto_attivo():
+                    return
+                sessione["pos_annotata"] = pos
+                if sessione.get("dal_pc", False):
+                    self.al_punto(sessione["titolo"], pos, sessione.get("durata") or 0,
+                                  *((True, prima is not None and abs(pos - prima) < .5) if fine else ()))
+                else:
+                    # Native apps send their own authoritative resume points. This ping is only a fallback.
+                    self.al_punto(sessione["titolo"], pos, sessione.get("durata") or 0, False, False, True)
         except Exception:
             logging.exception("punto di ripresa non annotato")
 

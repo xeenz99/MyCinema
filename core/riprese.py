@@ -87,10 +87,12 @@ def _identita_recupero(radice):
     return server, profili.id_attivo()
 
 
-def ambito_recupero():
-    """Discover the active opaque scope even when the backup disk is missing."""
+def ambito_recupero(contesto=None):
+    """Discover the active opaque scope; never relabel a playback from an earlier profile."""
     from core import android
     with profili.mantieni_attivo(), _blocco:
+        if contesto is not None and contesto != profili.contesto_attivo():
+            return None
         scope = _identita_recupero(os.path.realpath(android.cartella_dati()))
         return riprese_recupero.ambito(*scope) if scope is not None else None
 

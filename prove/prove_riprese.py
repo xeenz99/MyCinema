@@ -198,6 +198,21 @@ class RecuperoRiprese(unittest.TestCase):
                 patch.object(riprese, "_identita_recupero", return_value=None):
             self.assertIsNone(riprese.ambito_recupero())
 
+    def test_ambito_riproduzione_non_cambia_profilo_durante_preparazione(self):
+        from contextlib import nullcontext
+        from core import android, riprese_recupero as rr
+        origine = ("principale", 0)
+        with patch.object(riprese.profili, "mantieni_attivo", side_effect=nullcontext), \
+                patch.object(riprese.profili, "contesto_attivo", return_value=origine) as attivo, \
+                patch.object(android, "cartella_dati", return_value=self.cartella.name), \
+                patch.object(riprese, "_identita_recupero", return_value=self.scope) as identita:
+            self.assertEqual(riprese.ambito_recupero(origine), rr.ambito(*self.scope))
+            attivo.return_value = ("altro", 1)
+            self.assertIsNone(riprese.ambito_recupero(origine))
+            attivo.return_value = ("principale", 2)
+            self.assertIsNone(riprese.ambito_recupero(origine))
+            identita.assert_called_once()
+
     def test_preflight_rileva_rollback_senza_riprodurre_eventi(self):
         from contextlib import nullcontext
         from core import registri, riprese_recupero as rr

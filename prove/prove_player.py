@@ -15,11 +15,12 @@ from core.player import ErrorePlayer, GestorePlayer  # noqa: E402
 
 
 def sessione(ultimo=None, **altro):
-    return dict({"lavoro": Mock(), "titolo": {"film": "x"}, "durata": 6000, "dal_pc": True, "mode": "copia", "last": time.monotonic() if ultimo is None else ultimo, "in_visione": time.monotonic()}, **altro)
+    return dict({"lavoro": Mock(), "titolo": {"film": "x"}, "durata": 6000, "dal_pc": True, "contesto_profilo": ("principale", 0), "mode": "copia", "last": time.monotonic() if ultimo is None else ultimo, "in_visione": time.monotonic()}, **altro)
 
 
 class ProvePlayer(unittest.TestCase):
     def setUp(self):
+        self.profilo = self.enterContext(patch("core.profili.contesto_attivo", return_value=("principale", 0)))
         with patch("core.player.threading.Thread"):   # the clean-up thread stays still
             self.p = GestorePlayer(al_punto=lambda *a: self.punti.append(a[1:]))
         self.punti = []
@@ -145,6 +146,28 @@ class ProvePlayer(unittest.TestCase):
         self.p.ping(sid, "10", sequenza="1")
         self.p.chiudi(sid)
         self.assertEqual(self.punti, [(10.0, 6000, False, False, True)])   # fallback only; native app owns the finished mark
+
+    def test_riprese_player_non_passano_ad_altro_profilo(self):
+        for dal_pc in (True, False):
+            with self.subTest(dal_pc=dal_pc):
+                self.punti.clear()
+                self.profilo.return_value = ("principale", 0)
+                sid = "a" * 32
+                self.p.sessions[sid] = sessione(dal_pc=dal_pc)
+                self.p.ping(sid, 10, sequenza=1)
+                self.assertEqual(len(self.punti), 1)
+                self.profilo.return_value = ("altro", 1)
+                self.p.ping(sid, 20, sequenza=2)
+                self.assertEqual(len(self.punti), 1)
+                # Returning to the original profile does not make an old session current.
+                self.profilo.return_value = ("principale", 2)
+                self.p.chiudi(sid, 30, sequenza=3)
+                self.assertEqual(len(self.punti), 1)
+                sid = "b" * 32
+                self.p.sessions[sid] = sessione(dal_pc=dal_pc, contesto_profilo=("principale", 2))
+                self.p.ping(sid, 40, sequenza=1)
+                self.assertEqual(len(self.punti), 2)
+                self.p.chiudi(sid)
 
     def test_sessione_inesistente_rifiutata(self):
         for sid in ("", "x", "a" * 32, "../" + "a" * 29, None):

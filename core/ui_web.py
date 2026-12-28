@@ -1825,7 +1825,7 @@ class Server:
 
             def _riproduci(self, q, arg):
                 """App native: il file com'è se il dispositivo lo legge, altrimenti preparato da MyCinema."""
-                from core import peso
+                from core import peso, profili, riprese
                 from core.player import leggi_dispositivo
                 if set(q) - {"film", "serie", "st", "ep", "dispositivo", "larghezza", "posizione", "audio", "converti", "taglio", "sottotitolo", "voci", "lingua", "qualita", "rete", "t", "_remoto"} or arg("qualita") not in ("", *peso.QUALITA) or not re.fullmatch(r"(\d{1,3}(\.\d)?)?", arg("rete")) or arg("taglio") not in ("", "bande", "riempi") or not re.fullmatch(r"[a-z]{0,3}", arg("lingua")):
                     return self._manda(400, {"errore": "parametri non validi"})
@@ -1835,15 +1835,17 @@ class Server:
                         arg("serie") and not all(re.fullmatch(r"\d{1,6}", n) for n in numeri)):
                     return self._manda(400, {"errore": "parametri non validi"})
                 corpo = {"film": arg("film")} if arg("film") else {"serie": arg("serie"), "st": int(numeri[0]), "ep": int(numeri[1])}
+                contesto = profili.contesto_attivo()
                 voci = server.dati.voci_chiare(corpo, arg("voci"), arg("audio"), arg("lingua"))
                 banda = None if arg("taglio") else self._banda(corpo, arg)
                 if arg("taglio") or arg("sottotitolo") or voci or banda:
-                    return self._con_mycinema(corpo, dispositivo, arg, voci, banda)
+                    return self._con_mycinema(corpo, dispositivo, arg, voci, banda, contesto)
                 pronto = None if arg("converti") else server.dati.riproduci(corpo, dispositivo, arg("lingua"), self.client_address[0])
                 if pronto:
                     pronto["esterni"] = self._esterni(corpo, arg("lingua"))
+                    pronto["recupero_ambito"] = riprese.ambito_recupero(contesto)
                     return self._manda(200, dict(pronto, comandi=impostazioni.comandi_player()))
-                return self._con_mycinema(corpo, dispositivo, arg)
+                return self._con_mycinema(corpo, dispositivo, arg, contesto=contesto)
 
             def _banda(self, corpo, arg):
                 """Quanto può pesare questo video per chi lo guarda; None: il file com'è."""
@@ -1861,10 +1863,12 @@ class Server:
                     logging.exception("sottotitoli accanto al video")
                     return []
 
-            def _con_mycinema(self, corpo, dispositivo, arg, voci=False, banda=None):
+            def _con_mycinema(self, corpo, dispositivo, arg, voci=False, banda=None, contesto=None):
                 """Il video preparato da MyCinema (core/conversione.py)."""
-                from core import diretto
+                from core import diretto, profili, riprese
                 from core.player import ErrorePlayer
+                if contesto is None:
+                    contesto = profili.contesto_attivo()
                 percorso = server.dati.percorso(corpo)
                 info = diretto.tracce(percorso) if percorso and os.path.isfile(percorso) else None
                 if info is None:
@@ -1873,7 +1877,7 @@ class Server:
                 try:
                     posizione = float(arg("posizione") or server.dati.punto_avvio(corpo) or 0)
                     pronto = server._gestore_player().info_propria(server.dati, corpo, percorso, info, dispositivo, audio, max(0, posizione),
-                                                                   arg("larghezza"), arg("taglio"), self._suffisso(), arg("sottotitolo"), voci, banda)
+                                                                   arg("larghezza"), arg("taglio"), self._suffisso(), arg("sottotitolo"), voci, banda, contesto_profilo=contesto)
                     pronto["banda"] = banda
                 except ValueError:
                     return self._manda(400, {"errore": "parametri non validi"})
@@ -1885,6 +1889,7 @@ class Server:
                     pronto["sottotitoli"] = pronto["sottotitoli"] + self._esterni(corpo, arg("lingua"))
                 else:
                     pronto["esterni"] = self._esterni(corpo, arg("lingua"))
+                    pronto["recupero_ambito"] = riprese.ambito_recupero(contesto)
                 return self._manda(200, dict(pronto, copertina=server.dati.copertina(tipo, corpo[tipo]), comandi=impostazioni.comandi_player()))
 
             def _bande(self, q, arg):

@@ -100,11 +100,27 @@ const Player = {
   },
   /** Le bande nere dentro il file: le cerca il PC, la prima volta ci mette qualche secondo. */
   async leggiBande() {
-    const chiave = chi(this.cosa);
-    if (!this.bandeDi || this.bandeDi.chiave !== chiave) {
-      try { this.bandeDi = Object.assign(await Pc.chiedi("/api/bande?" + chiave, null, 40000), { chiave }); } catch (e) { return { bande: [0, 0], larghezza: 0, altezza: 0 }; }
-    }
-    return this.bandeDi;
+    const chiave = chi(this.cosa), vuoto = { bande: [0, 0], larghezza: 0, altezza: 0 };
+    if (this.bandeDi && this.bandeDi.chiave === chiave) return this.bandeDi;
+    if (this.bandeAttesa && this.bandeAttesa.chiave === chiave) return this.bandeAttesa.promessa;
+    // Opening the format menu and choosing a mode share one background analysis.
+    // A previous title's late response must never replace the active title's geometry.
+    const attesa = { chiave };
+    this.bandeAttesa = attesa;
+    attesa.promessa = (async () => {
+      try {
+        const b = await Pc.chiedi("/api/bande?" + chiave, null, 40000);
+        const [lato, sopra] = Array.isArray(b.bande) ? b.bande : [];
+        if (!(Number.isFinite(b.larghezza) && Number.isFinite(b.altezza) && b.larghezza > 0 && b.altezza > 0
+            && Number.isFinite(lato) && Number.isFinite(sopra) && lato >= 0 && sopra >= 0
+            && lato * 2 < b.larghezza && sopra * 2 < b.altezza)) return vuoto;
+        const risultato = Object.assign({}, b, { chiave });
+        if (this.bandeAttesa === attesa && this.aperto && chi(this.cosa) === chiave) this.bandeDi = risultato;
+        return risultato;
+      } catch (e) { return vuoto; }
+      finally { if (this.bandeAttesa === attesa) this.bandeAttesa = undefined; }
+    })();
+    return attesa.promessa;
   },
   misure() {
     if (this.video && this.video.misure) return this.video.misure;
@@ -115,13 +131,15 @@ const Player = {
   /** Applica il formato scelto; con [nuovo] lo ricorda per i prossimi video. */
   async formato(nuovo) {
     if (nuovo) {
-      const giro = this.giro;
+      const giro = this.giro, scelta = this.sceltaFormato = (this.sceltaFormato || 0) + 1;
       Memoria.scrivi("formato", nuovo);
       this.attesa = true; this.aggiorna();
       const taglio = await this.serveTaglio();
-      if (giro !== this.giro || !this.aperto) return;
+      if (giro !== this.giro || scelta !== this.sceltaFormato || !this.aperto) return;
       this.attesa = false; this.aggiorna();
-      if (taglio !== this.taglio && !(this.convertito && !this.taglio)) {
+      // Explicitly choosing a crop may retry after a conversion fallback; burned-in
+      // subtitles still require the uncut stream to preserve their layout.
+      if (taglio !== this.taglio && this.disegnati().disegna === undefined) {
         // Il video cambia sorgente: stesso punto, stesso audio, stessi sottotitoli.
         return this.riapri(Boolean(taglio) || this.voci);
       }

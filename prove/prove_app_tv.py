@@ -378,6 +378,53 @@ function player(pos=950) {
         r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=15)
         self.assertEqual(r.returncode, 0, r.stderr)
 
+    def test_formato_tv_analisi_condivisa_e_risposte_obsolete(self):
+        self.prova(r"""
+const richieste = [], risposte = [];
+globalThis.chi = c => "film=" + c.film;
+globalThis.Pc = {chiedi(url) { richieste.push(url); return new Promise((ok,no) => risposte.push({ok,no})); }};
+const dati = {bande:[0,140],larghezza:1920,altezza:1080};
+(async () => {
+  const p = player(); p.cosa={film:"a"};
+  const a=p.leggiBande(), b=p.leggiBande();
+  assert.equal(richieste.length,1);
+  p.cosa={film:"b"};
+  const c=p.leggiBande();
+  assert.equal(richieste.length,2);
+  risposte[1].ok({bande:[0,0],larghezza:1920,altezza:1080}); await c;
+  risposte[0].ok(dati); await Promise.all([a,b]);
+  assert.equal(p.bandeDi.chiave,"film=b");
+  assert.deepEqual(p.bandeDi.bande,[0,0]);
+  p.cosa={film:"c"};
+  const d=p.leggiBande(); risposte[2].no(new Error("timeout"));
+  assert.equal((await d).larghezza,0);
+  const e=p.leggiBande(); risposte[3].ok(dati);
+  assert.deepEqual((await e).bande,[0,140]);
+  assert.equal(p.bandeDi.chiave,"film=c");
+})().catch(e=>{console.error(e);process.exitCode=1;});
+""")
+
+    def test_formato_tv_scelta_recente_e_conversione_ripiego(self):
+        self.prova(r"""
+let formato="originale";
+globalThis.Memoria={leggi:()=>formato,scrivi:(k,v)=>{formato=v;}};
+const p=player(); p.convertito=true; p.taglio=""; p.av=()=>{};
+let richieste=[], riaperture=[];
+p.serveTaglio=()=>new Promise(ok=>richieste.push(ok));
+p.riapri=dalPc=>riaperture.push(dalPc);
+(async()=>{
+  const a=p.formato("allunga"), b=p.formato("originale");
+  richieste[1](""); await b; richieste[0]("bande"); await a;
+  assert.deepEqual(riaperture,[]);
+  const c=p.formato("allunga"); richieste[2]("bande"); await c;
+  assert.deepEqual(riaperture,[true]);
+  // Explicit crop is not allowed to discard graphical subtitles.
+  p.video.disegnato=3;
+  const d=p.formato("riempi"); richieste[3]("riempi"); await d;
+  assert.deepEqual(riaperture,[true]);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+""")
+
     def test_pressioni_durante_seek_callback_prima_del_timer(self):
         self.prova(r"""
 const p=player();

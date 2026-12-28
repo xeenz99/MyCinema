@@ -161,6 +161,30 @@ class RecuperoRiprese(unittest.TestCase):
                     self.assertFalse(self.indipendente.exists())
 
 
+    def test_ricevuta_ambito_opaco_e_revisione(self):
+        from contextlib import nullcontext
+        from core import registri, riprese_recupero as rr
+        prima = self.snapshot(100)
+        nuova = self.snapshot(200, prima)
+        with patch.object(riprese, "_file", return_value=str(self.locale)), \
+                patch.object(riprese.profili, "mantieni_attivo", side_effect=lambda: nullcontext()), \
+                patch.object(riprese.profili, "id_attivo", return_value=self.scope[1]):
+            registri.scrivi(str(self.locale), prima["dati"])
+            self.assertIsNone(riprese.ricevuta_recupero())
+            registri.scrivi(str(self.locale), rr.nel_registro(prima))
+            r = riprese.ricevuta_recupero()
+            self.assertEqual(set(r), {"versione", "ambito", "revisione", "impronta"})
+            self.assertEqual(r["revisione"], 1)
+            self.assertNotIn(self.scope[0], json.dumps(r))
+            self.assertNotIn(self.scope[1], json.dumps(r))
+            registri.scrivi(str(self.locale), rr.nel_registro(nuova))
+            r2 = riprese.ricevuta_recupero()
+            self.assertEqual((r2["ambito"], r2["revisione"]), (r["ambito"], 2))
+            with patch.object(riprese.profili, "id_attivo", return_value="profilo-b"):
+                with self.assertRaises(registri.Illeggibile):
+                    riprese.ricevuta_recupero()
+
+
 
 class Preparazione(Base):
     def setUp(self):
@@ -341,6 +365,14 @@ class ArrivatoQui(Preparazione):
 class ProveRiprese(Preparazione):
     def manda(self, *voci, adesso=None, **altro):
         return self.dati.posizioni(dict({"adesso": self.ora if adesso is None else adesso, "dispositivo": "S24", "voci": list(voci)}, **altro))
+
+    def test_posizioni_ricevuta_solo_su_richiesta(self):
+        ricevuta = {"versione": 1, "ambito": "a" * 64, "revisione": 1, "impronta": "b" * 64}
+        with patch.object(riprese, "ricevuta_recupero", return_value=ricevuta) as leggi:
+            self.assertNotIn("recupero", self.manda())
+            leggi.assert_not_called()
+            self.assertEqual(self.manda(recupero_confermato=True)["recupero"], ricevuta)
+            leggi.assert_called_once_with()
 
     def continua(self):
         return {v.get("titolo") or (v["serie"], v["stagione"], v["episodio"]): v["posizione_s"] for v in self.dati._attivita().get("continua", [])}

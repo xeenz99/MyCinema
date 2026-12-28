@@ -41,14 +41,50 @@ const Scelte = {
 const Punti = {
   leggi() { try { return JSON.parse(Memoria.leggi("punti") || "{}"); } catch (e) { return {}; } },
   tieni(voce) { const p = this.leggi(), k = JSON.stringify([voce.film, voce.serie, voce.st, voce.ep]); delete p[k]; p[k] = voce; Memoria.scrivi("punti", JSON.stringify(Object.fromEntries(Object.entries(p).slice(-100)))); },
+  // A bounded confirmed copy is separate from pending uploads. Never replay it here.
+  conferma(esito) {
+    if (!Object.prototype.hasOwnProperty.call(esito, "recupero")) return true; // legacy/unversioned PC
+    const r = esito.recupero, punti = esito.riprese;
+    const hex = x => typeof x === "string" && /^[a-f0-9]{64}$/.test(x);
+    const numero = (x, max) => typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= max;
+    const id = x => typeof x === "string" && x.length > 0 && x.length <= 512;
+    if (!r || r.versione !== 1 || !hex(r.ambito) || !hex(r.impronta) ||
+        !Number.isSafeInteger(r.revisione) || r.revisione <= 0 ||
+        !Array.isArray(punti) || punti.length > 500) return false;
+    const voci = [];
+    for (const p of punti) {
+      if (!p || !numero(p.pos,86400) || !numero(p.durata,86400) ||
+          !numero(p.quando,253402300799) || p.quando <= 0 || typeof p.finito !== "boolean") return false;
+      const film = id(p.film), serie = id(p.serie);
+      if (film === serie || (serie && (!Number.isSafeInteger(p.st) || !Number.isSafeInteger(p.ep)))) return false;
+      voci.push(Object.assign(film ? {film:p.film} : {serie:p.serie,st:p.st,ep:p.ep},
+        {pos:p.pos,durata:p.durata,quando:p.quando,finito:p.finito}));
+    }
+    let archivio;
+    try { archivio = JSON.parse(Memoria.leggi("punti-confermati") || "{}"); } catch (e) { return false; }
+    if (!archivio || typeof archivio !== "object" || Array.isArray(archivio) ||
+        Object.keys(archivio).some(k => !hex(k))) return false;
+    const prima = archivio[r.ambito];
+    if (prima) {
+      if (!Number.isSafeInteger(prima.revisione) || !hex(prima.impronta) || !Array.isArray(prima.voci)) return false;
+      if (r.revisione < prima.revisione) return false;
+      if (r.revisione === prima.revisione) return r.impronta === prima.impronta;
+    } else if (Object.keys(archivio).length >= 8) return false; // never evict a different profile
+    archivio[r.ambito] = {revisione:r.revisione,impronta:r.impronta,voci};
+    const testo = JSON.stringify(archivio);
+    if (testo.length > 512000) return false;
+    Memoria.scrivi("punti-confermati", testo);
+    return Memoria.leggi("punti-confermati") === testo; // storage errors must not discard pending uploads
+  },
   async manda(stato) {
-    const mandati = this.leggi(), voci = Object.values(mandati);
+    const sessione = Pc.sessione, mandati = this.leggi(), voci = Object.values(mandati);
     if (!voci.length && !stato) return;
-    const esito = await Pc.chiedi("/api/posizioni", Object.assign({ conferma_singola: true, adesso: Date.now() / 1000, dispositivo: Pc.nomeTv(), in_corso: false, aperto: false, voci }, stato));
+    const esito = await Pc.chiedi("/api/posizioni", Object.assign({ conferma_singola: true, recupero_confermato: true, adesso: Date.now() / 1000, dispositivo: Pc.nomeTv(), in_corso: false, aperto: false, voci }, stato));
     const ora = this.leggi();   // ciò che è cambiato intanto resta da mandare
     // A successful HTTP exchange alone is not an acknowledgement of persistent progress.
-    if (!esito || esito.ok !== true || !Array.isArray(esito.riprova) ||
+    if (sessione !== Pc.sessione || !esito || esito.ok !== true || !Array.isArray(esito.riprova) ||
         esito.riprova.some(i => !Number.isInteger(i) || i < 0 || i >= voci.length)) return;
+    if (!this.conferma(esito)) return;
     const riprova = new Set(esito.riprova);
     Object.keys(mandati).forEach((k, i) => { if (!riprova.has(i) && JSON.stringify(ora[k]) === JSON.stringify(mandati[k])) delete ora[k]; });
     Memoria.scrivi("punti", Object.keys(ora).length ? JSON.stringify(ora) : "");

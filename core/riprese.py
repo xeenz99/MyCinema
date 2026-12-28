@@ -393,6 +393,28 @@ def tutte(*, rigorosa=False):
         return _carica(rigorosa)
 
 
+def ricevuta_recupero():
+    """Opaque scope and revision for a versioned registry, not a recovery authorization.
+
+    Called while the profile transaction is held. Do not expose the machine
+    identity, profile ID, paths or private full-registry data to the client.
+    """
+    import hashlib
+    with profili.mantieni_attivo(), _blocco:
+        dati = registri.leggi(_file(), dict, rigorosa=True)
+        if riprese_recupero.CHIAVE_RECUPERO not in dati:
+            return None
+        intestazione = dati[riprese_recupero.CHIAVE_RECUPERO]
+        try:
+            if not isinstance(intestazione, dict):
+                raise riprese_recupero.ConflittoRiprese("Invalid recovery header")
+            copia = riprese_recupero.dal_registro(dati, intestazione.get("server"), profili.id_attivo())
+            ambito = hashlib.sha256(("mycinema-resume-v1|" + copia["server"] + "|" + copia["profilo"]).encode("utf-8")).hexdigest()
+            return {"versione": 1, "ambito": ambito, "revisione": copia["revisione"], "impronta": copia["sha256"]}
+        except riprese_recupero.ConflittoRiprese as exc:
+            raise registri.Illeggibile("Resume recovery receipt unavailable") from exc
+
+
 def revisione():
     return _revisione
 

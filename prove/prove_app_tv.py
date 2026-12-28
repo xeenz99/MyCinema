@@ -356,6 +356,43 @@ const Pc = {nomeTv:()=>"TV",chiedi:async (_url,body)=>{
         self.assertEqual(r.returncode, 0, r.stderr)
 
 
+    def test_punti_confermati_restano_e_non_vengono_riprodotti(self):
+        pc = (ROOT / "tv/js/pc.js").read_text(encoding="utf-8")
+        punti = pc[pc.index("const Punti = {"):pc.index("const Pc = {")]
+        js = r"""
+const assert = require("node:assert/strict"), dati = new Map(), invii=[];
+let guasto=false, risposta, durante;
+const Memoria={leggi:k=>dati.get(k)||"",scrivi:(k,v)=>{if(!guasto||k!=="punti-confermati")dati.set(k,v)}};
+const Pc={sessione:"sessione-a",nomeTv:()=>"TV",chiedi:async (_url,body)=>{
+  assert.equal(body.recupero_confermato,true);invii.push(body.voci);if(durante)durante();return risposta;
+}};
+""" + punti + r"""
+const ambito="a".repeat(64), altro="b".repeat(64);
+const punto=(pos,quando)=>({film:"a",pos,durata:3600,quando,finito:false});
+const ack=(rev,v,scope=ambito,impronta=String(rev).repeat(64))=>({ok:true,riprova:[],riprese:[v],recupero:{versione:1,ambito:scope,revisione:rev,impronta}});
+const registro=()=>JSON.parse(Memoria.leggi("punti-confermati")||"{}");
+(async()=>{
+  const a=punto(600,1), b=punto(300,2);
+  Punti.tieni(a);risposta=ack(1,a);await Punti.manda();
+  assert.deepEqual(Punti.leggi(),{});assert.deepEqual(registro()[ambito].voci,[a]);
+  const prima=Memoria.leggi("punti-confermati");
+  await Punti.manda({aperto:true});assert.deepEqual(invii.at(-1),[]);assert.equal(Memoria.leggi("punti-confermati"),prima);
+  Punti.tieni(b);risposta=ack(2,b);guasto=true;await Punti.manda();
+  assert.equal(Memoria.leggi("punti-confermati"),prima);assert.deepEqual(Object.values(Punti.leggi()),[b]);
+  guasto=false;await Punti.manda();assert.deepEqual(registro()[ambito].voci,[b]);assert.deepEqual(Punti.leggi(),{});
+  risposta=ack(1,a);await Punti.manda({aperto:true});assert.equal(registro()[ambito].revisione,2);
+  risposta=ack(2,a,ambito,"f".repeat(64));await Punti.manda({aperto:true});assert.deepEqual(registro()[ambito].voci,[b]);
+  risposta=ack(1,a,altro);await Punti.manda({aperto:true});assert.equal(Object.keys(registro()).length,2);
+  risposta=ack(3,a);durante=()=>{Pc.sessione="sessione-b"};await Punti.manda({aperto:true});
+  assert.equal(registro()[ambito].revisione,2);
+  durante=null;risposta=ack(3,{...a,pos:"invalid"});await Punti.manda({aperto:true});assert.equal(registro()[ambito].revisione,2);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        r = subprocess.run([shutil.which("node"), "-"], input=js, capture_output=True,
+                           text=True, timeout=15, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+
     def test_durata_dei_sottotitoli(self):
         def d(*a):
             testo = (ROOT / "tv/js/regole.js").read_text(encoding="utf-8") + f"console.log(Regole.durataSottotitolo({','.join(map(json.dumps, a))}))"

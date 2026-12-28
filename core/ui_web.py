@@ -583,7 +583,11 @@ class Dati:
                         risposta.append(reset)
                     else:
                         risposta[indice] = reset
-        return {"ok": True, "adesso": ora, "accettate": len(accettate), "riprese": risposta, "riprova": riprova}
+            ricevuta = riprese.ricevuta_recupero() if corpo.get("recupero_confermato") is True else None
+        esito = {"ok": True, "adesso": ora, "accettate": len(accettate), "riprese": risposta, "riprova": riprova}
+        if ricevuta is not None:
+            esito["recupero"] = ricevuta
+        return esito
 
     def riproduci(self, corpo, dispositivo, lingua="", chi=""):
         """Video letto direttamente dal file; None se va convertito (core/conversione.py)."""

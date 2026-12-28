@@ -320,6 +320,42 @@ assert.equal(Regole.scegliSottotitoli([{...brani[1],disegna:4}],{nome:"Italiano 
         r = subprocess.run([shutil.which("node"), "-"], input=js, capture_output=True, text=True, timeout=15, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stderr)
 
+    @unittest.skipUnless(shutil.which("node"), "node missing")
+    def test_punti_conferma_esplicita_e_riprova(self):
+        pc = (ROOT / "tv/js/pc.js").read_text(encoding="utf-8")
+        punti = pc[pc.index("const Punti = {"):pc.index("const Pc = {")]
+        js = r"""
+const assert = require("node:assert/strict"), dati = new Map();
+const Memoria = {leggi:k=>dati.get(k)||"",scrivi:(k,v)=>dati.set(k,v)};
+let risposta, durante;
+const Pc = {nomeTv:()=>"TV",chiedi:async (_url,body)=>{
+  assert.equal(body.conferma_singola,true);
+  if(durante) durante();
+  return risposta;
+}};
+""" + punti + r"""
+(async()=>{
+  const a={film:"a",pos:100,quando:1}, b={film:"b",pos:200,quando:2};
+  Punti.tieni(a);Punti.tieni(b);
+  for(const invalido of [null,{}, {ok:false,riprova:[]},{ok:true},{ok:true,riprova:""},
+      {ok:true,riprova:[-1]}, {ok:true,riprova:[2]}, {ok:true,riprova:[0.5]}]){
+    risposta=invalido;await Punti.manda();
+    assert.deepEqual(Object.values(Punti.leggi()),[a,b]);
+  }
+  risposta={ok:true,riprova:[0]};await Punti.manda();
+  assert.deepEqual(Object.values(Punti.leggi()),[a]);
+  const nuovo={...a,pos:300,quando:3};
+  durante=()=>Punti.tieni(nuovo);risposta={ok:true,riprova:[]};await Punti.manda();
+  assert.deepEqual(Object.values(Punti.leggi()),[nuovo]);
+  durante=null;await Punti.manda();
+  assert.deepEqual(Punti.leggi(),{});
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        r = subprocess.run([shutil.which("node"), "-"], input=js, capture_output=True,
+                           text=True, timeout=15, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+
     def test_durata_dei_sottotitoli(self):
         def d(*a):
             testo = (ROOT / "tv/js/regole.js").read_text(encoding="utf-8") + f"console.log(Regole.durataSottotitolo({','.join(map(json.dumps, a))}))"

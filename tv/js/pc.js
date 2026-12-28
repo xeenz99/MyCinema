@@ -46,7 +46,10 @@ const Punti = {
     if (!voci.length && !stato) return;
     const esito = await Pc.chiedi("/api/posizioni", Object.assign({ conferma_singola: true, adesso: Date.now() / 1000, dispositivo: Pc.nomeTv(), in_corso: false, aperto: false, voci }, stato));
     const ora = this.leggi();   // ciò che è cambiato intanto resta da mandare
-    const riprova = new Set((esito && esito.riprova) || []);
+    // A successful HTTP exchange alone is not an acknowledgement of persistent progress.
+    if (!esito || esito.ok !== true || !Array.isArray(esito.riprova) ||
+        esito.riprova.some(i => !Number.isInteger(i) || i < 0 || i >= voci.length)) return;
+    const riprova = new Set(esito.riprova);
     Object.keys(mandati).forEach((k, i) => { if (!riprova.has(i) && JSON.stringify(ora[k]) === JSON.stringify(mandati[k])) delete ora[k]; });
     Memoria.scrivi("punti", Object.keys(ora).length ? JSON.stringify(ora) : "");
   },

@@ -19,6 +19,39 @@ class ProveRegistroIndipendente(unittest.TestCase):
         self.b = visti.profili.crea("Fixture B")["id"]
         visti.profili.imposta_attivo(self.a)
 
+    def test_arrivato_qui_rifiuta_identita_incerta_senza_scritture(self):
+        from core.ui_web import Dati
+        dati = object.__new__(Dati)
+        nome = "Serie fixture (1999)"
+        visti.segna(nome, 1, 1)
+        visti.segna("Serie fixture (2011)", 1, 2)
+        locale, copia = Path(visti._file()), Path(visti._registro_indipendente(self.a))
+        prima = locale.read_bytes(), copia.read_bytes()
+        s = {"nome": nome, "riconciliazione_incerta": True}
+        with patch.object(dati, "_trova_serie", return_value=s), \
+             patch.object(dati, "serie") as metadati, \
+             patch.object(riprese, "segna_reset_serie") as reset:
+            self.assertFalse(dati.arrivato_qui({"serie": "x", "st": 1, "ep": 2})["ok"])
+            self.assertFalse(dati.arrivato_qui({"serie": "x", "annulla": "vecchio"})["ok"])
+            metadati.assert_not_called()
+            reset.assert_not_called()
+        self.assertEqual((locale.read_bytes(), copia.read_bytes()), prima)
+
+    def test_firma_arrivato_qui_isola_altra_edizione(self):
+        from core.ui_web import Dati
+        nome, altra = "Serie fixture (1999)", "Serie fixture (2011)"
+        s = {"nome": nome, "alias": [altra], "info": {"nome": altra}}
+        visti.segna(nome, 1, 1)
+        with patch.object(riprese, "tutte", return_value={}):
+            firma, gia = Dati._stato_arrivo(s)
+            self.assertEqual(gia, {(1, 1)})
+            visti.segna(altra, 1, 2)
+            self.assertEqual(Dati._stato_arrivo(s), (firma, gia))
+            visti.segna(nome, 1, 3)
+            firma2, gia2 = Dati._stato_arrivo(s)
+            self.assertNotEqual(firma2, firma)
+            self.assertEqual(gia2, {(1, 1), (1, 3)})
+
     def test_recupero_edizione_aggiunge_solo_coordinate_confermate(self):
         vecchia, nuova = "Hunter x Hunter (1999)", "Hunter x Hunter (2011)"
         k1, k2 = catalogo.chiave(vecchia), catalogo.chiave(nuova)

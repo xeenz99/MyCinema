@@ -413,7 +413,8 @@ class Dati:
         storico = visti.carica(rigorosa=True)
         _, nomi = visti._nomi_verificati(s["nome"])
         alias = (*s.get("alias", []), (s.get("info") or {}).get("nome"))
-        chiavi = {catalogo.chiave(n) for n in (*nomi, *alias) if n}
+        chiavi = {catalogo.chiave(n) for n in (s["nome"], *nomi, *alias)
+                  if catalogo.alias_stessa_edizione(s["nome"], n)}
         punti = {k: v for k, v in riprese.tutte(rigorosa=True).items()
                   if v.get("tipo") == "episodio" and catalogo.chiave(v.get("serie") or "") in chiavi}
         firma = json.dumps([punti, {campo: {k: storico[campo][k] for k in chiavi if k in storico.get(campo, {})}
@@ -426,7 +427,8 @@ class Dati:
         Undo is valid only for the same unchanged series and profile."""
         from core import profili, riprese, visti
         sid, s = corpo.get("serie"), self._trova_serie(corpo.get("serie"))
-        if not s:
+        # A bulk reset must not change history or resume points of a disputed identity.
+        if not s or s.get("riconciliazione_incerta"):
             return {"ok": False}
         contesto = profili.contesto_attivo()
         annulla = corpo.get("annulla")
@@ -443,7 +445,8 @@ class Dati:
             if qui not in tutti:
                 return {"ok": False}
         with profili.mantieni_attivo():
-            if contesto != profili.contesto_attivo() or self._trova_serie(sid) is not s:
+            if (contesto != profili.contesto_attivo() or self._trova_serie(sid) is not s
+                    or s.get("riconciliazione_incerta")):
                 return scaduto
             if not hasattr(self, "_arrivi"):
                 self._arrivi = {}

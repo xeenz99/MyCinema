@@ -1550,7 +1550,7 @@ function schedaEpisodio(st, e, s = SERIE) {
       ${e.hai ? `<button type="button" class="bp" data-apri-pc='${esc(JSON.stringify(dati))}'>${ICONE.pc}${tr("web.apri_sul_pc", "Open on PC")}</button>` : ""}
       ${e.hai && !TELEFONO ? `<button type="button" class="bp" id="ep-rimuovi">${tr("remove.label", "Remove from library")}</button>` : ""}
       ${!e.arrivo && !s.ex ? `<button type="button" class="bp" id="ep-visto">${ICONE.spunta}${e.visto ? tr("web.segna_non_visto", "Mark as unwatched") : tr("web.segna_visto", "Mark as watched")}</button>` : ""}
-      ${!e.arrivo && !s.ex ? `<button type="button" class="bp" id="ep-qui" title="${esc(tr("web.arrived_here_desc", "The episodes before become watched, this one and the next ones do not"))}">${tr("web.arrived_here", "I am here")}</button>` : ""}
+      ${!e.arrivo && !s.ex && !s.riconciliazione_incerta ? `<button type="button" class="bp" id="ep-qui" title="${esc(tr("web.arrived_here_desc", "The episodes before become watched, this one and the next ones do not"))}">${tr("web.arrived_here", "I am here")}</button>` : ""}
       ${e.hai ? `<button type="button" class="bp primario" id="ep-guarda">${ICONE.play}${tr("web.guarda", "Watch")}</button><button type="button" class="bp" id="ep-guarda-su">${tr("web.guarda_su", "Play on…")}</button>` : ""}
     </div>`, true);
   const rimuovi = $("#ep-rimuovi");

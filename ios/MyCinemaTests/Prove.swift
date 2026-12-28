@@ -164,6 +164,48 @@ final class DatiProve: XCTestCase {
         XCTAssertFalse(VisioniConfermate(file: f.appendingPathComponent("blocked")).conserva(risposta(1, 10, a, h)))
     }
 
+    func testVisioniNegozianoSoloAmbitoAttivo() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let f = dir.appendingPathComponent("confermate.json")
+        let store = VisioniConfermate(file: f)
+        let a = String(repeating: "a", count: 64), b = String(repeating: "b", count: 64), h = String(repeating: "c", count: 64)
+        func risposta(_ rev: Int, _ ambito: String) -> J {
+            J(["ok": true, "recupero": ["versione": 1, "ambito": ambito, "revisione": rev, "impronta": h],
+               "riprese": [["film": "prova", "pos": 600, "durata": 3600, "quando": 100, "finito": false]]])
+        }
+        func scoperta(_ ambito: Any) -> J { J(["ok": true, "recupero_ambito": ambito]) }
+        XCTAssertFalse(store.haCopie)
+        XCTAssertTrue(store.conserva(risposta(5, a)))
+        XCTAssertTrue(store.conserva(risposta(7, b)))
+        XCTAssertTrue(store.haCopie)
+        let prima = try Data(contentsOf: f)
+        var corpo: [String: Any] = ["voci": [["serie": "dark", "st": 1, "ep": 6, "quando": 123]]]
+        XCTAssertTrue(store.preparaAmbito(scoperta(a), &corpo))
+        let ricevuta = try XCTUnwrap(corpo["recupero_precedente"] as? [String: Any])
+        XCTAssertEqual(ricevuta.count, 4)
+        XCTAssertEqual(ricevuta["ambito"] as? String, a)
+        XCTAssertEqual(ricevuta["revisione"] as? Int, 5)
+        XCTAssertEqual((corpo["voci"] as? [[String: Any]])?.first?["quando"] as? Int, 123)
+        XCTAssertFalse(store.confermaAmbito(corpo, J(["ok": true])))
+        XCTAssertFalse(store.confermaAmbito(corpo, risposta(8, b)))
+        XCTAssertTrue(store.confermaAmbito(corpo, risposta(6, a)))
+        var altro: [String: Any] = [:]
+        XCTAssertTrue(store.preparaAmbito(scoperta(b), &altro))
+        XCTAssertEqual((altro["recupero_precedente"] as? [String: Any])?["revisione"] as? Int, 7)
+        var nuovo: [String: Any] = [:]
+        XCTAssertTrue(store.preparaAmbito(scoperta(h), &nuovo))
+        XCTAssertEqual(nuovo["recupero_ambito"] as? String, h)
+        XCTAssertNil(nuovo["recupero_precedente"])
+        XCTAssertFalse(store.preparaAmbito(scoperta(NSNull()), &nuovo))
+        XCTAssertFalse(store.preparaAmbito(J(["ok": 1]), &nuovo))
+        XCTAssertTrue(store.preparaAmbito(J(["ok": true]), &nuovo))
+        XCTAssertEqual(try Data(contentsOf: f), prima)
+        try Data("rotto".utf8).write(to: f)
+        XCTAssertFalse(store.preparaAmbito(scoperta(a), &corpo))
+        XCTAssertEqual(try Data(contentsOf: f), Data("rotto".utf8))
+    }
+
     func testVisioniRestano() async throws {
         let f = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         await Visioni(f).annota(.episodio(serie: "x", st: 1, ep: 2), 95, 100)

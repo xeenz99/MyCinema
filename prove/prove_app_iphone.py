@@ -162,6 +162,16 @@ class RipreseConfermate(unittest.TestCase):
         self.assertIn('appendingPathExtension("confermate.json")', invio)
         self.assertIn('let indici = r.d["riprova"] as? [NSNumber]', invio)
 
+    def test_scoperta_scoped_prima_di_eventi_offline(self):
+        codice = (ROOT / "ios/MyCinema/Pc.swift").read_text(encoding="utf-8")
+        invio = codice.split("func sincronizza(", 1)[1]
+        self.assertIn('"recupero_ambito_solo": true', invio)
+        self.assertIn('"voci": [[String: Any]]()', invio)
+        self.assertLess(invio.index("confermate.preparaAmbito(risposta, &corpo)"), invio.index('corpo: corpo)'))
+        self.assertLess(invio.index("confermate.confermaAmbito(corpo, r)"), invio.index("coda[v.cosa] = nil"))
+        self.assertIn('corpo["adesso"] = Date().timeIntervalSince1970', invio)
+        self.assertIn('!riprova.contains(i) && coda[v.cosa] == v', invio)
+
 
 class Progetto(unittest.TestCase):
     def test_permessi_e_esempi(self):

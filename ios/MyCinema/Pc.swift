@@ -226,6 +226,48 @@ struct VisioniConfermate {
         guard let s = v as? String, !s.isEmpty, s.utf16.count <= 512 else { return nil }
         return s
     }
+    var haCopie: Bool { FileManager.default.fileExists(atPath: file.path) }
+
+    private func leggiArchivio() throws -> [String: Any] {
+        do {
+            let dati = try Data(contentsOf: file)
+            guard dati.count <= 512000,
+                  let a = try JSONSerialization.jsonObject(with: dati) as? [String: Any],
+                  a.count <= 8, a.keys.allSatisfy({ hex($0) }) else { throw CocoaError(.fileReadCorruptFile) }
+            return a
+        } catch let e as NSError where e.domain == NSCocoaErrorDomain && e.code == NSFileReadNoSuchFileError {
+            return [:]
+        }
+    }
+
+    /// The paired PC identifies the current scope; other scopes never leave the device.
+    func preparaAmbito(_ scoperta: J, _ corpo: inout [String: Any]) -> Bool {
+        guard let ok = scoperta.d["ok"] as? NSNumber,
+              CFGetTypeID(ok) == CFBooleanGetTypeID(), ok.boolValue else { return false }
+        if scoperta.d["recupero_ambito"] == nil { return true }  // legacy PC
+        guard let ambito = scoperta.d["recupero_ambito"] as? String, hex(ambito) else { return false }
+        do {
+            let archivio = try leggiArchivio()
+            var precedente: [String: Any]? = nil
+            if let valore = archivio[ambito] {
+                guard let prima = valore as? [String: Any], let rev = intero(prima["revisione"]), rev > 0,
+                      let impronta = prima["impronta"] as? String, hex(impronta),
+                      prima["voci"] is [[String: Any]] else { return false }
+                precedente = ["versione": 1, "ambito": ambito, "revisione": rev, "impronta": impronta]
+            }
+            corpo["recupero_ambito"] = ambito
+            if let precedente { corpo["recupero_precedente"] = precedente }
+            return true
+        } catch { return false }
+    }
+
+    func confermaAmbito(_ corpo: [String: Any], _ esito: J) -> Bool {
+        if corpo["recupero_precedente"] != nil && esito.d["recupero"] == nil { return false }
+        if let ambito = corpo["recupero_ambito"] as? String, esito.d["recupero"] != nil,
+           (esito.ogg("recupero")?.d["ambito"] as? String) != ambito { return false }
+        return true
+    }
+
     func conserva(_ esito: J) -> Bool {
         if esito.d["recupero"] == nil { return true }
         guard let r = esito.ogg("recupero"), intero(r.d["versione"]) == 1,
@@ -247,14 +289,7 @@ struct VisioniConfermate {
             voci.append(v)
         }
         do {
-            var archivio: [String: Any]
-            do {
-                guard let a = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any] else { return false }
-                archivio = a
-            } catch let e as NSError where e.domain == NSCocoaErrorDomain && e.code == NSFileReadNoSuchFileError {
-                archivio = [:]
-            }
-            guard archivio.keys.allSatisfy({ hex($0) }) else { return false }
+            var archivio = try leggiArchivio()
             if let precedente = archivio[ambito] {
                 guard let prima = precedente as? [String: Any], let rev = intero(prima["revisione"]),
                       hex(prima["impronta"]), prima["voci"] is [[String: Any]], revisione >= rev else { return false }
@@ -289,7 +324,16 @@ actor Visioni {
     @discardableResult func sincronizza(_ pc: Pc, inCorso: Bool = false, aperto: Bool = false) async -> Bool {
         let sessione = pc.gettone
         let mandate = inAttesa()
-        let corpo: [String: Any] = ["adesso": Date().timeIntervalSince1970, "dispositivo": "iPhone", "in_corso": inCorso, "aperto": aperto, "conferma_singola": true, "recupero_confermato": true, "voci": mandate.map(\.corpo)]
+        var corpo: [String: Any] = ["adesso": Date().timeIntervalSince1970, "dispositivo": "iPhone", "in_corso": inCorso, "aperto": aperto, "conferma_singola": true, "recupero_confermato": true, "voci": mandate.map(\.corpo)]
+        let confermate = VisioniConfermate(file: file.deletingPathExtension().appendingPathExtension("confermate.json"))
+        if confermate.haCopie {
+            let scoperta: [String: Any] = ["recupero_ambito_solo": true, "conferma_singola": true, "recupero_confermato": true,
+                                           "adesso": Date().timeIntervalSince1970, "dispositivo": "iPhone",
+                                           "in_corso": inCorso, "aperto": aperto, "voci": [[String: Any]]()]
+            guard let risposta = try? await pc.chiedi("/api/posizioni", corpo: scoperta),
+                  sessione == pc.gettone, confermate.preparaAmbito(risposta, &corpo) else { return false }
+        }
+        corpo["adesso"] = Date().timeIntervalSince1970  // correct clock offset at upload, not at discovery
         guard let r = try? await pc.chiedi("/api/posizioni", corpo: corpo) else { return false }
         guard sessione == pc.gettone, let ok = r.d["ok"] as? NSNumber,
               CFGetTypeID(ok) == CFBooleanGetTypeID(), ok.boolValue,
@@ -301,7 +345,7 @@ actor Visioni {
                   n.doubleValue.rounded(.down) == n.doubleValue else { return false }
             riprova.insert(n.intValue)
         }
-        guard VisioniConfermate(file: file.deletingPathExtension().appendingPathExtension("confermate.json")).conserva(r) else { return false }
+        guard confermate.confermaAmbito(corpo, r), confermate.conserva(r) else { return false }
         let scarto = Date().timeIntervalSince1970 - (r.num("adesso") > 0 ? r.num("adesso") : Date().timeIntervalSince1970)
         for (i, v) in mandate.enumerated() where !riprova.contains(i) && coda[v.cosa] == v { coda[v.cosa] = nil }   // ciò che è cambiato intanto resta da mandare
         salva()

@@ -60,6 +60,30 @@ data class Visione(val chiave: String, val pos: Double, val durata: Double, val 
     }
 }
 
+/** Same «.new» file AtomicFile reads after an interruption, but a real atomic replacement: its rename does not overwrite on every system. */
+private fun sostituisci(file: File, dati: ByteArray): Boolean {
+    val nuovo = File(file.path + ".new")
+    return try {
+        java.io.FileOutputStream(nuovo).use { it.write(dati); it.fd.sync() }
+        java.nio.file.Files.move(nuovo.toPath(), file.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        true
+    } catch (e: Exception) { nuovo.delete(); false }
+}
+
+/** The complete copies the PC gives to keep, closed: they open only there, and serve only if Windows goes back in time. One per scope. */
+internal class CopiePc(private val file: File) {
+    private fun leggi(): JSONObject = if (file.isFile) JSONObject(file.readText()) else JSONObject()
+    @Synchronized fun di(ambito: String): String? = try { leggi().testoONull(ambito) } catch (e: Exception) { null }
+    /** Without room or with a damaged file one goes on as before: the points do not depend on it. */
+    @Synchronized fun custodisci(esito: JSONObject) {
+        val ambito = esito.optJSONObject("recupero")?.testo("ambito") ?: return
+        val copia = esito.opt("recupero_pacchetto") as? String ?: return
+        if (!Ambiti.valido(ambito) || copia.isEmpty() || copia.length > 1_048_576) return
+        val tutte = (try { leggi() } catch (e: Exception) { JSONObject() }).put(ambito, copia)
+        if (tutte.length() <= 8) sostituisci(file, tutte.toString().toByteArray(Charsets.UTF_8))
+    }
+}
+
 /** Confirmed projections are not pending playback events or authorization to restore a PC. */
 internal class VisioniConfermate(private val file: File) {
     private val atomico = android.util.AtomicFile(file)
@@ -98,7 +122,7 @@ internal class VisioniConfermate(private val file: File) {
                 val impronta = prima.opt("impronta")
                 if (!hex(impronta) || prima.optJSONArray("voci") == null) return false
                 JSONObject().put("versione", 1).put("ambito", ambito)
-                    .put("revisione", revisione.toLong()).put("impronta", impronta)
+                    .put("revisione", revisione.toLong()).put("impronta", impronta).apply { prima.testoONull("tratto")?.let { put("tratto", it) } }
             } else null
             corpo.put("recupero_ambito", ambito)
             if (precedente != null) corpo.put("recupero_precedente", precedente)
@@ -146,17 +170,12 @@ internal class VisioniConfermate(private val file: File) {
                 if (revisione < precedente) return false
                 if (revisione == precedente) return impronta == prima.opt("impronta")
             } else if (archivio.length() >= 8) return false
-            archivio.put(ambito, JSONObject().put("revisione", revisione.toLong()).put("impronta", impronta).put("voci", voci))
+            archivio.put(ambito, JSONObject().put("revisione", revisione.toLong()).put("impronta", impronta).put("voci", voci)
+                .apply { (r.opt("tratto") as? String)?.takeIf { it.matches(Regex("[a-f0-9]{16}")) }?.let { put("tratto", it) } })
             val testo = archivio.toString()
             if (testo.length > 512000) return false
             val dati = testo.toByteArray(Charsets.UTF_8)
-            // Same «.new» file AtomicFile reads after an interruption, but a real atomic replacement:
-            // its rename only logs a failure and does not overwrite on every system.
-            val nuovo = File(file.path + ".new")
-            try {
-                java.io.FileOutputStream(nuovo).use { it.write(dati); it.fd.sync() }
-                java.nio.file.Files.move(nuovo.toPath(), file.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-            } catch (e: Exception) { nuovo.delete(); return false }
+            if (!sostituisci(file, dati)) return false
             atomico.readFully().contentEquals(dati)
         } catch (e: Exception) { false }
     }
@@ -169,6 +188,7 @@ internal class VisioniConfermate(private val file: File) {
 class Visioni private constructor(contesto: Context, private val scarichi: Scarichi) {
     private val registro = File(contesto.filesDir, "visioni.json")
     private val confermate = VisioniConfermate(File(contesto.filesDir, "visioni-confermate.json"))
+    private val copie = CopiePc(File(contesto.filesDir, "copie-pc.json"))
     private val coda = LinkedHashMap<String, Visione>()
     private val invio = Mutex()
     private val finite = LinkedHashSet<String>()
@@ -196,7 +216,17 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
     }
 
     /** Manda e riceve. false se il PC non risponde: si riprova alla prossima occasione. */
-    suspend fun sincronizza(pc: Pc, inCorso: Boolean = false, aperto: Boolean = false): Boolean = invio.withLock {
+    suspend fun sincronizza(pc: Pc, inCorso: Boolean = false, aperto: Boolean = false): Boolean = invio.withLock { scambia(pc, inCorso, aperto) }
+
+    /** The PC went back: it gets its own copy again. Points still waiting are sent afterwards. */
+    private suspend fun restituisci(pc: Pc, ambito: String, sessione: String?): Boolean {
+        val copia = copie.di(ambito) ?: return false
+        val r = pc.posizioni(JSONObject().put("recupero_ambito", ambito).put("recupero_pacchetto", copia).put("conferma_singola", true)
+            .put("recupero_confermato", true).put("adesso", ora()).put("dispositivo", Build.MODEL).put("in_corso", false).put("aperto", false).put("voci", JSONArray()))
+        return pc.cookie() == sessione && r.opt("ok") == true && r.optJSONObject("recupero")?.opt("ambito") == ambito && confermate.conserva(r)
+    }
+
+    private suspend fun scambia(pc: Pc, inCorso: Boolean, aperto: Boolean, ripresa: Boolean = false): Boolean {
         val sessione = pc.cookie()
         val tutte = inAttesa()
         val corpo = JSONObject().put("conferma_singola", true).put("recupero_confermato", true).put("adesso", ora()).put("dispositivo", Build.MODEL).put("in_corso", inCorso).put("aperto", aperto)
@@ -205,29 +235,36 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
         val r = try {
             if (confermate.haCopie() || tutte.isNotEmpty() || scarichi.elenco.any { it.ambito.isNotEmpty() }) {
                 val scoperta = pc.posizioni(Ambiti.domanda(inCorso, aperto))
-                if (pc.cookie() != sessione || scoperta.opt("ok") != true) return@withLock false
+                if (pc.cookie() != sessione || scoperta.opt("ok") != true) return false
                 attuale = Ambiti.di(scoperta)
                 // A PC that cannot identify itself is accepted only while nothing was ever confirmed for a scope.
-                if (attuale == Ambiti.AMBIGUO) { if (!scoperta.isNull("recupero_ambito") || confermate.haCopie()) return@withLock false }
-                else if (!confermate.preparaAmbito(scoperta, corpo)) return@withLock false
+                if (attuale == Ambiti.AMBIGUO) { if (!scoperta.isNull("recupero_ambito") || confermate.haCopie()) return false }
+                else if (!confermate.preparaAmbito(scoperta, corpo)) return false
             }
             mandate = tutte.filter { Ambiti.spetta(it.ambito, attuale) }
             corpo.put("voci", JSONArray(mandate.map { it.json() }))
+            if (corpo.has("recupero_ambito") && !aperto) corpo.put("recupero_copia", true) // not during playback
             corpo.put("adesso", ora()) // correct clock offset at upload, not at discovery
             pc.posizioni(corpo)
         } catch (e: CancellationException) { throw e } catch (e: Exception) { return false }
+        if (!ripresa && pc.cookie() == sessione && r.opt("ok") == false && corpo.has("recupero_ambito") &&
+            r.testo("recupero_stato") in setOf("cliente_piu_recente", "conflitto", "copia_pc_non_disponibile")) {
+            val reso = try { restituisci(pc, attuale, sessione) } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+            if (reso) return scambia(pc, inCorso, aperto, ripresa = true)
+        }
         // Never discard offline points on an ambiguous or negative acknowledgement.
-        if (pc.cookie() != sessione || r.opt("ok") != true || (r.has("recupero") && !r.has("riprova"))) return@withLock false
+        if (pc.cookie() != sessione || r.opt("ok") != true || (r.has("recupero") && !r.has("riprova"))) return false
         val riprova = mutableSetOf<Int>()
         if (r.has("riprova")) {
-            val indici = r.optJSONArray("riprova") ?: return@withLock false
+            val indici = r.optJSONArray("riprova") ?: return false
             for (i in 0 until indici.length()) {
-                val indice = indici.opt(i) as? Int ?: return@withLock false
-                if (indice !in mandate.indices) return@withLock false
+                val indice = indici.opt(i) as? Int ?: return false
+                if (indice !in mandate.indices) return false
                 riprova.add(indice)
             }
         }
-        if (!confermate.confermaAmbito(corpo, r) || !confermate.conserva(r)) return@withLock false
+        if (!confermate.confermaAmbito(corpo, r) || !confermate.conserva(r)) return false
+        copie.custodisci(r)
         val scarto = ora() - r.optDouble("adesso", ora())
         synchronized(this) {
             // Ciò che è cambiato mentre si mandava resta da mandare.
@@ -236,7 +273,7 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
             salva()
         }
         r.oggetti("riprese").mapNotNull(Visione::da).forEach { ricevi(it.copy(quando = it.quando + scarto), attuale) }
-        true
+        return true
     }
 
     /** Un altro dispositivo è andato più avanti: vale anche per la copia che c'è qui. */

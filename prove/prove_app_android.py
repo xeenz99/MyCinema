@@ -89,7 +89,7 @@ class AppTuttaNativa(unittest.TestCase):
 class RipreseConfermate(unittest.TestCase):
     def test_persistenza_prima_di_ack(self):
         codice = (APP / "Visioni.kt").read_text(encoding="utf-8")
-        invio = codice.split("suspend fun sincronizza(", 1)[1]
+        invio = codice.split("private suspend fun scambia(", 1)[1]
         self.assertIn('.put("recupero_confermato", true)', invio)
         self.assertLess(invio.index("pc.cookie() != sessione"), invio.index("confermate.conserva(r)"))
         self.assertLess(invio.index("confermate.conserva(r)"), invio.index("coda.remove("))
@@ -100,7 +100,7 @@ class RipreseConfermate(unittest.TestCase):
         domanda = codice.split("fun domanda(", 1)[1].split("suspend fun scopri(", 1)[0]
         self.assertIn('.put("recupero_ambito_solo", true)', domanda)
         self.assertIn('.put("voci", JSONArray())', domanda)
-        invio = codice.split("suspend fun sincronizza(", 1)[1]
+        invio = codice.split("private suspend fun scambia(", 1)[1]
         self.assertLess(invio.index("pc.posizioni(Ambiti.domanda(inCorso, aperto))"), invio.index("pc.posizioni(corpo)"))
         self.assertLess(invio.index("tutte.filter { Ambiti.spetta(it.ambito, attuale) }"), invio.index("pc.posizioni(corpo)"))
         self.assertIn("JSONArray(mandate.map { it.json() })", invio)   # never the scope of the single points

@@ -289,6 +289,7 @@ struct VisioniConfermate {
                       let impronta = prima["impronta"] as? String, hex(impronta),
                       prima["voci"] is [[String: Any]] else { return false }
                 precedente = ["versione": 1, "ambito": ambito, "revisione": rev, "impronta": impronta]
+                if let t = prima["tratto"] as? String { precedente?["tratto"] = t }
             }
             corpo["recupero_ambito"] = ambito
             if let precedente { corpo["recupero_precedente"] = precedente }
@@ -330,13 +331,30 @@ struct VisioniConfermate {
                       hex(prima["impronta"]), prima["voci"] is [[String: Any]], revisione >= rev else { return false }
                 if revisione == rev { return impronta == prima["impronta"] as? String }
             } else if archivio.count >= 8 { return false }
-            archivio[ambito] = ["revisione": revisione, "impronta": impronta, "voci": voci]
+            var voce: [String: Any] = ["revisione": revisione, "impronta": impronta, "voci": voci]
+            if let t = r.d["tratto"] as? String, t.range(of: "^[a-f0-9]{16}$", options: .regularExpression) != nil { voce["tratto"] = t }
+            archivio[ambito] = voce
             let dati = try JSONSerialization.data(withJSONObject: archivio)
             guard dati.count <= 512000 else { return false }
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try dati.write(to: file, options: .atomic)
             return try Data(contentsOf: file) == dati
         } catch { return false }
+    }
+}
+
+/// The complete copies the PC gives to keep, closed: they open only there, and serve only if Windows goes back in time. One per scope.
+struct CopiePc {
+    let file: URL
+    private func leggi() -> [String: String] { (try? JSONDecoder().decode([String: String].self, from: Data(contentsOf: file))) ?? [:] }
+    func di(_ ambito: String) -> String? { leggi()[ambito] }
+    /// Without room or with a damaged file one goes on as before: the points do not depend on it.
+    func custodisci(_ esito: J) {
+        guard let ambito = esito.ogg("recupero")?.d["ambito"] as? String, Ambiti.valido(ambito),
+              let copia = esito.d["recupero_pacchetto"] as? String, !copia.isEmpty, copia.utf8.count <= 1_048_576 else { return }
+        var tutte = leggi()
+        tutte[ambito] = copia
+        if tutte.count <= 8, let dati = try? JSONEncoder().encode(tutte) { try? dati.write(to: file, options: .atomic) }
     }
 }
 
@@ -372,7 +390,7 @@ actor Visioni {
         await sincronizza({ pc.gettone }, { try await pc.chiedi("/api/posizioni", corpo: $0) }, inCorso: inCorso, aperto: aperto)
     }
     /// [gettone]: the pairing, which must not change on the way. [chiedi]: one exchange with the PC.
-    func sincronizza(_ gettone: () -> String?, _ chiedi: ([String: Any]) async throws -> J, inCorso: Bool, aperto: Bool) async -> Bool {
+    func sincronizza(_ gettone: () -> String?, _ chiedi: ([String: Any]) async throws -> J, inCorso: Bool, aperto: Bool, ripresa: Bool = false) async -> Bool {
         let sessione = gettone()
         let tutte = inAttesa()
         var corpo: [String: Any] = ["dispositivo": "iPhone", "in_corso": inCorso, "aperto": aperto, "conferma_singola": true, "recupero_confermato": true]
@@ -390,8 +408,20 @@ actor Visioni {
         }
         let mandate = tutte.filter { Ambiti.spetta($0.ambito, attuale) }
         corpo["voci"] = mandate.map(\.corpo)
+        if corpo["recupero_ambito"] != nil, !aperto { corpo["recupero_copia"] = true }  // not during playback
         corpo["adesso"] = Date().timeIntervalSince1970  // correct clock offset at upload, not at discovery
         guard let r = try? await chiedi(corpo) else { return false }
+        let copie = CopiePc(file: file.deletingPathExtension().appendingPathExtension("copie-pc.json"))
+        if !ripresa, sessione == gettone(), !Ambiti.vero(r.d["ok"]), let ambito = corpo["recupero_ambito"] as? String,
+           ["cliente_piu_recente", "conflitto", "copia_pc_non_disponibile"].contains(r.testo("recupero_stato")), let copia = copie.di(ambito) {
+            // The PC went back: it gets its own copy again. Points still waiting are sent afterwards.
+            let resa: [String: Any] = ["recupero_ambito": ambito, "recupero_pacchetto": copia, "conferma_singola": true, "recupero_confermato": true,
+                                       "adesso": Date().timeIntervalSince1970, "dispositivo": "iPhone", "in_corso": false, "aperto": false, "voci": [[String: Any]]()]
+            if let x = try? await chiedi(resa), sessione == gettone(), Ambiti.vero(x.d["ok"]),
+               x.ogg("recupero")?.d["ambito"] as? String == ambito, confermate.conserva(x) {
+                return await sincronizza(gettone, chiedi, inCorso: inCorso, aperto: aperto, ripresa: true)
+            }
+        }
         guard sessione == gettone(), Ambiti.vero(r.d["ok"]),
               let indici = r.d["riprova"] as? [NSNumber] else { return false }
         var riprova = Set<Int>()
@@ -402,6 +432,7 @@ actor Visioni {
             riprova.insert(n.intValue)
         }
         guard confermate.confermaAmbito(corpo, r), confermate.conserva(r) else { return false }
+        copie.custodisci(r)
         let scarto = Date().timeIntervalSince1970 - (r.num("adesso") > 0 ? r.num("adesso") : Date().timeIntervalSince1970)
         for (i, v) in mandate.enumerated() where !riprova.contains(i) && coda[Posto(cosa: v.cosa, ambito: v.ambito)] == v { coda[Posto(cosa: v.cosa, ambito: v.ambito)] = nil }   // ciò che è cambiato intanto resta da mandare
         trattenuti = Set(coda.values.map(\.ambito).filter { !Ambiti.spetta($0, attuale) })

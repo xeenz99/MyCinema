@@ -262,6 +262,46 @@ final class DatiProve: XCTestCase {
         ora = await restano(); XCTAssertEqual(ora, [900])
     }
 
+    /// The phone keeps the closed copy of the PC, gives it back once when the PC has gone back, then sends its own points.
+    func testCopiaDelPcTornaDopoUnRollback() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let a = String(repeating: "a", count: 64), h = String(repeating: "c", count: 64), t = String(repeating: "d", count: 16), ep = Cosa.episodio(serie: "nebbia", st: 1, ep: 5)
+        let v = Visioni(dir.appendingPathComponent("visioni.json"))
+        var rev = 7, indietro = false, accetta = true, inviati: [[String: Any]] = []
+        func pc(_ c: [String: Any]) async throws -> J {
+            if c["recupero_ambito_solo"] != nil { return J(["ok": true, "recupero_ambito": a]) }
+            inviati.append(c)
+            let voci = (c["voci"] as? [[String: Any]])?.count ?? 0
+            if c["recupero_pacchetto"] != nil {
+                if !accetta { return J(["ok": false, "riprova": [NSNumber](), "recupero_stato": "copia_non_valida"]) }
+                indietro = false; rev = 9
+            } else if indietro { return J(["ok": false, "riprova": (0..<voci).map { NSNumber(value: $0) }, "recupero_stato": "conflitto"]) }
+            var r: [String: Any] = ["ok": true, "riprova": [NSNumber](), "riprese": [[String: Any]](), "recupero": ["versione": 1, "ambito": a, "revisione": rev, "impronta": h, "tratto": t] as [String: Any]]
+            if c["recupero_copia"] != nil { r["recupero_pacchetto"] = "COPIA\(rev)" }
+            return J(r)
+        }
+        func manda(_ aperto: Bool = false) async -> Bool { await v.sincronizza({ "s" }, pc, inCorso: aperto, aperto: aperto) }
+        await v.annota(ep, 10, 1400, ambito: a)
+        var esito = await manda(true)
+        XCTAssertTrue(esito); XCTAssertNil(inviati.last?["recupero_copia"], "never while watching")
+        esito = await manda(); XCTAssertTrue(esito)
+        indietro = true; inviati = []
+        await v.annota(ep, 900, 1400, ambito: a)
+        esito = await manda(); XCTAssertTrue(esito)
+        XCTAssertEqual(inviati.map { $0["recupero_pacchetto"] as? String }, [nil, "COPIA7", nil])
+        XCTAssertEqual((inviati.first?["recupero_precedente"] as? [String: Any])?["tratto"] as? String, t)
+        XCTAssertEqual((inviati.last?["recupero_precedente"] as? [String: Any])?["revisione"] as? Int, 9)
+        var restano = await v.inAttesa().count
+        XCTAssertEqual(restano, 0)
+        indietro = true; accetta = false; inviati = []
+        await v.annota(ep, 950, 1400, ambito: a)
+        esito = await manda(); XCTAssertFalse(esito)
+        restano = await v.inAttesa().count
+        XCTAssertEqual(inviati.count, 2); XCTAssertEqual(restano, 1)
+    }
+
     func testCopiaScaricataConservaLAmbito() throws {
         let a = String(repeating: "a", count: 64)
         var s = Scaricato(cosa: .film("x"), titolo: "X", sotto: "", poster: nil, file: "x.mp4")

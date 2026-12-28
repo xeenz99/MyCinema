@@ -148,6 +148,42 @@ class AmbitiTest {
         assertEquals(70.0, scarichi.di(ep6)!!.posizione, 0.0)
     }
 
+    /** The phone keeps the closed copy of the PC, gives it back once when the PC has gone back, then sends its own points. */
+    @Test fun laCopiaDelPcTornaDopoUnRollback() = runBlocking {
+        val h = "c".repeat(64); val t = "d".repeat(16)
+        var rev = 7; var indietro = false; var accetta = true
+        fun ricevuta() = JSONObject().put("versione", 1).put("ambito", attivo).put("revisione", rev).put("impronta", h).put("tratto", t)
+        rispondi = { c ->
+            if (c.has("recupero_pacchetto")) {
+                if (accetta) { indietro = false; rev = 9; ok().put("recupero", ricevuta()) } else JSONObject().put("ok", false).put("riprova", JSONArray()).put("recupero_stato", "copia_non_valida")
+            } else if (indietro) JSONObject().put("ok", false).put("riprova", JSONArray(c.getJSONArray("voci").oggetti().indices.toList())).put("recupero_stato", "cliente_piu_recente")
+            else ok().put("recupero", ricevuta()).apply { if (c.optBoolean("recupero_copia")) put("recupero_pacchetto", "COPIA$rev") }
+        }
+        visioni.annota(ep5, 10.0, 1400.0, ambito = a)
+        assertTrue(visioni.sincronizza(pc, inCorso = true, aperto = true))
+        assertFalse("never while watching", inviati.last().has("recupero_copia"))
+        assertTrue(visioni.sincronizza(pc))
+        indietro = true
+        visioni.annota(ep5, 900.0, 1400.0, ambito = a)
+        inviati.clear()
+        assertTrue(visioni.sincronizza(pc))
+        assertEquals(listOf("", "COPIA7", ""), inviati.map { it.optString("recupero_pacchetto") })
+        assertEquals(listOf(1, 0, 1), inviati.map { it.getJSONArray("voci").length() })
+        assertEquals(t, inviati[0].getJSONObject("recupero_precedente").getString("tratto"))
+        assertEquals(9L, inviati[2].getJSONObject("recupero_precedente").getLong("revisione"))
+        assertTrue(restano().isEmpty())
+        // Refused: one attempt per exchange, the point stays. Another profile is never offered this copy.
+        indietro = true; accetta = false
+        visioni.annota(ep5, 950.0, 1400.0, ambito = a)
+        inviati.clear()
+        assertFalse(visioni.sincronizza(pc))
+        assertEquals(2, inviati.size); assertEquals(1, restano().size)
+        attivo = b
+        inviati.clear()
+        assertFalse(visioni.sincronizza(pc))
+        assertEquals(1, inviati.size)
+    }
+
     @Test fun laCopiaInPreparazioneConservaLAmbito() = runBlocking {
         rispondi = { JSONObject().put("ok", true) }
         scarichi.prepara(pc, film, "Il faro", "2021", null, 2340, 5_000_000_000, ambito = a)

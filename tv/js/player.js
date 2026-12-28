@@ -442,8 +442,8 @@ const Player = {
     if (v.sessione && aperto) Pc.chiedi("/api/video/ping?sid=" + v.sessione + "&pos=" + this.pos.toFixed(1) + "&pausa=" + (this.inPausa ? 1 : 0) + "&seq=" + (++this.sequenza), {}).catch(() => {});
     if (this.dorme) return Promise.resolve();
     // Fermi sullo stesso punto non è una visione nuova: un film lasciato in pausa qui non copre chi intanto va avanti altrove.
-    if (this.puntoDetto === undefined || Math.abs(this.puntoDetto - this.pos) >= .5) { this.puntoDetto = this.pos; this.quandoDetto = Date.now() / 1000; }
-    Punti.tieni(Object.assign(corpo(this.cosa), this.origine, { pos: this.pos, durata: this.durata(), quando: this.quandoDetto, finito: Regole.finito(this.pos, this.durata(), this.video.segmenti) }));
+    if (this.puntoDetto === undefined || Math.abs(this.puntoDetto - this.pos) >= .5) { this.puntoDetto = this.pos; this.quandoDetto = Punti.istante(); }
+    Punti.tieni(Object.assign(corpo(this.cosa), this.origine, this.quandoDetto, { pos: this.pos, durata: this.durata(), finito: Regole.finito(this.pos, this.durata(), this.video.segmenti) }));
     return Punti.manda({ in_corso: aperto && this.inCorso(), aperto }).catch(() => {});
   },
   chiudiSessione(v, pos) { Pc.chiedi("/api/video/chiudi?sid=" + v.sessione + (pos === null ? "" : "&pos=" + pos.toFixed(1) + "&seq=" + (++this.sequenza)), {}).catch(() => {}); },

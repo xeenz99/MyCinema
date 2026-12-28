@@ -548,6 +548,7 @@ class ProveRiprese(Preparazione):
                 patch.object(riprese, "registra") as registra, \
                 patch.object(self.dati, "_dopo_visione") as dopo:
             r = self.manda(voce, recupero_ambito_solo=True)
+            self.assertAlmostEqual(r.pop("adesso"), time.time(), delta=30)   # lets a device notice that its clock changed
             self.assertEqual(r, {"ok": True, "recupero_ambito": scope})
             r = self.manda(voce, recupero_ambito="b" * 64)
             self.assertEqual((r["ok"], r["riprova"], r["recupero_stato"]), (False, [0], "ambito_diverso"))

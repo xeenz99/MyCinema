@@ -262,6 +262,25 @@ final class DatiProve: XCTestCase {
         ora = await restano(); XCTAssertEqual(ora, [900])
     }
 
+    /// The order of the events survives a clock moved while the PC was away, and a point is never made newer than it can be.
+    func testOrologioCambiatoPrimaDiRicollegarsi() throws {
+        func v(_ quando: Double, _ mono: Double?, _ avvio: String?, _ dopo: Double?) -> Visione {
+            Visione(cosa: .film("x"), pos: 1, durata: 9, quando: quando, finito: false, mono: mono, avvio: avvio, dopo: dopo)
+        }
+        // True time 10000; the point was taken at 9000, the last exchange was at 8000.
+        XCTAssertEqual(v(9000, 100, "3", 8000).aOrologio(10000, 1100, "3", 0), 9000)
+        XCTAssertEqual(v(9000, 100, "3", 8000).aOrologio(10000 - 86400, 1100, "3", 86400), 9000 - 86400, "clock moved, phone never off")
+        XCTAssertEqual(v(5, 100, "3", 8000).aOrologio(10000, 1100, "3", 0), 9000, "wrong while watching, phone never off")
+        XCTAssertEqual(v(5, 100, "3", 8000).aOrologio(10000, 20, "4", 0), 8000, "then restarted: right after the last exchange")
+        XCTAssertEqual(v(99000, 100, "3", 8000).aOrologio(10000, 20, "4", 0), 8000, "in the future after a restart")
+        XCTAssertEqual(v(9000, 100, "3", 50000).aOrologio(10000, 20, "4", 0), 9000, "clock of the PC gone back: no limit")
+        XCTAssertEqual(v(5, nil, nil, nil).aOrologio(10000, 20, "4", nil), 5, "PC or point of an earlier version")
+        let intera = v(9000, 100.5, "3", 8000.25)
+        XCTAssertEqual(try JSONDecoder().decode(Visione.self, from: JSONEncoder().encode(intera)), intera)
+        XCTAssertEqual(Set(intera.corpo.keys), ["film", "pos", "durata", "quando", "finito"], "nothing of this reaches the PC")
+        XCTAssertGreaterThan(Contatore.ora(), 0); XCTAssertFalse(Contatore.avvio.isEmpty)
+    }
+
     /// The phone keeps the closed copy of the PC, gives it back once when the PC has gone back, then sends its own points.
     func testCopiaDelPcTornaDopoUnRollback() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

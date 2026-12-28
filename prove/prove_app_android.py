@@ -103,10 +103,11 @@ class RipreseConfermate(unittest.TestCase):
         invio = codice.split("private suspend fun scambia(", 1)[1]
         self.assertLess(invio.index("pc.posizioni(Ambiti.domanda(inCorso, aperto))"), invio.index("pc.posizioni(corpo)"))
         self.assertLess(invio.index("tutte.filter { Ambiti.spetta(it.ambito, attuale) }"), invio.index("pc.posizioni(corpo)"))
-        self.assertIn("JSONArray(mandate.map { it.json() })", invio)   # never the scope of the single points
+        self.assertIn(".aOrologio(adesso, contatore(), avvio, scartoPc).json() })", invio)   # never the scope of the single points
         self.assertLess(invio.index("confermate.preparaAmbito(scoperta, corpo)"), invio.index("pc.posizioni(corpo)"))
         self.assertLess(invio.index("confermate.confermaAmbito(corpo, r)"), invio.index("coda.remove("))
-        self.assertIn('corpo.put("adesso", ora())', invio)
+        self.assertIn('corpo.put("adesso", adesso)', invio)
+        self.assertLess(invio.index("val adesso = ora()"), invio.index("it.aOrologio(adesso, contatore(), avvio, scartoPc)"))
         self.assertIn('if (i !in riprova && coda[v.posto] == v)', invio)
 
 

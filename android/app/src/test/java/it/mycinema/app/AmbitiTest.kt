@@ -63,10 +63,10 @@ class AmbitiTest {
     @After fun chiudi() = server.shutdown()
 
     @Test fun ogniPuntoTornaAlSuoProfilo() = runBlocking {
-        visioni.annota(ep5, 10.0, 1400.0, adesso = 1.0)                                  // earlier version: unknown origin
-        visioni.annota(ep5, 20.0, 1400.0, adesso = 2.0, ambito = Ambiti.AMBIGUO)
-        visioni.annota(ep5, 900.0, 1400.0, adesso = 3.0, ambito = a)
-        visioni.annota(ep5, 300.0, 1400.0, adesso = 4.0, ambito = b)
+        visioni.annota(ep5, 10.0, 1400.0, quando = 1.0)                                  // earlier version: unknown origin
+        visioni.annota(ep5, 20.0, 1400.0, quando = 2.0, ambito = Ambiti.AMBIGUO)
+        visioni.annota(ep5, 900.0, 1400.0, quando = 3.0, ambito = a)
+        visioni.annota(ep5, 300.0, 1400.0, quando = 4.0, ambito = b)
         assertEquals(listOf("" to 10.0, "null" to 20.0, a to 900.0, b to 300.0), restano())
         attivo = b
         assertTrue(visioni.sincronizza(pc))
@@ -83,7 +83,7 @@ class AmbitiTest {
         assertFalse(visioni.sincronizza(pc))
         assertEquals(3, restano().size)
         // Back to A, with a newer point further back taken while the old one was travelling.
-        rispondi = { visioni.annota(ep5, 100.0, 1400.0, adesso = 9.0, ambito = a); ok() }
+        rispondi = { visioni.annota(ep5, 100.0, 1400.0, quando = 9.0, ambito = a); ok() }
         assertTrue(visioni.sincronizza(pc))
         assertEquals(listOf("" to 10.0, "null" to 20.0, a to 100.0), restano())
         rispondi = { ok() }
@@ -93,9 +93,9 @@ class AmbitiTest {
     }
 
     @Test fun pcDiPrimaOSenzaIdentita() = runBlocking {
-        visioni.annota(film, 10.0, 6000.0, adesso = 1.0)
-        visioni.annota(ep5, 20.0, 1400.0, adesso = 2.0, ambito = Ambiti.AMBIGUO)
-        visioni.annota(ep6, 30.0, 1400.0, adesso = 3.0, ambito = a)
+        visioni.annota(film, 10.0, 6000.0, quando = 1.0)
+        visioni.annota(ep5, 20.0, 1400.0, quando = 2.0, ambito = Ambiti.AMBIGUO)
+        visioni.annota(ep6, 30.0, 1400.0, quando = 3.0, ambito = a)
         attivo = null
         rispondi = { ok().put("ok", false) }
         assertFalse(visioni.sincronizza(pc))
@@ -146,6 +146,31 @@ class AmbitiTest {
         attivo = a
         assertTrue(visioni.sincronizza(pc))
         assertEquals(70.0, scarichi.di(ep6)!!.posizione, 0.0)
+    }
+
+    /** The order of the events survives a clock moved while the PC was away, and a point is never made newer than it can be. */
+    @Test fun orologioCambiatoPrimaDiRicollegarsi() {
+        fun v(quando: Double, mono: Double?, avvio: String, dopo: Double?) = Visione("film/x", 1.0, 9.0, quando, false, a, mono, avvio, dopo)
+        // True time 10000; the point was taken at 9000, the last exchange was at 8000.
+        assertEquals("right clock: untouched", 9000.0, v(9000.0, 100.0, "3", 8000.0).aOrologio(10000.0, 1100.0, "3", 0.0).quando, 0.0)
+        assertEquals("clock moved, phone never off", 9000.0 - 86400, v(9000.0, 100.0, "3", 8000.0).aOrologio(10000.0 - 86400, 1100.0, "3", 86400.0).quando, 0.0)
+        assertEquals("wrong while watching, phone never off", 9000.0, v(5.0, 100.0, "3", 8000.0).aOrologio(10000.0, 1100.0, "3", 0.0).quando, 0.0)
+        assertEquals("then restarted: right after the last exchange", 8000.0, v(5.0, 100.0, "3", 8000.0).aOrologio(10000.0, 20.0, "4", 0.0).quando, 0.0)
+        assertEquals("in the future after a restart: the same", 8000.0, v(99000.0, 100.0, "3", 8000.0).aOrologio(10000.0, 20.0, "4", 0.0).quando, 0.0)
+        assertEquals("clock of the PC gone back: no limit", 9000.0, v(9000.0, 100.0, "3", 50000.0).aOrologio(10000.0, 20.0, "4", 0.0).quando, 0.0)
+        assertEquals("PC or point of an earlier version", 5.0, v(5.0, null, "", null).aOrologio(10000.0, 20.0, "4", null).quando, 0.0)
+        val intera = v(9000.0, 100.5, "3", 8000.25)
+        assertEquals(intera, Visione.da(JSONObject(intera.registro().toString())))
+        assertEquals("nothing of this reaches the PC", setOf("film", "pos", "durata", "quando", "finito"), intera.json().keys().asSequence().toSet())
+    }
+
+    @Test fun laDataSbagliataNonBloccaLaCopia() = runBlocking {
+        scarichi.scarica(pc, film, "Il faro", "2021", null, ambito = a)
+        scarichi.ricorda(film) { it.copy(posizione = 900.0, quando = Visioni.ora() + 1e6) }   // seen with the clock ahead, already sent
+        rispondi = { ok(JSONArray().put(JSONObject().put("film", "ilfaro").put("pos", 70).put("durata", 6000).put("finito", false).put("quando", Visioni.ora() - 5))) }
+        assertTrue(visioni.sincronizza(pc))
+        assertEquals(70.0, scarichi.di(film)!!.posizione, 0.0)
+        assertTrue(File(contesto.filesDir, "contatto-pc.txt").readText().toDouble() > 1e9)
     }
 
     /** The phone keeps the closed copy of the PC, gives it back once when the PC has gone back, then sends its own points. */

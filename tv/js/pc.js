@@ -55,6 +55,27 @@ const Punti = {
     Memoria.scrivi("punti", JSON.stringify(p));
     return true;
   },
+  // The time of a point also carries what does not depend on the clock: the seconds since this start of the app
+  // and the PC time of the last exchange, before which it cannot have happened.
+  avvio: Math.random().toString(36).slice(2) + Date.now().toString(36),
+  mono: () => (typeof performance === "undefined" ? 0 : performance.now() / 1000),
+  istante() {
+    const dopo = Number(Memoria.leggi("contatto-pc"));
+    return Object.assign({ quando: Date.now() / 1000, mono: this.mono(), avvio: this.avvio }, dopo > 0 ? { dopo } : {});
+  },
+  /** When it was really seen, in the clock of now. [scarto]: PC time minus TV time, if the PC says it. */
+  quando(v, adesso, scarto) {
+    let q = v.quando;
+    // Standby may stop this counter: it proves that a point is at least so old, never that it is recent.
+    if (v.avvio === this.avvio && typeof v.mono === "number") { const eta = this.mono() - v.mono; if (eta >= 0 && adesso - q < eta - 60) q = adesso - eta; }
+    if (Number.isFinite(scarto) && typeof v.dopo === "number") {
+      const minimo = v.dopo - scarto;
+      if (minimo > adesso + 60) return q;   // the clock of the PC went back: that limit means nothing
+      // Impossible time: right after the last exchange. Whatever another device did later still wins.
+      if (q < minimo - 5 || q > adesso + 60) q = Math.min(adesso, minimo);
+    }
+    return q;
+  },
   /** Which pending points belong to the scope the PC declares now. The others stay here, untouched. */
   spetta(voce, attuale) {
     const g = this.gruppo(voce);
@@ -122,7 +143,7 @@ const Punti = {
     const sessione = Pc.sessione, indirizzo = Pc.indirizzo, mandati = this.leggi(), attesa = Object.keys(mandati);
     if (!attesa.length && !stato) return;
     const corpo = Object.assign({ conferma_singola: true, recupero_confermato: true, adesso: Date.now() / 1000, dispositivo: Pc.nomeTv(), in_corso: false, aperto: false, voci: [] }, stato);
-    let archivio, attuale;
+    let archivio, attuale, scarto;
     try { archivio = JSON.parse(Memoria.leggi("punti-confermati") || "{}"); } catch (e) { return; }
     if (!archivio || typeof archivio !== "object" || Array.isArray(archivio)) return;
     if (attesa.length || Object.keys(archivio).length) {
@@ -130,6 +151,7 @@ const Punti = {
       const verifica = await Pc.chiedi("/api/posizioni", {recupero_ambito_solo:true, conferma_singola:true, recupero_confermato:true,
         adesso:corpo.adesso, dispositivo:corpo.dispositivo, aperto:corpo.aperto, in_corso:corpo.in_corso, voci:[]});
       if (sessione !== Pc.sessione || indirizzo !== Pc.indirizzo || !verifica || verifica.ok !== true) return;
+      if (typeof verifica.adesso === "number") scarto = verifica.adesso - Date.now() / 1000;
       if (Object.prototype.hasOwnProperty.call(verifica,"recupero_ambito")) {
         attuale = verifica.recupero_ambito;
         try { archivio = JSON.parse(Memoria.leggi("punti-confermati") || "{}"); } catch (e) { return; }
@@ -145,9 +167,13 @@ const Punti = {
     }
     const chiavi = attesa.filter((k) => this.spetta(mandati[k], attuale));
     if (!chiavi.length && !stato) return;
-    corpo.voci = chiavi.map((k) => { const v = Object.assign({}, mandati[k]); delete v.ambito; return v; });
     if (corpo.recupero_ambito && !corpo.aperto) corpo.recupero_copia = true; // not during playback
     corpo.adesso = Date.now() / 1000; // clock offset is measured at upload, not at discovery
+    corpo.voci = chiavi.map((k) => {
+      const v = Object.assign({}, mandati[k], { quando: this.quando(mandati[k], corpo.adesso, scarto) });
+      for (const x of ["ambito", "mono", "avvio", "dopo"]) delete v[x];
+      return v;
+    });
     const esito = await Pc.chiedi("/api/posizioni", corpo);
     if (!ripresa && sessione === Pc.sessione && indirizzo === Pc.indirizzo && esito && esito.ok === false && corpo.recupero_ambito &&
         ["cliente_piu_recente", "conflitto", "copia_pc_non_disponibile"].includes(esito.recupero_stato) &&
@@ -160,6 +186,7 @@ const Punti = {
     if (corpo.recupero_ambito && esito.recupero && esito.recupero.ambito !== corpo.recupero_ambito) return;
     if (!this.conferma(esito)) return;
     this.custodisci(esito);
+    if (typeof esito.adesso === "number" && esito.adesso > 0) Memoria.scrivi("contatto-pc", String(esito.adesso));
     const riprova = new Set(esito.riprova);
     chiavi.forEach((k, i) => { if (!riprova.has(i) && JSON.stringify(ora[k]) === JSON.stringify(mandati[k])) delete ora[k]; });
     Memoria.scrivi("punti", Object.keys(ora).length ? JSON.stringify(ora) : "");

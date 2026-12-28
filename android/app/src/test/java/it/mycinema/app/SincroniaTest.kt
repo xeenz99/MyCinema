@@ -99,7 +99,7 @@ class SincroniaTest {
 
     @Test fun laCopiaQuiSegueLaTv() = runBlocking {
         scarichi.scarica(pc, film, "Il faro", "2021", null)
-        visioni.annota(film, 600.0, 6000.0, adesso = Visioni.ora() - 100)
+        visioni.annota(film, 600.0, 6000.0, quando = Visioni.ora() - 100)
         rispondi(); visioni.sincronizza(pc)
         // Orologio del PC indietro di un'ora: conta la differenza, non l'ora scritta.
         val suPc = Visioni.ora() - 3600

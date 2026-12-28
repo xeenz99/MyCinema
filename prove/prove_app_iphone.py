@@ -172,7 +172,8 @@ class RipreseConfermate(unittest.TestCase):
         self.assertLess(invio.index("tutte.filter { Ambiti.spetta($0.ambito, attuale) }"), invio.index("chiedi(corpo)"))
         self.assertLess(invio.index("confermate.preparaAmbito(risposta, &corpo)"), invio.index("chiedi(corpo)"))
         self.assertLess(invio.index("confermate.confermaAmbito(corpo, r)"), invio.index("coda[Posto(cosa: v.cosa, ambito: v.ambito)] = nil"))
-        self.assertIn('corpo["adesso"] = Date().timeIntervalSince1970', invio)
+        self.assertIn('corpo["adesso"] = adesso', invio)
+        self.assertLess(invio.index("let adesso = Date().timeIntervalSince1970"), invio.index("v.aOrologio(adesso, mono, Contatore.avvio, scartoOra)"))
         self.assertIn('!riprova.contains(i) && coda[Posto(cosa: v.cosa, ambito: v.ambito)] == v', invio)
 
 

@@ -529,6 +529,60 @@ const copie=()=>JSON.parse(Memoria.leggi("copie-pc")||"{}");
         self.assertEqual(r.returncode, 0, r.stderr)
 
     @unittest.skipUnless(shutil.which("node"), "node missing")
+    def test_orologio_cambiato_prima_di_ricollegarsi(self):
+        """The order of the events survives a clock moved while the PC was away, and a point is never made newer than it can be."""
+        pc = (ROOT / "tv/js/pc.js").read_text(encoding="utf-8")
+        punti = pc[pc.index("const Punti = {"):pc.index("const Pc = {")]
+        js = r"""
+const assert=require("node:assert/strict"), dati=new Map(), Registro={scrivi(){}};
+const Memoria={leggi:k=>dati.get(k)||"",scrivi:(k,v)=>dati.set(k,v)};
+const a="a".repeat(64);
+let vero=1e9, errore=0, acceso=0, inviate, conOra=true;            // true time, error of the TV clock, start of the app
+Date.now=()=>(vero+errore)*1000;
+const Pc={sessione:"s",indirizzo:"p",nomeTv:()=>"TV",chiedi:async(_u,x)=>{
+  if(x.recupero_ambito_solo) return Object.assign({ok:true,recupero_ambito:a},conOra?{adesso:vero}:{});
+  inviate=x.voci.map(v=>({...v,sulPc:Math.min(vero,v.quando+vero-x.adesso)}));   // what the PC computes
+  return {ok:true,adesso:vero,riprova:[]};
+}};
+""" + punti + r"""
+Punti.mono=()=>vero-acceso;
+const riavvia=()=>{Punti.avvio="a"+vero;acceso=vero;};
+const guarda=(id)=>Punti.tieni(Object.assign({film:id,ambito:a},Punti.istante(),{pos:1,durata:9,finito:false}));
+const vicino=(x,y)=>assert.ok(Math.abs(x-y)<2,x+" "+y);
+const manda=async()=>{inviate=undefined;await Punti.manda({aperto:false});return Object.fromEntries(inviate.map(v=>[v.film,v.sulPc-1e9]));};
+(async()=>{
+  riavvia();await manda();                                   // last exchange: 0
+  vero+=1000;guarda("x");vero+=1000;
+  vicino((await manda()).x,1000);                            // right clock
+  assert.deepEqual(Object.keys(inviate[0]).filter(k=>["ambito","mono","avvio","dopo"].includes(k)),[]);
+  // Clock put back while the app is open: the point would have looked like now.
+  vero+=1000;guarda("x");vero+=5000;errore=-86400;
+  vicino((await manda()).x,3000);
+  // The app is restarted: a point apparently in the future stays right after the last exchange (8000).
+  errore=0;vero+=100;guarda("x");vero+=5000;errore=-86400;riavvia();
+  vicino((await manda()).x,8000);
+  // Clock wrong while watching (year 2000), then corrected, with a restart in between.
+  errore=-5e8;vero+=300;guarda("x");errore=0;vero+=4000;riavvia();
+  vicino((await manda()).x,13100);
+  // Always wrong by the same amount: the PC already corrects it.
+  errore=7200;await manda();vero+=600;guarda("x");vero+=600;riavvia();
+  vicino((await manda()).x,18000);
+  // Standby: the counter stops, the clock goes on. The point does not become recent.
+  errore=0;await manda();vero+=100;guarda("x");const p=vero;vero+=30000;acceso+=30000;
+  vicino((await manda()).x,p-1e9);
+  // The clock of the PC goes back: the limit is ignored, the point keeps its age.
+  await manda();vero-=50000;acceso-=50000;Punti.tieni({film:"x",ambito:a,pos:1,durata:9,finito:false,quando:vero-40,dopo:vero+49000});
+  vicino((await manda()).x,vero-40-1e9);
+  // PC of an earlier version, or a point without these data: exactly as before.
+  conOra=false;Punti.tieni({film:"v",ambito:a,pos:1,durata:9,finito:false,quando:vero-50});
+  vicino((await manda()).v,vero-50-1e9);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        r = subprocess.run([shutil.which("node"), "-"], input=js, capture_output=True,
+                           text=True, timeout=15, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    @unittest.skipUnless(shutil.which("node"), "node missing")
     def test_punti_in_attesa_isolati_per_ambito(self):
         """Same title in two profiles, points of older versions and of an unidentified PC: nothing is relabelled, replayed or lost."""
         pc = (ROOT / "tv/js/pc.js").read_text(encoding="utf-8")
@@ -681,7 +735,7 @@ globalThis.$=()=>({hidden:true});
 globalThis.Fuoco={attivo(){}};
 globalThis.Memoria={leggi:()=>"",scrivi(){}};
 globalThis.chi=c=>"film="+c.film; globalThis.corpo=c=>({film:c.film});
-globalThis.Punti={tieni(v){tenuti.push(v);},manda:async()=>{}};
+globalThis.Punti={tieni(v){tenuti.push(v);},manda:async()=>{},istante:()=>({quando:7,mono:1,avvio:"x"})};
 globalThis.Pc={apri:async()=>{},chiedi:async(u)=>u.startsWith("/api/riproduci")?video:{}};
 const p=player();
 Object.assign(p,{aperto:false,disegna(){},inCorso:()=>true,avvia(){this.pronto=true;},salva:Player.salva});

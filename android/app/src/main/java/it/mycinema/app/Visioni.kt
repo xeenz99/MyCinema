@@ -39,10 +39,29 @@ internal object Ambiti {
 }
 
 /** Un punto raggiunto su questo telefono. [quando] in secondi, orologio del telefono: il PC corregge la differenza. [ambito]: vedi [Ambiti]. */
-data class Visione(val chiave: String, val pos: Double, val durata: Double, val quando: Double, val finito: Boolean, val ambito: String = "") {
+data class Visione(val chiave: String, val pos: Double, val durata: Double, val quando: Double, val finito: Boolean, val ambito: String = "",
+                   /** What does not depend on the clock: seconds since the phone was turned on, which start it was, and the PC time of the last exchange. */
+                   val mono: Double? = null, val avvio: String = "", val dopo: Double? = null) {
     /** One pending point per title and scope: the same episode in two profiles is two points. */
     val posto: String get() = if (ambito.isEmpty()) chiave else "$ambito|$chiave"
-    fun registro(): JSONObject = json().apply { if (ambito.isNotEmpty()) put("ambito", ambito) }
+    fun registro(): JSONObject = json().apply {
+        if (ambito.isNotEmpty()) put("ambito", ambito)
+        if (mono != null) put("mono", mono).put("avvio", avvio)
+        if (dopo != null) put("dopo", dopo)
+    }
+    /** When it was really seen, in the clock of now. [scarto]: PC time minus phone time, if the PC says it. */
+    fun aOrologio(adesso: Double, monoOra: Double, avvioOra: String, scarto: Double?): Visione {
+        var q = quando
+        // The counter also runs while the phone sleeps: in the same start it is worth more than the clock.
+        if (mono != null && avvio.isNotEmpty() && avvio == avvioOra && monoOra >= mono && kotlin.math.abs(adesso - (monoOra - mono) - q) > 60) q = adesso - (monoOra - mono)
+        if (scarto != null && dopo != null) {
+            val minimo = dopo - scarto
+            // Impossible time: right after the last exchange. Whatever another device did later still wins.
+            // If the clock of the PC went back that limit means nothing.
+            if (minimo <= adesso + 60 && (q < minimo - 5 || q > adesso + 60)) q = minOf(adesso, minimo)
+        }
+        return if (q == quando) this else copy(quando = q)
+    }
     /** For the PC, which only needs the scope once and never those of the other points. */
     fun json(): JSONObject = JSONObject().put("pos", pos).put("durata", durata).put("quando", quando).put("finito", finito).apply {
         when (val c = Cosa.da(chiave)) {
@@ -55,7 +74,8 @@ data class Visione(val chiave: String, val pos: Double, val durata: Double, val 
         fun da(o: JSONObject): Visione? {
             val cosa = o.testoONull("film")?.let { Cosa.Film(it) }
                 ?: o.testoONull("serie")?.let { s -> Cosa.Episodio(s, o.intero("st") ?: return null, o.intero("ep") ?: return null) } ?: return null
-            return Visione(cosa.chiave, o.optDouble("pos", 0.0), o.optDouble("durata", 0.0), o.optDouble("quando", 0.0), o.optBoolean("finito"), Ambiti.di(o, "ambito"))
+            return Visione(cosa.chiave, o.optDouble("pos", 0.0), o.optDouble("durata", 0.0), o.optDouble("quando", 0.0), o.optBoolean("finito"), Ambiti.di(o, "ambito"),
+                (o.opt("mono") as? Number)?.toDouble(), o.testo("avvio"), (o.opt("dopo") as? Number)?.toDouble())
         }
     }
 }
@@ -188,6 +208,11 @@ internal class VisioniConfermate(private val file: File) {
 class Visioni private constructor(contesto: Context, private val scarichi: Scarichi) {
     private val registro = File(contesto.filesDir, "visioni.json")
     private val confermate = VisioniConfermate(File(contesto.filesDir, "visioni-confermate.json"))
+    /** This start of the phone: without a number the counter is only good while the app stays open. */
+    private val avvio = runCatching { android.provider.Settings.Global.getInt(contesto.contentResolver, android.provider.Settings.Global.BOOT_COUNT).toString() }
+        .getOrElse { "app-" + java.util.UUID.randomUUID() }
+    private val contatto = File(contesto.filesDir, "contatto-pc.txt")
+    private fun File.istante(): Double? = runCatching { readText().trim().toDouble() }.getOrNull()?.takeIf { it.isFinite() && it > 0 }
     private val copie = CopiePc(File(contesto.filesDir, "copie-pc.json"))
     private val coda = LinkedHashMap<String, Visione>()
     private val invio = Mutex()
@@ -207,8 +232,10 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
     @Synchronized fun prendiFinite(): List<String> = finite.toList().also { finite.clear() }
 
     /** Annota: vale anche se il telefono si spegne subito dopo. */
-    @Synchronized fun annota(cosa: Cosa, pos: Double, durata: Double, finito: Boolean = RegoleScarichi.finito(pos, durata), adesso: Double = ora(), ambito: String = "") {
-        val v = Visione(cosa.chiave, pos, durata, adesso, finito, ambito)
+    @Synchronized fun annota(cosa: Cosa, pos: Double, durata: Double, finito: Boolean = RegoleScarichi.finito(pos, durata), quando: Double? = null, ambito: String = "") {
+        val adesso = quando ?: ora()
+        val v = if (quando != null) Visione(cosa.chiave, pos, durata, adesso, finito, ambito)
+            else Visione(cosa.chiave, pos, durata, adesso, finito, ambito, contatore(), avvio, contatto.istante())
         coda[v.posto] = v
         if (finito) finite.add(v.chiave) else finite.remove(v.chiave)
         salva()
@@ -231,20 +258,23 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
         val tutte = inAttesa()
         val corpo = JSONObject().put("conferma_singola", true).put("recupero_confermato", true).put("adesso", ora()).put("dispositivo", Build.MODEL).put("in_corso", inCorso).put("aperto", aperto)
         var attuale = ""
+        var scartoPc: Double? = null
         var mandate = emptyList<Visione>()
         val r = try {
             if (confermate.haCopie() || tutte.isNotEmpty() || scarichi.elenco.any { it.ambito.isNotEmpty() }) {
                 val scoperta = pc.posizioni(Ambiti.domanda(inCorso, aperto))
                 if (pc.cookie() != sessione || scoperta.opt("ok") != true) return false
                 attuale = Ambiti.di(scoperta)
+                scartoPc = (scoperta.opt("adesso") as? Number)?.toDouble()?.let { it - ora() }
                 // A PC that cannot identify itself is accepted only while nothing was ever confirmed for a scope.
                 if (attuale == Ambiti.AMBIGUO) { if (!scoperta.isNull("recupero_ambito") || confermate.haCopie()) return false }
                 else if (!confermate.preparaAmbito(scoperta, corpo)) return false
             }
             mandate = tutte.filter { Ambiti.spetta(it.ambito, attuale) }
-            corpo.put("voci", JSONArray(mandate.map { it.json() }))
             if (corpo.has("recupero_ambito") && !aperto) corpo.put("recupero_copia", true) // not during playback
-            corpo.put("adesso", ora()) // correct clock offset at upload, not at discovery
+            val adesso = ora()
+            corpo.put("adesso", adesso) // correct clock offset at upload, not at discovery
+            corpo.put("voci", JSONArray(mandate.map { it.aOrologio(adesso, contatore(), avvio, scartoPc).json() }))
             pc.posizioni(corpo)
         } catch (e: CancellationException) { throw e } catch (e: Exception) { return false }
         if (!ripresa && pc.cookie() == sessione && r.opt("ok") == false && corpo.has("recupero_ambito") &&
@@ -265,6 +295,7 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
         }
         if (!confermate.confermaAmbito(corpo, r) || !confermate.conserva(r)) return false
         copie.custodisci(r)
+        (r.opt("adesso") as? Number)?.toDouble()?.let { quando -> runCatching { contatto.writeText(quando.toString()) } }
         val scarto = ora() - r.optDouble("adesso", ora())
         synchronized(this) {
             // Ciò che è cambiato mentre si mandava resta da mandare.
@@ -284,9 +315,11 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
         val qui = scarichi.di(cosa) ?: return
         // A copy downloaded in one profile does not follow what is watched in another.
         if (Ambiti.valido(qui.ambito) && qui.ambito != attuale) return
-        if (v.quando <= qui.quando + 1) return
+        // A date of here in the future comes from a wrong clock: it must not stop for ever what arrives from the PC.
+        fun nota(s: Scaricato) = if (s.quando > ora() + 60) 0.0 else s.quando
+        if (v.quando <= nota(qui) + 1) return
         scarichi.ricorda(cosa) {
-            if (v.quando > it.quando + 1) it.copy(posizione = v.pos, quando = v.quando, visto = v.finito) else it
+            if (v.quando > nota(it) + 1) it.copy(posizione = v.pos, quando = v.quando, visto = v.finito) else it
         }
     }
 
@@ -300,6 +333,8 @@ class Visioni private constructor(contesto: Context, private val scarichi: Scari
         @Volatile private var unico: Visioni? = null
         fun di(contesto: Context): Visioni = unico ?: synchronized(this) { unico ?: Visioni(contesto.applicationContext, Scarichi.di(contesto)).also { unico = it } }
         internal fun nuovoPerProve(contesto: Context, scarichi: Scarichi) = Visioni(contesto.applicationContext, scarichi)
+        /** Seconds since the phone was turned on, sleep included. A variable only for the tests. */
+        internal var contatore: () -> Double = { android.os.SystemClock.elapsedRealtime() / 1000.0 }
         fun ora() = System.currentTimeMillis() / 1000.0
     }
 }

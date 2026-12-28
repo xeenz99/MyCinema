@@ -540,7 +540,7 @@ class Dati:
             with profili.mantieni_attivo():
                 if profili.contesto_attivo() != contesto:
                     raise NonAncora("profilo cambiato")
-                return {"ok": True, "recupero_ambito": riprese.ambito_recupero()}
+                return {"ok": True, "adesso": ora, "recupero_ambito": riprese.ambito_recupero()}
         scarto = ora - _numero(corpo.get("adesso"))   # l'orologio del dispositivo può essere sbagliato
         dispositivo = str(corpo.get("dispositivo") or "app")[:60]
         voci = []

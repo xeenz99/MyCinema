@@ -238,6 +238,23 @@ struct Visione: Codable, Equatable {
     let finito: Bool
     /// See Ambiti. Optional, so that the points saved by earlier versions are still read. Never sent with the point.
     var ambito: String?
+    /// What does not depend on the clock: seconds since the phone was turned on, which start it was, and the PC time of the last exchange.
+    var mono: Double?
+    var avvio: String?
+    var dopo: Double?
+    /// When it was really seen, in the clock of now. [scarto]: PC time minus phone time, if the PC says it.
+    func aOrologio(_ adesso: Double, _ monoOra: Double, _ avvioOra: String, _ scarto: Double?) -> Double {
+        var q = quando
+        // The counter also runs while the phone sleeps: in the same start it is worth more than the clock.
+        if let mono, avvio == avvioOra, monoOra >= mono, abs(adesso - (monoOra - mono) - q) > 60 { q = adesso - (monoOra - mono) }
+        if let scarto, let dopo {
+            let minimo = dopo - scarto
+            // Impossible time: right after the last exchange. Whatever another device did later still wins.
+            // If the clock of the PC went back that limit means nothing.
+            if minimo <= adesso + 60, q < minimo - 5 || q > adesso + 60 { q = min(adesso, minimo) }
+        }
+        return q
+    }
     var corpo: [String: Any] { cosa.corpo.merging(["pos": pos, "durata": durata, "quando": quando, "finito": finito]) { a, _ in a } }
 }
 
@@ -358,6 +375,20 @@ struct CopiePc {
     }
 }
 
+/// A clock nobody can move: it runs also while the phone sleeps and starts again only when it is turned on.
+enum Contatore {
+    static func ora() -> Double { Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1_000_000_000 }
+    /// Without the number of this start the counter is only good while the app stays open.
+    static let avvio: String = {
+        var n = 0
+        guard sysctlbyname("kern.bootsessionuuid", nil, &n, nil, 0) == 0, n > 1 else { return "app-" + UUID().uuidString }
+        var c = [CChar](repeating: 0, count: n)
+        guard sysctlbyname("kern.bootsessionuuid", &c, &n, nil, 0) == 0 else { return "app-" + UUID().uuidString }
+        let s = String(cString: c)
+        return s.isEmpty ? "app-" + UUID().uuidString : s
+    }()
+}
+
 /// Quello che si guarda qui, finché MyCinema sul PC non lo sa. Resta anche se il PC è spento o l'app viene chiusa.
 actor Visioni {
     static let qui = Visioni(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("visioni.json"))
@@ -376,11 +407,13 @@ actor Visioni {
         }
     }
     /// Everything the PC has not confirmed, also the points held for another profile or of unknown origin.
+    private var contatto: URL { file.deletingPathExtension().appendingPathExtension("contatto-pc.txt") }
     func inAttesa() -> [Visione] { Array(coda.values) }
     /// Without the points held at the last exchange: asking again at once would change nothing.
     func daMandare() -> [Visione] { coda.values.filter { !trattenuti.contains($0.ambito) } }
     func annota(_ cosa: Cosa, _ pos: Double, _ durata: Double, finito: Bool? = nil, ambito: String? = nil) async {
-        let v = Visione(cosa: cosa, pos: pos, durata: durata, quando: Date().timeIntervalSince1970, finito: finito ?? Regole.finito(pos, durata), ambito: ambito)
+        let v = Visione(cosa: cosa, pos: pos, durata: durata, quando: Date().timeIntervalSince1970, finito: finito ?? Regole.finito(pos, durata), ambito: ambito,
+                        mono: Contatore.ora(), avvio: Contatore.avvio, dopo: (try? String(contentsOf: contatto, encoding: .utf8)).flatMap { Double($0) })
         coda[Posto(cosa: cosa, ambito: ambito)] = v
         salva()
         let p = pos, d = durata, f = v.finito, q = v.quando
@@ -394,22 +427,24 @@ actor Visioni {
         let sessione = gettone()
         let tutte = inAttesa()
         var corpo: [String: Any] = ["dispositivo": "iPhone", "in_corso": inCorso, "aperto": aperto, "conferma_singola": true, "recupero_confermato": true]
-        var attuale: String?
+        var attuale: String?, scartoPc: Double?
         let confermate = VisioniConfermate(file: file.deletingPathExtension().appendingPathExtension("confermate.json"))
         let copieConAmbito = await MainActor.run { Scarichi.qui.elenco.contains { $0.ambito != nil } }
         if confermate.haCopie || !tutte.isEmpty || copieConAmbito {
             guard let risposta = try? await chiedi(Ambiti.domanda(inCorso: inCorso, aperto: aperto)),
                   sessione == gettone(), Ambiti.vero(risposta.d["ok"]) else { return false }
             attuale = Ambiti.di(risposta)
+            if let q = risposta.d["adesso"] as? NSNumber { scartoPc = q.doubleValue - Date().timeIntervalSince1970 }
             if attuale == Ambiti.ambiguo {
                 // A PC that cannot identify itself is accepted only while nothing was ever confirmed for a scope.
                 guard risposta.d["recupero_ambito"] is NSNull, !confermate.haCopie else { return false }
             } else if !confermate.preparaAmbito(risposta, &corpo) { return false }
         }
         let mandate = tutte.filter { Ambiti.spetta($0.ambito, attuale) }
-        corpo["voci"] = mandate.map(\.corpo)
         if corpo["recupero_ambito"] != nil, !aperto { corpo["recupero_copia"] = true }  // not during playback
-        corpo["adesso"] = Date().timeIntervalSince1970  // correct clock offset at upload, not at discovery
+        let adesso = Date().timeIntervalSince1970, mono = Contatore.ora(), scartoOra = scartoPc
+        corpo["adesso"] = adesso  // correct clock offset at upload, not at discovery
+        corpo["voci"] = mandate.map { v in v.corpo.merging(["quando": v.aOrologio(adesso, mono, Contatore.avvio, scartoOra)]) { _, b in b } }
         guard let r = try? await chiedi(corpo) else { return false }
         let copie = CopiePc(file: file.deletingPathExtension().appendingPathExtension("copie-pc.json"))
         if !ripresa, sessione == gettone(), !Ambiti.vero(r.d["ok"]), let ambito = corpo["recupero_ambito"] as? String,
@@ -433,15 +468,17 @@ actor Visioni {
         }
         guard confermate.confermaAmbito(corpo, r), confermate.conserva(r) else { return false }
         copie.custodisci(r)
+        if r.num("adesso") > 0 { try? String(r.num("adesso")).write(to: contatto, atomically: true, encoding: .utf8) }
         let scarto = Date().timeIntervalSince1970 - (r.num("adesso") > 0 ? r.num("adesso") : Date().timeIntervalSince1970)
         for (i, v) in mandate.enumerated() where !riprova.contains(i) && coda[Posto(cosa: v.cosa, ambito: v.ambito)] == v { coda[Posto(cosa: v.cosa, ambito: v.ambito)] = nil }   // ciò che è cambiato intanto resta da mandare
         trattenuti = Set(coda.values.map(\.ambito).filter { !Ambiti.spetta($0, attuale) })
         salva()
-        let ancora = Set(coda.values.map(\.cosa)), adesso = attuale
+        let ancora = Set(coda.values.map(\.cosa)), ambitoOra = attuale, domani = Date().timeIntervalSince1970 + 60
         // Un altro dispositivo è andato più avanti: vale anche per la copia che c'è qui.
         let altri = r.lista("riprese").compactMap { o in Cosa(o).map { (cosa: $0, pos: o.num("pos"), quando: o.num("quando") + scarto, finito: o.si("finito")) } }.filter { !ancora.contains($0.cosa) }
+        // A date of here in the future comes from a wrong clock: it must not stop for ever what arrives from the PC.
         // A copy downloaded in one profile does not follow what is watched in another.
-        await MainActor.run { for a in altri { Scarichi.qui.ricorda(a.cosa) { if a.quando > $0.quando + 1, !Ambiti.valido($0.ambito) || $0.ambito == adesso { $0.posizione = a.pos; $0.quando = a.quando; $0.visto = a.finito } } } }
+        await MainActor.run { for a in altri { Scarichi.qui.ricorda(a.cosa) { if a.quando > ($0.quando > domani ? 0 : $0.quando) + 1, !Ambiti.valido($0.ambito) || $0.ambito == ambitoOra { $0.posizione = a.pos; $0.quando = a.quando; $0.visto = a.finito } } } }
         return true
     }
     private func salva() {

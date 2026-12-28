@@ -584,7 +584,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
             "ferma" -> { poniDomanda(null); esci() }
             "pausa" -> player.playWhenReady = false
             "riprendi" -> { poniDomanda(null); player.playWhenReady = true }
-            "vai" -> if (iniziato) vai(o.optDouble("pos", 0.0))
+            "vai" -> if (iniziato) vai(if (o.has("di")) posizione() + o.optDouble("di", 0.0) else o.optDouble("pos", 0.0))   // "di" parte dal punto vero, "pos" dalla stima del PC
             "sonno" -> if (iniziato) {
                 val chiedi = o.optString("tipo") == "chiedi"
                 val segno = o.optJSONObject("segno")

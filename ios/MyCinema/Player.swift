@@ -341,7 +341,7 @@ import SwiftUI
         case "ferma": domanda = nil; chiudi()
         case "pausa": player.pause()
         case "riprendi": rispondi(sveglio: true); riparte()
-        case "vai": if iniziato { vai(o.d["pos"] as? Double ?? Double(o.intero("pos") ?? 0)) }
+        case "vai": if iniziato { vai(o.d["di"] == nil ? o.num("pos") : pos + o.num("di")) }   // "di" parte dal punto vero, "pos" dalla stima del PC
         case "sonno": sonno(o)
         default: break
         }

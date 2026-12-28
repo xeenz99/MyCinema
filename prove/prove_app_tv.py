@@ -841,6 +841,35 @@ p.fineFlusso();assert.equal(p.pos,1000);assert.equal(p.chiusure,1);assert.equal(
 assert.deepEqual(chiamate,[990000,995000]);
 """)
 
+    def test_dieci_secondi_dal_telefono(self):
+        """Owner, 29 Dec: +10 from the phone moved the TV by 7, 8 or 11 seconds. The estimate of the PC no longer counts."""
+        ascolto = (ROOT / "tv/js/ascolto.js").read_text(encoding="utf-8").replace('"use strict";', "")
+        self.prova(ascolto + r"""
+Object.assign(globalThis,{Memoria:{leggi:()=>"tv-1"},Pc:{nomeTv:()=>"TV"},corpo:()=>({film:"a"})});
+const invii=[]; Ascolto.manda=()=>{invii.push(Ascolto.stato(0).video.pos);return Promise.resolve();}; Ascolto.vivo=true;
+const p=player(100); p.cosa={film:"a"}; for (const k of ["passo","vai","annullaSalti","tempo","limiteSalto","durata"]) p[k]=Player[k];
+Object.assign(Player,p);
+// Slow presses, each finished before the next, with an estimate that is late or ahead.
+for (const [stima,atteso] of [[107,110],[121,120],[128,130]]) {
+  Ascolto.esegui({ordine:"vai",di:10,pos:stima});
+  assert.equal(Ascolto.stato(0).video.pos,atteso,"the PC knows at once where the TV is going");
+  timer(Player); risposta(); assert.equal(Player.pos,atteso);
+}
+// Quick presses, also while the TV is still moving.
+Ascolto.esegui({ordine:"vai",di:10,pos:131}); Ascolto.esegui({ordine:"vai",di:10,pos:131}); timer(Player);
+Ascolto.esegui({ordine:"vai",di:-30,pos:101}); risposta(); timer(Player); risposta();
+assert.equal(Player.pos,120);
+// A chosen point, and a PC of an earlier version, which sends only the point.
+Ascolto.esegui({ordine:"vai",pos:400}); risposta(); assert.equal(Player.pos,400);
+assert.deepEqual(chiamate,[110000,120000,130000,150000,120000,400000]);
+""")
+
+    def test_gli_altri_player_sommano_al_punto_vero(self):
+        for percorso, atteso in (("android/app/src/main/java/it/mycinema/app/PlayerActivity.kt", 'posizione() + o.optDouble("di", 0.0)'),
+                                 ("ios/MyCinema/Player.swift", 'pos + o.num("di")'), ("ui_web/app.js", '"salta:" + Math.round(o.di)')):
+            with self.subTest(percorso):
+                self.assertIn(atteso, (ROOT / percorso).read_text(encoding="utf-8"))
+
     def test_fine_con_salto_pendente_e_nuovo_video(self):
         self.prova(r"""
 const p=player(980);

@@ -2856,6 +2856,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     else if (cmd === "pause") { if (!video.paused) video.pause(); }
     else if (cmd === "pausa") { if (video.paused) video.play().catch(() => {}); else video.pause(); }
     else if (cmd === "sigla") { const b = $("[data-salta]", root); if (b && !b.hidden) b.click(); }
+    else if (/^salta:-?\d{1,3}$/.test(cmd)) saltaDi(Number(cmd.slice(6)));   // dal punto vero, non da quello stimato dal PC
     else if (/^vai:\d{1,6}$/.test(cmd)) vaiAlSecondo(Number(cmd.slice(4)));
     else if (cmd === "prossimo") { stato.prossimoAnnullato = false; vaiAlProssimo(); }
   };
@@ -4200,7 +4201,7 @@ const Ascolto = {
       chiudiModale();
       location.hash = "#/" + o.pagina;
     } else if (o.ordine === "ferma") { if (PLAYER) await chiudiPlayer(); } else if (PLAYER && o.ordine === "pausa") PLAYER.video.pause();
-    else if (PLAYER && o.ordine === "vai") PLAYER.comando("vai:" + Math.round(Number(o.pos) || 0));
+    else if (PLAYER && o.ordine === "vai") PLAYER.comando(Number.isFinite(o.di) ? "salta:" + Math.round(o.di) : "vai:" + Math.round(Number(o.pos) || 0));
     else if (PLAYER && o.ordine === "volume") { const v = PLAYER.video; v.muted = false; v.volume = Math.round(Math.max(0, Math.min(1, v.volume + .1 * o.di)) * 10) / 10; }
     else if (PLAYER && o.ordine === "riprendi") PLAYER.video.play().catch(() => {});
   },

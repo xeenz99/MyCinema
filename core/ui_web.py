@@ -2484,7 +2484,8 @@ class Server:
             elif comando == "vai" and type(corpo.get("pos")) in (int, float) and 0 <= corpo["pos"] <= max(0, video["durata"] - 1):
                 dispositivi.ordina(ident, {"ordine": "vai", "pos": round(corpo["pos"], 1)})
             elif comando == "salta" and type(corpo.get("di")) in (int, float) and abs(corpo["di"]) <= 600:
-                dispositivi.ordina(ident, {"ordine": "vai", "pos": round(min(max(0, video["pos"] + corpo["di"]), max(0, video["durata"] - 1)), 1)})
+                # Only the player knows its exact point: "di" is the jump asked for, "pos" is the estimate for apps up to beta 37.
+                dispositivi.ordina(ident, {"ordine": "vai", "di": corpo["di"], "pos": round(min(max(0, video["pos"] + corpo["di"]), max(0, video["durata"] - 1)), 1)})
             elif comando in ("prima", "dopo") and (altro := self.dati.vicini(video)[comando == "dopo"]):
                 dispositivi.guarda(ident, altro, 0, self.nome_video(altro))
             elif comando == "volume" and d["app"] == "MyCinema" and corpo.get("di") in (-1, 1):

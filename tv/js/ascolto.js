@@ -7,7 +7,7 @@ const Ascolto = {
   stato(attesa) {
     const p = Player.aperto && Player.pronto && Player.cosa, sveglio = this.sveglio;
     this.sveglio = false;
-    return { dispositivo: this.id(), nome: Pc.nomeTv(), app: "MyCinema per TV", attesa, sveglio, video: p ? Object.assign(corpo(Player.cosa), { pos: Player.pos, durata: Player.durata(), pausa: Player.inPausa }) : null };
+    return { dispositivo: this.id(), nome: Pc.nomeTv(), app: "MyCinema per TV", attesa, sveglio, video: p ? Object.assign(corpo(Player.cosa), { pos: Player.cerca === null ? Player.pos : Player.cerca, durata: Player.durata(), pausa: Player.inPausa }) : null };
   },
   async manda(attesa) {
     const r = await Pc.chiedi("/api/comandi", this.stato(attesa), attesa * 1000 + 10000);
@@ -32,7 +32,11 @@ const Ascolto = {
     } else if (o.ordine === "tasto") premiTasto(o.tasto);   // dal telefono che fa da telecomando
     else if (o.ordine === "testo") { App.via(); if (Player.aperto) return; App.pila = ["cerca/" + String(o.testo || "").replace(/#/g, " ")]; App.disegna(); }
     else if (o.ordine === "ferma") { App.via(); Player.chiudi(); } else if (o.ordine === "pausa" || o.ordine === "riprendi") Player.pausa(o.ordine === "pausa");
-    else if (o.ordine === "vai" && Player.aperto && Player.pronto) { Player.vai(Number(o.pos) || 0); setTimeout(() => this.novita(), 700); }
+    else if (o.ordine === "vai" && Player.aperto && Player.pronto) {
+      // «+10» si somma al punto vero di questo player, come dal telecomando della TV: quello del PC è una stima.
+      if (Number.isFinite(o.di)) Player.passo(o.di); else Player.vai(Number(o.pos) || 0);
+      setTimeout(() => this.novita(), 700);
+    }
     else if (o.ordine === "sonno" && Player.aperto && Player.pronto) {
       Player.dorme = Boolean(o.segno);   // il PC ha rimesso il punto di quando era sveglio: questo non deve coprirlo
       if (o.tipo !== "chiedi") Player.pausa(true);

@@ -135,8 +135,9 @@ class DaUnAltroDispositivo(ComandaDalPC):
     def test_telecomando(self):
         ep = {"serie": self.sid, "st": 1, "ep": 4}
         self.assertEqual(self.ordini("salta", ep, di=-30)[1][0]["ordine"], "vai")
+        self.assertEqual(self.ordini("salta", ep, di=30)[1][0]["di"], 30)   # the player adds it to its own point
         self.assertAlmostEqual(self.ordini("salta", ep, di=30)[1][0]["pos"], 130, delta=2)
-        self.assertEqual(self.ordini("salta", ep, di=-600), (True, [{"ordine": "vai", "pos": 0}]))
+        self.assertEqual(self.ordini("salta", ep, di=-600), (True, [{"ordine": "vai", "di": -600, "pos": 0}]))
         self.assertEqual(self.ordini("ferma", ep), (True, [{"ordine": "ferma"}]))
         self.assertEqual(self.ordini("tasto", ep, tasto="ok"), (True, [{"ordine": "tasto", "tasto": "ok"}]))
         for storto in (("tasto", dict(tasto="spegni")), ("salta", dict(di="x")), ("salta", dict(di=9999)), ("volume", dict(di=1)), ("testo", dict(testo=" "))):

@@ -27,7 +27,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-from . import android, lingua, recupero_aggiornamento
+from . import android, lingua, recupero_aggiornamento, rete_sicura
 from .versione import REPO, VERSIONE
 
 UA = {"User-Agent": "MyCinema-updater", "Accept": "application/vnd.github+json"}
@@ -277,9 +277,33 @@ def _url_pacchetto_valido(url, versione, installer):
         return False
 
 
+# Download URLs begin on GitHub (already checked against repository and tag).
+# Keep installer asset redirects and source archive redirects in separate HTTPS families.
+_HOST_DOWNLOAD = {
+    "github.com": frozenset({"github.com", "release-assets.githubusercontent.com",
+                             "objects.githubusercontent.com", "github-releases.githubusercontent.com"}),
+    "api.github.com": frozenset({"api.github.com", "codeload.github.com"}),
+}
+
+
+class _RedirectPacchetto(urllib.request.HTTPRedirectHandler):
+    def __init__(self, hosts):
+        self.hosts = hosts
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if rete_sicura.host_https(newurl) not in self.hosts:
+            if fp is not None:
+                fp.close()
+            raise rete_sicura.DestinazioneNonConsentita()
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _scarica(url, avanzamento=None):
+    hosts = _HOST_DOWNLOAD.get(rete_sicura.host_https(url))
+    if hosts is None:
+        raise rete_sicura.DestinazioneNonConsentita()
     req = urllib.request.Request(url, headers={"User-Agent": UA["User-Agent"]})
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with urllib.request.build_opener(_RedirectPacchetto(hosts)).open(req, timeout=60) as r:
         tot = int(r.headers.get("Content-Length") or 0)
         buf, letti = io.BytesIO(), 0
         while True:

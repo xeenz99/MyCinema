@@ -248,6 +248,73 @@ class ProveInstallazione(unittest.TestCase):
                         "https://github.com@esempio.invalid/xeenz99/MyCinema/releases/download/v1.8.0/setup.exe"):
                 self.assertFalse(aggiornamenti._url_pacchetto_valido(url, "1.8.0", True))
 
+    def test_download_pacchetto_rifiuta_redirect_estranei_prima_della_connessione(self):
+        from email.message import Message
+        from urllib.request import BaseHandler, ProxyHandler, build_opener
+        from urllib.response import addinfourl
+        from core import rete_sicura
+
+        # A regression to urlopen must fail without making a real network request.
+        self.enterContext(patch.object(aggiornamenti.urllib.request, "urlopen",
+                                       side_effect=AssertionError("unexpected unguarded download")))
+        installer = "https://github.com/xeenz99/MyCinema/releases/download/v1.8.0/setup.exe"
+        asset = "https://release-assets.githubusercontent.com/asset?token=fixture"
+        sorgente = "https://api.github.com/repos/xeenz99/MyCinema/zipball/v1.8.0"
+        zip_url = "https://codeload.github.com/xeenz99/MyCinema/legacy.zip/refs/tags/v1.8.0"
+
+        class Trasporto(BaseHandler):
+            handler_order = 50
+
+            def __init__(self, rotte):
+                self.rotte = rotte
+                self.contatti = []
+
+            def https_open(self, req):
+                url = req.full_url
+                self.contatti.append(url)
+                destinazione = self.rotte[url]
+                intestazioni = Message()
+                if destinazione is None:
+                    intestazioni["Content-Length"] = "8"
+                    risposta = addinfourl(io.BytesIO(b"package!"), intestazioni, url, 200)
+                    risposta.msg = "OK"
+                else:
+                    intestazioni["Location"] = destinazione
+                    risposta = addinfourl(io.BytesIO(), intestazioni, url, 302)
+                    risposta.msg = "Found"
+                return risposta
+
+            http_open = https_open
+
+        for origine, cdn in ((installer, asset), (sorgente, zip_url)):
+            trasporto = Trasporto({origine: cdn, cdn: None})
+            with patch.object(aggiornamenti.urllib.request, "build_opener",
+                              side_effect=lambda handler: build_opener(ProxyHandler({}), handler, trasporto)):
+                self.assertEqual(aggiornamenti._scarica(origine), b"package!")
+                self.assertEqual(trasporto.contatti, [origine, cdn])
+
+        for origine, cdn, vietato in (
+                (installer, asset, "https://example.invalid/evil.exe"),
+                (installer, asset, "http://release-assets.githubusercontent.com/asset"),
+                (installer, asset, "https://user@release-assets.githubusercontent.com/asset"),
+                (installer, asset, "https://release-assets.githubusercontent.com:8443/asset"),
+                (installer, asset, "https://release-assets.githubusercontent.com.evil.invalid/asset"),
+                (installer, asset, "https://codeload.github.com/other/archive"),
+                (sorgente, zip_url, asset)):
+            with self.subTest(vietato=vietato):
+                trasporto = Trasporto({origine: cdn, cdn: vietato})
+                with patch.object(aggiornamenti.urllib.request, "build_opener",
+                                  side_effect=lambda handler: build_opener(ProxyHandler({}), handler, trasporto)):
+                    with self.assertRaises(rete_sicura.DestinazioneNonConsentita):
+                        aggiornamenti._scarica(origine)
+                self.assertEqual(trasporto.contatti, [origine, cdn])
+
+        with patch.object(aggiornamenti.urllib.request, "build_opener") as apri:
+            for url in (asset, "http://github.com/file", "https://example.invalid/setup.exe"):
+                with self.assertRaises(rete_sicura.DestinazioneNonConsentita):
+                    aggiornamenti._scarica(url)
+            apri.assert_not_called()
+
     def test_sorgenti_archivio_incoerente_lascia_installazione_intatta(self):
         import io
         import tempfile

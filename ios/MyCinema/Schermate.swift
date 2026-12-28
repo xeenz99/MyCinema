@@ -228,6 +228,8 @@ struct Lettura<D, C: View>: View {
     let leggi: (Pc) async throws -> D
     /// Ciò che il PC calcola in sottofondo si rilegge dopo questi secondi.
     var ancora: (D) -> Double? = { _ in nil }
+    /// Online enrichment is optional; the local content stays visible on failure.
+    var arricchisci: ((Pc, D) async throws -> D)? = nil
     @ViewBuilder let contenuto: (D) -> C
     @State private var dati: D?
     @State private var errore: String?
@@ -240,7 +242,16 @@ struct Lettura<D, C: View>: View {
             do {
                 while true {
                     let d = try await leggi(pc)
+                    try Task.checkCancellation()
                     dati = d; errore = nil
+                    if let arricchisci {
+                        do {
+                            let extra = try await arricchisci(pc, d)
+                            try Task.checkCancellation()
+                            dati = extra
+                        } catch is CancellationError { return }
+                        catch { Registro.scrivi("scheda: dettagli aggiuntivi non disponibili") }
+                    }
                     guard let s = ancora(d) else { break }
                     try await Task.sleep(nanoseconds: UInt64(s * 1e9))
                 }
@@ -290,7 +301,12 @@ struct BottoneScarico: View {
 
 struct PaginaFilm: View {
     let id: String
-    var body: some View { Lettura(leggi: { try await $0.film(id) }) { ContenutoFilm(s: $0) } }
+    var body: some View {
+        Lettura(leggi: { try await $0.film(id, soloBase: true) }, arricchisci: { pc, base in
+            guard base.base.tmdb != nil else { return base }
+            return try await pc.film(id)
+        }) { ContenutoFilm(s: $0) }
+    }
 }
 
 struct ContenutoFilm: View {

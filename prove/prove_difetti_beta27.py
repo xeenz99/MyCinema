@@ -60,6 +60,32 @@ class Base(unittest.TestCase):
         return str(p)
 
 
+class SchedaFilmRapida(Base):
+    def test_scheda_locale_indipendente_dai_collegati_online(self):
+        self.film("Captain Marvel", 2019, 123)
+        fid = self.dati._id_film("Captain Marvel", 2019)
+        dettagli = {"durata": 120, "trama": "Dettagli", "saga": {"id": 456, "nome": "Saga"}}
+        with patch.object(tmdb, "attivo", return_value=True), \
+                patch.object(tmdb, "dettagli_film", return_value=dettagli) as det, \
+                patch.object(tmdb, "saga", return_value=[]) as saga, \
+                patch.object(self.dati, "_collegati", return_value=({"nome": "Universo", "parti": []}, None)) as universo:
+            base = self.dati.film(fid, solo_base=True)
+            self.assertEqual((base["id"], base["titolo"], base["tmdb"]), (fid, "Captain Marvel", 123))
+            self.assertIsNone(base["saga"])
+            self.assertIsNone(base["collegati"])
+            det.assert_not_called()
+            saga.assert_not_called()
+            universo.assert_not_called()
+            piena = self.dati.film(fid)
+            self.assertEqual(piena["id"], base["id"])
+            self.assertEqual(piena["durata"], 120)
+            self.assertEqual(piena["collegati"]["nome"], "Universo")
+            det.assert_called_once_with(123)
+            saga.assert_called_once_with(456)
+            universo.assert_called_once_with(123)
+        self.assertIn("errore", self.dati.film("inesistente", solo_base=True))
+
+
 class EdizioniERimozione(Base):
     def test_riedizione_non_diventa_il_film_base(self):
         from core import catalogo

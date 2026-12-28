@@ -1267,7 +1267,7 @@ class Dati:
         return result
 
     # ------------------------------------------------------------------ scheda film
-    def film(self, fid):
+    def film(self, fid, solo_base=False):
         from core import coda, giudizi, media, tmdb, visti
         copie = self.copie_film(fid)
         if not copie:
@@ -1276,7 +1276,8 @@ class Dati:
         info_film = getattr(media.analizza_libreria, "film_info", {})
         b = self._film_breve(titolo, anno, percorso, info_film, visti.carica(), copie=copie)
         det, parti, universo, altre = {}, [], None, None
-        if b.get("tmdb") and tmdb.attivo():
+        # Native clients can display local content before optional online requests.
+        if not solo_base and b.get("tmdb") and tmdb.attivo():
             try:
                 det = tmdb.dettagli_film(b["tmdb"]) or {}
                 if det.get("saga"):
@@ -2332,7 +2333,7 @@ class Server:
                 if percorso == "/api/serie":
                     return self._manda(200, server.dati.serie(arg("id")))
                 if percorso == "/api/film":
-                    return self._manda(200, server.dati.film(arg("id")))
+                    return self._manda(200, server.dati.film(arg("id"), solo_base=True) if arg("base") == "1" else server.dati.film(arg("id")))
                 if percorso == "/api/film_dopo":
                     return self._manda(200, server.dati.film_dopo(arg("id")))
                 if percorso == "/api/extra":

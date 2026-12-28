@@ -114,6 +114,20 @@ class PezzoLento(unittest.TestCase):
             self.assertEqual(conversione.PezzoInArrivo(type("L", (), {"mp4": False, "pezzo": staticmethod(rotto)})(), 0).read(9), b"")
 
 
+class SchedeRapide(unittest.TestCase):
+    def test_scheda_prima_dei_dettagli_opzionali(self):
+        pc = (ROOT / "ios/MyCinema/Pc.swift").read_text(encoding="utf-8")
+        viste = (ROOT / "ios/MyCinema/Schermate.swift").read_text(encoding="utf-8")
+        self.assertIn('URLQueryItem(name: "base", value: "1")', pc)
+        film = viste.split("struct PaginaFilm:", 1)[1].split("struct ContenutoFilm:", 1)[0]
+        self.assertIn("film(id, soloBase: true)", film)
+        self.assertIn("return try await pc.film(id)", film)
+        lettura = viste.split("struct Lettura<", 1)[1].split("struct FrecciaEpisodio:", 1)[0]
+        self.assertLess(lettura.index("dati = d"), lettura.index("try await arricchisci(pc, d)"))
+        self.assertLess(lettura.index("try Task.checkCancellation()", lettura.index("let extra")), lettura.index("dati = extra"))
+        self.assertIn('catch { Registro.scrivi("scheda: dettagli aggiuntivi non disponibili") }', lettura)
+
+
 class RipreseConfermate(unittest.TestCase):
     def test_persistenza_prima_di_ack(self):
         codice = (ROOT / "ios/MyCinema/Pc.swift").read_text(encoding="utf-8")

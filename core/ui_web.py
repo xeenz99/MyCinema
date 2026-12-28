@@ -556,6 +556,12 @@ class Dati:
         with profili.mantieni_attivo():
             if profili.contesto_attivo() != contesto:
                 raise NonAncora("profilo cambiato")
+            if "recupero_precedente" in corpo:
+                confronto = riprese.verifica_ricevuta_recupero(corpo["recupero_precedente"])
+                if confronto not in ("allineato", "pc_piu_recente"):
+                    # No replay, no watched mark, no acknowledged upload on a suspected rollback.
+                    return {"ok": False, "adesso": ora, "accettate": 0, "riprova": list(range(len(inviate))),
+                            "recupero_stato": confronto}
             voci, obsolete = riprese.separa_reset_serie(voci)
             accettate = riprese.registra(voci, dispositivo)
             # Retry a missing watched mark, but never treat a manual reset as fresh playback.

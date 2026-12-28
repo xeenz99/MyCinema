@@ -210,3 +210,29 @@ def pubblica_registro(locale, prima, dati, indipendente, server, profilo):
         salva(indipendente, nuova, server, profilo, attesa=precedente)
         registri.scrivi(str(locale), nel_registro(nuova))
     return nel_registro(nuova)
+
+
+def ricevuta(copia):
+    """Opaque comparison metadata only: it is not proof of authenticity."""
+    ambito = hashlib.sha256(("mycinema-resume-v1|" + copia["server"] + "|" + copia["profilo"]).encode("utf-8")).hexdigest()
+    return {"versione": 1, "ambito": ambito, "revisione": copia["revisione"], "impronta": copia["sha256"]}
+
+
+def confronta_ricevuta(precedente, autorevole):
+    """An untrusted client can stop its own upload, never authorize recovery."""
+    if (not isinstance(precedente, dict) or set(precedente) != {"versione", "ambito", "revisione", "impronta"}
+            or type(precedente["versione"]) is not int or precedente["versione"] != 1
+            or type(precedente["revisione"]) is not int or not 0 < precedente["revisione"] < 2**53
+            or any(not isinstance(precedente[k], str) or not re.fullmatch(r"[a-f0-9]{64}", precedente[k])
+                   for k in ("ambito", "impronta"))):
+        return "ricevuta_non_valida"
+    if autorevole is None:
+        return "copia_pc_non_disponibile"
+    corrente = ricevuta(autorevole)
+    if precedente["ambito"] != corrente["ambito"]:
+        return "ambito_diverso"
+    if precedente["revisione"] > corrente["revisione"]:
+        return "cliente_piu_recente"
+    if precedente["revisione"] == corrente["revisione"] and precedente["impronta"] != corrente["impronta"]:
+        return "conflitto"
+    return "allineato" if precedente["revisione"] == corrente["revisione"] else "pc_piu_recente"

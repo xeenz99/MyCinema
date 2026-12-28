@@ -185,6 +185,34 @@ class RecuperoRiprese(unittest.TestCase):
                     riprese.ricevuta_recupero()
 
 
+    def test_preflight_rileva_rollback_senza_riprodurre_eventi(self):
+        from contextlib import nullcontext
+        from core import registri, riprese_recupero as rr
+        prima = self.snapshot(1200)
+        nuova = self.snapshot(600, prima, reset_serie={"serie (1999)|regolari": 190})
+        registri.scrivi(str(self.locale), rr.nel_registro(prima))
+        rr.salva(self.indipendente, prima, *self.scope, attesa=None)
+        ricevuta = rr.ricevuta(nuova)
+        locale = self.locale.read_bytes()
+        backup = self.indipendente.read_bytes()
+        with patch.object(riprese, "_file", return_value=str(self.locale)), \
+                patch.object(riprese, "_config_recupero", return_value=(str(self.indipendente), *self.scope)), \
+                patch.object(riprese.profili, "mantieni_attivo", side_effect=lambda: nullcontext()):
+            self.assertEqual(riprese.verifica_ricevuta_recupero(ricevuta), "cliente_piu_recente")
+            self.assertEqual(riprese.verifica_ricevuta_recupero(rr.ricevuta(prima)), "allineato")
+            self.assertEqual(riprese.verifica_ricevuta_recupero(dict(rr.ricevuta(prima), impronta="f"*64)), "conflitto")
+            self.assertEqual(riprese.verifica_ricevuta_recupero(dict(ricevuta, ambito="f"*64)), "ambito_diverso")
+            self.assertEqual(riprese.verifica_ricevuta_recupero(dict(ricevuta, revisione=True)), "ricevuta_non_valida")
+            self.assertEqual(self.locale.read_bytes(), locale)
+            self.assertEqual(self.indipendente.read_bytes(), backup)
+            rr.salva(self.indipendente, nuova, *self.scope, attesa=prima)
+            self.assertEqual(riprese.verifica_ricevuta_recupero(ricevuta), "allineato")
+            self.assertEqual(riprese.verifica_ricevuta_recupero(rr.ricevuta(prima)), "pc_piu_recente")
+            self.assertEqual(self.locale.read_bytes(), locale)  # preflight itself does not restore
+            with patch.object(riprese, "_config_recupero", return_value=None):
+                self.assertEqual(riprese.verifica_ricevuta_recupero(ricevuta), "copia_pc_non_disponibile")
+
+
 
 class Preparazione(Base):
     def setUp(self):
@@ -365,6 +393,20 @@ class ArrivatoQui(Preparazione):
 class ProveRiprese(Preparazione):
     def manda(self, *voci, adesso=None, **altro):
         return self.dati.posizioni(dict({"adesso": self.ora if adesso is None else adesso, "dispositivo": "S24", "voci": list(voci)}, **altro))
+
+
+    def test_posizioni_rollback_sospetto_non_conferma_eventi(self):
+        voce = {"film": self.id, "pos": 600, "durata": 3600, "quando": self.ora}
+        ricevuta = {"versione": 1, "ambito": "a"*64, "revisione": 20, "impronta": "b"*64}
+        with patch.object(riprese, "verifica_ricevuta_recupero", return_value="cliente_piu_recente") as verifica, \
+                patch.object(riprese, "registra") as registra, \
+                patch.object(self.dati, "_dopo_visione") as dopo:
+            r = self.manda(voce, recupero_precedente=ricevuta)
+            self.assertFalse(r["ok"])
+            self.assertEqual((r["riprova"], r["accettate"], r["recupero_stato"]), ([0], 0, "cliente_piu_recente"))
+            verifica.assert_called_once_with(ricevuta)
+            registra.assert_not_called()
+            dopo.assert_not_called()
 
     def test_posizioni_ricevuta_solo_su_richiesta(self):
         ricevuta = {"versione": 1, "ambito": "a" * 64, "revisione": 1, "impronta": "b" * 64}

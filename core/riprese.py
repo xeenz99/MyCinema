@@ -399,7 +399,6 @@ def ricevuta_recupero():
     Called while the profile transaction is held. Do not expose the machine
     identity, profile ID, paths or private full-registry data to the client.
     """
-    import hashlib
     with profili.mantieni_attivo(), _blocco:
         dati = registri.leggi(_file(), dict, rigorosa=True)
         if riprese_recupero.CHIAVE_RECUPERO not in dati:
@@ -409,10 +408,36 @@ def ricevuta_recupero():
             if not isinstance(intestazione, dict):
                 raise riprese_recupero.ConflittoRiprese("Invalid recovery header")
             copia = riprese_recupero.dal_registro(dati, intestazione.get("server"), profili.id_attivo())
-            ambito = hashlib.sha256(("mycinema-resume-v1|" + copia["server"] + "|" + copia["profilo"]).encode("utf-8")).hexdigest()
-            return {"versione": 1, "ambito": ambito, "revisione": copia["revisione"], "impronta": copia["sha256"]}
+            return riprese_recupero.ricevuta(copia)
         except riprese_recupero.ConflittoRiprese as exc:
             raise registri.Illeggibile("Resume recovery receipt unavailable") from exc
+
+
+def verifica_ricevuta_recupero(precedente):
+    """Read-only preflight against the independently persisted PC generation.
+
+    If the client remembers a newer generation, do not accept new events
+    against a potentially rolled-back PC. The receipt is deliberately not a
+    credential and cannot write, recover or generate watched evidence.
+    """
+    with profili.mantieni_attivo(), _blocco:
+        try:
+            dati = registri.leggi(_file(), dict, rigorosa=True)
+            config = _config_recupero(dati)
+            if config is None:
+                return riprese_recupero.confronta_ricevuta(precedente, None)
+            indipendente, server, profilo = config
+            locale = riprese_recupero.dal_registro(dati, server, profilo)
+            copia = riprese_recupero.leggi(indipendente, server, profilo)
+            if locale is None:
+                if copia is None or copia["dati"] != (dati or {"versione": 1, "voci": {}}):
+                    return "copia_pc_non_disponibile"
+            elif copia is None or copia["revisione"] < locale["revisione"]:
+                return "copia_pc_non_disponibile"
+            autorevole = riprese_recupero.scegli(locale, copia, server, profilo)
+            return riprese_recupero.confronta_ricevuta(precedente, autorevole)
+        except (OSError, riprese_recupero.ConflittoRiprese):
+            return "copia_pc_non_disponibile"
 
 
 def revisione():

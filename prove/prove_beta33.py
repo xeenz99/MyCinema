@@ -327,6 +327,27 @@ class Ripresa(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg")
 class Anteprime(Cartella):
+    def test_dimensioni_fogli_e_versione_cache(self):
+        for sorgente, attese in (((3840, 2160), (480, 270)),
+                                  ((2160, 3840), (270, 480)),
+                                  ((160, 90), (160, 90)),
+                                  ((1920, 800), (480, 200))):
+            with self.subTest(sorgente=sorgente):
+                w, h = anteprime.dimensioni(*sorgente)
+                self.assertEqual((w, h), attese)
+                self.assertLessEqual(w * anteprime.COLONNE, 2400)
+                self.assertLessEqual(h * anteprime.RIGHE, 2400)
+        film = str(self.dir / "fonte.mkv")
+        Path(film).write_bytes(b"fixture")
+        nuovo = anteprime._posto(film)
+        with patch.object(anteprime, "VERSIONE", 1):
+            vecchio = anteprime._posto(film)
+            Path(vecchio).mkdir(parents=True)
+            (Path(vecchio) / "indice.json").write_text('{"fogli":1}', encoding="utf-8")
+        self.assertNotEqual(nuovo, vecchio)
+        self.assertTrue(anteprime.da_fare([film]))
+        self.assertEqual(Path(film).read_bytes(), b"fixture")
+
     def test_fogli_giusti_e_spazio(self):
         film = str(self.dir / "film.mkv")
         # The level of grey tells the second: the picture for a time must come from that time.
@@ -334,12 +355,13 @@ class Anteprime(Cartella):
         self.assertTrue(anteprime.da_fare([film]))
         anteprime.lavora([film])
         d = anteprime.di(film)
-        self.assertEqual((d["passo"], d["fogli"], d["alto"]), (5, 2, 136))
+        self.assertEqual((d["passo"], d["fogli"], d["largo"], d["alto"], d["colonne"], d["righe"]),
+                         (5, 6, 160, 90, 5, 5))
         self.assertFalse(anteprime.da_fare([film]))
         grezzo = subprocess.run(["ffmpeg", "-v", "error", "-i", anteprime.foglio(film, 1), "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
-        x, y = 120, 68   # first picture of the second sheet: 500 s
-        self.assertAlmostEqual(grezzo[y * 2400 + x], (16 + 500 % 200 - 16) * 255 / 219, delta=8)
-        self.assertIsNone(anteprime.foglio(film, 2))
+        x, y = 80, 45   # first picture of the second sheet: 125 s
+        self.assertAlmostEqual(grezzo[y * (d["largo"] * d["colonne"]) + x], 125 * 255 / 219, delta=8)
+        self.assertIsNone(anteprime.foglio(film, 6))
         self.assertGreater(anteprime.spazio(), 0)
         self.assertGreater(anteprime.fai_posto([film]), 0)
         self.assertEqual(anteprime.fai_posto([film], limite=0), 0)
@@ -348,12 +370,17 @@ class Anteprime(Cartella):
     def test_anteprime_durante_visione(self):
         from core import coordinatore, peso
         film = str(self.dir / "film.mkv")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=160x90:r=2:d=122", "-c:v", "libx264", "-preset", "ultrafast", "-g", "4", film], check=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=640x360:r=2:d=122", "-c:v", "libx264", "-preset", "ultrafast", "-g", "4", film], check=True)
         stop = threading.Event()
         with patch.object(peso, "in_affanno", return_value=False), patch.object(coordinatore, "_pressione_cpu", return_value=.2):
             self.assertTrue(anteprime.prepara(film, stop, coordinatore.RitmoAnalisi(stop, True)))
-        self.assertEqual(anteprime.di(film)["fogli"], 1)
-        self.assertTrue(Path(anteprime.foglio(film, 0)).is_file())
+        d = anteprime.di(film)
+        self.assertEqual((d["fogli"], d["largo"], d["alto"], d["colonne"], d["righe"]), (1, 480, 270, 5, 5))
+        foglio = anteprime.foglio(film, 0)
+        self.assertTrue(Path(foglio).is_file())
+        grezzo = subprocess.run(["ffmpeg", "-v", "error", "-i", foglio, "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                                capture_output=True, check=True).stdout
+        self.assertEqual(len(grezzo), 2400 * 1350)
         self.assertFalse(stop.is_set())
 
     def test_fermato_a_meta_non_lascia_niente(self):

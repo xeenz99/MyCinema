@@ -1,6 +1,6 @@
 """Le immagini che si vedono spostandosi sulla barra del video.
 
-Le prepara il PC in background, a ritmo ridotto durante la visione (non durante un gioco): un'immagine ogni pochi secondi, raccolte in fogli da 100.
+Le prepara il PC in background, a ritmo ridotto durante la visione (non durante un gioco): un'immagine ogni pochi secondi, raccolte in fogli da 25.
 Stanno in una cartella con un limite di spazio: quando è piena escono quelle guardate meno di recente. I video non si toccano."""
 import hashlib
 import json
@@ -12,9 +12,9 @@ import time
 
 from core import android, cartelli, controllo_file, diretto, peso
 
-VERSIONE = 1
-COLONNE = RIGHE = 10
-LARGO = 240
+VERSIONE = 2  # Rebuild old low-resolution preview sheets, never the source video.
+COLONNE = RIGHE = 5
+LARGO = 480
 HDR = ("smpte2084", "arib-std-b67")
 LIMITE = 1024 * 1024 * 1024
 LIBERI = 5 * 1024 ** 3        # sotto questo spazio libero sul disco non se ne fanno altre
@@ -73,12 +73,18 @@ def da_fare(percorsi):
     return False
 
 
-def _comando(percorso, ogni, alto, hdr, da, quante, uscita):
+def dimensioni(largo, alto):
+    """Keep the source aspect ratio and bound both sheet axes; never enlarge a small source."""
+    scala = min(1, LARGO / max(largo, alto))
+    return tuple(max(2, int(n * scala / 2) * 2) for n in (largo, alto))
+
+
+def _comando(percorso, ogni, largo, alto, hdr, da, quante, uscita):
     colori = ",eq=contrast=1.25:saturation=1.6:brightness=.04" if hdr else ""   # l'HDR visto così com'è è grigio: basta per riconoscere la scena
-    filtri = f"fps=1/{ogni}:start_time=0:round=down,scale={LARGO}:{alto},format=yuv420p{colori},tile={COLONNE}x{RIGHE}"
+    filtri = f"fps=1/{ogni}:start_time=0:round=down,scale={largo}:{alto},format=yuv420p{colori},tile={COLONNE}x{RIGHE}"
     # Solo i fotogrammi interi: si decodifica una piccola parte del film.
     return [controllo_file._strumento("ffmpeg"), "-v", "error", "-nostdin", "-y", "-threads", "2", "-filter_threads", "1", "-skip_frame", "nokey", "-ss", str(da), "-t", str(quante * ogni), "-i", percorso,
-            "-map", "0:v:0", "-an", "-sn", "-dn", "-vf", filtri, "-frames:v", "1", "-q:v", "6", uscita]
+            "-map", "0:v:0", "-an", "-sn", "-dn", "-vf", filtri, "-frames:v", "1", "-q:v", "4", uscita]
 
 
 def prepara(percorso, stop=None, ritmo=None):
@@ -95,12 +101,13 @@ def prepara(percorso, stop=None, ritmo=None):
     try:
         largo, alto = video.get("larghezza") or 0, video.get("altezza") or 0
         if durata >= 120 and largo and alto:
-            ogni, h = passo(durata), max(2, round(LARGO * alto / largo / 2) * 2)
+            ogni = passo(durata)
+            w, h = dimensioni(largo, alto)
             per_foglio = COLONNE * RIGHE
             fogli = max(1, math.ceil((durata - 1) / ogni / per_foglio))
             fatti = 0
             for n in range(fogli):
-                esito = cartelli._leggi(_comando(percorso, ogni, h, video.get("trasferimento") in HDR, n * per_foglio * ogni, per_foglio, os.path.join(lavoro, f"{n}.jpg")), stop, ritmo)
+                esito = cartelli._leggi(_comando(percorso, ogni, w, h, video.get("trasferimento") in HDR, n * per_foglio * ogni, per_foglio, os.path.join(lavoro, f"{n}.jpg")), stop, ritmo)
                 if esito is None:
                     return False
                 if not os.path.isfile(os.path.join(lavoro, f"{n}.jpg")):
@@ -108,7 +115,7 @@ def prepara(percorso, stop=None, ritmo=None):
                 fatti += 1
             # L'audio può durare un po' più del video: può mancare solo l'ultimo foglio.
             if fatti and fatti >= fogli - 1:
-                indice = {"passo": ogni, "largo": LARGO, "alto": h, "colonne": COLONNE, "righe": RIGHE, "fogli": fatti}
+                indice = {"passo": ogni, "largo": w, "alto": h, "colonne": COLONNE, "righe": RIGHE, "fogli": fatti}
         if (stop is not None and stop.is_set()) or _posto(percorso) != posto:
             return False
         with open(os.path.join(lavoro, "indice.json"), "w", encoding="utf-8") as f:

@@ -33,8 +33,8 @@ const overlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.
 try {
   p.cerca=30;p.saltoDa=0;p.attesa=true;p.testoSub='First line\nSecond line\nThird line';
   p.leggiAnteprime=()=>{};
-  for(const [w,h] of [[320,180],[180,320],[0,0]]) {
-    p.anteprime=w?{chi:chi(p.cosa),largo:w,alto:h,colonne:4,righe:4,passo:5,fogli:1}:null;
+  for(const [w,h,cols] of [[320,180,4],[180,320,4],[480,270,5],[270,480,5],[0,0,4]]) {
+    p.anteprime=w?{chi:chi(p.cosa),largo:w,alto:h,colonne:cols,righe:cols,passo:5,fogli:1}:null;
     p.aggiorna();
     const salto=document.querySelector('#p-salto'), attesa=document.querySelector('#p-attesa');
     const buttons=[...document.querySelectorAll('.p-centro button')];
@@ -45,9 +45,9 @@ try {
     results.push({visible:!salto.hidden&&!attesa.hidden,buttons:buttons.length,preview,spinner,
       clear:!overlap(preview,spinner)&&targets.every(e=>!overlap(preview,rect(e))&&!overlap(spinner,rect(e))),
       image:w?Boolean(img&&rect(img).width<=240.01&&rect(img).height<=144.01
-        &&Math.abs(parseFloat(img.style.backgroundSize)-rect(img).width*4)<.05
-        &&Math.abs(parseFloat(img.style.backgroundPositionX)+rect(img).width*2)<.05
-        &&Math.abs(parseFloat(img.style.backgroundPositionY)+rect(img).height)<.05):!img,
+        &&Math.abs(parseFloat(img.style.backgroundSize)-rect(img).width*cols)<.05
+        &&Math.abs(parseFloat(img.style.backgroundPositionX)+rect(img).width*(6%cols))<.05
+        &&Math.abs(parseFloat(img.style.backgroundPositionY)+rect(img).height*Math.floor(6/cols))<.05):!img,
       hit,stable:old===salto.firstElementChild,focus:document.activeElement===focus});
   }
   p.cerca=null;p.attesa=false;p.aggiorna();
@@ -57,7 +57,7 @@ try {
 
 
 def sovrapposizioni_valide(r):
-    return r["closed"] and len(r["results"]) == 3 and all(
+    return r["closed"] and len(r["results"]) == 5 and all(
         x["visible"] and x["buttons"] == 3 and x["clear"] and x["image"] and x["hit"]
         and x["stable"] and x["focus"] for x in r["results"])
 

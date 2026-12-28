@@ -15,6 +15,13 @@ enum Esempi {
 }
 
 final class DatiProve: XCTestCase {
+    func testFormatoCompatibileSoloSuRichiesta() {
+        XCTAssertEqual(Regole.formatoVideo(hdr: false, compatibile: false), Regole.dispositivo)
+        XCTAssertEqual(Regole.formatoVideo(hdr: true, compatibile: false), Regole.dispositivo + ",hdr")
+        XCTAssertEqual(Regole.formatoVideo(hdr: true, compatibile: true), "h264,aac,apple")
+        XCTAssertEqual(Regole.formatoVideo(hdr: false, compatibile: true), "h264,aac,apple")
+    }
+
     func testCorsiePlayerSenzaSovrapposizioni() {
         for (w, h) in [(844,390),(740,360),(568,320),(390,844),(320,568)] as [(CGFloat,CGFloat)] {
             let l = DisposizionePlayer(misura: CGSize(width: w, height: h))

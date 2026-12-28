@@ -38,6 +38,30 @@ class PerIPhone(unittest.TestCase):
         self.assertFalse(conversione.piano(info("hevc"), leggi_dispositivo("h264,hevc,aac"))["mp4"])
         self.assertTrue(conversione.piano(info("hevc"), leggi_dispositivo("h264,hevc,aac"))["copia_video"])   # others unchanged
 
+    def test_formato_compatibile_esplicito(self):
+        codice = re.search(r'if compatibile \{ return "([^"]+)" \}', DATI)[1]
+        d = leggi_dispositivo(codice)
+        self.assertTrue(d["apple"])
+        self.assertFalse(d["hdr"])
+        self.assertFalse(conversione.piano(info("hevc"), d)["copia_video"])
+        self.assertFalse(conversione.piano(info("hevc"), d)["mp4"])
+        self.assertTrue(conversione.piano(info("h264", "aac"), d)["copia_video"])
+        self.assertFalse(conversione.piano(info("h264", "ac3"), d)["copia_audio"])
+        self.assertTrue(conversione.piano(info("hevc"), leggi_dispositivo(DICHIARA))["mp4"])
+
+    def test_diagnostica_e_riprova_senza_cambiare_preferenze(self):
+        pc = (ROOT / "ios/MyCinema/Pc.swift").read_text(encoding="utf-8")
+        player = (ROOT / "ios/MyCinema/Player.swift").read_text(encoding="utf-8")
+        self.assertIn('if percorso == "/api/riproduci"', pc)
+        self.assertIn('== .timedOut', pc)
+        self.assertIn('Video preparation is taking too long.', pc)
+        self.assertIn('Regole.formatoVideo(hdr: hdr, compatibile: compatibile)', pc)
+        self.assertIn('guard puoProvareCompatibile else { return }', player)
+        self.assertIn('qualita != "originale"', player)
+        self.assertIn('converti: convertito || traccia != nil || compatibile', player)
+        self.assertIn('compatibile = false; pos = 0', player)
+        self.assertIn('puntoApertura ?? (pos > 0 ? pos : nil)', player)
+
     def test_file_diretto_solo_in_un_contenitore_apple(self):
         d = leggi_dispositivo(DICHIARA)
         finto = type("D", (), {"percorso": lambda s, c: s.p, "_voce_ripresa": lambda s, c: None, "copertina": lambda s, *a: ""})()

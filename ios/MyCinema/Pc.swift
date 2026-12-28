@@ -81,7 +81,18 @@ final class Pc {
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         let dati: Data, risposta: URLResponse
-        do { (dati, risposta) = try await Pc.rete.data(for: r) } catch let e as URLError where e.code == .cancelled { throw CancellationError() } catch is CancellationError { throw CancellationError() } catch { ultimoGuasto = percorso + ": \(error as NSError)"; throw Guasto.assente }
+        do { (dati, risposta) = try await Pc.rete.data(for: r) } catch let e as URLError where e.code == .cancelled { throw CancellationError() } catch is CancellationError { throw CancellationError() } catch {
+            let guasto = error as NSError
+            // Do not log request URLs, tickets or titles in playback diagnostics.
+            ultimoGuasto = percorso + ": \(guasto.domain) \(guasto.code)"
+            if percorso == "/api/riproduci" {
+                Registro.scrivi("preparazione video: " + ultimoGuasto)
+                if (error as? URLError)?.code == .timedOut {
+                    throw Guasto.risposta(tr("La preparazione del video sta impiegando troppo tempo.", "Video preparation is taking too long."))
+                }
+            }
+            throw Guasto.assente
+        }
         guard let h = risposta as? HTTPURLResponse else { throw Guasto.assente }
         if h.statusCode == 403 { throw Guasto.pin }
         let o = (try? JSONSerialization.jsonObject(with: dati)) as? [String: Any]
@@ -162,8 +173,8 @@ final class Pc {
     }
     var gettone: String? { sessione.leggi(origine) }
 
-    func video(_ cosa: Cosa, posizione: Double?, audio: Int?, converti: Bool, larghezza: Int, hdr: Bool = false, lingua: String? = nil, qualita: String = "auto", ridotta: Double = 0) async throws -> Video {
-        var q = cosa.domanda + [URLQueryItem(name: "dispositivo", value: Regole.dispositivo + (hdr ? ",hdr" : "")), URLQueryItem(name: "larghezza", value: "\(larghezza)")]
+    func video(_ cosa: Cosa, posizione: Double?, audio: Int?, converti: Bool, larghezza: Int, hdr: Bool = false, lingua: String? = nil, qualita: String = "auto", ridotta: Double = 0, compatibile: Bool = false) async throws -> Video {
+        var q = cosa.domanda + [URLQueryItem(name: "dispositivo", value: Regole.formatoVideo(hdr: hdr, compatibile: compatibile)), URLQueryItem(name: "larghezza", value: "\(larghezza)")]
         if let p = posizione { q.append(URLQueryItem(name: "posizione", value: String(format: "%.1f", p))) }
         if let a = audio { q.append(URLQueryItem(name: "audio", value: "\(a)")) }
         if converti { q.append(URLQueryItem(name: "converti", value: "1")) }

@@ -36,6 +36,9 @@ import SwiftUI
     private var iniziato = false
     private var convertito = false
     private var senzaHdr = false
+    private var compatibile = false
+    private var puntoApertura: Double?
+    var puoProvareCompatibile: Bool { !locale && !compatibile && !iniziato && errore != nil && qualita != "originale" }
     private var saltate: Set<Double> = []
     private var orologioPlayer: Any?
     private var giro: Task<Void, Never>?
@@ -89,6 +92,7 @@ import SwiftUI
         lasciaSessione()
         scaduta = nil; anteprime = nil
         iniziato = false; attesa = true; errore = nil; salta = nil; offreProssimo = false; conto = 0; parole = []; scritta = ""
+        puntoApertura = da
         let c = cosa, prima = audio
         apertura = Task {
             do {
@@ -99,7 +103,7 @@ import SwiftUI
                     locale = false
                     if pc.biglietto.isEmpty { try await pc.apri() }
                     let largo = Int(max(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height))
-                    v = try await pc.video(c, posizione: da, audio: traccia, converti: convertito || traccia != nil, larghezza: largo, hdr: AVPlayer.eligibleForHDRPlayback && !senzaHdr, lingua: linguaAudio ?? Lingua.codice, qualita: qualita, ridotta: ridotta)
+                    v = try await pc.video(c, posizione: da, audio: traccia, converti: convertito || traccia != nil || compatibile, larghezza: largo, hdr: AVPlayer.eligibleForHDRPlayback && !senzaHdr, lingua: linguaAudio ?? Lingua.codice, qualita: qualita, ridotta: ridotta, compatibile: compatibile)
                     if Task.isCancelled { try? await pc.chiudi(v.sessione, da ?? 0, 1); return }
                     UserDefaults.standard.set(v.saltaSigle, forKey: "pc_salta_sigle")   // vale anche per i video scaricati
                     guard let x = pc.media(v.flusso) else { throw Guasto.risposta("flusso") }
@@ -117,7 +121,14 @@ import SwiftUI
                 player.replaceCurrentItem(with: item)
                 if pos > 1 { await player.seek(to: CMTime(seconds: pos, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: CMTime(seconds: 1, preferredTimescale: 600)) }
                 if !Task.isCancelled { player.playImmediately(atRate: velocita); Ascolto.qui.novita(); Ascolto.qui.avvia() }
-            } catch is CancellationError {} catch Guasto.risposta(let m) { errore = m } catch { errore = tr("Il PC non risponde.", "The PC does not answer.") }
+            } catch is CancellationError {} catch {
+                guard !Task.isCancelled, !chiuso else { return }
+                switch error as? Guasto {
+                case .risposta(let m)?: errore = m
+                case .pin?: errore = tr("Collegamento scaduto. Accedi di nuovo.", "Connection expired. Sign in again.")
+                default: errore = tr("Il PC non risponde.", "The PC does not answer.")
+                }
+            }
         }
     }
 
@@ -154,7 +165,12 @@ import SwiftUI
             annuncio = nil
         }
     }
-    func riprova() { tentativi = 0; fermoDa = 0; apri(pos > 0 ? pos : nil, audio) }
+    func riprova() { tentativi = 0; fermoDa = 0; apri(iniziato ? pos : (puntoApertura ?? (pos > 0 ? pos : nil)), audio) }
+    func riprovaCompatibile() {
+        guard puoProvareCompatibile else { return }
+        compatibile = true
+        riprova()
+    }
 
     private func tempo(_ s: Double) {
         guard iniziato, s.isFinite else { return }
@@ -274,7 +290,7 @@ import SwiftUI
         if !annota { iniziato = false }
         lasciaSessione(fino: fino)
         iniziato = false; domanda = nil; dorme = nil; chiesto = false
-        nome = n; cosa = c; annullato = false; saltate = []; convertito = false; senzaHdr = false; pos = 0; audio = nil; linguaAudio = nil; ridotta = 0; tentativi = 0; fermoDa = 0
+        nome = n; cosa = c; annullato = false; saltate = []; convertito = false; senzaHdr = false; compatibile = false; pos = 0; audio = nil; linguaAudio = nil; ridotta = 0; tentativi = 0; fermoDa = 0
         apri(da, nil)
     }
     /// Il flusso si è chiuso lontano dalla fine (PC riavviato, rete caduta): non è finito, si riprende da lì.
@@ -551,7 +567,13 @@ struct Comandi: View {
                     }
                     if let f = foglio { pannello(f).frame(width: min(400, g.size.width * 0.9)).frame(maxWidth: .infinity, alignment: .trailing).transition(.move(edge: .trailing)) }
                     if let e = m.errore {
-                        VStack(spacing: 18) { Text(e).multilineTextAlignment(.center); HStack { Button(tr("Riprova", "Retry")) { m.riprova() }.buttonStyle(Pieno()); Button(tr("Chiudi", "Close")) { m.chiudi() }.buttonStyle(Pieno(principale: false)) }.frame(maxWidth: 360) }
+                        VStack(spacing: 18) {
+                            Text(e).multilineTextAlignment(.center)
+                            HStack { Button(tr("Riprova", "Retry")) { m.riprova() }.buttonStyle(Pieno()); Button(tr("Chiudi", "Close")) { m.chiudi() }.buttonStyle(Pieno(principale: false)) }.frame(maxWidth: 360)
+                            if m.puoProvareCompatibile {
+                                Button(tr("Prova formato compatibile", "Try compatible format")) { m.riprovaCompatibile() }.buttonStyle(Pieno(principale: false)).frame(maxWidth: 360)
+                            }
+                        }
                             .padding(30).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black.opacity(0.85).ignoresSafeArea())
                     }
                 }

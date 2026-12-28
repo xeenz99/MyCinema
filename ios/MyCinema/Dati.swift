@@ -425,6 +425,11 @@ func cercaTitoli(_ titoli: [Titolo], _ testo: String) -> [Titolo] {
 enum Regole {
     /// Cosa legge un iPhone. «apple»: contenitori MP4 e MOV, il resto lo prepara il PC.
     static let dispositivo = "h264,hevc,aac,ac3,eac3,mp3,alac,apple"
+    /// Explicit player recovery: negotiate H.264/AAC without changing global preferences.
+    static func formatoVideo(hdr: Bool, compatibile: Bool) -> String {
+        if compatibile { return "h264,aac,apple" }
+        return dispositivo + (hdr ? ",hdr" : "")
+    }
     /// La stessa regola di core/riprese.py: niente dopo una pausa breve, poi 5, 10 e 20 secondi.
     static func indietro(_ fermo: Double) -> Double { fermo < 300 ? 0 : fermo < 3600 ? 5 : fermo < 86400 ? 10 : 20 }
     static func daSaltare(_ s: [Segmento], _ pos: Double, ultimo: Bool) -> Segmento? {

@@ -427,6 +427,52 @@ function finestraPulizia(p) {
 
 // Solo sul PC: una voce alla volta, con l'identità mostrata rimandata tale e quale al programma.
 // Titoli con uno storico contraddittorio (vengono dalle versioni che leggevano anche un altro programma): decide chi guarda.
+function finestraRecuperoStorico() {
+  const titolo = tr("settings.history_recovery", "Recupera visioni");
+  const campo = (id, label, attrs) => `<label class="etichetta-campo" for="${id}">${esc(label)}</label><input class="campo" id="${id}" ${attrs} required>`;
+  apriModale(titolo, `<p class="nota">${esc(tr("settings.history_recovery_desc"))}</p>
+    <form id="recupero-storico-form">
+      ${campo("recupero-titolo", tr("settings.history_recovery_title"), 'type="text" maxlength="160" autocomplete="off"')}
+      ${campo("recupero-anno", tr("settings.history_recovery_year"), 'inputmode="numeric" pattern="[12][0-9]{3}" maxlength="4"')}
+      ${campo("recupero-stagione", tr("settings.history_recovery_season"), 'type="number" min="1" max="500" step="1" value="1"')}
+      ${campo("recupero-dal", tr("settings.history_recovery_first"), 'type="number" min="1" max="10000" step="1" value="1"')}
+      ${campo("recupero-al", tr("settings.history_recovery_last"), 'type="number" min="1" max="10000" step="1"')}
+      <div class="piede"><button type="button" class="bp fantasma" data-chiudi>${esc(tr("web.annulla","Cancel"))}</button>
+        <button id="b-recupero-anteprima" class="bp primario">${esc(tr("settings.history_recovery_preview"))}</button></div>
+    </form>`, true);
+  const form = $("#recupero-storico-form"), b = $("#b-recupero-anteprima");
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    if (b.disabled || !form.reportValidity()) return;
+    b.disabled = true;
+    const c = {titolo: $("#recupero-titolo").value.trim(), anno: $("#recupero-anno").value.trim(),
+      stagione: Number($("#recupero-stagione").value), dal: Number($("#recupero-dal").value), al: Number($("#recupero-al").value)};
+    const r = await fai("recupero_storico_anteprima", c);
+    b.disabled = false;
+    if (!r.ok || !form.isConnected || $("#modale").hidden) return;
+    const lista = (chiave, voci) => `<p class="nota"><b>${esc(tr(chiave).replace("{count}", voci.length))}</b>${voci.length ? ": " + esc(voci.join(", ")) : ""}</p>`;
+    apriModale(titolo, `<h3>${esc(r.nome)}</h3><p class="nota">${esc(r.titolo_catalogo)} · TMDB #${esc(r.tmdb)}</p>
+      ${lista("settings.history_recovery_add", r.da_aggiungere)}
+      ${lista("settings.history_recovery_existing", r.gia_visti)}
+      ${lista("settings.history_recovery_reset", r.reset_da_rispettare)}
+      <p class="nota">${esc(tr("settings.history_recovery_safety"))}</p>
+      <div class="piede"><button type="button" class="bp fantasma" data-chiudi>${esc(tr("web.annulla","Cancel"))}</button>
+        <button id="b-recupero-riprova" type="button" class="bp">${esc(tr("settings.history_recovery_preview"))}</button>
+        ${r.da_aggiungere.length ? `<button id="b-recupero-conferma" type="button" class="bp primario">${esc(tr("settings.history_recovery_confirm"))}</button>` : ""}</div>`, true);
+    $("#b-recupero-riprova").onclick = finestraRecuperoStorico;
+    const salva = $("#b-recupero-conferma");
+    if (salva) salva.onclick = async () => {
+      if (salva.disabled) return;
+      salva.disabled = true;
+      const esito = await fai("recupero_storico_conferma", {token:r.token, conferma:true});
+      if (!esito.ok) return;
+      if (salva.isConnected && !$("#modale").hidden) chiudiModale();
+      HOME = null; HOME_T = 0;
+      avviso(tr("settings.history_recovery_done").replace("{count}", esito.aggiunti));
+      if (ancoraQui("impostazioni")) await P.impostazioni("backup");
+    };
+  };
+}
 function finestraConflitto(v) {
   apriModale(tr("settings.history_review", "History review"), `<p class="nota">${esc(tr("settings.history_review_list", "It is not certain that these were watched."))}</p>
     <ul class="elenco-conflitto">${v.voci.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
@@ -1477,7 +1523,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     interr("backup_auto", d.backup_auto, tr("settings.backup_auto","Backup automatico ogni giorno"), `${tr("settings.backup_desc","Impostazioni, visti, coda e dati di MyCinema. Pochi MB, tiene gli ultimi 7.")}<br>${tr("settings.folder", "Folder")}: <span class="mono">${esc(d.backup_cartella)}</span><br><span id="bk-esito">${testoEsitoBackup(d)}</span>${TELEFONO ? "" : `<br><span id="bk-disco">${tr("settings.backup_disk_checking", "Checking the backup disk…")}</span>`}`)
     + `<div class="azioni" style="gap:8px;margin-top:8px">${bp(tr("settings.fai_ora","Fai ora"), 'id="b-bk-ora"', "primario piccolo")}${bp(IC.cartella + tr("settings.scegli_cartella","Scegli cartella…"), 'id="b-bk-cart"', "piccolo")}${bp(tr("settings.apri","Apri"), `data-apri-cartella="${esc(d.backup_cartella)}"`, "piccolo")}${bp(IC.annulla + tr("settings.ripristina","Ripristina…"), 'id="b-bk-ripr"', "piccolo")}</div>`);
   const testoDisco = (x) => x === true ? tr("settings.backup_disk_distinct", "Separate disk detected") : x === false ? tr("settings.backup_disk_same", "Same disk: not independent") : tr("settings.backup_disk_unknown", "Disk independence not verified");
-  const verificaStorico = !TELEFONO && d.verifica_storico ? sez(tr("settings.history_review","Verifica storico"), voce(tr("settings.history_review","Verifica storico"), tr(d.verifica_storico.errore ? "settings.history_review_error" : d.verifica_storico.conflitto ? "settings.history_review_conflict" : "settings.history_review_clear"), d.verifica_storico.conflitto ? bp(tr("settings.history_review","Verifica storico"), 'id="b-verifica-storico"', "piccolo") : "")) : "";
+  const verificaStorico = !TELEFONO && d.verifica_storico ? sez(tr("settings.history_review","Verifica storico"), voce(tr("settings.history_review","Verifica storico"), tr(d.verifica_storico.errore ? "settings.history_review_error" : d.verifica_storico.conflitto ? "settings.history_review_conflict" : "settings.history_review_clear"), d.verifica_storico.conflitto ? bp(tr("settings.history_review","Verifica storico"), 'id="b-verifica-storico"', "piccolo") : "") + (!d.verifica_storico.errore && !d.verifica_storico.conflitto && d.verifica_storico.revisione > 0 ? voce(tr("settings.history_recovery"), tr("settings.history_recovery_desc"), bp(esc(tr("settings.history_recovery")), 'id="b-recupero-storico"', "piccolo")) : "")) : "";
   const aggiornamenti = sez(tr("settings.aggiornamenti","Aggiornamenti"),
     voce(tr("settings.version", "Version {version}").replace("{version}", esc(d.versione)), tr("settings.update_source", "Updates come from github.com/{repo}.").replace("{repo}", esc(d.repo)) + (d.aggiorna_da_solo ? "" : " " + tr("settings.update_requires_confirmation", "They are installed after your confirmation.")), bp(IC.aggiorna + tr("settings.controlla_ora","Controlla ora"), 'id="b-agg"', "piccolo"))
     + interr("aggiorna_da_solo", d.aggiorna_da_solo, tr("settings.installa_update","Installa da solo gli aggiornamenti"), tr("settings.installa_update_desc","Quando c'è una versione nuova la installa mentre non usi il PC (da 10 minuti) e non c'è niente in corso, poi si riapre. Se qualcosa va storto non riprova per un giorno."))
@@ -1610,6 +1656,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   if ($("#b-ntfy-copia")) $("#b-ntfy-copia").onclick = async () => { try { await navigator.clipboard.writeText(d.ntfy_nome); avviso(tr("settings.ntfy_copiato","Nome copiato: incollalo nell'app ntfy")); } catch (e) { avviso(d.ntfy_nome); } };
   if ($("#b-ntfy-prova")) $("#b-ntfy-prova").onclick = () => fai("prova_ntfy");
   $("#b-bk-ora").onclick = () => fai("backup_ora");
+  if ($("#b-recupero-storico")) $("#b-recupero-storico").onclick = finestraRecuperoStorico;
   const verificaStoricoBtn = $("#b-verifica-storico");
   if (verificaStoricoBtn) verificaStoricoBtn.onclick = async () => {
     if (d.verifica_storico.voci?.length) return finestraConflitto(d.verifica_storico);

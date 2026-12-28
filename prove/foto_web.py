@@ -663,6 +663,41 @@ def verifica_impostazioni_dom():
         assert storico_interazione.get("discoVisibile"), storico_interazione
         assert storico_interazione.get("chiamate") == [["verifica_storico", {
             "conferma": True, "revisione": 17, "contesto": ["fixture", 2]}]], storico_interazione
+        recupero = cdp_eval(ws, 291, """(async () => {
+          const paginaPrima=pagina, faiPrima=fai, chiamate=[];
+          try {
+            pagina=async (...args)=>{
+              const d=await paginaPrima(...args);
+              return args[0]==='impostazioni' ? {...d,verifica_storico:{conflitto:false,revisione:17,contesto:['f',2]}} : d;
+            };
+            fai=async (azione,dati={})=>{
+              chiamate.push([azione,dati]);
+              if(azione==='recupero_storico_anteprima') return {ok:true,token:'fixture',nome:'<b>Serie</b> (1999)',tmdb:11,
+                titolo_catalogo:'<b>Serie</b>',da_aggiungere:['1x2'],gia_visti:['1x1'],reset_da_rispettare:['1x3']};
+              return {ok:true,aggiunti:1};
+            };
+            await P.impostazioni('backup');
+            async function anteprima(){
+              $('#b-recupero-storico').click();
+              $('#recupero-titolo').value='Serie'; $('#recupero-anno').value='1999'; $('#recupero-al').value='3';
+              await $('#recupero-storico-form').onsubmit({preventDefault(){}});
+              return !!$('#b-recupero-conferma') && !$('#modale-corpo h3 b') && $('#modale-corpo h3').textContent==='<b>Serie</b> (1999)'
+                && ['1x1','1x2','1x3'].every(x=>$('#modale-corpo').textContent.includes(x));
+            }
+            const prima=await anteprima();
+            $('#modale-corpo [data-chiudi]').click();
+            const annullato=$('#modale').hidden && chiamate.length===1;
+            const seconda=await anteprima();
+            await $('#b-recupero-conferma').onclick();
+            return {prima,seconda,annullato,chiuso:$('#modale').hidden,chiamate};
+          } catch(e) { return {errore:String(e),chiamate}; }
+          finally {pagina=paginaPrima; fai=faiPrima; chiudiModale(); await P.impostazioni('backup');}
+        })()""")
+        assert recupero and all(recupero.get(k) for k in ("prima", "seconda", "annullato", "chiuso")), recupero
+        assert recupero["chiamate"] == [
+            ["recupero_storico_anteprima", {"titolo": "Serie", "anno": "1999", "stagione": 1, "dal": 1, "al": 3}],
+            ["recupero_storico_anteprima", {"titolo": "Serie", "anno": "1999", "stagione": 1, "dal": 1, "al": 3}],
+            ["recupero_storico_conferma", {"token": "fixture", "conferma": True}]], recupero
         # Quarantine dialog: synthetic entries only, no real action reaches the server.
         quarantena = cdp_eval(ws, 202, """(async () => {
           const faiPrima=fai, confermaPrima=conferma, chiamate=[];

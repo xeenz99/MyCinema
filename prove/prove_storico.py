@@ -85,6 +85,68 @@ class ProveRegistroIndipendente(unittest.TestCase):
             visti.applica_recupero_edizione(nome, 11, scheda, episodi, piano, conferma=True)
         self.assertNotIn(catalogo.chiave(nome), visti.carica()["serie"])
 
+    def test_recupero_storico_web_solo_pc_con_token_e_catalogo_server(self):
+        from core import tmdb
+        from core.ui_web_pagine import Pagine
+        pagina = object.__new__(Pagine)
+        pagina.app = SimpleNamespace()
+        nome = "Serie fixture (1999)"
+        richiesta = {"azione": "recupero_storico_anteprima", "titolo": "Serie fixture",
+                     "anno": "1999", "stagione": 1, "dal": 1, "al": 2}
+        scheda = {"id": 11, "name": "Serie fixture", "premiered": "1999-01-01", "stato_it": "Conclusa",
+                  "_embedded": {"episodes": [{"season": 1, "number": n} for n in (1, 2)]}}
+        visti.segna("Serie fixture (2011)", 1, 1)
+        prima = visti.carica()
+        with (patch.object(tmdb, "attivo", return_value=True),
+              patch.object(tmdb, "cerca_serie", return_value=11) as cerca,
+              patch.object(tmdb, "scheda_serie", return_value=scheda) as info):
+            self.assertFalse(pagina.fai(dict(richiesta, _remoto=True))["ok"])
+            self.assertFalse(pagina.fai(dict(richiesta, dal=True))["ok"])
+            cerca.assert_not_called()
+            self.assertFalse(pagina.fai({"azione": "recupero_storico_conferma", "conferma": True, "token": "fake"})["ok"])
+            piano = pagina.fai(dict(richiesta, scheda={"id": 999}))
+            self.assertTrue(piano["ok"], piano)
+            cerca.assert_called_once_with(nome)
+            info.assert_called_once_with(nome, id_tmdb=11, episodi_richiesti={1: {1, 2}})
+            self.assertEqual(piano["da_aggiungere"], ["1x1", "1x2"])
+            self.assertEqual(visti.carica(), prima)
+            conferma = {"azione": "recupero_storico_conferma", "token": piano["token"], "conferma": True}
+            for modifica in ({"_remoto": True}, {"token": "fake"}, {"conferma": 1}):
+                self.assertFalse(pagina.fai(dict(conferma, **modifica))["ok"])
+                self.assertEqual(visti.carica(), prima)
+            self.assertEqual(pagina.fai(dict(conferma, titolo="Altra", scheda={"id": 999})), {"ok": True, "aggiunti": 2})
+            self.assertEqual(cerca.call_count, 2)
+            self.assertEqual(info.call_count, 2)
+            self.assertFalse(pagina.fai(conferma)["ok"])
+            self.assertEqual(visti.episodi_visti(visti.carica(), nome), {(1, 1), (1, 2)})
+            self.assertEqual(visti.carica()["serie"][catalogo.chiave("Serie fixture (2011)")],
+                             prima["serie"][catalogo.chiave("Serie fixture (2011)")])
+
+    def test_recupero_storico_web_rifiuta_catalogo_cambiato_e_token_scaduto(self):
+        from core import tmdb
+        from core.ui_web_pagine import Pagine
+        pagina = object.__new__(Pagine)
+        pagina.app = SimpleNamespace()
+        richiesta = {"azione": "recupero_storico_anteprima", "titolo": "Serie fixture",
+                     "anno": "1999", "stagione": 1, "dal": 1, "al": 1}
+        scheda = {"id": 11, "premiered": "1999-01-01", "stato_it": "Conclusa",
+                  "_embedded": {"episodes": [{"season": 1, "number": 1}]}}
+        prima = visti.carica()
+        with (patch.object(tmdb, "attivo", return_value=True),
+              patch.object(tmdb, "cerca_serie", return_value=11),
+              patch.object(tmdb, "scheda_serie", return_value=scheda) as info):
+            for caso in ("catalogo", "scadenza", "profilo"):
+                with self.subTest(caso=caso):
+                    piano = pagina.fai(richiesta)
+                    self.assertTrue(piano["ok"], piano)
+                    conferma = {"azione": "recupero_storico_conferma", "token": piano["token"], "conferma": True}
+                    azione = (patch.object(tmdb, "scheda_serie", return_value=dict(scheda, premiered="2011-01-01"))
+                              if caso == "catalogo" else patch("core.ui_web_pagine.time.monotonic", return_value=pagina._recupero_storico[1] + 1)
+                              if caso == "scadenza" else patch.object(visti.profili, "contesto_attivo", return_value=(self.b, 999)))
+                    with azione:
+                        self.assertFalse(pagina.fai(conferma)["ok"])
+                    self.assertEqual(visti.carica(), prima)
+
     def test_indipendenza_fisica_backup(self):
         for dischi, atteso in [((0, 0), False), ((0, 1), True), ((0, None), None)]:
             with patch.object(backup, "_disco_fisico_windows", side_effect=dischi):

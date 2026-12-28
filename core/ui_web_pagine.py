@@ -3383,6 +3383,77 @@ class Pagine:
             archivio.aggiorna_visti()
         return {"ok": True}
 
+    def a_recupero_storico_anteprima(self, c):
+        """Local owner only; never use catalogue coordinates or metadata supplied by the browser."""
+        from core import lingua, profili, tmdb, visti
+        errore = {"ok": False, "errore": lingua.t("settings.history_recovery_error")}
+        if c.get("_remoto"):
+            return errore
+        self._recupero_storico = None
+        titolo, anno = c.get("titolo"), c.get("anno")
+        st, dal, al = c.get("stagione"), c.get("dal"), c.get("al")
+        if (not isinstance(titolo, str) or not 1 <= len(titolo.strip()) <= 160
+                or catalogo.anno_serie(titolo.strip()) or not isinstance(anno, str)
+                or not re.fullmatch(r"(?:19[3-9]|20[0-4])\d", anno)
+                or any(type(n) is not int for n in (st, dal, al))
+                or not 1 <= st <= 500 or not 1 <= dal <= al <= 10000 or al - dal >= 500):
+            return errore
+        nome = f"{titolo.strip()} ({anno})"
+        eps = [(st, n) for n in range(dal, al + 1)]
+        contesto = profili.contesto_attivo()
+        try:
+            if not tmdb.attivo():
+                return errore
+            sid = tmdb.cerca_serie(nome)
+            if not sid:
+                return errore
+            scheda = tmdb.scheda_serie(nome, id_tmdb=sid, episodi_richiesti={st: set(range(dal, al + 1))})
+            if contesto != profili.contesto_attivo():
+                return errore
+            piano = visti.anteprima_recupero_edizione(nome, sid, scheda, eps)
+            if piano["contesto"] != list(contesto):
+                return errore
+        except (OSError, ValueError, RuntimeError, TypeError, KeyError):
+            return errore
+        token = secrets.token_hex(24)
+        self._recupero_storico = (token, time.monotonic() + 600, nome, sid, eps, piano)
+        return {"ok": True, "token": token, "nome": nome, "tmdb": sid,
+                "titolo_catalogo": scheda.get("name") or nome,
+                **{k: piano[k] for k in ("da_aggiungere", "gia_visti", "reset_da_rispettare")}}
+
+    def a_recupero_storico_conferma(self, c):
+        from core import lingua, profili, tmdb, visti
+        errore = {"ok": False, "errore": lingua.t("settings.history_recovery_error")}
+        attesa = getattr(self, "_recupero_storico", None)
+        if c.get("_remoto") or c.get("conferma") is not True or not attesa:
+            return errore
+        token, scadenza, nome, sid, eps, piano = attesa
+        if c.get("token") != token or time.monotonic() > scadenza:
+            return errore
+        self._recupero_storico = None  # Single-use token; on any failure require a new preview.
+        try:
+            if list(profili.contesto_attivo()) != piano["contesto"] or not tmdb.attivo():
+                return errore
+            # Revalidate the actual catalogue, never the client's copy of the preview.
+            if tmdb.cerca_serie(nome) != sid:
+                return errore
+            richiesti = {}
+            for st, ep in eps:
+                richiesti.setdefault(st, set()).add(ep)
+            scheda = tmdb.scheda_serie(nome, id_tmdb=sid, episodi_richiesti=richiesti)
+            if time.monotonic() > scadenza:
+                return errore
+            aggiunti = visti.applica_recupero_edizione(nome, sid, scheda, eps, piano, conferma=True)
+        except (OSError, ValueError, RuntimeError, TypeError, KeyError):
+            return errore
+        archivio = getattr(self.app, "archivio_media", None)
+        if archivio is not None:
+            try:
+                archivio.aggiorna_visti()
+            except Exception:
+                logging.exception("Aggiornamento dopo recupero storico")
+        return {"ok": True, "aggiunti": aggiunti}
+
     @staticmethod
     def _giorni_rimasti(voce):
         from core import pulizia_visti

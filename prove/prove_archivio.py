@@ -145,6 +145,42 @@ class ProveArchivio(unittest.TestCase):
             self.assertEqual(archivio.cerca_copertine([("serie", "Serie")], log=lambda *_: None), 1)
         self.assertEqual(archivio.carica()["serie"]["serie"]["totale"], 22)
 
+    def test_archivio_edizione_esplicita_non_mostra_metadati_di_un_remake(self):
+        from core import catalogo, tmdb
+        nome = "Hunter × Hunter (1999)"
+        k = catalogo.chiave(nome)
+        errata = {"tipo": "anime", "titolo": "Hunter × Hunter", "anno": "2011",
+                  "tmdb": 2011, "totale": 148, "immagine": "sbagliata"}
+        archivio.ricorda({k: errata}, {})
+        dv = {"serie": {k: {"nome": nome, "episodi": {"1x1": "manuale"}}}, "film": {}}
+        serie, _ = archivio.non_piu_sul_pc(dv, set(), set())
+        self.assertEqual([(v["nome"], v["visti"], v["scheda"]) for v in serie], [(nome, 1, None)])
+        risposta = {"id": 2011, "name": "Hunter × Hunter", "first_air_date": "2011-01-01",
+                    "poster_path": "/remake.jpg"}
+        with patch.object(tmdb, "attivo", return_value=True), patch.object(tmdb, "chiama", return_value=risposta):
+            self.assertFalse(archivio.completa_da_tmdb(serie, [], log=lambda *_: None))
+        self.assertEqual(archivio.carica()["serie"][k], errata)  # preserve evidence; no silent rewrite
+
+    def test_ricerca_archivio_non_memorizza_anno_errato_o_ignoto(self):
+        from core import catalogo, tmdb
+        nome = "Hunter × Hunter (1999)"
+        k = catalogo.chiave(nome)
+        voce = {"chiave": k, "nome": nome, "scheda": None}
+        risposta = {"name": "Hunter × Hunter", "poster_path": "/poster.jpg", "number_of_episodes": 62,
+                    "last_episode_to_air": {"air_date": "2001-01-01", "season_number": 1, "episode_number": 62},
+                    "seasons": [{"season_number": 1, "episode_count": 62}]}
+        with patch.object(tmdb, "attivo", return_value=True), patch.object(tmdb, "cerca_serie", return_value=1999), \
+                patch.object(tmdb, "chiama") as dettagli:
+            for anno in ("2011-01-01", ""):
+                dettagli.return_value = dict(risposta, first_air_date=anno)
+                self.assertFalse(archivio.completa_da_tmdb([voce], [], log=lambda *_: None))
+                self.assertEqual(archivio.cerca_copertine([("serie", nome)], log=lambda *_: None), 0)
+                self.assertNotIn(k, archivio.carica()["serie"])
+                self.assertNotIn(k, archivio.carica()["non_trovati"])
+            dettagli.return_value = dict(risposta, first_air_date="1999-01-01")
+            self.assertTrue(archivio.completa_da_tmdb([voce], [], log=lambda *_: None))
+            self.assertEqual(archivio.carica()["serie"][k]["anno"], "1999")
+
     def test_comprimi_copertine_pesanti(self):
         from PIL import Image
         from core import media

@@ -168,6 +168,12 @@ def _applica_ricerche(risultati):
         return trovati
 
 
+def _anno_serie_coerente(nome, anno):
+    """An explicit edition cannot use another premiere year or an unknown year."""
+    richiesto = catalogo.anno_serie(nome)
+    return not richiesto or richiesto == str(anno or "")
+
+
 def non_piu_sul_pc(dv, presenti_serie, presenti_film):
     """Titoli visti (almeno un episodio, o il film) che non sono più nella libreria.
     Ritorna (serie, film): liste di {"chiave", "nome", "visti", "anno"?, "scheda"|None}."""
@@ -189,6 +195,8 @@ def non_piu_sul_pc(dv, presenti_serie, presenti_film):
         if n:
             gia.add(chiave)
             scheda = arch["serie"].get(chiave) or arch["serie"].get(k)
+            if scheda and not _anno_serie_coerente(principale, scheda.get("anno")):
+                scheda = None  # show the historic identity, not another edition's metadata
             serie.append({"chiave": chiave, "nome": principale, "visti": n, "scheda": scheda})
     film = []
     for k, v in dv.get("film", {}).items():
@@ -227,6 +235,8 @@ def completa_da_tmdb(serie, film, log=logging.info):
                 if sezione == "serie":
                     sid = (prima or {}).get("tmdb") or tmdb.cerca_serie(x["nome"])
                     r = tmdb.chiama(f"/tv/{sid}") if sid else None
+                    if r and not _anno_serie_coerente(x["nome"], (r.get("first_air_date") or "")[:4]):
+                        continue  # contradictory evidence is neither a match nor a permanent miss
                     pubblicati = tmdb.episodi_pubblicati_per_stagione(r) if r else None
                     scheda = {"tipo": "anime" if tmdb._anime(r) else "serie",
                               "titolo": r.get("name") or x["nome"], "anno": (r.get("first_air_date") or "")[:4],
@@ -285,6 +295,8 @@ def cerca_copertine(voci, log=logging.info):
                 if sezione == "serie":
                     sid = tmdb.cerca_serie(nome)
                     r = tmdb.chiama(f"/tv/{sid}") if sid else None
+                    if r and not _anno_serie_coerente(nome, (r.get("first_air_date") or "")[:4]):
+                        continue
                     pubblicati = tmdb.episodi_pubblicati_per_stagione(r) if r else None
                     scheda = {"tipo": "anime" if tmdb._anime(r) else "serie", "titolo": r.get("name") or nome,
                               "anno": (r.get("first_air_date") or "")[:4],

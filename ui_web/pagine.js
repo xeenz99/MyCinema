@@ -1699,7 +1699,7 @@ function sezProfili(p, sez) {
   if (p.errore) return sez(tr("web.profiles_title", "Profiles"), `<p class="spiega">${esc(p.errore)}</p>`);
   const righe = p.elenco.map((v) => `<div class="riga"><span class="ic-riga">${IC.persona}</span>
     <div class="corpo"><div class="t">${esc(v.nome)}${v.attivo ? ' <span class="etic ok">' + tr("web.profile_in_use", "in use") + '</span>' : ""}</div></div>
-    <div class="fine">${v.attivo ? "" : bp(tr("web.use_this", "Use this"), `data-prof-attiva="${esc(v.id)}" data-prof-nome="${esc(v.nome)}"`, "piccolo")}</div></div>`).join("");
+    <div class="fine">${v.attivo ? "" : bp(tr("web.use_this", "Use this"), `data-prof-attiva="${esc(v.id)}" data-prof-nome="${esc(v.nome)}"`, "piccolo") + (v.id === "principale" ? "" : bp(tr("web.delete_profile", "Delete…"), `data-prof-elimina="${esc(v.id)}" data-prof-nome="${esc(v.nome)}"`, "piccolo"))}</div></div>`).join("");
   return sez(tr("web.profiles_title", "Profiles"), `<p class="spiega" style="margin:0 0 10px">${tr("web.profiles_description", "Each profile has its own watched items, list and phone notifications. Folders and PC settings are shared.")}</p>
     <div class="righe">${righe}</div>
     <div class="azioni" style="gap:8px;margin-top:10px">${bp(IC.piu + tr("web.add_profile", "Add profile…"), 'id="b-prof-agg"', "piccolo")}
@@ -1719,6 +1719,11 @@ function collegaProfili(p) {
     if (!(await conferma(tr("web.switch_profile_confirm", "Switch to profile “{name}”? MyCinema safely stops background jobs and restarts.").replace("{name}", b.dataset.profNome), tr("web.switch_profile_title", "Switch profile")))) return;
     const r = await fai("profilo_attiva", { id: b.dataset.profAttiva });
     if (r.ok) avviso(tr("web.switching_profile_restart", "Switching profile: MyCinema will restart"));
+  });
+  $$("[data-prof-elimina]").forEach((b) => b.onclick = async () => {
+    if (!(await conferma(tr("web.delete_profile_confirm", "Delete the profile “{name}”? Its watched items, resume points, list and notifications are removed and are not added to any other profile. Movies and series are not touched.").replace("{name}", b.dataset.profNome), tr("web.delete_profile_title", "Delete profile")))) return;
+    const r = await fai("profilo_elimina", { id: b.dataset.profElimina });
+    if (r.ok) setTimeout(P.impostazioni, 300);
   });
   const mig = $("#b-prof-migra");
   if (mig) mig.onclick = async () => {

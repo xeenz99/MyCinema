@@ -2,6 +2,7 @@
 import copy
 from contextlib import contextmanager
 import json
+import logging
 import os
 import re
 import shutil
@@ -164,3 +165,43 @@ def crea(nome):
     dati["profili"].append(voce)
     salva(dati)
     return copy.deepcopy(voce)
+
+
+def elimina(profilo_id):
+    """Toglie un profilo che non è in uso. I suoi dati non passano a nessun altro profilo.
+
+    La cartella viene spostata intera in profili-eliminati, da cui si può recuperare a mano. L'identificativo
+    non viene mai riusato: i punti rimasti sui dispositivi per questo profilo non appartengono più a nessuno."""
+    if profilo_id == "principale":
+        raise ValueError("Il profilo principale non si può eliminare.")
+    with _BLOCCO:
+        dati = carica()
+        voce = next((v for v in dati["profili"] if v["id"] == profilo_id), None)
+        if voce is None:
+            raise ValueError("Profilo non trovato.")
+        if dati["attivo"] == profilo_id:
+            raise ValueError("Questo profilo è in uso: passa prima a un altro profilo.")
+        radice = android.cartella_dati()
+        cartella = os.path.join(radice, "profili", profilo_id)
+        copia = None
+        if os.path.lexists(cartella):
+            if os.path.islink(cartella) or not os.path.isdir(cartella):
+                raise RuntimeError("La cartella del profilo non è valida: non è stato eliminato niente.")
+            eliminati = os.path.join(radice, "profili-eliminati")
+            os.makedirs(eliminati, exist_ok=True)
+            copia = os.path.join(eliminati, datetime.now().strftime("%Y%m%d-%H%M%S-") + profilo_id)
+            os.rename(cartella, copia)   # stesso disco: o tutta o niente
+        dati["profili"] = [v for v in dati["profili"] if v["id"] != profilo_id]
+        try:
+            salva(dati)
+        except BaseException:
+            if copia:
+                os.rename(copia, cartella)
+            raise
+        try:   # la password salvata non serve alla copia
+            os.remove(os.path.join(radice, "credenziali", profilo_id + ".dpapi"))
+        except FileNotFoundError:
+            pass
+        except OSError:
+            logging.exception("credenziale del profilo eliminato")
+        return copy.deepcopy(voce)

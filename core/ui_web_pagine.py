@@ -3305,6 +3305,17 @@ class Pagine:
             return {"ok": False, "errore": str(exc)}
         return {"ok": True, "testo": f"Profilo «{voce['nome']}» pronto"}
 
+    def a_profilo_elimina(self, c):
+        from core import profili
+        try:
+            voce = profili.elimina(str(c.get("id") or ""))
+        except ValueError as exc:
+            return {"ok": False, "errore": str(exc)}
+        except (OSError, RuntimeError):
+            logging.exception("eliminazione di un profilo")
+            return {"ok": False, "errore": "Il profilo non è stato eliminato. Riprova tra poco."}
+        return {"ok": True, "testo": f"Profilo «{voce['nome']}» eliminato"}
+
     def a_profilo_attiva(self, c):
         from core import profili
         scelto = str(c.get("id") or "")

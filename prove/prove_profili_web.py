@@ -86,6 +86,43 @@ class ProveProfiliWeb(unittest.TestCase):
         self.assertTrue(P.a_profilo_crea(pag, {"nome": "Luca"})["ok"])
         self.assertFalse(P.a_profilo_crea(pag, {"nome": "LUCA"})["ok"])
 
+    def test_elimina_non_aggiunge_niente_al_principale(self):
+        import json
+        from core import percorsi_profili
+        pag, _ = self.pagine()
+        radice = Path(profili.cartella_dati("principale"))
+        mio = radice / "visti.json"
+        mio.write_text('{"mio": 1}', encoding="utf-8")
+        suo = Path(percorsi_profili.percorso_personale("riprese.json", self.sara["id"]))
+        suo.parent.mkdir(parents=True, exist_ok=True)
+        suo.write_text('{"suo": 1}', encoding="utf-8")
+        chiave = radice / "credenziali" / (self.sara["id"] + ".dpapi")
+        chiave.parent.mkdir(exist_ok=True)
+        chiave.write_bytes(b"x")
+        # Not the main one, not the one in use, not an invented one.
+        self.assertFalse(P.a_profilo_elimina(pag, {"id": "principale"})["ok"])
+        self.assertFalse(P.a_profilo_elimina(pag, {"id": "../x"})["ok"])
+        profili.imposta_attivo(self.sara["id"])
+        self.assertFalse(P.a_profilo_elimina(pag, {"id": self.sara["id"]})["ok"])
+        profili.imposta_attivo("principale")
+        self.assertTrue(suo.is_file())
+        # The register cannot be written: the profile stays whole.
+        with patch.object(profili, "salva", side_effect=OSError("disk")), self.assertLogs(level="ERROR"):
+            self.assertFalse(P.a_profilo_elimina(pag, {"id": self.sara["id"]})["ok"])
+        self.assertTrue(suo.is_file())
+        self.assertEqual(len(profili.elenco()), 2)
+        prima = profili.contesto_attivo()
+        self.assertTrue(P.a_profilo_elimina(pag, {"id": self.sara["id"]})["ok"])
+        self.assertEqual([v["id"] for v in profili.elenco()], ["principale"])
+        self.assertEqual(profili.contesto_attivo(), prima)
+        self.assertEqual(json.loads(mio.read_text(encoding="utf-8")), {"mio": 1})
+        self.assertFalse((radice / "riprese.json").exists())
+        self.assertFalse(suo.exists())
+        self.assertFalse(chiave.exists())
+        self.assertEqual([x.read_text(encoding="utf-8") for x in (radice / "profili-eliminati").rglob("riprese.json")], ['{"suo": 1}'])
+        # Same name again: a new identity, which does not inherit what is still waiting on the devices.
+        self.assertNotEqual(profili.crea("Sara")["id"], self.sara["id"])
+
     def test_esito_al_riavvio_quando_qualcosa_fallisce(self):
         pag, passi = self.pagine()
         with patch.object(aggiornamenti, "avvia_e_chiudi") as riapri:

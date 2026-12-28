@@ -393,6 +393,65 @@ const registro=()=>JSON.parse(Memoria.leggi("punti-confermati")||"{}");
         self.assertEqual(r.returncode, 0, r.stderr)
 
 
+    @unittest.skipUnless(shutil.which("node"), "node missing")
+    def test_punti_preflight_rollback_e_ambiti(self):
+        pc = (ROOT / "tv/js/pc.js").read_text(encoding="utf-8")
+        punti = pc[pc.index("const Punti = {"):pc.index("const Pc = {")]
+        js = r"""
+const assert=require("node:assert/strict"), dati=new Map(), invii=[];
+const Memoria={leggi:k=>dati.get(k)||"",scrivi:(k,v)=>dati.set(k,v)};
+const a="a".repeat(64), b="b".repeat(64), h="c".repeat(64);
+let attivo=a, rifiuta=true, cambio=false, ricevuta=false;
+const Pc={sessione:"s1",indirizzo:"pc1",nomeTv:()=>"TV",chiedi:async (_url,body)=>{
+  invii.push(body);
+  if(body.recupero_ambito_solo) {
+    if(cambio) Pc.sessione="s2";
+    return {ok:true,recupero_ambito:attivo};
+  }
+  return rifiuta ? {ok:false,riprova:[0],recupero_stato:"cliente_piu_recente"} : Object.assign({ok:true,riprova:[]},
+    ricevuta ? {recupero:{versione:1,ambito:attivo,revisione:8,impronta:h},riprese:body.voci} : {});
+}};
+""" + punti + r"""
+(async()=>{
+  const vecchio={film:"film",pos:600,durata:3600,quando:1,finito:false};
+  const nuovo={...vecchio,pos:700,quando:2};
+  Memoria.scrivi("punti-confermati",JSON.stringify({
+    [a]:{revisione:5,impronta:h,voci:[vecchio]},[b]:{revisione:7,impronta:h,voci:[vecchio]}
+  }));
+  const prima=Memoria.leggi("punti-confermati");
+  Punti.tieni(nuovo);
+  await Punti.manda();
+  assert.equal(invii.length,2);
+  assert.deepEqual(invii[0].voci,[]);
+  assert.equal(invii[1].recupero_ambito,a);
+  assert.deepEqual(invii[1].recupero_precedente,{versione:1,ambito:a,revisione:5,impronta:h});
+  assert.deepEqual(invii[1].voci,[nuovo]);
+  assert.deepEqual(Object.values(Punti.leggi()),[nuovo]);
+  assert.equal(Memoria.leggi("punti-confermati"),prima);
+  attivo=b;
+  await Punti.manda();
+  assert.equal(invii.at(-1).recupero_precedente.ambito,b);
+  assert.equal(invii.at(-1).recupero_precedente.revisione,7);
+  rifiuta=false;
+  await Punti.manda(); // A missing receipt is not a durable acknowledgement.
+  assert.deepEqual(Object.values(Punti.leggi()),[nuovo]);
+  cambio=true;
+  const n=invii.length;
+  await Punti.manda();
+  assert.equal(invii.length,n+1);
+  assert.deepEqual(Object.values(Punti.leggi()),[nuovo]);
+  cambio=false;ricevuta=true;
+  await Punti.manda();
+  assert.deepEqual(Punti.leggi(),{});
+  assert.equal(JSON.parse(Memoria.leggi("punti-confermati"))[b].revisione,8);
+  assert.equal(JSON.parse(Memoria.leggi("punti-confermati"))[a].revisione,5);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        r = subprocess.run([shutil.which("node"), "-"], input=js, capture_output=True,
+                           text=True, timeout=15, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+
     def test_durata_dei_sottotitoli(self):
         def d(*a):
             testo = (ROOT / "tv/js/regole.js").read_text(encoding="utf-8") + f"console.log(Regole.durataSottotitolo({','.join(map(json.dumps, a))}))"

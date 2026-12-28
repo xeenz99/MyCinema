@@ -41,7 +41,6 @@ def _firma(percorso):
 def _config_recupero(dati):
     """Use an existing backup directory; never create a new destination on a player ping."""
     from core import android, backup
-    import hashlib
     try:
         base = backup.destinazione()
     except RuntimeError as exc:
@@ -54,6 +53,23 @@ def _config_recupero(dati):
     radice = os.path.realpath(android.cartella_dati())
     if backup._percorsi_sovrapposti(base, radice):
         return None
+    scope = _identita_recupero(radice)
+    if scope is None:
+        return None
+    server, profilo = scope
+    percorso = os.path.join(base, "storico-persistente", profilo, "riprese-" + server + ".json")
+    reale = os.path.realpath(percorso)
+    try:
+        dentro = os.path.normcase(os.path.commonpath([base, reale])) == os.path.normcase(base)
+    except ValueError:
+        dentro = False
+    if not dentro or backup._percorsi_sovrapposti(reale, radice):
+        return None
+    return percorso, server, profilo
+
+
+def _identita_recupero(radice):
+    import hashlib
     # MachineGuid survives Windows restore points. Hash locally with the data
     # root; never expose or transmit the raw Windows identifier.
     if os.name != "nt":
@@ -68,16 +84,15 @@ def _config_recupero(dati):
     if not isinstance(identita, str) or not identita:
         return None
     server = hashlib.sha256((identita + "|" + os.path.normcase(radice)).encode("utf-8")).hexdigest()
-    profilo = profili.id_attivo()
-    percorso = os.path.join(base, "storico-persistente", profilo, "riprese-" + server + ".json")
-    reale = os.path.realpath(percorso)
-    try:
-        dentro = os.path.normcase(os.path.commonpath([base, reale])) == os.path.normcase(base)
-    except ValueError:
-        dentro = False
-    if not dentro or backup._percorsi_sovrapposti(reale, radice):
-        return None
-    return percorso, server, profilo
+    return server, profili.id_attivo()
+
+
+def ambito_recupero():
+    """Discover the active opaque scope even when the backup disk is missing."""
+    from core import android
+    with profili.mantieni_attivo(), _blocco:
+        scope = _identita_recupero(os.path.realpath(android.cartella_dati()))
+        return riprese_recupero.ambito(*scope) if scope is not None else None
 
 
 def _sincronizza_recupero(percorso, dati, modifica):

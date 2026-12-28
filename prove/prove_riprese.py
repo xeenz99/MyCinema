@@ -185,6 +185,19 @@ class RecuperoRiprese(unittest.TestCase):
                     riprese.ricevuta_recupero()
 
 
+    def test_ambito_disponibile_senza_backup(self):
+        from contextlib import nullcontext
+        from core import android, riprese_recupero as rr
+        with patch.object(riprese.profili, "mantieni_attivo", side_effect=nullcontext), \
+                patch.object(android, "cartella_dati", return_value=self.cartella.name), \
+                patch.object(riprese, "_identita_recupero", return_value=self.scope), \
+                patch.object(riprese, "_config_recupero", side_effect=AssertionError("backup lookup")):
+            self.assertEqual(riprese.ambito_recupero(), rr.ambito(*self.scope))
+        with patch.object(riprese.profili, "mantieni_attivo", side_effect=nullcontext), \
+                patch.object(android, "cartella_dati", return_value=self.cartella.name), \
+                patch.object(riprese, "_identita_recupero", return_value=None):
+            self.assertIsNone(riprese.ambito_recupero())
+
     def test_preflight_rileva_rollback_senza_riprodurre_eventi(self):
         from contextlib import nullcontext
         from core import registri, riprese_recupero as rr
@@ -394,6 +407,21 @@ class ProveRiprese(Preparazione):
     def manda(self, *voci, adesso=None, **altro):
         return self.dati.posizioni(dict({"adesso": self.ora if adesso is None else adesso, "dispositivo": "S24", "voci": list(voci)}, **altro))
 
+
+    def test_posizioni_scopre_ambito_senza_scrivere_e_blocca_cambio(self):
+        scope = "a" * 64
+        voce = {"film": self.id, "pos": 600, "durata": 3600, "quando": self.ora}
+        with patch.object(riprese, "ambito_recupero", return_value=scope), \
+                patch.object(riprese, "separa_reset_serie") as separa, \
+                patch.object(riprese, "registra") as registra, \
+                patch.object(self.dati, "_dopo_visione") as dopo:
+            r = self.manda(voce, recupero_ambito_solo=True)
+            self.assertEqual(r, {"ok": True, "recupero_ambito": scope})
+            r = self.manda(voce, recupero_ambito="b" * 64)
+            self.assertEqual((r["ok"], r["riprova"], r["recupero_stato"]), (False, [0], "ambito_diverso"))
+            separa.assert_not_called()
+            registra.assert_not_called()
+            dopo.assert_not_called()
 
     def test_posizioni_rollback_sospetto_non_conferma_eventi(self):
         voce = {"film": self.id, "pos": 600, "durata": 3600, "quando": self.ora}

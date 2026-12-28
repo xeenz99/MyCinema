@@ -535,6 +535,12 @@ class Dati:
         from core import profili, riprese, visti
         contesto = profili.contesto_attivo()
         ora = time.time()
+        if corpo.get("recupero_ambito_solo") is True:
+            # Scope discovery is read-only and never enrolls a registry or replays events.
+            with profili.mantieni_attivo():
+                if profili.contesto_attivo() != contesto:
+                    raise NonAncora("profilo cambiato")
+                return {"ok": True, "recupero_ambito": riprese.ambito_recupero()}
         scarto = ora - _numero(corpo.get("adesso"))   # l'orologio del dispositivo può essere sbagliato
         dispositivo = str(corpo.get("dispositivo") or "app")[:60]
         voci = []
@@ -556,6 +562,11 @@ class Dati:
         with profili.mantieni_attivo():
             if profili.contesto_attivo() != contesto:
                 raise NonAncora("profilo cambiato")
+            if "recupero_ambito" in corpo:
+                ambito = riprese.ambito_recupero()
+                if ambito is None or corpo["recupero_ambito"] != ambito:
+                    return {"ok": False, "adesso": ora, "accettate": 0, "riprova": list(range(len(inviate))),
+                            "recupero_stato": "ambito_diverso"}
             if "recupero_precedente" in corpo:
                 confronto = riprese.verifica_ricevuta_recupero(corpo["recupero_precedente"])
                 if confronto not in ("allineato", "pc_piu_recente"):

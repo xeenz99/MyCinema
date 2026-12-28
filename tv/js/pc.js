@@ -77,13 +77,33 @@ const Punti = {
     return Memoria.leggi("punti-confermati") === testo; // storage errors must not discard pending uploads
   },
   async manda(stato) {
-    const sessione = Pc.sessione, mandati = this.leggi(), voci = Object.values(mandati);
+    const sessione = Pc.sessione, indirizzo = Pc.indirizzo, mandati = this.leggi(), voci = Object.values(mandati);
     if (!voci.length && !stato) return;
-    const esito = await Pc.chiedi("/api/posizioni", Object.assign({ conferma_singola: true, recupero_confermato: true, adesso: Date.now() / 1000, dispositivo: Pc.nomeTv(), in_corso: false, aperto: false, voci }, stato));
+    const corpo = Object.assign({ conferma_singola: true, recupero_confermato: true, adesso: Date.now() / 1000, dispositivo: Pc.nomeTv(), in_corso: false, aperto: false, voci }, stato);
+    let archivio;
+    try { archivio = JSON.parse(Memoria.leggi("punti-confermati") || "{}"); } catch (e) { return; }
+    if (!archivio || typeof archivio !== "object" || Array.isArray(archivio)) return;
+    if (Object.keys(archivio).length) {
+      // Ask only for the paired PC/profile scope; do not disclose the other scopes.
+      const verifica = await Pc.chiedi("/api/posizioni", {recupero_ambito_solo:true, conferma_singola:true, recupero_confermato:true,
+        adesso:corpo.adesso, dispositivo:corpo.dispositivo, aperto:corpo.aperto, in_corso:corpo.in_corso, voci:[]});
+      if (sessione !== Pc.sessione || indirizzo !== Pc.indirizzo || !verifica || verifica.ok !== true) return;
+      if (Object.prototype.hasOwnProperty.call(verifica,"recupero_ambito")) {
+        const ambito = verifica.recupero_ambito;
+        if (typeof ambito !== "string" || !/^[a-f0-9]{64}$/.test(ambito)) return;
+        corpo.recupero_ambito = ambito;
+        try { archivio = JSON.parse(Memoria.leggi("punti-confermati") || "{}"); } catch (e) { return; }
+        const prima = archivio && archivio[ambito];
+        if (prima) corpo.recupero_precedente = {versione:1,ambito,revisione:prima.revisione,impronta:prima.impronta};
+      } // Legacy PC: no scope discovery protocol, retain existing ACK behaviour.
+    }
+    const esito = await Pc.chiedi("/api/posizioni", corpo);
     const ora = this.leggi();   // ciò che è cambiato intanto resta da mandare
     // A successful HTTP exchange alone is not an acknowledgement of persistent progress.
-    if (sessione !== Pc.sessione || !esito || esito.ok !== true || !Array.isArray(esito.riprova) ||
+    if (sessione !== Pc.sessione || indirizzo !== Pc.indirizzo || !esito || esito.ok !== true || !Array.isArray(esito.riprova) ||
         esito.riprova.some(i => !Number.isInteger(i) || i < 0 || i >= voci.length)) return;
+    if (corpo.recupero_precedente && !esito.recupero) return;
+    if (corpo.recupero_ambito && esito.recupero && esito.recupero.ambito !== corpo.recupero_ambito) return;
     if (!this.conferma(esito)) return;
     const riprova = new Set(esito.riprova);
     Object.keys(mandati).forEach((k, i) => { if (!riprova.has(i) && JSON.stringify(ora[k]) === JSON.stringify(mandati[k])) delete ora[k]; });

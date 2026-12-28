@@ -212,10 +212,15 @@ def pubblica_registro(locale, prima, dati, indipendente, server, profilo):
     return nel_registro(nuova)
 
 
+def ambito(server, profilo):
+    _scope(server, profilo)
+    return hashlib.sha256(("mycinema-resume-v1|" + server + "|" + profilo).encode("utf-8")).hexdigest()
+
+
 def ricevuta(copia):
     """Opaque comparison metadata only: it is not proof of authenticity."""
-    ambito = hashlib.sha256(("mycinema-resume-v1|" + copia["server"] + "|" + copia["profilo"]).encode("utf-8")).hexdigest()
-    return {"versione": 1, "ambito": ambito, "revisione": copia["revisione"], "impronta": copia["sha256"]}
+    scope = ambito(copia["server"], copia["profilo"])
+    return {"versione": 1, "ambito": scope, "revisione": copia["revisione"], "impronta": copia["sha256"]}
 
 
 def confronta_ricevuta(precedente, autorevole):

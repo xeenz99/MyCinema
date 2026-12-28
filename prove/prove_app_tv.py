@@ -421,7 +421,8 @@ const Pc={sessione:"s1",indirizzo:"pc1",nomeTv:()=>"TV",chiedi:async (_url,body)
     [a]:{revisione:5,impronta:h,voci:[vecchio]},[b]:{revisione:7,impronta:h,voci:[vecchio]}
   }));
   const prima=Memoria.leggi("punti-confermati");
-  Punti.tieni(nuovo);
+  const inA={...nuovo,ambito:a}, inB={...nuovo,ambito:b};
+  Punti.tieni(inA);
   await Punti.manda();
   assert.equal(invii.length,2);
   assert.deepEqual(invii[0].voci,[]);
@@ -429,31 +430,125 @@ const Pc={sessione:"s1",indirizzo:"pc1",nomeTv:()=>"TV",chiedi:async (_url,body)
   assert.equal(invii[1].adesso,invii[0].adesso+2); // discovery time does not shift offline timestamps
   assert.deepEqual(invii[1].recupero_precedente,{versione:1,ambito:a,revisione:5,impronta:h});
   assert.deepEqual(invii[1].voci,[nuovo]);
-  assert.deepEqual(Object.values(Punti.leggi()),[nuovo]);
+  assert.deepEqual(Object.values(Punti.leggi()),[inA]);
   assert.equal(Memoria.leggi("punti-confermati"),prima);
   attivo=b;
+  await Punti.manda(); // a point born in A is never offered to B
+  assert.equal(invii.length,3);
+  assert.deepEqual(invii[2].voci,[]);
+  Punti.tieni(inB);
   await Punti.manda();
   assert.equal(invii.at(-1).recupero_precedente.ambito,b);
   assert.equal(invii.at(-1).recupero_precedente.revisione,7);
+  assert.deepEqual(invii.at(-1).voci,[nuovo]);
   rifiuta=false;
   await Punti.manda(); // A missing receipt is not a durable acknowledgement.
-  assert.deepEqual(Object.values(Punti.leggi()),[nuovo]);
+  assert.deepEqual(Object.values(Punti.leggi()),[inA,inB]);
   cambio=true;
   const n=invii.length;
   await Punti.manda();
   assert.equal(invii.length,n+1);
-  assert.deepEqual(Object.values(Punti.leggi()),[nuovo]);
+  assert.deepEqual(Object.values(Punti.leggi()),[inA,inB]);
   cambio=false;ricevuta=true;
   await Punti.manda();
-  assert.deepEqual(Punti.leggi(),{});
+  assert.deepEqual(Object.values(Punti.leggi()),[inA]);
   assert.equal(JSON.parse(Memoria.leggi("punti-confermati"))[b].revisione,8);
   assert.equal(JSON.parse(Memoria.leggi("punti-confermati"))[a].revisione,5);
+  attivo=a;
+  await Punti.manda();
+  assert.deepEqual(Punti.leggi(),{});
+  assert.equal(JSON.parse(Memoria.leggi("punti-confermati"))[a].revisione,8);
 })().catch(e=>{console.error(e);process.exitCode=1;});
 """
         r = subprocess.run([shutil.which("node"), "-"], input=js, capture_output=True,
                            text=True, timeout=15, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stderr)
 
+
+    @unittest.skipUnless(shutil.which("node"), "node missing")
+    def test_punti_in_attesa_isolati_per_ambito(self):
+        """Same title in two profiles, points of older versions and of an unidentified PC: nothing is relabelled, replayed or lost."""
+        pc = (ROOT / "tv/js/pc.js").read_text(encoding="utf-8")
+        punti = pc[pc.index("const Punti = {"):pc.index("const Pc = {")]
+        js = r"""
+const assert=require("node:assert/strict"), dati=new Map(), invii=[], Registro={scrivi(){}};
+const Memoria={leggi:k=>dati.get(k)||"",scrivi:(k,v)=>dati.set(k,v)};
+const a="a".repeat(64), b="b".repeat(64), VECCHIO=Symbol();
+let attivo=a, dopoAmbito, risposta=()=>({ok:true,riprova:[]});
+const Pc={sessione:"s1",indirizzo:"pc1",nomeTv:()=>"TV",chiedi:async (_url,body)=>{
+  if(body.recupero_ambito_solo) {
+    const r=attivo===VECCHIO?{ok:true,riprova:[]}:{ok:true,recupero_ambito:attivo};
+    if(dopoAmbito) dopoAmbito();
+    return r;
+  }
+  invii.push(body);return risposta(body);
+}};
+""" + punti + r"""
+const p=(pos,quando,altro)=>({serie:"s",st:1,ep:5,pos,durata:1400,quando,finito:false,...altro});
+const restano=()=>Object.values(Punti.leggi());
+(async()=>{
+  // The key of the previous versions is kept: their queue is read as it is.
+  const antico=p(10,1);
+  Memoria.scrivi("punti",JSON.stringify({[JSON.stringify([undefined,"s",1,5])]:antico}));
+  const nullo=p(20,2,{ambito:null}), inA=p(900,3,{ambito:a}), inB=p(300,4,{ambito:b});
+  for(const v of [nullo,inA,inB]) assert.equal(Punti.tieni(v),true);
+  assert.deepEqual(restano(),[antico,nullo,inA,inB]);
+  // PC of an earlier version: only what was born without a scope.
+  attivo=VECCHIO;risposta=()=>({ok:false,riprova:[]});
+  await Punti.manda();
+  assert.deepEqual(invii.at(-1).voci,[antico]);
+  assert.equal("recupero_ambito" in invii.at(-1),false);
+  assert.deepEqual(restano(),[antico,nullo,inA,inB]);
+  // Profile B: only its point, without saying that others are waiting.
+  attivo=b;risposta=()=>({ok:true,riprova:[]});
+  await Punti.manda({aperto:true});
+  assert.deepEqual(invii.at(-1).voci,[p(300,4)]);
+  assert.equal(invii.at(-1).recupero_ambito,b);
+  assert.equal(JSON.stringify(invii.at(-1)).includes(a),false);
+  assert.deepEqual(restano(),[antico,nullo,inA]);
+  // Nothing of B is left: the state of the player still goes, the points do not.
+  await Punti.manda({aperto:true});
+  assert.deepEqual(invii.at(-1).voci,[]);assert.equal(invii.at(-1).aperto,true);
+  const n=invii.length;await Punti.manda();assert.equal(invii.length,n);
+  // The profile changes between the question and the upload: the PC refuses, everything stays.
+  attivo=a;risposta=(x)=>({ok:false,riprova:x.voci.map((_,i)=>i),recupero_stato:"ambito_diverso"});
+  await Punti.manda();
+  assert.deepEqual(restano(),[antico,nullo,inA]);
+  // Back to A: a newer point taken meanwhile is not dropped by the answer to the old one.
+  const nuovo=p(100,9,{ambito:a});
+  risposta=()=>{Punti.tieni(nuovo);return {ok:true,riprova:[]};};
+  await Punti.manda();
+  assert.deepEqual(invii.at(-1).voci,[p(900,3)]);
+  assert.deepEqual(restano(),[antico,nullo,nuovo]);
+  // Another pairing during the discovery: nothing is sent.
+  const m=invii.length;dopoAmbito=()=>{Pc.sessione="s2";};
+  await Punti.manda();assert.equal(invii.length,m);
+  dopoAmbito=undefined;risposta=()=>({ok:true,riprova:[]});
+  await Punti.manda();
+  assert.deepEqual(invii.at(-1).voci,[p(100,9)]);   // deliberately further back: the event is what counts
+  assert.deepEqual(restano(),[antico,nullo]);
+  // Malformed scope: closed.
+  for(const x of ["A".repeat(64),7,"",{}]){attivo=x;const q=invii.length;await Punti.manda({aperto:true});assert.equal(invii.length,q);}
+  // A PC that cannot identify itself, and no confirmed copy: as before, but never the points of a known scope.
+  Punti.tieni(inA);attivo=null;
+  await Punti.manda();
+  assert.deepEqual(invii.at(-1).voci,[antico,p(20,2)]);
+  assert.deepEqual(restano(),[inA]);
+  // The limit is per scope: a long offline season in B does not push out A.
+  for(let i=0;i<130;i++) Punti.tieni({film:"f"+i,pos:1,durata:2,quando:i,finito:false,ambito:b});
+  assert.equal(restano().filter(x=>x.ambito===b).length,100);
+  assert.equal(restano().filter(x=>x.ambito===b)[0].film,"f30");
+  assert.deepEqual(restano().filter(x=>x.ambito===a),[inA]);
+  // Too many scopes: the new one is refused, none of the others is lost.
+  for(let i=0;i<8;i++) assert.equal(Punti.tieni(p(1,1,{ambito:String(i).repeat(64)})),true);
+  const prima=Memoria.leggi("punti");
+  assert.equal(Punti.tieni(p(1,1,{ambito:"c".repeat(64)})),false);
+  assert.equal(Memoria.leggi("punti"),prima);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        r = subprocess.run([shutil.which("node"), "-"], input=js, capture_output=True,
+                           text=True, timeout=15, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_durata_dei_sottotitoli(self):
         def d(*a):
@@ -512,6 +607,39 @@ function player(pos=950) {
         # stdin avoids the Windows CreateProcess command-line length limit.
         r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=15)
         self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_ambito_di_origine_nel_player(self):
+        """The point carries the scope of the playback that started it, also after a technical reopening."""
+        self.prova(r"""
+const a="a".repeat(64), b="b".repeat(64), tenuti=[];
+let video;
+globalThis.document={body:{classList:{add(){}}}};
+globalThis.$=()=>({hidden:true});
+globalThis.Fuoco={attivo(){}};
+globalThis.Memoria={leggi:()=>"",scrivi(){}};
+globalThis.chi=c=>"film="+c.film; globalThis.corpo=c=>({film:c.film});
+globalThis.Punti={tieni(v){tenuti.push(v);},manda:async()=>{}};
+globalThis.Pc={apri:async()=>{},chiedi:async(u)=>u.startsWith("/api/riproduci")?video:{}};
+const p=player();
+Object.assign(p,{aperto:false,disegna(){},inCorso:()=>true,avvia(){this.pronto=true;},salva:Player.salva});
+const v=(altro)=>({sessione:"",durata_secondi:1000,segmenti:[{}],posizione_secondi:50,...altro});
+const segna=async(cosa,altro)=>{video=v(altro);await p.apri(cosa,"x",{});p.salva(true);return tenuti.at(-1);};
+(async()=>{
+  assert.equal((await segna({film:"x"},{recupero_ambito:a})).ambito,a);
+  // Another format or quality of the same video, while on the PC the profile changed: still A, never B.
+  assert.equal((await segna({film:"x"},{recupero_ambito:b})).ambito,a);
+  assert.equal((await segna({film:"x"},{recupero_ambito:null})).ambito,a);
+  // Another title is another playback.
+  assert.equal((await segna({film:"y"},{recupero_ambito:b})).ambito,b);
+  p.aperto=false;
+  assert.equal((await segna({film:"y"},{recupero_ambito:a})).ambito,a);
+  // Unknown or malformed: said to be unknown, and not completed by a later answer.
+  assert.equal((await segna({film:"z"},{recupero_ambito:null})).ambito,null);
+  assert.equal((await segna({film:"z"},{recupero_ambito:b})).ambito,null);
+  assert.equal((await segna({film:"w"},{recupero_ambito:"B"})).ambito,null);
+  assert.equal("ambito" in (await segna({film:"k"},{})),false);   // PC of an earlier version
+})().catch(e=>{console.error(e);process.exitCode=1;});
+""")
 
     def test_formato_tv_analisi_condivisa_e_risposte_obsolete(self):
         self.prova(r"""

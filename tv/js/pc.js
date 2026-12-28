@@ -40,7 +40,28 @@ const Scelte = {
 /** I punti che il PC non ha ancora ricevuto: spento, riavviato o senza rete. Restano sulla TV finché non li prende. */
 const Punti = {
   leggi() { try { return JSON.parse(Memoria.leggi("punti") || "{}"); } catch (e) { return {}; } },
-  tieni(voce) { const p = this.leggi(), k = JSON.stringify([voce.film, voce.serie, voce.st, voce.ep]); delete p[k]; p[k] = voce; Memoria.scrivi("punti", JSON.stringify(Object.fromEntries(Object.entries(p).slice(-100)))); },
+  // `ambito` is the scope the PC declared when the playback started, never the one found at upload:
+  // a 64-hex scope, null when the PC could not tell, missing for PCs and points of earlier versions.
+  gruppo(voce) { return Object.prototype.hasOwnProperty.call(voce, "ambito") ? String(voce.ambito) : ""; },
+  chiave(voce) { const c = [voce.film, voce.serie, voce.st, voce.ep], g = this.gruppo(voce); return JSON.stringify(g ? [g, ...c] : c); },
+  /** One point per title and scope. The limits are per scope: a profile never pushes out the points of another one. */
+  tieni(voce) {
+    const p = this.leggi(), k = this.chiave(voce), g = this.gruppo(voce);
+    delete p[k];
+    const suoi = Object.keys(p).filter((x) => this.gruppo(p[x]) === g);
+    if (!suoi.length && new Set(Object.values(p).map((x) => this.gruppo(x))).size >= 10) { Registro.scrivi("punti: troppi profili in attesa"); return false; }
+    suoi.slice(0, Math.max(0, suoi.length - 99)).forEach((x) => delete p[x]);
+    p[k] = voce;
+    Memoria.scrivi("punti", JSON.stringify(p));
+    return true;
+  },
+  /** Which pending points belong to the scope the PC declares now. The others stay here, untouched. */
+  spetta(voce, attuale) {
+    const g = this.gruppo(voce);
+    if (attuale === undefined) return g === "";             // PC without scopes: only points born without one
+    if (attuale === null) return g === "" || g === "null";  // PC that cannot identify itself, as when they were taken
+    return g === attuale;
+  },
   // A bounded confirmed copy is separate from pending uploads. Never replay it here.
   conferma(esito) {
     if (!Object.prototype.hasOwnProperty.call(esito, "recupero")) return true; // legacy/unversioned PC
@@ -77,37 +98,43 @@ const Punti = {
     return Memoria.leggi("punti-confermati") === testo; // storage errors must not discard pending uploads
   },
   async manda(stato) {
-    const sessione = Pc.sessione, indirizzo = Pc.indirizzo, mandati = this.leggi(), voci = Object.values(mandati);
-    if (!voci.length && !stato) return;
-    const corpo = Object.assign({ conferma_singola: true, recupero_confermato: true, adesso: Date.now() / 1000, dispositivo: Pc.nomeTv(), in_corso: false, aperto: false, voci }, stato);
-    let archivio;
+    const sessione = Pc.sessione, indirizzo = Pc.indirizzo, mandati = this.leggi(), attesa = Object.keys(mandati);
+    if (!attesa.length && !stato) return;
+    const corpo = Object.assign({ conferma_singola: true, recupero_confermato: true, adesso: Date.now() / 1000, dispositivo: Pc.nomeTv(), in_corso: false, aperto: false, voci: [] }, stato);
+    let archivio, attuale;
     try { archivio = JSON.parse(Memoria.leggi("punti-confermati") || "{}"); } catch (e) { return; }
     if (!archivio || typeof archivio !== "object" || Array.isArray(archivio)) return;
-    if (Object.keys(archivio).length) {
+    if (attesa.length || Object.keys(archivio).length) {
       // Ask only for the paired PC/profile scope; do not disclose the other scopes.
       const verifica = await Pc.chiedi("/api/posizioni", {recupero_ambito_solo:true, conferma_singola:true, recupero_confermato:true,
         adesso:corpo.adesso, dispositivo:corpo.dispositivo, aperto:corpo.aperto, in_corso:corpo.in_corso, voci:[]});
       if (sessione !== Pc.sessione || indirizzo !== Pc.indirizzo || !verifica || verifica.ok !== true) return;
       if (Object.prototype.hasOwnProperty.call(verifica,"recupero_ambito")) {
-        const ambito = verifica.recupero_ambito;
-        if (typeof ambito !== "string" || !/^[a-f0-9]{64}$/.test(ambito)) return;
-        corpo.recupero_ambito = ambito;
+        attuale = verifica.recupero_ambito;
         try { archivio = JSON.parse(Memoria.leggi("punti-confermati") || "{}"); } catch (e) { return; }
-        const prima = archivio && archivio[ambito];
-        if (prima) corpo.recupero_precedente = {versione:1,ambito,revisione:prima.revisione,impronta:prima.impronta};
+        if (attuale === null) { if (Object.keys(archivio).length) return; }
+        else {
+          if (typeof attuale !== "string" || !/^[a-f0-9]{64}$/.test(attuale)) return;
+          corpo.recupero_ambito = attuale;
+          const prima = archivio && archivio[attuale];
+          if (prima) corpo.recupero_precedente = {versione:1,ambito:attuale,revisione:prima.revisione,impronta:prima.impronta};
+        }
       } // Legacy PC: no scope discovery protocol, retain existing ACK behaviour.
     }
+    const chiavi = attesa.filter((k) => this.spetta(mandati[k], attuale));
+    if (!chiavi.length && !stato) return;
+    corpo.voci = chiavi.map((k) => { const v = Object.assign({}, mandati[k]); delete v.ambito; return v; });
     corpo.adesso = Date.now() / 1000; // clock offset is measured at upload, not at discovery
     const esito = await Pc.chiedi("/api/posizioni", corpo);
     const ora = this.leggi();   // ciò che è cambiato intanto resta da mandare
     // A successful HTTP exchange alone is not an acknowledgement of persistent progress.
     if (sessione !== Pc.sessione || indirizzo !== Pc.indirizzo || !esito || esito.ok !== true || !Array.isArray(esito.riprova) ||
-        esito.riprova.some(i => !Number.isInteger(i) || i < 0 || i >= voci.length)) return;
+        esito.riprova.some(i => !Number.isInteger(i) || i < 0 || i >= chiavi.length)) return;
     if (corpo.recupero_precedente && !esito.recupero) return;
     if (corpo.recupero_ambito && esito.recupero && esito.recupero.ambito !== corpo.recupero_ambito) return;
     if (!this.conferma(esito)) return;
     const riprova = new Set(esito.riprova);
-    Object.keys(mandati).forEach((k, i) => { if (!riprova.has(i) && JSON.stringify(ora[k]) === JSON.stringify(mandati[k])) delete ora[k]; });
+    chiavi.forEach((k, i) => { if (!riprova.has(i) && JSON.stringify(ora[k]) === JSON.stringify(mandati[k])) delete ora[k]; });
     Memoria.scrivi("punti", Object.keys(ora).length ? JSON.stringify(ora) : "");
   },
 };

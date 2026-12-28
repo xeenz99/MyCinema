@@ -9,7 +9,7 @@ const Player = {
     this.annullaSalti();
     this.audioNumero = opzioni.audioNumero;
     if (chi(cosa) !== (this.bandeDi || {}).chiave) this.bandeDi = undefined;
-    if (!this.aperto || chi(cosa) !== chi(this.cosa)) { this.linguaAudio = ""; this.ridotta = 0; }   // la lingua scelta a mano vale per questo video soltanto
+    if (!this.aperto || chi(cosa) !== chi(this.cosa)) { this.linguaAudio = ""; this.ridotta = 0; this.origine = undefined; }   // la lingua scelta a mano vale per questo video soltanto
     if (!this.aperto) this.ritorno = Fuoco.attivo();
     Object.assign(this, { aperto: true, cosa, nome, video: null, pronto: false, finito: false, errore: "", pos: 0, scarto: 0, inPausa: false, tracce: null, conto: 0, annullato: false, saltate: [], sub: -1, vtt: null, testoSub: "", pannello: false, chiede: null, dorme: false, offriProssimo: false, salta: null, cerca: null, sequenza: 0, puntoDetto: undefined, disegnato: "" });
     document.body.classList.add("in-video");
@@ -28,6 +28,8 @@ const Player = {
       const v = await Pc.chiedi("/api/riproduci?" + chi(cosa) + "&dispositivo=" + Regole.DISPOSITIVO + "&larghezza=3840" + da + (opzioni.audio === undefined ? "" : "&audio=" + opzioni.audio) + (opzioni.converti ? "&converti=1" : "") + (taglio ? "&taglio=" + taglio : "") + (disegna === null ? "" : "&sottotitolo=" + disegna) + "&voci=" + voci + "&qualita=" + (Memoria.leggi("qualita") || "auto") + (this.ridotta ? "&rete=" + this.ridotta : "") + (opzioni.audio === undefined && this.linguaAudio ? "&lingua=" + this.linguaAudio : ""), null, 45000);
       if (giro !== this.giro) { if (v.sessione) this.chiudiSessione(v, null); return; }
       this.video = v;
+      // Reopening the same video (format, quality, fault) keeps the scope it was started in.
+      if (!this.origine) this.origine = Object.prototype.hasOwnProperty.call(v, "recupero_ambito") ? { ambito: /^[a-f0-9]{64}$/.test(v.recupero_ambito) ? v.recupero_ambito : null } : {};
       this.voci = Boolean(v.voci) || voci === "1";
       v.diretto = !v.sessione;
       this.subVoluto = opzioni.sub;
@@ -441,7 +443,7 @@ const Player = {
     if (this.dorme) return Promise.resolve();
     // Fermi sullo stesso punto non è una visione nuova: un film lasciato in pausa qui non copre chi intanto va avanti altrove.
     if (this.puntoDetto === undefined || Math.abs(this.puntoDetto - this.pos) >= .5) { this.puntoDetto = this.pos; this.quandoDetto = Date.now() / 1000; }
-    Punti.tieni(Object.assign(corpo(this.cosa), { pos: this.pos, durata: this.durata(), quando: this.quandoDetto, finito: Regole.finito(this.pos, this.durata(), this.video.segmenti) }));
+    Punti.tieni(Object.assign(corpo(this.cosa), this.origine, { pos: this.pos, durata: this.durata(), quando: this.quandoDetto, finito: Regole.finito(this.pos, this.durata(), this.video.segmenti) }));
     return Punti.manda({ in_corso: aperto && this.inCorso(), aperto }).catch(() => {});
   },
   chiudiSessione(v, pos) { Pc.chiedi("/api/video/chiudi?sid=" + v.sessione + (pos === null ? "" : "&pos=" + pos.toFixed(1) + "&seq=" + (++this.sequenza)), {}).catch(() => {}); },

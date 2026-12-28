@@ -375,10 +375,11 @@ class App(Prova):
     def flusso_interrotto(self):
         """The stream closes far from the end (PC restarted): it is not «watched», it goes on from the same point; twice there, an error."""
         film = next(x for x in self.chiedi("/api/home")["film"] if x["titolo"] == "Thor")["id"]
-        self.b.js(f"SIM.velocita=1;SIM.durata=120000;window.FINI=[];const v=Pc.chiedi;Pc.chiedi=function(p,c){{if(p==='/api/posizioni')FINI.push(c.voci[0].finito);return v.apply(this,arguments)}};Player.apri({{film:{json.dumps(film)}}},'Thor',{{da:40}})")
+        self.b.js(f"SIM.velocita=1;SIM.durata=120000;window.FINI=[];const v=Pc.chiedi;Pc.chiedi=function(p,c){{if(p==='/api/posizioni')c.voci.forEach((x)=>FINI.push(x.finito));return v.apply(this,arguments)}};Player.apri({{film:{json.dumps(film)}}},'Thor',{{da:40}})")
         self.attendi("Player.pronto&&Player.pos>40")
         self.b.js("window.QUANTI=SIM.aperti.length;SIM.fine()")
         self.attendi("SIM.aperti.length>QUANTI&&Player.pronto&&Player.pos>=40", "opened again from there")
+        self.attendi("FINI.length", "progress sent")
         self.verifica(self.b.js("return Player.pos<60&&!FINI.includes(true)"), "not watched, same point")
         self.b.js("SIM.fine()")
         self.testo("not responding", "Retry")

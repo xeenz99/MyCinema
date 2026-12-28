@@ -18,6 +18,84 @@ from prove.prove_difetti_beta27 import Base  # noqa: E402
 TELEFONO = leggi_dispositivo("h264,hevc,aac,ac3,eac3,hdr")
 
 
+
+class RecuperoRiprese(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self.cartella = tempfile.TemporaryDirectory()
+        self.addCleanup(self.cartella.cleanup)
+        self.locale = Path(self.cartella.name) / "pc" / "riprese.json"
+        self.indipendente = Path(self.cartella.name) / "backup" / "riprese.json"
+        self.scope = ("pc-prova", "profilo-a")
+
+    def snapshot(self, pos, precedente=None, **extra):
+        from core import riprese_recupero as rr
+        voce = dict(tipo="film", titolo="Prova", anno=2020, posizione_s=pos,
+                    durata_s=3600, quando=100 if precedente is None else 200, finito=False,
+                    dispositivo="TV")
+        return rr.avanza(dict(versione=1, voci={"film|prova|2020": voce}, **extra),
+                         *self.scope, precedente=precedente)
+
+    def test_rollback_conserva_ultima_revisione_e_reset(self):
+        from core import riprese_recupero as rr
+        vecchia = self.snapshot(1200)
+        nuova = self.snapshot(600, vecchia, reset_serie={"serie (1999)|regolari": 190},
+                             nascoste_home={"film|prova|2020": {"id": "azione", "quando": 190}})
+        rr.salva(self.locale, vecchia, *self.scope, attesa=None)
+        rr.salva(self.indipendente, vecchia, *self.scope, attesa=None)
+        rr.salva(self.indipendente, nuova, *self.scope, attesa=vecchia)
+        # Simulated Windows rollback: the local file is the old generation.
+        candidata = rr.scegli(rr.leggi(self.locale, *self.scope),
+                             rr.leggi(self.indipendente, *self.scope), *self.scope)
+        self.assertEqual(candidata, nuova)  # intentionally lower position, newer revision
+        self.assertEqual(candidata["dati"]["voci"]["film|prova|2020"]["quando"], 200)
+        self.assertTrue(rr.salva(self.locale, candidata, *self.scope, attesa=vecchia))
+        self.assertFalse(rr.salva(self.locale, candidata, *self.scope, attesa=nuova))
+        self.assertEqual(rr.leggi(self.indipendente, *self.scope), nuova)
+        self.assertEqual(rr.avanza(nuova["dati"], *self.scope, precedente=nuova), nuova)
+
+    def test_conflitti_scope_e_copia_danneggiata_non_scrivono(self):
+        from core import riprese_recupero as rr
+        vecchia, divergente = self.snapshot(100), self.snapshot(200)
+        nuova = self.snapshot(300, vecchia)
+        rr.salva(self.indipendente, nuova, *self.scope, attesa=None)
+        originali = self.indipendente.read_bytes()
+        with self.assertRaises(rr.ConflittoRiprese):
+            rr.scegli(vecchia, divergente, *self.scope)
+        with self.assertRaises(rr.ConflittoRiprese):
+            rr.scegli(vecchia, nuova, "altro-pc", self.scope[1])
+        with self.assertRaises(rr.ConflittoRiprese):
+            rr.leggi(self.indipendente, self.scope[0], "altro-profilo")
+        with self.assertRaises(rr.ConflittoRiprese):
+            rr.salva(self.indipendente, vecchia, *self.scope, attesa=nuova)
+        with self.assertRaises(rr.ConflittoRiprese):
+            rr.salva(self.indipendente, nuova, *self.scope, attesa=vecchia)
+        self.assertEqual(self.indipendente.read_bytes(), originali)
+        alterata = json.loads(originali)
+        alterata["dati"]["voci"]["film|prova|2020"]["posizione_s"] = 1
+        self.indipendente.write_text(json.dumps(alterata), encoding="utf-8")
+        guasta = self.indipendente.read_bytes()
+        with self.assertRaises(rr.ConflittoRiprese):
+            rr.salva(self.indipendente, nuova, *self.scope, attesa=nuova)
+        self.assertEqual(self.indipendente.read_bytes(), guasta)
+        self.assertIsNone(rr.leggi(self.locale, *self.scope))
+
+    def test_guasto_pubblicazione_preserva_copia(self):
+        from core import riprese_recupero as rr
+        prima = self.snapshot(100)
+        nuova = self.snapshot(200, prima)
+        rr.salva(self.indipendente, prima, *self.scope, attesa=None)
+        with patch.object(rr.registri.os, "replace", side_effect=OSError("disk failure")):
+            with self.assertRaises(OSError):
+                rr.salva(self.indipendente, nuova, *self.scope, attesa=prima)
+        self.assertEqual(rr.leggi(self.indipendente, *self.scope), prima)
+        self.assertTrue(rr.salva(self.indipendente, nuova, *self.scope, attesa=prima))
+        self.indipendente.unlink()
+        with self.assertRaises(rr.ConflittoRiprese):
+            rr.salva(self.indipendente, nuova, *self.scope, attesa=None)
+        self.assertFalse(self.indipendente.exists())
+
+
 class Preparazione(Base):
     def setUp(self):
         super().setUp()

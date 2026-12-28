@@ -37,3 +37,5 @@ Owner approved stability, file integrity and application security. S7 remaining:
 - B38.1/S7 GitHub release metadata follows only same-host HTTPS redirects via existing API transport. Denied destinations produce the existing translated check failure, preserve prior good cache and retry interval. Actual synthetic multi-hop regression and all six isolated cache/limit tests passed. Full CI pending; no live service acceptance.
 
 - B38.1 metadata CI 52301410110: all six limit/redirect tests and security job passed; Windows failed on stale transport mock in backup release preference test. Corrected fixture, preserved assertions and verified host/timeout in isolated actual-method test; corrective CI pending. No weakening of transport protection.
+
+- B38.1/S7: metadata corrective [CI 52304785532](https://github.com/xeenz99/MyCinema/actions/runs/52304785532) green. TVmaze search and details now use validated same-host HTTPS redirects; cached data retained on failure. Local simulator guard-aware adaptation and actual urllib redirect regression passed three isolated tests, full CI pending; no live provider acceptance.

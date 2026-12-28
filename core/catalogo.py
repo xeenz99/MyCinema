@@ -418,13 +418,14 @@ def nome_ufficiale(nome, cache=None, timeout=6):
     import json
     import urllib.parse
     import urllib.request
+    from core import rete_sicura
     k = chiave(nome)
     if cache is not None and k in cache:
         return cache[k]
     try:
         url = "https://api.tvmaze.com/search/shows?q=" + urllib.parse.quote(nome)
         req = urllib.request.Request(url, headers={"User-Agent": "MyCinema"})
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with rete_sicura.apri_api(req, {"api.tvmaze.com"}, timeout) as r:
             risultati = json.loads(r.read().decode("utf-8", "replace"))
     except Exception:
         return None

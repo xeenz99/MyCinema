@@ -16,7 +16,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from core import android, catalogo, identificazioni, impostazioni, tmdb
+from core import android, catalogo, identificazioni, impostazioni, tmdb, rete_sicura
 from core.sincronizza import elenco_locale
 
 API = "https://api.tvmaze.com"
@@ -130,7 +130,7 @@ def _scarica(percorso, timeout=12, stop=None):
     for tentativo in range(3):
         _controlla_stop(stop)
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with rete_sicura.apri_api(req, {"api.tvmaze.com"}, timeout) as r:
                 dati = json.loads(r.read().decode("utf-8", "replace"))
                 _controlla_stop(stop)
                 return dati

@@ -124,11 +124,27 @@ class Servizi:
                                                method=richiesta.get_method())
             return vero(nuovo, *a, **k)
 
+        # Simulated services also cover callers using the guarded API transport.
+        # Only the test fixture translates validated provider requests into loopback HTTP.
+        from core import rete_sicura
+        self._apri_api = vero_api = rete_sicura.apri_api
+
+        def apri_api(req, hosts, timeout):
+            host = rete_sicura.host_https(req.full_url)
+            if host in OSPITI:
+                if host not in hosts:
+                    raise rete_sicura.DestinazioneNonConsentita()
+                return apri(req, timeout=timeout)
+            return vero_api(req, hosts, timeout)
+
         urllib.request.urlopen = apri
+        rete_sicura.apri_api = apri_api
         return self
 
     def __exit__(self, *_):
+        from core import rete_sicura
         urllib.request.urlopen = self._apri
+        rete_sicura.apri_api = self._apri_api
         self._server.shutdown()
         self._server.server_close()
         self._filo.join(5)

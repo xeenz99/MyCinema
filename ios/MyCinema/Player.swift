@@ -516,39 +516,34 @@ struct DisposizionePlayer {
     }
     var centroOfferte: CGFloat { laterale ? -12 : 0 } // keep the bottom control reserve, reclaim safe space above
     var larghezzaOfferte: CGFloat { min(330, laterale ? lato : max(0, misura.width - 52)) }
+    var inizioProssimo: CGFloat { 64 } // below the title and close/PiP buttons
+    var larghezzaProssimo: CGFloat { min(330, laterale ? lato : max(0, misura.width * 0.6 - 10)) }
+    var altezzaProssimo: CGFloat {
+        max(48, laterale ? misura.height - inizioProssimo - 108 : misura.height / 2 - 84 - inizioProssimo - 8)
+    }
+    var anteprimaConProssimo: CGFloat {
+        laterale ? anteprimaLargo : min(anteprimaLargo, max(0, misura.width - larghezzaProssimo - 26 - 20 - 12))
+    }
     var centroCaricamento: CGFloat { -64 }
 }
 
 /// A compact card keeps both actions inside the short landscape lane.
 struct SchedaProssimo: View {
     let titolo: String, dettaglio: String
-    let compatta: Bool, ridotta: Bool
+    let ridotta: Bool
     let annulla: () -> Void, guarda: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: ridotta ? 6 : 10) {
-            if ridotta {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(titolo).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(dettaglio).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                }.frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 4) {
-                    azioneCompatta(tr("Annulla", "Cancel"), principale: false, annulla)
-                    azioneCompatta(tr("Guarda ora", "Watch now"), principale: true, guarda)
-                }
-            } else {
-                Text(titolo + " " + dettaglio).font(.subheadline.weight(.semibold))
-                if compatta {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Button(tr("Annulla", "Cancel"), action: annulla).buttonStyle(Pieno(principale: false))
-                        Button(tr("Guarda ora", "Watch now"), action: guarda).buttonStyle(Pieno())
-                    }
-                } else {
-                    HStack {
-                        Button(tr("Guarda ora", "Watch now"), action: guarda).buttonStyle(Pieno())
-                        Button(tr("Annulla", "Cancel"), action: annulla).buttonStyle(Pieno(principale: false))
-                    }
-                }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(titolo).font(ridotta ? .system(size: 14, weight: .semibold) : .subheadline.weight(.semibold))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Text(dettaglio).font(ridotta ? .system(size: 12, weight: .semibold) : .caption.weight(.semibold))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: ridotta ? 4 : 8) {
+                azioneCompatta(tr("Annulla", "Cancel"), principale: false, annulla)
+                azioneCompatta(tr("Guarda ora", "Watch now"), principale: true, guarda)
             }
         }.padding(ridotta ? 8 : 14).frame(maxWidth: 330, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 16).fill(Colori.pannello.opacity(0.96)))
@@ -582,6 +577,8 @@ struct Comandi: View {
         GeometryReader { g in
             let nomi = g.size.width >= 560
             let layout = DisposizionePlayer(misura: g.size)
+            let prossimo = m.offreProssimo && m.video?.prossimo != nil
+            let largoAnteprima = prossimo ? layout.anteprimaConProssimo : layout.anteprimaLargo
             ZStack {
                 Color.black.opacity(visibili && !bloccato ? 0.3 : 0.001).ignoresSafeArea()
                     .onTapGesture { if foglio != nil { foglio = nil } else { visibili.toggle(); ultimo = Date() } }
@@ -596,24 +593,25 @@ struct Comandi: View {
                             .allowsHitTesting(false)
                     }
                     if visibili, foglio == nil, m.errore == nil, m.domanda == nil, let t = trascina, let a = m.anteprime,
-                       layout.anteprimaAlto >= 24, layout.anteprimaLargo >= 40 {
-                        immagine(a, t, largo: layout.anteprimaLargo, alto: layout.anteprimaAlto)
-                            .padding(layout.laterale ? .leading : .top, layout.laterale ? 20 : 80)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: layout.laterale ? .leading : .top)
+                       layout.anteprimaAlto >= 24, largoAnteprima >= 40 {
+                        immagine(a, t, largo: largoAnteprima, alto: layout.anteprimaAlto)
+                            .padding(.leading, layout.laterale || prossimo ? 20 : 0)
+                            .padding(.top, layout.laterale ? 0 : 80)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: layout.laterale ? .leading : (prossimo ? .topLeading : .top))
                             .allowsHitTesting(false)
                     }
-                    if m.errore == nil, m.domanda == nil, m.salta != nil || m.offreProssimo {
-                        let compatta = layout.larghezzaOfferte < 248
+                    if m.errore == nil, m.domanda == nil, m.salta != nil || prossimo {
                         ViewThatFits(in: .vertical) {
-                            offerte(compatta, ridotta: false).fixedSize(horizontal: false, vertical: true)
-                            offerte(compatta, ridotta: true).fixedSize(horizontal: false, vertical: true)
-                            ScrollView { offerte(compatta, ridotta: true) }
-                        }.frame(width: layout.larghezzaOfferte)
-                            .frame(maxHeight: layout.altezzaOfferte(visibili))
+                            offerte(ridotta: false).fixedSize(horizontal: false, vertical: true)
+                            offerte(ridotta: true).fixedSize(horizontal: false, vertical: true)
+                            ScrollView { offerte(ridotta: true) }
+                        }.frame(width: prossimo ? layout.larghezzaProssimo : layout.larghezzaOfferte)
+                            .frame(maxHeight: prossimo ? layout.altezzaProssimo : layout.altezzaOfferte(visibili))
                             .padding(.trailing, layout.laterale ? 20 : 26)
-                            .padding(.bottom, layout.laterale ? 0 : (visibili ? 118 : 28))
-                            .offset(y: layout.centroOfferte)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: layout.laterale ? .trailing : .bottomTrailing)
+                            .padding(.top, prossimo ? layout.inizioProssimo : 0)
+                            .padding(.bottom, prossimo || layout.laterale ? 0 : (visibili ? 118 : 28))
+                            .offset(y: prossimo ? 0 : layout.centroOfferte)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: prossimo ? .topTrailing : (layout.laterale ? .trailing : .bottomTrailing))
                     }
                     if let f = foglio { pannello(f).frame(width: min(400, g.size.width * 0.9)).frame(maxWidth: .infinity, alignment: .trailing).transition(.move(edge: .trailing)) }
                     if let e = m.errore {
@@ -719,12 +717,12 @@ struct Comandi: View {
         .accessibilityAdjustableAction { m.passo($0 == .increment ? salto : -salto) }
     }
 
-    @ViewBuilder private func offerte(_ compatta: Bool, ridotta: Bool) -> some View {
+    @ViewBuilder private func offerte(ridotta: Bool) -> some View {
         VStack(alignment: .trailing, spacing: ridotta ? 4 : 12) {
             if m.offreProssimo, let p = m.video?.prossimo {
                 let dettaglio = sigla(p.st, p.ep) + (m.conto > 0 ? tr(" · parte fra ", " · starts in ") + "\(max(1, (m.video?.prossimoDopo ?? 10) - m.conto + 1)) s" : "")
                 SchedaProssimo(titolo: tr("Prossimo episodio", "Next episode"), dettaglio: dettaglio,
-                               compatta: compatta, ridotta: ridotta, annulla: m.annullaProssimo, guarda: m.prossimo)
+                               ridotta: ridotta, annulla: m.annullaProssimo, guarda: m.prossimo)
             }
             if let s = m.salta {
                 Button(action: tocco(m.saltaOra)) { Label(s.tipo == "sigla" ? tr("Salta sigla", "Skip intro") : s.tipo == "coda" ? tr("Salta titoli di coda", "Skip credits") : tr("Salta riassunto", "Skip recap"), systemImage: "forward.end.fill") }.buttonStyle(Pieno(stretto: true))

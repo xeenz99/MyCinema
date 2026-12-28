@@ -176,15 +176,19 @@ class RipreseConfermate(unittest.TestCase):
 class ProssimoEpisodioCompatto(unittest.TestCase):
     def test_variante_compatta_prima_dello_scroll(self):
         codice = (ROOT / "ios/MyCinema/Player.swift").read_text(encoding="utf-8")
-        corsia = codice.split("if m.errore == nil, m.domanda == nil, m.salta != nil || m.offreProssimo", 1)[1]
-        self.assertLess(corsia.index("offerte(compatta, ridotta: true).fixedSize"),
-                        corsia.index("ScrollView { offerte(compatta, ridotta: true) }"))
+        corsia = codice.split("if m.errore == nil, m.domanda == nil, m.salta != nil || prossimo", 1)[1]
+        self.assertLess(corsia.index("offerte(ridotta: true).fixedSize"),
+                        corsia.index("ScrollView { offerte(ridotta: true) }"))
         scheda = codice.split("struct SchedaProssimo: View", 1)[1].split("struct Comandi: View", 1)[0]
-        self.assertIn('HStack(spacing: 4)', scheda)
+        self.assertIn('HStack(spacing: ridotta ? 4 : 8)', scheda)
         self.assertIn('azioneCompatta(tr("Annulla", "Cancel")', scheda)
         self.assertIn('azioneCompatta(tr("Guarda ora", "Watch now")', scheda)
         self.assertIn("minHeight: 44", scheda)
-        self.assertIn("layout.centroOfferte", corsia)
+        self.assertIn("alignment: prossimo ? .topTrailing", corsia)
+        self.assertIn(".padding(.top, prossimo ? layout.inizioProssimo : 0)", corsia)
+        self.assertNotIn("if compatta", scheda)
+        self.assertEqual(scheda.count("azioneCompatta(tr("), 2)
+        self.assertIn("let largoAnteprima = prossimo ? layout.anteprimaConProssimo", codice)
 
 
 class Progetto(unittest.TestCase):

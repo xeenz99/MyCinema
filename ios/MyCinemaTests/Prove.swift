@@ -35,6 +35,13 @@ final class DatiProve: XCTestCase {
             for (a,b) in [(trasporto,spinner),(trasporto,anteprima),(trasporto,offerte),(spinner,anteprima),(spinner,offerte),(anteprima,offerte)] {
                 XCTAssertFalse(a.intersects(b), "\(w)x\(h): \(a) vs \(b)")
             }
+            let prossimo = CGRect(x: w-(l.laterale ? 20 : 26)-l.larghezzaProssimo,
+                                  y: l.inizioProssimo, width: l.larghezzaProssimo, height: l.altezzaProssimo)
+            let previewConProssimo = l.laterale ? anteprima : CGRect(x: 20, y: 80, width: l.anteprimaConProssimo, height: l.anteprimaAlto+24)
+            let intestazione = CGRect(x: 0, y: 0, width: w, height: 56)
+            for a in [trasporto, spinner, previewConProssimo, intestazione] {
+                XCTAssertFalse(a.intersects(prossimo), "\(w)x\(h): \(a) vs top-right offer \(prossimo)")
+            }
         }
     }
 
@@ -315,16 +322,17 @@ final class RegoleNuoveProve: XCTestCase {
 /// The screens as the phone draws them, with the sample answers.
 @MainActor final class SchermateProve: XCTestCase {
     func testProssimoEpisodioCompattoEntraNellaCorsia() {
-        for (w, h) in [(844,390),(740,360),(650,299),(568,320)] as [(CGFloat,CGFloat)] {
+        for (w, h) in [(844,390),(740,360),(650,299),(568,320),(390,844),(320,568)] as [(CGFloat,CGFloat)] {
             let l = DisposizionePlayer(misura: CGSize(width: w, height: h))
             for (titolo, dettaglio) in [("Prossimo episodio", "S01E02 · parte fra 5 s"), ("Next episode", "S01E02 · starts in 5 s")] {
-                let v = SchedaProssimo(titolo: titolo, dettaglio: dettaglio, compatta: true, ridotta: true, annulla: {}, guarda: {})
-                    .fixedSize(horizontal: false, vertical: true).frame(width: l.larghezzaOfferte)
-                let reale = UIHostingController(rootView: v).sizeThatFits(in: CGSize(width: l.larghezzaOfferte, height: 1000))
+                let v = SchedaProssimo(titolo: titolo, dettaglio: dettaglio, ridotta: true, annulla: {}, guarda: {})
+                    .fixedSize(horizontal: false, vertical: true).frame(width: l.larghezzaProssimo)
+                let reale = UIHostingController(rootView: v).sizeThatFits(in: CGSize(width: l.larghezzaProssimo, height: 1000))
                 XCTAssertGreaterThanOrEqual(reale.height, 60, "Title and actions must be present")
-                XCTAssertLessThanOrEqual(reale.height, l.altezzaOfferte(true), "\(w)x\(h): \(reale.height) > \(l.altezzaOfferte(true))")
-                let fondo = (h + l.altezzaOfferte(true))/2 + l.centroOfferte
-                XCTAssertLessThanOrEqual(fondo, h-108)
+                XCTAssertLessThanOrEqual(reale.height, l.altezzaProssimo, "\(w)x\(h): \(reale.height) > \(l.altezzaProssimo)")
+                let fondo = l.inizioProssimo + l.altezzaProssimo
+                XCTAssertGreaterThanOrEqual(l.inizioProssimo, 56)
+                XCTAssertLessThanOrEqual(fondo, l.laterale ? h-108 : h/2-84-8)
             }
         }
     }

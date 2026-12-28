@@ -370,6 +370,28 @@ class ProveRiconciliazione(unittest.TestCase):
             self.assertEqual(pulizia_visti.da_cancellare_in_automatico(str(self.radice), subito=True), [])
         self.assertEqual(len(list(self.radice.rglob("*.mkv"))), 25)
 
+    def test_pulizia_protegge_varianti_normalizzate_dei_gruppi(self):
+        d = visti.carica()
+        for nome, numeri in ((ERRATO, self.primo), (ORIGINALE, self.secondo)):
+            d["serie"][catalogo.chiave(nome)]["episodi"].update({f"1x{n}": "manuale" for n in numeri})
+        visti.salva(d)
+        prima = self.profilo.read_bytes()
+        with (patch.object(pulizia_visti, "stato", return_value={"tieni": []}),
+              patch("core.sonno.titoli_recenti", return_value=set())):
+            def candidati():
+                return {x["percorso"] for x in pulizia_visti.da_cancellare_in_automatico(str(self.radice), subito=True)}
+            tutti = set(self.primo.values()) | set(self.secondo.values())
+            self.assertEqual(candidati(), tutti)
+            for alias in ("ATTACK ON TITAN", "Attack.On.Titan"):
+                with self.subTest(alias=alias):
+                    identificazioni.ricorda_gruppi_serie(
+                        {"11": {"principale": alias, "nomi": [alias, "Alias verificato"]}}, {})
+                    registro = self.registro.read_bytes()
+                    self.assertEqual(candidati(), set(self.primo.values()))
+                    self.assertEqual(self.registro.read_bytes(), registro)
+        self.assertEqual(self.profilo.read_bytes(), prima)
+        self.assertTrue(all(Path(p).is_file() for p in tutti))
+
     def test_registro_gruppi_non_valido_blocca_pulizia(self):
         self.scansiona(lambda *_: scheda())
         d = visti.carica()

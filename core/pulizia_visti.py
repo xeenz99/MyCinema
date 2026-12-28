@@ -1006,7 +1006,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
     except (OSError, ValueError, RuntimeError, TypeError):
         logging.warning("Pulizia automatica sospesa: storico non verificabile")
         return []
-    riconciliate = {n for g in gruppi.values() for n in g["nomi"]}
+    riconciliate = {catalogo.chiave(n) for g in gruppi.values() for n in g["nomi"]}
     from core import raccolta
     try:
         anni_acquisiti = raccolta.anni_episodi_acquisiti()
@@ -1026,7 +1026,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False):
     out = []
     for nome, stagioni in serie.items():
         # Una singola cartella non rappresenta più tutta la serie. Non decidere la cancellazione su di essa.
-        if nome in riconciliate:
+        if catalogo.chiave(nome) in riconciliate:
             continue
         gia = visti.episodi_visti(d, nome)
         if not gia:

@@ -5046,6 +5046,9 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
       elementiFuori, controlliPiccoli, testiPiccoli, misurePixel, espansioniRecupero, riepilogoLungo,
       diagnostica: { mobile: matchMedia("(max-width: 640px)").matches,
         font: document.fonts?.status, ...statoCss(),
+        // What was measured: tells a missing element from a wrong or half-drawn page. Names only, no contents.
+        pagina: rotta().pagina, disegnato: contenuto.firstElementChild ? descrivi(contenuto.firstElementChild) : "",
+        schedeImpostazioni: document.querySelectorAll(".impostazioni-tab").length,
         statoDocumento: document.readyState } };
     let pre = document.getElementById("misura");
     if (!pre) { pre = document.createElement("pre"); pre.id = "misura"; pre.hidden = true; document.body.appendChild(pre); }

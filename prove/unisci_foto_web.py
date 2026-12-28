@@ -233,7 +233,7 @@ if __name__ == "__main__":
 def errori_controlli_impostazioni(dati):
     tabs = dati.get("misurePixel", {}).get(".impostazioni-tab", [])
     if len(tabs) != 9:
-        return ["Impostazioni: nove schede visibili richieste"]
+        return [f"Impostazioni: nove schede visibili richieste, viste {len(tabs)}"]
     if any(t.get("altezza", 0) < 40 or t.get("larghezza", 0) < 40 or t.get("utilizzabile") is not True for t in tabs):
         return ["Impostazioni: schede troppo piccole o non utilizzabili"]
     if any(t.get("raggiungibile") is not True or t.get("puntiHit") != [True] * 5 for t in tabs):

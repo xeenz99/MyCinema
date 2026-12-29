@@ -72,7 +72,8 @@ class ProveLibreria(Base):
         self.assertNotIn(frase, testo)
 
     def test_impostazioni_tutte_presenti_e_spiegate(self):
-        """Owner: the settings must be easy to understand. Nothing is lost in the new order and every choice says what it is for."""
+        """Owner: the settings must be easy to understand. Few choices, each once and saying what it is for; what the
+        program can decide by itself is not asked (eight rows removed on 29 Dec, their values and functions stay)."""
         self.e.apri()
         self.e.vai("impostazioni")
         chiavi, mute, grezze, scopi = self.browser.js("""const p = document.querySelector('.impostazioni-contenuto');
@@ -81,12 +82,12 @@ class ProveLibreria(Base):
           return [righe.map(x => nome(x[1])).sort(), righe.filter(x => !x[0].querySelector('small')?.textContent.trim()).map(x => nome(x[1])).sort(),
             (p.textContent.match(/(settings|impostazioni|start|report)\\.[a-z_.]+/g) || []),
             [...p.querySelectorAll('.impostazioni-scopo')].filter(x => x.textContent.trim().length > 15).length];""")
-        attese = {"lingua", "recupera_nuovi", "consigli_altro", "riquadro_visione", "avvio", "sfondo", "barra_1", "barra_2", "salto_s", "prossimo_dopo", "salta_sigle", "torna_indietro",
-                  "sottotitoli_forzati", "sottotitoli_extra", "impianto", "anteprime_barra", "scorta", "mentre_guardi", "notte_da", "notte_a", "notte", "notte_min", "sospendi_da_solo",
-                  "riposo_min", "sveglio_streaming", "torna_a_dormire", "torna_a_dormire_min", "sonno_attivo", "sonno_film", "sonno_quando", "sonno_attesa_s", "spegni_forzato", "auto_cancella",
+        attese = {"lingua", "recupera_nuovi", "consigli_altro", "riquadro_visione", "avvio", "sfondo", "salto_s", "prossimo_dopo", "salta_sigle",
+                  "sottotitoli_forzati", "sottotitoli_extra", "impianto", "notte_da", "notte_a", "notte", "notte_min", "sospendi_da_solo",
+                  "riposo_min", "sveglio_streaming", "torna_a_dormire", "sonno_attivo", "sonno_film", "sonno_quando", "spegni_forzato", "auto_cancella",
                   "auto_cancella_dopo", "cancella_finiti", "pulizia_cestino", "quarantena_giorni", "notifiche", "riepilogo_settimana", "ntfy_attivo", "backup_auto", "aggiorna_da_solo"}
         self.assertEqual(chiavi, sorted(attese))   # each one, once
-        self.assertEqual(mute, ["barra_2", "notte_a", "notte_da", "sonno_quando"])   # the title says it all
+        self.assertEqual(mute, ["notte_a", "notte_da", "sonno_quando"])   # the title says it all
         self.assertEqual((grezze, scopi), ([], 9))
 
     def test_le_righe_spente_spariscono(self):
@@ -109,9 +110,9 @@ class ProveLibreria(Base):
     def test_cercare_un_impostazione_apre_quelle_chiuse(self):
         self.e.apri()
         self.e.vai("impostazioni")
-        prima, trovata, dopo = self.browser.js("""const e = document.querySelector('[data-sel="barra_1"]'), i = document.querySelector('#cerca-impostazione');
+        prima, trovata, dopo = self.browser.js("""const e = document.querySelector('[data-imposta="torna_a_dormire"]'), i = document.querySelector('#cerca-impostazione');
           const visibile = () => e.checkVisibility(), cerca = (t) => { i.value = t; i.dispatchEvent(new Event('input')); };
-          const prima = visibile(); cerca(e.closest('.opzione').querySelector('b').textContent); const trovata = visibile(); cerca('');
+          const prima = visibile(); cerca(e.closest('.opzione').querySelector('.testo-op').firstChild.textContent.trim()); const trovata = visibile(); cerca('');
           return [prima, trovata, visibile()];""")
         self.assertEqual((prima, trovata, dopo), (False, True, False))
 

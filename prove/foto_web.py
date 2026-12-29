@@ -1884,7 +1884,7 @@ def verifica_chiavi_impostazioni_nel_blocco():
     inizio = sorgente.index("P.impostazioni =")
     fine = sorgente.index("// ================================================================== profili", inizio)
     blocco = sorgente[inizio:fine]
-    chiavi = ("recupera_nuovi", "avvio", "sfondo", "mentre_guardi",
+    chiavi = ("recupera_nuovi", "avvio", "sfondo",
               "notifiche", "ntfy_attivo", "riepilogo_settimana", "auto_cancella",
               "cancella_finiti", "pulizia_cestino", "backup_auto", "aggiorna_da_solo")
     mancanti = [k for k in chiavi if k not in blocco]

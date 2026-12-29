@@ -1495,35 +1495,28 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     + voce(tr("settings.tutto_italiano"), tr(d.tmdb ? "settings.tmdb_attiva" : "settings.tmdb_serve"), bp(d.tmdb ? TICK + tr("settings.attivo","Attivo") : IC.chiave + tr("settings.attiva","Attiva…"), 'id="b-tmdb"', d.tmdb ? "piccolo" : "primario piccolo")));
   const numeri = (titolo, testo, chiave, valori, nome) => selettore(titolo, testo, chiave, String(d[chiave]), valori.map((n) => [String(n), nome(n)]));
   const secondi = (n) => tr("settings.seconds", "{n} seconds").replace("{n}", n);
-  const pagineBarra = [["", tr("settings.bar_none", "None")], ...["da_recuperare", "coda", "consigliati", "streaming", "raccolta", "controllo", "statistiche", "attivita"].map((k) => [k, esc($(`#barra a[data-pagina="${k}"]`)?.title || k)])];
   const casa = sez(tr("settings.home"), interr("recupera_nuovi", d.recupera_nuovi, tr("settings.recupera_nuovi"), tr("settings.recupera_desc"))
     + interr("consigli_altro", d.consigli_altro, tr("settings.other_recs"), tr("settings.other_recs_desc"))
     + (TELEFONO ? "" : interr("riquadro_visione", d.riquadro_visione, tr("settings.now_card", "Card of what is playing"), tr("settings.now_card_desc"))));
   const generaleRare = TELEFONO ? "" : voce(tr("start.settings", "First setup"), tr("start.settings_desc"), `<a class="bp piccolo" href="#/inizio">${tr("start.open", "Open")}</a>`)
-    + selettore(tr("settings.bar_1", "First extra page"), tr("settings.bar_desc"), "barra_1", d.barra_1, pagineBarra) + selettore(tr("settings.bar_2", "Second extra page"), "", "barra_2", d.barra_2, pagineBarra)
     + voce(tr("settings.restart_app", "Restart MyCinema"), tr("settings.restart_app_desc"), bp(IC.aggiorna + tr("settings.restart_app", "Restart MyCinema"), 'id="b-riavvia-mycinema"', "piccolo"));
   const comandi = sez(tr("settings.controls", "Controls and next episode"), `<p class="spiega">${tr("settings.controls_desc")}</p>`
     + numeri(tr("settings.jump", "Back and forward keys"), tr("settings.jump_desc"), "salto_s", [5, 10, 15, 30], secondi)
     + numeri(tr("settings.next_after", "Next episode"), tr("settings.next_after_desc"), "prossimo_dopo", [0, 5, 10, 15, 30], (n) => n ? tr("settings.next_in", "Starts after {n} seconds").replace("{n}", n) : tr("settings.next_manual", "Only when I choose it"))
-    + interr("salta_sigle", d.salta_sigle, tr("player.auto_skip", "Skip intros automatically"), tr("settings.skip_desc"))
-    + interr("torna_indietro", d.torna_indietro, tr("settings.rewind", "Go back a few seconds after a long pause"), tr("settings.rewind_desc")), "", soloQui);
+    + interr("salta_sigle", d.salta_sigle, tr("player.auto_skip", "Skip intros automatically"), tr("settings.skip_desc")), "", soloQui);
   const avvio = sez(tr("settings.avvio_sezione","Avvio e sottofondo"),
     interr("avvio", d.avvio, tr("settings.avvio","Avvia con Windows"), tr("settings.avvio_desc","Parte nascosto all'accensione, con l'icona vicino all'orologio: raccolta dei download, avvisi delle uscite e PC sveglio mentre guardi funzionano anche a finestra chiusa. Consigliato."), "data-avvio")
     + interr("sfondo", d.sfondo, tr("settings.sfondo","Chiudendo la finestra resta in sottofondo"), tr("settings.sfondo_desc","La X nasconde la finestra invece di chiudere il programma. Per uscire: tasto destro sull'icona › Esci.")));
-  const visioneRare = (TELEFONO ? "" : interr("anteprime_barra", d.anteprime_barra, tr("settings.seek_pictures", "Pictures while seeking"), `${tr("settings.seek_pictures_desc")} <span id="spazio-anteprime"></span>`)
-      + selettore(tr("settings.buffer"), tr("settings.buffer_desc"), "scorta", d.scorta, [["auto", tr("settings.buffer_auto")], ["normale", tr("settings.buffer_normal")], ["grande", tr("settings.buffer_large")]]))
-    + selettore(tr("settings.mentre_guardi"), tr("settings.mentre_guardi_desc"), "mentre_guardi", d.mentre_guardi === "pausa" ? "pausa" : "basso", [["basso",tr("settings.lavori_basso")],["pausa",tr("settings.lavori_pausa")]]);
   const audioTv = sez(tr("settings.sound", "Sound"), selettore(tr("settings.sound_tv", "What you hear the TV with"), tr("settings.sound_tv_desc"), "impianto", d.impianto || "", scelteImpianto()), "", soloTv);
   const sottotitoli = sez(tr("player.subtitles", "Sottotitoli"), interr("sottotitoli_forzati", d.sottotitoli_forzati, tr("settings.forced_subs"), tr("settings.forced_subs_desc"))
     + selettore(tr("settings.subs_longer"), tr("settings.subs_longer_desc"), "sottotitoli_extra", String(d.sottotitoli_extra), [["0", tr("settings.subs_normal")], ["1", tr("settings.subs_plus1")], ["2", tr("settings.subs_plus2")]]), "", soloQui);
   const perChiave = Object.fromEntries(["ore", "notte", "giorno", "spegni", "sonno"].flatMap((g) => (d.riposo[g] || []).map((o) => [o.chiave, opzioni([o])[0]])));
   const riga = (...chiavi) => chiavi.map((k) => perChiave[k] || "").join("");
   const addormentato = sez(tr("settings.asleep"), `<p class="spiega">${tr("settings.asleep_desc")}</p>${riga("sonno_attivo", "sonno_film")}${seAcceso("sonno_attivo sonno_film", riga("sonno_quando"))}`);
-  const attesaSonno = seAcceso("sonno_attivo sonno_film", numeri(tr("settings.awake_wait", "Time to answer"), tr("settings.awake_wait_desc"), "sonno_attesa_s", [45, 75, 120, 180], secondi));
   const riposo = perChiave.notte ? sez(tr("settings.night"), `<p class="spiega">${tr("settings.night_desc")}</p>${riga("notte")}${seAcceso("notte", riga("notte_min"))}`)
     + sez(tr("settings.day"), `<p class="spiega">${tr("settings.day_desc")}</p>${riga("sospendi_da_solo")}${seAcceso("sospendi_da_solo", riga("riposo_min"))}${riga("sveglio_streaming")}`)
     + sez(tr("settings.night_hours"), `<p class="spiega">${tr("settings.night_hours_desc")}</p>${riga("notte_da", "notte_a")}`) + addormentato
-    + rare(attesaSonno + riga("torna_a_dormire") + seAcceso("torna_a_dormire", riga("torna_a_dormire_min")) + riga("spegni_forzato") + (perChiave.spegni_forzato ? `<p class="spiega">${tr("settings.power_off_desc")}</p>` : "")) : addormentato + rare(attesaSonno);
+    + rare(riga("torna_a_dormire") + riga("spegni_forzato") + (perChiave.spegni_forzato ? `<p class="spiega">${tr("settings.power_off_desc")}</p>` : "")) : addormentato;
   const pulizia = sez(tr("settings.pulizia_auto","Pulizia automatica"), `<p class="spiega attenzione" id="pul-ferma" hidden></p>` +
     interr("auto_cancella", d.auto_cancella, tr("settings.auto_cancella","Cancella da solo quello che hai già visto"), tr("settings.auto_cancella_desc","Episodi: quando hai visto anche il successivo. Serie finita: anche l'ultimo. Mai quelli che hai scelto di tenere, né gli episodi andati avanti mentre dormivi."))
     + seAcceso("auto_cancella", numeri(tr("settings.keep_behind", "Watched episodes to keep"), tr("settings.keep_behind_desc"), "auto_cancella_dopo", [1, 2, 3, 5, 99], (n) => n === 99 ? tr("settings.keep_all") : n === 1 ? tr("settings.keep_one", "The last one") : tr("settings.keep_n", "The last {n}").replace("{n}", n))
@@ -1563,7 +1556,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const segnala = sez(tr("report.title", "Report a problem"), voce(tr("report.make", "Prepare the file"), tr("report.short"), bp(tr("report.make", "Prepare the file"), 'onclick="segnalaProblema()"', "piccolo")));
   const htmlSezioni = [
     sezione("generale", libreria + sez(tr("settings.lingua","Lingua"), linguaScelta, "", soloQui) + casa + avvio + rare(generaleRare)),
-    sezione("visione", comandi + sottotitoli + audioTv + rare(visioneRare)),
+    sezione("visione", comandi + sottotitoli + audioTv),
     sezione("riposo", riposo),
     sezione("pulizia", pulizia),
     sezione("notifiche", notificheWindows + notificheTelefono),
@@ -1587,7 +1580,6 @@ const accesa = (chiave) => { const c = $(`.impostazioni-contenuto [data-imposta=
   $(".impostazioni-contenuto").addEventListener("click", () => setTimeout(aggiornaDipendenti));   // dopo che il pulsante scelto si è acceso
   const pannelli = Object.fromEntries(gruppi.map(([id])=>[id,$("#impostazioni-"+id)]));
   // Riconoscere i dischi può richiedere secondi: la riga ha già il suo posto e si riempie quando arriva la risposta.
-  if ($("#spazio-anteprime")) pagina("anteprime").then((r) => { const e = $("#spazio-anteprime"); if (e) e.textContent = tr("settings.seek_pictures_space", "They take {used} MB, {max} MB at most.").replace("{used}", Math.round(r.byte / 1048576)).replace("{max}", Math.round(r.limite / 1048576)); }).catch(() => {});
   if ($("#pul-recuperati")) pagina("pulizia_recuperati").then((r) => {
     const riga = $("#pul-recuperati");
     if (!riga || !r.voci?.length) return;
@@ -1675,7 +1667,7 @@ const accesa = (chiave) => { const c = $(`.impostazioni-contenuto [data-imposta=
     const r = await fai("imposta", { chiave:s.dataset.sel, valore:s.value });
     if (r.ok) {
       avviso(tr("settings.salvato","Salvato"));
-      if (/^(barra_|salto_s|prossimo_dopo)/.test(s.dataset.sel)) aggiornaStato();
+      if (/^(salto_s|prossimo_dopo)/.test(s.dataset.sel)) aggiornaStato();
       if (s.dataset.sel === "lingua") {
         await sincronizzaLingua(r.lingua_effettiva);
       }

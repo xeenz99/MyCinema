@@ -2570,3 +2570,6 @@ details.rare > summary small { color: var(--tenue); font-size: 13.5px; }
 details.rare > summary::after { content: ""; width: 9px; height: 9px; margin: 0 6px 4px auto; border: solid var(--tenue); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 details.rare[open] > summary::after { margin-bottom: -4px; transform: rotate(-135deg); }
 details.rare[open] > div { margin-top: 8px; }
+.dipende[hidden] { display: none; }
+.riquadro .opzione + .dipende > .opzione:first-child { border-top: 1px solid rgba(255, 255, 255, .05); }
+.dipende > .opzione { padding-left: 18px; }

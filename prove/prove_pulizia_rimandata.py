@@ -97,6 +97,20 @@ class ProvePuliziaRimandata(unittest.TestCase):
             self.pulizia.cancella.assert_called_once()
             self.assertEqual(self.pulizia.cancella.call_args.args[0], [film])
 
+    def test_episodi_e_titoli_finiti_ognuno_per_conto_suo(self):
+        app = SimpleNamespace(guardando=False, after=MagicMock(), notifica=MagicMock())
+        voci = [{"percorso": f"F:/Film/{n}.mkv", "titolo": n, "serie": s, "fonte": f} for n, s, f in (
+            ("episodio", "Dark", "visto, e anche il successivo"), ("ultimo", "Dark", "serie finita"), ("film", "Film", "film visto"))]
+        self.pulizia.da_cancellare_in_automatico.side_effect = lambda *_a, **_k: [dict(v) for v in voci]
+        self.pulizia.cancella.return_value = (1, [])
+        for dopo, finiti, attesi in ((1, "giorno", ["episodio", "ultimo", "film"]), (1, "mai", ["episodio"]), (99, "giorno", ["film"]), (99, "mai", [])):
+            with self.subTest(dopo=dopo, finiti=finiti):
+                self.pulizia.cancella.reset_mock()
+                self.preferenze.update(auto_cancella_dopo=dopo, cancella_finiti=finiti)
+                self.f(app)
+                chiamate = self.pulizia.cancella.call_args_list
+                self.assertEqual([v["titolo"] for c in chiamate for v in c.args[0]], attesi)
+
     def test_f25_01_spostamento_blocca_pulizia_e_retry(self):
         from core import identificazioni
         app = SimpleNamespace(guardando=False, after=MagicMock())

@@ -321,9 +321,16 @@ def _cancella_in_automatico(app, stop=None):
             logging.warning("Pulizia automatica sospesa: %s", "serve un backup recente" if ostacolo == "backup" else "disco backup non indipendente o non verificato")
             return
         avanti = max(1, min(5, int(imp.get("auto_cancella_dopo", 1))))
+
+        def voluti(elenco, scelte):
+            """Episodi e titoli finiti si possono escludere ognuno per conto suo («Tutti», «Mai»)."""
+            tiene_episodi, tiene_finiti = str(scelte.get("auto_cancella_dopo")) == "99", scelte.get("cancella_finiti") == "mai"
+            return [v for v in elenco if not (tiene_finiti and (v.get("serie") == "Film" or v.get("fonte") == "serie finita")
+                                              or tiene_episodi and v.get("serie") != "Film")]
         da_chiedere = []
         voci = pulizia_visti.da_cancellare_in_automatico(cartella_media(), avanti,
                                                          subito=imp.get("cancella_finiti") == "subito", da_chiedere=da_chiedere)
+        voci, da_chiedere = voluti(voci, imp), voluti(da_chiedere, imp)
         with profili.mantieni_attivo():
             nuovi = pulizia_visti.aggiorna_da_decidere(da_chiedere) if profili.contesto_attivo() == contesto else []
         if nuovi and (stop is None or not stop.is_set()):
@@ -343,7 +350,8 @@ def _cancella_in_automatico(app, stop=None):
     if not voci or (stop is not None and stop.is_set()):
         return
     # La preferenza potrebbe essere cambiata mentre il disco veniva letto.
-    if not impostazioni.carica().get("auto_cancella", True):
+    voci = voluti(voci, impostazioni.carica())
+    if not voci or not impostazioni.carica().get("auto_cancella", True):
         return
     @contextmanager
     def verifica(voce):
@@ -355,7 +363,7 @@ def _cancella_in_automatico(app, stop=None):
                            and pulizia_visti._norma(voce["percorso"]) not in
                            identificazioni.estendi_percorsi_da_tenere(pulizia_visti.tenuti(rigorosa=True))
                            and identificazioni.percorso_canonico(voce["percorso"]) not in identificazioni.percorsi_protetti()
-                           and impostazioni.carica().get("auto_cancella", True)
+                           and impostazioni.carica().get("auto_cancella", True) and bool(voluti([voce], impostazioni.carica()))
                            and impostazioni.carica().get("pulizia_cestino", True) is imp.get("pulizia_cestino", True)
                            and not getattr(app, "guardando", False)
                            and not getattr(app, "gioco", False))
@@ -607,6 +615,8 @@ def sta_per_riposare():
     """Nessuno usa il PC da quanto basta per mandarlo a riposo: non si comincia un altro lavoro lungo che lo terrebbe acceso."""
     from core import pc
     imp = impostazioni.carica()
+    if notte_acceso(imp, time.time()):
+        return False
     notte = di_notte(imp, time.time())
     scelta = str(imp.get("riposo_min", "30 min")).split()[0]
     if notte is None and (not imp.get("sospendi_da_solo", True) or not scelta.isdigit()):
@@ -780,6 +790,12 @@ def di_notte(imp, adesso):
         return notte, 20
 
 
+def notte_acceso(imp, adesso):
+    """È notte e il PC deve restare acceso: MyCinema non lo ferma, e non lo lascia fermare a Windows. Di giorno vale la regola del giorno."""
+    from core import sonno
+    return str(imp.get("notte", "Sospendi")) == "Resta acceso" and sonno.e_notte(imp, adesso)
+
+
 def _player_protegge_riposo(app):
     """Check live player sessions, including PiP and the existing short-pause grace."""
     try:
@@ -832,6 +848,9 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
         stato["ultimo"] = adesso
         r = stato.get("risveglio")
         if not r or stato.get("usato"):
+            return
+        if notte_acceso(impostazioni.carica(), adesso):
+            stato["usato"] = True   # deve restare acceso: finita la notte vale il riposo normale
             return
         da_quando = adesso - r
         if _player_protegge_riposo(app) or pc.secondi_inattivo() < da_quando - 5 or qualcuno_collegato(app, da_quando):
@@ -942,6 +961,8 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
         imp = impostazioni.carica()
         scelta = str(imp.get("riposo_min", "30 min"))
         stato.setdefault("avvio", adesso)
+        if notte_acceso(imp, adesso):
+            return
         notte = di_notte(imp, adesso)   # vale anche se di giorno il PC non va mai a riposo
         if notte is None and (not imp.get("sospendi_da_solo", True) or not scelta.split()[0].isdigit()):
             return
@@ -1060,7 +1081,9 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                     cancella_in_automatico(app, stop=stop)
                 except Exception:
                     logging.exception("pulizia automatica rimandata")
-            guardando = impostazioni.carica().get("sveglio_streaming", True) and ora_guarda
+            imp = impostazioni.carica()
+            # Di notte «Resta acceso»: il riposo del giorno è impostato anche in Windows, che altrimenti lo fermerebbe da solo.
+            guardando = bool(imp.get("sveglio_streaming", True) and ora_guarda) or notte_acceso(imp, time.time())
             stato["giri"] = stato.get("giri", 0) + 1
             if guardava and not ora_guarda or stato["giri"] % 60 == 0:
                 archivio(app).aggiorna_visti()   # hai appena finito di guardare (o, per sicurezza, ogni ora)

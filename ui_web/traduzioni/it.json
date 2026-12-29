@@ -1157,7 +1157,7 @@
   "web.arrived_here": "Sono arrivato qui",
   "web.arrived_here_desc": "Quelli prima diventano visti, questo e i successivi no",
   "web.arrived_here_done": "Sei a {episode}",
-  "streaming.comfort.night": "Quando nessuno lo usa il PC…",
+  "streaming.comfort.night": "Se nessuno usa il PC",
   "streaming.comfort.night_wait": "Dopo quanto tempo",
   "streaming.comfort.night_from": "La notte comincia alle",
   "streaming.comfort.night_to": "La notte finisce alle",
@@ -1354,7 +1354,7 @@
   "impostazioni.solo_telefono": "Solo questo telefono",
   "impostazioni.solo_tv": "Solo la TV",
   "settings.home": "Home e consigli",
-  "settings.hint.notte": "Con «Si spegne», se sta già dormendo si sveglia un momento e si spegne.",
+  "settings.hint.notte": "«Si spegne» funziona anche se il PC sta già dormendo.",
   "settings.hint.notte_min": "Quanto deve restare inutilizzato.",
   "settings.hint.sospendi_da_solo": "La sospensione consuma pochissimo e il PC riparte in pochi secondi.",
   "settings.hint.riposo_min": "Quanto deve restare inutilizzato.",
@@ -1367,5 +1367,11 @@
   "settings.da_parte": "Video messi da parte",
   "settings.avvisi_windows": "Avvisi di Windows",
   "settings.history_state": "Controllo di quello che hai visto",
-  "settings.history_check": "Controlla…"
+  "settings.history_check": "Controlla…",
+  "streaming.comfort.night_on": "Resta acceso",
+  "settings.night_hours": "Orario della notte",
+  "settings.night_hours_desc": "Vale per il riposo di notte e per «Sei sveglio?».",
+  "settings.day_desc": "Fuori dall'orario della notte.",
+  "settings.keep_all": "Tutti",
+  "settings.never": "Mai"
 }

@@ -1157,7 +1157,7 @@
   "web.arrived_here": "I am here",
   "web.arrived_here_desc": "The episodes before become watched, this one and the next ones do not",
   "web.arrived_here_done": "You are at {episode}",
-  "streaming.comfort.night": "When nobody uses it the PC…",
+  "streaming.comfort.night": "If nobody uses the PC",
   "streaming.comfort.night_wait": "After how long",
   "streaming.comfort.night_from": "The night starts at",
   "streaming.comfort.night_to": "The night ends at",
@@ -1354,7 +1354,7 @@
   "impostazioni.solo_telefono": "This phone only",
   "impostazioni.solo_tv": "TV only",
   "settings.home": "Home and recommendations",
-  "settings.hint.notte": "With “It shuts down”, if it is already asleep it wakes up for a moment and shuts down.",
+  "settings.hint.notte": "“It shuts down” works even if the PC is already asleep.",
   "settings.hint.notte_min": "How long it must stay unused.",
   "settings.hint.sospendi_da_solo": "Sleep uses very little power and the PC is back in seconds.",
   "settings.hint.riposo_min": "How long it must stay unused.",
@@ -1367,5 +1367,11 @@
   "settings.da_parte": "Videos set aside",
   "settings.avvisi_windows": "Windows alerts",
   "settings.history_state": "Check of what you have watched",
-  "settings.history_check": "Check…"
+  "settings.history_check": "Check…",
+  "streaming.comfort.night_on": "It stays on",
+  "settings.night_hours": "Night hours",
+  "settings.night_hours_desc": "Used for the sleep at night and for “Are you awake?”.",
+  "settings.day_desc": "Outside the night hours.",
+  "settings.keep_all": "All of them",
+  "settings.never": "Never"
 }

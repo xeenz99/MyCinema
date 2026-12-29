@@ -1474,6 +1474,8 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   // Quello che si tocca una volta e poi mai più: c'è, ma chiuso e in fondo.
   const rare = (html, aperto = false) => html ? `<details class="riquadro rare" ${aperto ? "open" : ""}><summary><h3>${tr("impostazioni.rare", "Rarely used")}</h3><small>${tr("impostazioni.rare_desc")}</small></summary><div>${html}</div></details>` : "";
   const soloQui = tr(TELEFONO ? "impostazioni.solo_telefono" : "impostazioni.solo_pc"), soloTv = tr("impostazioni.solo_tv");
+  // Le righe che servono solo se una scelta è accesa: spenta quella, spariscono.
+  const seAcceso = (chiavi, html) => `<div class="dipende" data-se="${chiavi}">${html}</div>`;
   const spiegata = (chiave) => tr("settings.hint." + chiave, "");
   const voce = (titolo, testo, destra) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(titolo)}</b><small>${testo}</small></span>${destra}</div>`;
   const selettore = (titolo, descrizione, chiave, valore, opzioni) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${titolo}</b><small>${descrizione}</small></span><select class="campo" style="width:auto;min-width:190px" data-sel="${chiave}">${opzioni.map(([v,t])=>`<option value="${v}"${v===valore?" selected":""}>${t}</option>`).join("")}</select></div>`;
@@ -1514,17 +1516,18 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const audioTv = sez(tr("settings.sound", "Sound"), selettore(tr("settings.sound_tv", "What you hear the TV with"), tr("settings.sound_tv_desc"), "impianto", d.impianto || "", scelteImpianto()), "", soloTv);
   const sottotitoli = sez(tr("player.subtitles", "Sottotitoli"), interr("sottotitoli_forzati", d.sottotitoli_forzati, tr("settings.forced_subs"), tr("settings.forced_subs_desc"))
     + selettore(tr("settings.subs_longer"), tr("settings.subs_longer_desc"), "sottotitoli_extra", String(d.sottotitoli_extra), [["0", tr("settings.subs_normal")], ["1", tr("settings.subs_plus1")], ["2", tr("settings.subs_plus2")]]), "", soloQui);
-  const notte = opzioni(d.riposo.notte);
-  const addormentato = sez(tr("settings.asleep"), `<p class="spiega">${tr("settings.asleep_desc")}</p>${opzioni([...d.riposo.sonno.slice(1), d.riposo.sonno[0]]).join("")}`);
-  const attesaSonno = numeri(tr("settings.awake_wait", "Time to answer"), tr("settings.awake_wait_desc"), "sonno_attesa_s", [45, 75, 120, 180], secondi);
-  const raroDiGiorno = (o) => o.chiave.startsWith("torna_a_dormire");
-  const riposo = notte.length ? sez(tr("settings.night"), `<p class="spiega">${tr("settings.night_desc")}</p>${opzioni(d.riposo.ore).join("")}${notte[0]}<div id="notte-dettagli" ${d.riposo.notte[0].valore === "Come di giorno" ? "hidden" : ""}>${notte.slice(1).join("")}</div>`)
-    + sez(tr("settings.day"), opzioni(d.riposo.giorno.filter((o) => !raroDiGiorno(o))).join("")) + addormentato
-    + rare(attesaSonno + opzioni([...d.riposo.giorno.filter(raroDiGiorno), ...(d.riposo.spegni || [])]).join("") + (d.riposo.spegni ? `<p class="spiega">${tr("settings.power_off_desc")}</p>` : "")) : addormentato + rare(attesaSonno);
+  const perChiave = Object.fromEntries(["ore", "notte", "giorno", "spegni", "sonno"].flatMap((g) => (d.riposo[g] || []).map((o) => [o.chiave, opzioni([o])[0]])));
+  const riga = (...chiavi) => chiavi.map((k) => perChiave[k] || "").join("");
+  const addormentato = sez(tr("settings.asleep"), `<p class="spiega">${tr("settings.asleep_desc")}</p>${riga("sonno_attivo", "sonno_film")}${seAcceso("sonno_attivo sonno_film", riga("sonno_quando"))}`);
+  const attesaSonno = seAcceso("sonno_attivo sonno_film", numeri(tr("settings.awake_wait", "Time to answer"), tr("settings.awake_wait_desc"), "sonno_attesa_s", [45, 75, 120, 180], secondi));
+  const riposo = perChiave.notte ? sez(tr("settings.night"), `<p class="spiega">${tr("settings.night_desc")}</p>${riga("notte")}${seAcceso("notte", riga("notte_min"))}`)
+    + sez(tr("settings.day"), `<p class="spiega">${tr("settings.day_desc")}</p>${riga("sospendi_da_solo")}${seAcceso("sospendi_da_solo", riga("riposo_min"))}${riga("sveglio_streaming")}`)
+    + sez(tr("settings.night_hours"), `<p class="spiega">${tr("settings.night_hours_desc")}</p>${riga("notte_da", "notte_a")}`) + addormentato
+    + rare(attesaSonno + riga("torna_a_dormire") + seAcceso("torna_a_dormire", riga("torna_a_dormire_min")) + riga("spegni_forzato") + (perChiave.spegni_forzato ? `<p class="spiega">${tr("settings.power_off_desc")}</p>` : "")) : addormentato + rare(attesaSonno);
   const pulizia = sez(tr("settings.pulizia_auto","Pulizia automatica"), `<p class="spiega attenzione" id="pul-ferma" hidden></p>` +
     interr("auto_cancella", d.auto_cancella, tr("settings.auto_cancella","Cancella da solo quello che hai già visto"), tr("settings.auto_cancella_desc","Episodi: quando hai visto anche il successivo. Serie finita: anche l'ultimo. Mai quelli che hai scelto di tenere, né gli episodi andati avanti mentre dormivi."))
-    + numeri(tr("settings.keep_behind", "Watched episodes to keep"), tr("settings.keep_behind_desc"), "auto_cancella_dopo", [1, 2, 3, 5], (n) => n === 1 ? tr("settings.keep_one", "The last one") : tr("settings.keep_n", "The last {n}").replace("{n}", n))
-    + selettore(tr("settings.film_finiti","Film finiti e finale di una serie"), tr("settings.film_finiti_desc","Quando li cancello dopo che li hai finiti."), "cancella_finiti", d.cancella_finiti === "subito" ? "subito" : "giorno", [["subito",tr("settings.subito","Subito")],["giorno",tr("settings.giorno_dopo","Il giorno dopo")]])
+    + seAcceso("auto_cancella", numeri(tr("settings.keep_behind", "Watched episodes to keep"), tr("settings.keep_behind_desc"), "auto_cancella_dopo", [1, 2, 3, 5, 99], (n) => n === 99 ? tr("settings.keep_all") : n === 1 ? tr("settings.keep_one", "The last one") : tr("settings.keep_n", "The last {n}").replace("{n}", n))
+    + selettore(tr("settings.film_finiti","Film finiti e finale di una serie"), tr("settings.film_finiti_desc","Quando li cancello dopo che li hai finiti."), "cancella_finiti", ["subito", "mai"].includes(d.cancella_finiti) ? d.cancella_finiti : "giorno", [["subito",tr("settings.subito","Subito")],["giorno",tr("settings.giorno_dopo","Il giorno dopo")],["mai",tr("settings.never")]]))
     + `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${tr("settings.gia_visti","Già visti ancora sul disco")}</b><small id="pul-info">${tr("settings.controllo","Controllo…")}</small></span>${bp(IC.scopa + tr("settings.scegli_cancellare","Scegli cosa cancellare…"), 'id="b-pulizia" disabled', "piccolo")}</div>`
     + (TELEFONO ? "" : `<div class="opzione" id="pul-recuperati" style="cursor:default;align-items:center" hidden><span class="testo-op"><b style="font-weight:650">${tr("settings.recovered_titles", "Recovered titles")}</b><small>${tr("settings.recovered_titles_desc", "Windows went back in time and these came back as watched. I delete them only if you say yes.")}</small></span>${bp(tr("settings.recovered_choose", "Choose…"), 'id="b-recuperati"', "piccolo")}</div>`)
     ) + sez(tr("settings.da_parte"), interr("pulizia_cestino", d.pulizia_cestino, tr("settings.cestino","Quarantena recuperabile"), tr("settings.cestino_desc"))
@@ -1577,7 +1580,11 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     <div class="impostazioni-contenuto">${htmlSezioni}<p id="impostazioni-vuoto" hidden>${tr("impostazioni.vuoto","Nessuna impostazione trovata")}</p></div></div>`;
   const menu = $(".impostazioni-menu");
   accorciaSpiegazioni($(".impostazioni-contenuto"));
-  $$('[data-segmento="notte"]').forEach((b) => b.addEventListener("click", () => { $("#notte-dettagli").hidden = b.dataset.valore === "Come di giorno"; }));
+const accesa = (chiave) => { const c = $(`.impostazioni-contenuto [data-imposta="${chiave}"]`); return c ? c.checked : $(`.impostazioni-contenuto [data-segmento="${chiave}"].attivo`)?.dataset.valore !== "Resta acceso"; };
+  const aggiornaDipendenti = () => $$(".impostazioni-contenuto [data-se]").forEach((x) => { x.hidden = !x.dataset.se.split(" ").some(accesa); });
+  aggiornaDipendenti();
+  $(".impostazioni-contenuto").addEventListener("change", aggiornaDipendenti);
+  $(".impostazioni-contenuto").addEventListener("click", () => setTimeout(aggiornaDipendenti));   // dopo che il pulsante scelto si è acceso
   const pannelli = Object.fromEntries(gruppi.map(([id])=>[id,$("#impostazioni-"+id)]));
   // Riconoscere i dischi può richiedere secondi: la riga ha già il suo posto e si riempie quando arriva la risposta.
   if ($("#spazio-anteprime")) pagina("anteprime").then((r) => { const e = $("#spazio-anteprime"); if (e) e.textContent = tr("settings.seek_pictures_space", "They take {used} MB, {max} MB at most.").replace("{used}", Math.round(r.byte / 1048576)).replace("{max}", Math.round(r.limite / 1048576)); }).catch(() => {});

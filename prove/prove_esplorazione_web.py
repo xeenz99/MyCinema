@@ -89,6 +89,23 @@ class ProveLibreria(Base):
         self.assertEqual(mute, ["barra_2", "notte_a", "notte_da", "sonno_quando"])   # the title says it all
         self.assertEqual((grezze, scopi), ([], 9))
 
+    def test_le_righe_spente_spariscono(self):
+        """Every choice has its own switch; what depends on it is shown only while it is on."""
+        self.e.apri()
+        self.e.vai("impostazioni")
+        r = self.browser.js("""selezionaSezioneImpostazioni('riposo'); const faiPrima = fai, chiamate = []; fai = async (a, d) => { chiamate.push([d.chiave, d.valore]); return { ok: true }; };
+          const vede = (k) => document.querySelector(`[data-segmento="${k}"]`).checkVisibility(), attesa = () => new Promise(r => setTimeout(r, 60));
+          try {
+            const esiti = [[vede('notte_min'), vede('riposo_min'), vede('sonno_quando')]];
+            document.querySelector('[data-segmento="notte"][data-valore="Resta acceso"]').click(); await attesa(); esiti.push([vede('notte_min'), vede('riposo_min'), vede('sonno_quando')]);
+            document.querySelector('[data-imposta="sospendi_da_solo"]').click(); await attesa(); esiti.push([vede('notte_min'), vede('riposo_min'), vede('sonno_quando')]);
+            document.querySelector('[data-imposta="sonno_film"]').click(); document.querySelector('[data-imposta="sonno_attivo"]').click(); await attesa(); esiti.push([vede('notte_min'), vede('riposo_min'), vede('sonno_quando')]);
+            document.querySelector('[data-segmento="notte"][data-valore="Spegni"]').click(); await attesa(); esiti.push([vede('notte_min'), vede('riposo_min'), vede('sonno_quando')]);
+            return [esiti, chiamate];
+          } finally { fai = faiPrima; }""")
+        self.assertEqual(r[0], [[True, True, True], [False, True, True], [False, False, True], [False, False, False], [True, False, False]])
+        self.assertEqual(r[1], [["notte", "Resta acceso"], ["sospendi_da_solo", False], ["sonno_film", False], ["sonno_attivo", False], ["notte", "Spegni"]])
+
     def test_cercare_un_impostazione_apre_quelle_chiuse(self):
         self.e.apri()
         self.e.vai("impostazioni")

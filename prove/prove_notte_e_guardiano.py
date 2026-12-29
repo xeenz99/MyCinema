@@ -231,6 +231,34 @@ class Guardiano(Cartella):
         self.minuti(25)
         self.assertEqual((self.s.sospendi.call_count, spegni.call_count), (1, 1))
 
+    def test_di_notte_resta_acceso_e_di_giorno_no(self):
+        """Owner, 29 Dec: the sleep at night had no switch of its own. The timer of Windows is held too, but only in those hours."""
+        for chiave, valore in (("notte", "Resta acceso"), ("riposo_min", "30 min"), ("torna_a_dormire", True)):
+            impostazioni.imposta(chiave, valore)
+        spegni, sveglia = self.applica(patch.object(spegnimento, "avvia")), self.applica(patch.object(pc, "sveglia_alle"))
+        ora = self.applica(patch.object(compiti.time, "localtime", return_value=SimpleNamespace(tm_hour=2, tm_min=0, tm_year=2026, tm_mon=12, tm_mday=25)))
+        self.s.secondi_inattivo.return_value = 99999
+        self.minuti(40)
+        self.minuti(passo=4 * 3600)   # someone woke it up at night: it stays on, as asked
+        self.minuti(30)
+        self.s.sospendi.assert_not_called()
+        spegni.assert_not_called()
+        self.s.tieni_sveglio.assert_called_once_with(True)
+        self.assertFalse(compiti.sta_per_riposare())
+        self.assertNotIn(True, [c.args[0] is not None for c in sveglia.call_args_list])
+        ora.return_value.tm_hour = 9
+        self.minuti(2)
+        self.s.tieni_sveglio.assert_called_with(False)
+        self.s.sospendi.assert_called_once_with()
+        impostazioni.imposta("sospendi_da_solo", False)   # and the other way round: only at night
+        impostazioni.imposta("notte", "Sospendi")
+        self.s.sospendi.reset_mock()
+        self.minuti(30)
+        self.s.sospendi.assert_not_called()
+        ora.return_value.tm_hour = 2
+        self.minuti(2)
+        self.s.sospendi.assert_called_once_with()
+
     def test_gia_addormentato_all_inizio_della_notte(self):
         """Owner, 25 Dec: night from 02:00 with «Shut down», the PC asleep at 01:20: in the morning it was still only asleep."""
         for chiave, valore in (("notte", "Spegni"), ("notte_da", "02:00"), ("notte_min", "30 min"), ("riposo_min", "Mai")):

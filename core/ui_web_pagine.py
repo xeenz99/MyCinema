@@ -341,6 +341,17 @@ def minuti_riposo(v):
 
 
 
+def _riposo_separato(imp):
+    """Fino alla beta 37 la notte poteva dire «come di giorno» e il giorno «Mai»: le stesse scelte, ognuna per conto suo."""
+    fuori, mai = {}, str(imp.get("riposo_min", "30 min")) == "Mai"
+    acceso = bool(imp.get("sospendi_da_solo", True)) and not mai
+    if mai:
+        fuori.update(riposo_min="30 min", sospendi_da_solo=False)
+    if imp.get("notte") == "Come di giorno":
+        fuori.update({"notte": "Sospendi", "notte_min": str(imp.get("riposo_min", "30 min"))} if acceso else {"notte": "Resta acceso"})
+    return fuori
+
+
 # Chiavi che non devono mai arrivare al telefono, in qualsiasi pagina o risposta (anche annidate).
 SEGRETI_REMOTI = frozenset({"tmdb_chiave", "os_chiave", "os_password", "pin", "web_pin", "web_sessioni",
                             "ntfy_nome", "ntfy_argomento", "password", "token", "api_key"})
@@ -1909,11 +1920,12 @@ class Pagine:
         def si_no(chiave, voce):
             return {"tipo": "si_no", "chiave": chiave, "testo": t("streaming.comfort." + voce), "valore": imp.get(chiave, True)}
         minuti = {"personalizzabile": {"min": 1, "max": 720}}
+        imp = dict(imp, **_riposo_separato(imp))
         ore = lambda da, a: [f"{h % 24:02d}:00" for h in range(da, a)]   # noqa: E731
         return {"ore": [scelta("notte_da", "night_from", ore(20, 27), "23:00", tendina=True), scelta("notte_a", "night_to", ore(4, 12), "07:00", tendina=True)],
-                "notte": [scelta("notte", "night", ["Sospendi", "Spegni", "Come di giorno"], "Sospendi", [t("streaming.comfort.night_" + v) for v in ("sleep", "off", "as_day")]),
+                "notte": [scelta("notte", "night", ["Resta acceso", "Sospendi", "Spegni"], "Sospendi", [t("streaming.comfort.night_" + v) for v in ("on", "sleep", "off")]),
                           scelta("notte_min", "night_wait", ["10 min", "20 min", "30 min", "60 min"], "20 min", **minuti)],
-                "giorno": [si_no("sospendi_da_solo", "auto_sleep"), scelta("riposo_min", "sleep_after", ["15 min", "30 min", "60 min", "Mai"], "30 min", **minuti),
+                "giorno": [si_no("sospendi_da_solo", "auto_sleep"), scelta("riposo_min", "sleep_after", ["15 min", "30 min", "60 min"], "30 min", **minuti),
                            si_no("sveglio_streaming", "keep_awake"), si_no("torna_a_dormire", "sleep_if_idle"),
                            scelta("torna_a_dormire_min", "sleep_again_after", ["3 min", "5 min", "10 min"], "5 min")],
                 "spegni": [dict(si_no("spegni_forzato", "force_off"), valore=bool(imp.get("spegni_forzato")))],
@@ -2206,19 +2218,28 @@ class Pagine:
             return {"ok": False, "errore": "impostazione sconosciuta"}
         if k == "sonno_quando" and v not in ("notte", "sempre"):
             return {"ok": False, "errore": "impostazione sconosciuta"}
-        if k == "notte" and v not in ("Sospendi", "Spegni", "Come di giorno") or k in ("notte_da", "notte_a") and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(v)):
+        if k == "cancella_finiti" and v not in ("subito", "giorno", "mai"):
+            return {"ok": False, "errore": "impostazione sconosciuta"}
+        if k == "notte" and v not in ("Sospendi", "Spegni", "Resta acceso", "Come di giorno") or k in ("notte_da", "notte_a") and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(v)):
             return {"ok": False, "errore": "impostazione sconosciuta"}
         if k == "raccolta_migliora" and type(v) is not bool:
             return {"ok": False, "errore": "impostazione sconosciuta"}
         if c.get("_remoto") and k in impostazioni.PER_DISPOSITIVO:
             impostazioni.imposta_dispositivo(k, v)
             return {"ok": True}
+        if k in ("notte", "notte_min", "sospendi_da_solo", "riposo_min"):   # prima di cambiarne una, le altre smettono di dipendere da lei
+            for altra, valore in _riposo_separato(impostazioni.carica()).items():
+                impostazioni.imposta(altra, valore)
         impostazioni.imposta(k, v)
         if k == "consigli_altro":
             self._calcola_consigli(False, silenzioso=True)
-        if k == "cancella_finiti":
+        if k in ("cancella_finiti", "auto_cancella_dopo"):
             self.app._pulizia_in_attesa = True   # vale anche per i film già visti: il guardiano li riconsidera
-        if k == "riposo_min":
+        if k == "sospendi_da_solo":   # anche il riposo di Windows: spento qui, non deve fermarsi lo stesso
+            minuti = (minuti_riposo(impostazioni.carica().get("riposo_min", "30 min")) or 30) if v else 0
+        elif k == "riposo_min" and not impostazioni.carica().get("sospendi_da_solo", True):
+            minuti = 0
+        if k in ("riposo_min", "sospendi_da_solo"):
             from core import pc
             threading.Thread(target=lambda: pc.imposta_riposo(minuti), daemon=True).start()
         return {"ok": True}

@@ -257,6 +257,38 @@ class Accesso(unittest.TestCase):
             self.stato["web_sessioni"] = salvate
         self.assertEqual(self.chiedi("GET", "/api/biglietto", **testa)[0], 200)
 
+    def test_scollegato_durante_uno_scaricamento(self):
+        """Removing a device on the PC, or switching the phone part off, also ends a download already running."""
+        from core import ui_web
+        film = Path(self.dir.name) / "grande.mkv"
+        with open(film, "wb") as f:
+            f.truncate(400 << 20)
+        self.addCleanup(film.unlink)
+        for caso in ("resta", "scollegato", "spento"):
+            with self.subTest(caso), patch.object(self.srv.dati, "percorso", return_value=str(film)), patch.object(ui_web, "OGNI_CONTROLLO", 0):
+                self.stato["web_sessioni"] = {}
+                _, testa = self.entra()
+                self.http.spento = False
+                c = http.client.HTTPConnection("127.0.0.1", self.porta, timeout=20)
+                c.request("GET", "/api/scarica?film=x", headers=testa)
+                r = c.getresponse()
+                self.assertEqual((r.status, len(r.read(1 << 20))), (200, 1 << 20))
+                if caso == "scollegato":
+                    self.stato["web_sessioni"].clear()
+                elif caso == "spento":
+                    self.http.spento = True
+                letti = 1 << 20
+                try:
+                    while pezzo := r.read(1 << 20):
+                        letti += len(pezzo)
+                except http.client.IncompleteRead as exc:
+                    letti += len(exc.partial)
+                except ConnectionError:
+                    pass
+                c.close()
+                self.http.spento = False
+                self.assertEqual(letti == 400 << 20, caso == "resta", letti)
+
     def test_siti_estranei(self):
         """A page in a browser of the house has the cookie at most: no answer readable, no change accepted."""
         tok, _ = self.entra()

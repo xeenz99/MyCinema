@@ -367,6 +367,8 @@ def prova_backoff_pin_per_ip_persistente():
             tok, errore = riavviato.accedi("123456", "t", ip1)
             assert tok and not errore
             assert riavviato._carica_tentativi_pin() == {}   # il PIN giusto azzera il contatore
+            assert riavviato.accedi("１２３４５６è\ud800", "t", "10.9.9.9") == (None, "PIN sbagliato.")   # any character: an error like the others, and counted
+            assert len(riavviato._carica_tentativi_pin()) == 1
             with open(riavviato._file_tentativi_pin(), encoding="utf-8") as f:
                 contenuto = f.read()
             assert "192.0.2." not in contenuto and "123456" not in contenuto

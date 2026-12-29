@@ -34,6 +34,7 @@ def cartella_web():
 
 
 # --------------------------------------------------------------------------- dati per la pagina
+OGNI_CONTROLLO = 5   # secondi: uno scaricamento lungo ricontrolla che il dispositivo sia ancora collegato
 CORPO_MASSIMO = 8 * 1024 * 1024
 
 
@@ -1647,6 +1648,11 @@ class Server:
         except OSError:
             logging.exception("sessione non rinnovata")
 
+    @staticmethod
+    def _ancora_collegato(server, impronta):
+        """Per le risposte lunghe: scollegato dal PC, o spenta la parte per i telefoni, uno scaricamento non va avanti fino alla fine."""
+        return not getattr(server, "spento", False) and impronta in (impostazioni.carica().get("web_sessioni") or {})
+
     def biglietto_tv(self, tok):
         return self.tv.biglietto(hashlib.sha256(tok.encode()).hexdigest())
 
@@ -1706,7 +1712,7 @@ class Server:
                 minuti = max(1, int((bloccato_fino - ora + 59) // 60))
                 return None, lingua.t("pin.un_minuto" if minuti == 1 else "pin.minuti", n=minuti)
             giusto = str(impostazioni.carica().get("web_pin") or "")
-            if not giusto or not secrets.compare_digest(str(pin or "").strip(), giusto):
+            if not giusto or not secrets.compare_digest(str(pin or "").strip().encode("utf-8", "replace"), giusto.encode()):
                 conteggio = max(0, int(_numero(stato.get("conteggio")))) + 1
                 oltre = conteggio - self.PIN_ERRORI_LIBERI
                 attesa = self.PIN_ATTESE[min(oltre, len(self.PIN_ATTESE)) - 1] if oltre > 0 else 0
@@ -1768,6 +1774,7 @@ class Server:
     def ferma_telefono(self):
         # chiudere deve funzionare sempre, anche se la parte telefono non è mai partita
         if getattr(self, "httpd_tel", None):
+            self.httpd_tel.spento = True
             try:
                 self.httpd_tel.shutdown()
                 self.httpd_tel.server_close()
@@ -1978,8 +1985,13 @@ class Server:
                     velocita = peso.Misura(self.client_address[0])
                     scarico = server.scarichi_iphone().usa(preparato) if preparato else None
                     pezzi = peso.in_anticipo(fh, a - da + 1, peso.disco(p) != "ssd")
+                    chi, controllo = impostazioni.dispositivo.get(), time.monotonic()
                     try:
                         for blocco in pezzi:
+                            if self.remoto and time.monotonic() - controllo >= OGNI_CONTROLLO:
+                                controllo = time.monotonic()
+                                if not server._ancora_collegato(self.server, chi):
+                                    raise ConnectionAbortedError("dispositivo scollegato")
                             if da_cavo and (limite := coordinatore.limite_telefono(server.app)):
                                 time.sleep(len(blocco) / limite)   # il cavo è più veloce del disco: chi guarda ha la precedenza
                             self.wfile.write(blocco)

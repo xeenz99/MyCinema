@@ -9,8 +9,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSIONE = "7.1.4-3"
-SHA256 = "113adeb702683c38be40a65d859f8ef7ffb07bae9df16dfb6c3df5ac3d95ef3c"
+VERSIONE = "8.1.4-1"
+SHA256 = "df860b3624794a7b96ceed0010d5929a5a9074172a0ba1d81ba32ee172ba7439"
 NOME = f"jellyfin-ffmpeg_{VERSIONE}_portable_win64-clang-gpl.zip"
 SORGENTI = f"https://github.com/jellyfin/jellyfin-ffmpeg/tree/v{VERSIONE}"
 INDIRIZZO = f"https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/v{VERSIONE}/{NOME}"

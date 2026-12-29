@@ -1,4 +1,4 @@
-pillow>=10.0
+pillow>=13.0
 pystray>=0.19
 numpy>=1.26
 opencv-python-headless>=4.9

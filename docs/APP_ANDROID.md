@@ -41,6 +41,7 @@ DTS and Dolby Vision support, HDR colours, 4K bitrate over Wi-Fi and away from h
 - Alerts (`Avvisi.kt`, beta.30): the app shows them itself, no third party. A JobScheduler round every 15 minutes (Android's minimum) asks `/api/avvisi?dopo=<id>`, which does not count as using MyCinema, so the PC may sleep. ntfy is an optional outside service, off by default and never contacted while off; when on, the app does not repeat its alerts. Owner rule (24 Dec): MyCinema stays free of third-party tools, they can only be a choice.
 - Camera cutout: `coperta()` moves the picture only when the cutout would cover it; choice shown only on screens that have one.
 - `Visioni.kt`: queue of views kept on the phone, sent to `/api/posizioni`; the newest view wins, times are compared with the clock difference.
+- Update of the app (beta.38): `AggiornaApp.kt` with `/api/app` and `/api/app_pacchetto`; the package is the one published with the version installed on the PC, checked on both sides, installed by Android after the user confirms.
 - "Mark as watched" reaches the PC after the undo time, or at once when leaving the app.
 
 ## Tests

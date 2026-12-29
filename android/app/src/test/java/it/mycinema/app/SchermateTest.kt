@@ -345,13 +345,15 @@ class SchermateTest {
 
     @Test fun impostazioni() {
         mostra { SchermataImpostazioni("1.8.0", "http://192.168.1.10:47672/", true, true, false, "it", JSONObject("""{"versione":"1.8.0","recupera_nuovi":true}"""), gesti.indietro,
-            GestiImpostazioni(avvisi = { fatti += "avvisi $it" }, soloWifi = { fatti += "wifi $it" }, pc = { k, v -> fatti += "$k $v" }, sveglia = {})) }
+            GestiImpostazioni(avvisi = { fatti += "avvisi $it" }, soloWifi = { fatti += "wifi $it" }, pc = { k, v -> fatti += "$k $v" }, sveglia = {}, aggiorna = "1.8.1" to { fatti += "aggiorna" })) }
         foto("13-impostazioni")
+        pagina.onNodeWithText("Aggiorna l'app").performClick()
+        pagina.onNodeWithText("C'è la versione 1.8.1", substring = true).assertExists()
         for (n in listOf("Solo se lo scelgo", "Traduci le scene in lingua straniera", "Scarica solo con il Wi-Fi", "Ricordami gli episodi appena usciti")) {
             pagina.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(n))
             pagina.onNodeWithText(n).performClick()
         }
-        assertEquals(listOf("prossimo_dopo 0", "sottotitoli_forzati false", "wifi false", "recupera_nuovi false"), fatti)
+        assertEquals(listOf("aggiorna", "prossimo_dopo 0", "sottotitoli_forzati false", "wifi false", "recupera_nuovi false"), fatti)
     }
 }
 

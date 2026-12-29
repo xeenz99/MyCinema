@@ -115,6 +115,9 @@ class AppActivity : ComponentActivity() {
     private var ancheSu by mutableStateOf<Set<String>>(emptySet())
     /** «spegni» o «sospendi»: si chiede prima; con i motivi se il PC è occupato, con [true] se il minuto è già partito. */
     private var arresto by mutableStateOf<Arresto?>(null)
+    /** L'app nuova che il PC può dare; null se questa è già a posto. */
+    private var appNuova by mutableStateOf<AppNuova?>(null)
+    private var aggiornando: Job? = null
     private val avvisi = SnackbarHostState()
     private var inSospeso: (() -> Unit)? = null
     private var fermataDa = 0L
@@ -177,6 +180,7 @@ class AppActivity : ComponentActivity() {
     private fun collega(indirizzo: String?) {
         pc = indirizzo?.let { runCatching { Pc(it, versioneApp()) }.getOrNull() }
         home = Lettura.InCorso
+        appNuova = null
         scopri = null
         risultati = null
         pagine.clear(); extra.clear(); segni.clear()
@@ -225,6 +229,7 @@ class AppActivity : ComponentActivity() {
             Avvisi.visti(this, voci.maxOfOrNull { it.optLong("id") } ?: 0)
         }
         permessoAvvisi()
+        cercaAppNuova(p)
         if (prefs.getString("mac", null) == null) runCatching { p.mac() }.getOrNull()?.let { prefs.edit().putString("mac", it).apply() }
         // Le righe che dipendono da internet arrivano dopo.
         repeat(20) {
@@ -233,6 +238,40 @@ class AppActivity : ComponentActivity() {
             scopri = s
             if (!s.attesa) return
             delay(3000)
+        }
+    }
+
+    /** Il PC è già aggiornato e l'app no: lo si dice una volta sola per versione, poi resta la riga nelle Impostazioni. */
+    private fun cercaAppNuova(p: Pc) = ambito.launch {
+        val n = runCatching { p.appNuova() }.getOrNull()
+        if (p !== pc) return@launch
+        appNuova = n
+        if (n == null) { if (aggiornando?.isActive != true) withContext(Dispatchers.IO) { AggiornaApp.file(this@AppActivity).delete() }; return@launch }
+        if (!visibile || prefs.getString("app_proposta", null) == n.versione) return@launch
+        prefs.edit().putString("app_proposta", n.versione).apply()
+        if (avvisi.showSnackbar(getString(R.string.app_update_ready), getString(R.string.app_update_action), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) aggiornaApp()
+    }
+
+    /** Installare chiude l'app: non si comincia con un video aperto o uno scaricamento che sta andando. */
+    private fun occupata() = PlayerActivity.aperti > 0 || scarichi.elenco.any { it.stato == Scaricato.Stato.IN_CORSO }
+
+    private fun aggiornaApp() {
+        val p = pc ?: return
+        val n = appNuova ?: return
+        if (aggiornando?.isActive == true) return
+        if (occupata()) return avviso(getString(R.string.app_update_busy))
+        aggiornando = ambito.launch {
+            avviso(getString(R.string.app_update_loading))
+            val file = AggiornaApp.file(this@AppActivity)
+            val pronta = try {
+                p.scaricaApp(n, file) && withContext(Dispatchers.IO) { AggiornaApp.controlla(this@AppActivity, file, n) }.let { no -> if (no != null) { Registro.scrivi("app nuova: $no"); file.delete() }; no == null }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { Registro.scrivi("app nuova: " + e.javaClass.simpleName); false }
+            when {
+                !pronta -> avviso(getString(R.string.app_update_failed))
+                !visibile -> Unit   // nel frattempo è uscito: la riga nelle Impostazioni resta
+                occupata() -> avviso(getString(R.string.app_update_busy))
+                runCatching { AggiornaApp.installa(this@AppActivity, file) }.isFailure -> avviso(getString(R.string.app_update_failed))
+            }
         }
     }
 
@@ -843,7 +882,7 @@ class AppActivity : ComponentActivity() {
                 prefs.edit().putString("lingua_interfaccia", l).remove("lingua_detta").apply()   // il PC lo sa alla prossima lettura: vale per questo telefono soltanto
                 recreate()
             },
-            arresto = { arresto = Arresto(it) }, segnala = ::segnala,
+            arresto = { arresto = Arresto(it) }, segnala = ::segnala, aggiorna = appNuova?.let { it.versione to ::aggiornaApp },
             avvisi = { si ->
                 Avvisi.accendi(this, si); preferenze++
                 if (si) { prefs.edit().putBoolean("avvisi_chiesto", false).apply(); permessoAvvisi() }

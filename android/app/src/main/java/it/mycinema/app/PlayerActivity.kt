@@ -128,6 +128,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        aperti++
         WindowCompat.setDecorFitsSystemWindows(window, false)
         volumeControlStream = AudioManager.STREAM_MUSIC
         pc = prefs.getString(Preferenze.INDIRIZZO, null)?.let { runCatching { Pc(it, versioneApp()) }.getOrNull() }
@@ -873,10 +874,14 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         player.release()
         ambito.cancel()
         super.onDestroy()
+        aperti--
         chiusure.value++
     }
 
     companion object {
+        /** Quanti player ci sono adesso, anche in una finestrella. */
+        @Volatile var aperti = 0
+            private set
         /** Sale ogni volta che un player si chiude. */
         val chiusure = kotlinx.coroutines.flow.MutableStateFlow(0)
         const val COSA = "cosa"

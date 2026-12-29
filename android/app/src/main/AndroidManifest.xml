@@ -5,6 +5,8 @@
     <!-- Gli avvisi di MyCinema: mostrarli, e riprendere il giro dopo un riavvio del telefono -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- L'app nuova presa dal PC: la conferma dell'installazione resta sempre di Android -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- usesCleartextTraffic: l'indirizzo di casa del PC è http (rete locale) -->
     <application
         android:name=".MyCinemaApp"

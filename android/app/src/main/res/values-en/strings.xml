@@ -344,4 +344,11 @@
     <string name="help_info">Help and information</string>
     <string name="skip_help">Off: the “Skip” button appears and you decide.</string>
     <string name="forced_help">Shows those subtitles by itself, if the movie has them.</string>
+    <string name="app_update">Update the app</string>
+    <string name="app_update_help">Version %1$s is available. It comes from the PC, then Android asks you to confirm. Sign-in and downloaded videos stay.</string>
+    <string name="app_update_ready">The new MyCinema app is ready</string>
+    <string name="app_update_action">Update</string>
+    <string name="app_update_loading">Getting the new app from the PC…</string>
+    <string name="app_update_busy">First close the video and let the current downloads finish.</string>
+    <string name="app_update_failed">Update failed: the app has not changed. Try again later.</string>
 </resources>

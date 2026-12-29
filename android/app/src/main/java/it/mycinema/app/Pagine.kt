@@ -506,10 +506,11 @@ fun SchermataNotifiche(o: JSONObject, indietro: () -> Unit, cancella: (Long?) ->
     }
 }
 
-class GestiImpostazioni(val avvisi: (Boolean) -> Unit = {}, val lingua: (String) -> Unit = {}, val soloWifi: (Boolean) -> Unit = {}, val saltaSigle: (Boolean) -> Unit = {}, val indirizzo: () -> Unit = {}, val sveglia: (() -> Unit)? = null, val esci: () -> Unit = {}, /** «spegni» o «sospendi» il PC. */ val arresto: (String) -> Unit = {}, val segnala: () -> Unit = {}, val pc: (String, Any) -> Unit = { _, _ -> })
+class GestiImpostazioni(val avvisi: (Boolean) -> Unit = {}, val lingua: (String) -> Unit = {}, val soloWifi: (Boolean) -> Unit = {}, val saltaSigle: (Boolean) -> Unit = {}, val indirizzo: () -> Unit = {}, val sveglia: (() -> Unit)? = null, val esci: () -> Unit = {}, /** «spegni» o «sospendi» il PC. */ val arresto: (String) -> Unit = {}, val segnala: () -> Unit = {}, /** La versione nuova dell'app e come prenderla; null se è già a posto. */ val aggiorna: Pair<String, () -> Unit>? = null, val pc: (String, Any) -> Unit = { _, _ -> })
 
 @Composable
 fun SchermataImpostazioni(app: String, indirizzo: String, avvisi: Boolean, soloWifi: Boolean, saltaSigle: Boolean, lingua: String, pc: JSONObject?, indietro: () -> Unit, g: GestiImpostazioni) = PaginaElenco(stringResource(R.string.settings), indietro) {
+    g.aggiorna?.let { (nuova, fai) -> item { RigaAzione(stringResource(R.string.app_update), stringResource(R.string.app_update_help, nuova), premi = fai) } }
     // Stesso ordine e stessi nomi della pagina del PC; ogni gruppo dice per chi vale.
     sezione(R.string.set_controls)
     if (pc != null) {

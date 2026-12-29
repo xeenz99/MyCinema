@@ -344,4 +344,11 @@
     <string name="help_info">Aiuto e informazioni</string>
     <string name="skip_help">Spento: compare il pulsante «Salta» e decidi tu.</string>
     <string name="forced_help">Mostra da solo quei sottotitoli, se il film li ha.</string>
+    <string name="app_update">Aggiorna l\'app</string>
+    <string name="app_update_help">C\'è la versione %1$s. La scarica dal PC, poi Android ti chiede conferma. Accesso e video scaricati restano.</string>
+    <string name="app_update_ready">È pronta la nuova app MyCinema</string>
+    <string name="app_update_action">Aggiorna</string>
+    <string name="app_update_loading">Scarico l\'app nuova dal PC…</string>
+    <string name="app_update_busy">Prima chiudi il video e lascia finire gli scaricamenti in corso.</string>
+    <string name="app_update_failed">Aggiornamento non riuscito: l\'app è rimasta com\'era. Riprova più tardi.</string>
 </resources>

@@ -1956,6 +1956,30 @@ class Server:
                 return self._manda(200, dict({"stato": "pronto", "frazione": 1, "errore": ""} if fatto else server.scarichi_iphone().stato(p, adatto),
                                              byte=misura["byte"] if adatto else os.path.getsize(p), adatto=misura, durata=float(info.get("durata") or 0) * 60, tracce=scarico_iphone.tracce(p, info, bool(adatto)), segmenti=server._segmenti(corpo)))
 
+            def _app_pacchetto(self):
+                """L'app Android nuova, per un telefono già collegato."""
+                from core import aggiorna_app, aggiornamenti
+                try:
+                    p = aggiorna_app.pacchetto()
+                    fh = open(p, "rb") if p else None
+                except (OSError, ValueError, aggiornamenti.ControlloNonDisponibile):
+                    logging.warning("app Android: pacchetto non disponibile", exc_info=True)
+                    fh = None
+                if fh is None:
+                    return self._manda(503, {"errore": "Il pacchetto dell'app non è disponibile adesso. Riprova più tardi."})
+                with fh:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/vnd.android.package-archive")
+                    self.send_header("Content-Length", str(os.fstat(fh.fileno()).st_size))
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    try:
+                        while blocco := fh.read(64 * 1024):
+                            self.wfile.write(blocco)
+                    except OSError:
+                        self.close_connection = True
+
             def _scarica(self, q, arg):
                 """Il file originale per l'app del telefono, riprendibile. Solo titoli della libreria, scelti per ID."""
                 if set(q) - {"film", "serie", "st", "ep", "t", "apple", "adatto", "_remoto"}:
@@ -2370,6 +2394,11 @@ class Server:
                         return self._manda(200, fh.read(), "image/jpeg", "max-age=86400")
                 if percorso == "/api/scarica":
                     return self._scarica(q, arg)
+                if percorso == "/api/app":
+                    from core import aggiorna_app
+                    return self._manda(200, {"nuova": aggiorna_app.nuova(arg("versione"))})
+                if percorso == "/api/app_pacchetto":
+                    return self._app_pacchetto()
                 if percorso == "/api/scarica_stato":
                     return self._scarica_stato(arg)
                 if percorso == "/img":

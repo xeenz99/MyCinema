@@ -14,8 +14,10 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import java.net.URL
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /** Il PC non risponde: spento, a riposo o fuori rete. */
@@ -147,6 +149,40 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
         JSONObject().put("scelta", scelta).put("lo_stesso", loStesso).apply { if (id.isNotEmpty()) put("id_arresto", id) })
     suspend fun collegati(tipo: String, tmdb: Long) = chiedi("/api/collegati?tipo=$tipo&id=$tmdb")
     suspend fun extra(tipo: String, tmdb: Long) = chiedi("/api/extra?tipo=$tipo&id=$tmdb")
+    /** L'app nuova che il PC può dare a questa versione; null se non c'è o se il PC è di prima. */
+    suspend fun appNuova(): AppNuova? = AggiornaApp.leggi(try { chiedi("/api/app?versione=" + Uri.encode(versione)) } catch (e: RispostaInattesa) { null }, versione)
+
+    /** Scarica l'app nuova in [file]. Resta solo se è intera e uguale a quella pubblicata; altrimenti false e non rimane niente. */
+    suspend fun scaricaApp(nuova: AppNuova, file: File): Boolean = withContext(Dispatchers.IO) {
+        val richiesta = Request.Builder().url("$origine/api/app_pacchetto")
+        intestazioni().forEach { (k, v) -> richiesta.header(k, v) }
+        val parte = File(file.path + ".parte")
+        try {
+            file.parentFile!!.mkdirs(); file.delete()
+            val conto = MessageDigest.getInstance("SHA-256")
+            var letti = 0L
+            // Il PC può doverla prima prendere da GitHub: qui si aspetta più del solito.
+            RETE.newBuilder().readTimeout(3, TimeUnit.MINUTES).build().newCall(richiesta.build()).execute().use { r ->
+                if (r.code == 403) throw PinRichiesto()
+                if (r.code != 200) return@withContext false
+                r.body!!.byteStream().use { da -> parte.outputStream().use { a ->
+                    val pezzo = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = da.read(pezzo)
+                        if (n < 0) break
+                        letti += n
+                        if (letti > nuova.byte) return@withContext false
+                        conto.update(pezzo, 0, n); a.write(pezzo, 0, n)
+                    }
+                } }
+            }
+            letti == nuova.byte && conto.digest().joinToString("") { "%02x".format(it) } == nuova.sha256 && parte.renameTo(file)
+        } catch (e: IOException) {
+            Registro.scrivi("app nuova: " + e.javaClass.simpleName)
+            false
+        } finally { parte.delete() }
+    }
+
     suspend fun dispositivi(io: String = "") = chiedi("/api/dispositivi" + if (io.isEmpty()) "" else "?io=" + Uri.encode(io))
         .oggetti("dispositivi").map { Dispositivo(it.testo("sessione"), it.testo("nome"), it.testo("app"), it.testo("sta_guardando")) }
         .filter { io.isEmpty() || it.sessione != "mc:$io" }

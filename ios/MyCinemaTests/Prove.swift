@@ -73,6 +73,15 @@ final class DatiProve: XCTestCase {
         XCTAssertTrue(d.stagioni.flatMap(\.episodi).contains { e in d.stagioni.contains { $0.n != e.st && $0.episodi.contains { $0.id == e.id } } })
         XCTAssertThrowsError(try SchedaFilm(J(["errore": "non c'è"])))
     }
+    /// The rows of linked titles arrive apart for series and titles not on the PC.
+    func testTitoliCollegatiAParte() {
+        let parti: [[String: Any]] = [["tipo": "film", "titolo": "A", "anno": "2008", "hai": true, "voce": ["tmdb_id": 1]], ["tipo": "serie", "titolo": "B", "anno": "2021", "questo": true, "tmdb": 7, "serie": "b"], ["tipo": "serie", "titolo": "C", "anno": "2022", "tmdb": 8]]
+        let g = gruppiCollegati(J(["collegati": ["nome": "Universo", "parti": parti] as [String: Any], "altre": ["nome": "Altre", "parti": [[String: Any]]()] as [String: Any]]))
+        XCTAssertEqual(g.map(\.nome), ["Universo"])
+        XCTAssertEqual(g[0].parti.map(\.questo), [false, true, false])
+        XCTAssertEqual(g[0].parti.map(\.pagina), [.online("film-1"), .serie("b"), .online("serie-8")])
+        XCTAssertTrue(gruppiCollegati(J([:])).isEmpty)
+    }
     func testRipreseSeparataDallaRigaHome() {
         var o = Esempi.di("home").d
         o["riprese"] = o["continua"]

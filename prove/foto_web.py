@@ -830,10 +830,23 @@ def verifica_impostazioni_dom():
             esito.frecce=sc.scrollLeft<=2; sc.style.maxWidth='';
             const c=$('#campana').getBoundingClientRect(), g=$('#vai-impostazioni').getBoundingClientRect();
             esito.ordine=!g.width || c.right<=g.left+1;
+            // The same row from a series: it arrives after the page, with its own «+» button.
+            const gruppo={nome:'Universo',parti:[{tipo:'film',titolo:'A',anno:'2014',hai:true,film:'locale',voce:{tmdb_id:1}},{tipo:'serie',titolo:'Dark',anno:'2015',serie:'dark',hai:true,questo:true},
+              {tipo:'serie',titolo:'C',anno:'2016',tmdb:9,hai:false,in_lista:false,id_lista:'serie|c|2016',voce:{tipo:'serie',nome:'C',anno:'2016',tmdb_id:9}}]};
+            const chieste=[];
+            api=async (p,...a)=>{ if(p.startsWith('/api/collegati?')){ chieste.push(p); return {collegati:gruppo}; }
+              if(p==='/api/fai' && /^lista_/.test(a[0]?.azione)){ mandati.push(a[0].azione+':'+a[0].voci[0].nome); return {ok:true}; }
+              const d=await apiPrima(p,...a); return p.startsWith('/api/serie?') ? {...d,tmdb:70523} : d; };
+            location.hash='#/serie/dark'; await attendi(()=>$('#collegati .card[data-questo]'));
+            const righe=$$('#collegati .card'), piu=$('#collegati [data-parte-lista]');
+            piu.click(); await attendi(()=>mandati.length===3 && piu.getAttribute('aria-pressed')==='true');
+            esito.serie=chieste.join()==='/api/collegati?tipo=tv&id=70523' && $('#collegati h2').textContent==='Universo' && $('.badge',righe[1]).textContent.length>0 && !$('a',righe[1])
+              && $('a',righe[0]).getAttribute('href')==='#/film/locale' && $('a',righe[2]).getAttribute('href')==='#/titolo/serie-9' && mandati.at(-1)==='lista_aggiungi:C'
+              && $('#episodi').compareDocumentPosition($('#collegati'))===Node.DOCUMENT_POSITION_FOLLOWING;
             return esito;
           } catch(e) { return {errore:String(e),esito}; } finally { occhio.disconnect(); api=apiPrima; location.hash='#/impostazioni/backup'; await attendi(()=>$('#b-bk-ora')); }
         })()""".replace("FILM", fid))
-        assert len(ritorno_film or {}) == 9 and all(ritorno_film.values()), ritorno_film
+        assert len(ritorno_film or {}) == 10 and all(ritorno_film.values()), ritorno_film
         # 24.07: online results by type, each list button bound to its own title; 24.13: genre filter across navigation.
         ricerca = cdp_eval(ws, 206, """(async () => {
           const attendi=async (f,nome)=>{ for(let i=0;i<160;i++){ const v=f(); if(v) return v; await new Promise(ok=>setTimeout(ok,50)); } throw new Error("attesa scaduta: "+nome); };

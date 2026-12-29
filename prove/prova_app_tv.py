@@ -314,6 +314,21 @@ class App(Prova):
         self.premi("su", volte=12)
         time.sleep(.5)
         self.verifica(self.b.js("return Math.round(document.querySelector('#foglio').getBoundingClientRect().top)") == 0, "back to the top")
+        # Marvel, DC…: the row of the linked titles also from a series, after the page, without moving the selection.
+        self.b.js("""window.VERO2_=Pc.chiedi;Pc.chiedi=function(p){if(p.startsWith('/api/collegati')){window.CHIESTO_=p;return Promise.resolve({collegati:{nome:'Universe',parti:[
+          {tipo:'film',titolo:'Older',anno:'2008'},{tipo:'film',titolo:'Before',anno:'2010'},{tipo:'serie',titolo:'Here',anno:'2011',questo:true},{tipo:'serie',titolo:'After',anno:'2012',prossimo:true}]}});}
+          const r=window.VERO2_.apply(Pc,arguments);return p.startsWith('/api/serie?')?r.then(s=>Object.assign({},s,{tmdb:71})):r;};App.riletti()""")
+        self.attendi("document.querySelectorAll('#collegati .scheda').length===3", "linked titles from a series")
+        self.verifica(self.b.js("return CHIESTO_") == "/api/collegati?tipo=tv&id=71", "asked for this series")
+        self.testo("Universe", "Before", "This series", "After")
+        self.b.js("Fuoco.metti(document.querySelectorAll('#collegati .scheda')[2])")
+        time.sleep(.6)
+        self.foto("9c-collegati")
+        self.b.js("App.riletti()")
+        time.sleep(1.5)
+        self.verifica(self.b.js("return document.querySelectorAll('#collegati .scheda').length===3&&document.querySelectorAll('#collegati').length===1"), "still one row when read again")
+        self.b.js("Pc.chiedi=VERO2_;Schermate.unite=null;App.riletti()")
+        self.attendi("document.querySelector('.episodio')&&!document.querySelector('#collegati .scheda')")
         self.b.js("Fuoco.metti(document.querySelectorAll('[data-altro]')[1])")   # hold OK on an episode: I am here, and back
         for _ in range(4):
             self.premi("ok", tenuto=_ > 0) if _ else self.b.js("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{keyCode:13,bubbles:true,cancelable:true}))")

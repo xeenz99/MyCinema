@@ -104,6 +104,9 @@ struct FilaPersone: View {
 struct Contorno: View {
     @EnvironmentObject var stato: Stato
     let t: Titolo
+    /// Le schede dei film hanno già le righe dei titoli collegati; serie e titoli online le chiedono qui.
+    var collegati = false
+    @State private var gruppi: [GruppoCollegati] = []
     @State private var cast: [Persona] = []
     @State private var trailer: URL?
     @State private var dove: [String] = []
@@ -111,18 +114,24 @@ struct Contorno: View {
         VStack(alignment: .leading, spacing: 14) {
             if let u = trailer { Link(destination: u) { Label("Trailer", systemImage: "play.rectangle") }.buttonStyle(Pieno(principale: false)).padding(.horizontal, 18) }
             if !dove.isEmpty { Vuoto(tr("Anche su ", "Also on ") + dove.joined(separator: ", ")) }
+            FileCollegate(gruppi: gruppi)
             if !cast.isEmpty { Sezione("Cast"); FilaPersone(persone: cast) }
         }
         .task(id: t.tmdb) {
-            guard let id = t.tmdb, let pc = stato.pc, cast.isEmpty else { return }
+            guard let id = t.tmdb, let pc = stato.pc else { return }
             let genere = t.film ? "movie" : "tv"
-            cast = ((try? await pc.pagina("cast", [URLQueryItem(name: "tipo", value: genere), URLQueryItem(name: "id", value: "\(id)")]))?.lista("cast") ?? []).map { Persona($0, "ruolo") }
-            guard let x = try? await pc.extra(genere, id) else { return }
-            if let u = x.opz("trailer"), u.hasPrefix("https://") { trailer = URL(string: u) }
-            var visti: [String] = []
-            for n in ["abbonamento", "gratis"].flatMap({ x.ogg("dove")?.testi($0) ?? [] }) where !visti.contains(n) { visti.append(n) }
-            dove = Array(visti.prefix(6))
+            if cast.isEmpty { await contorno(pc, genere, id) }
+            // Per ultimi: la prima volta il PC deve chiedere molte cose. Un PC di prima non li conosce.
+            if collegati, let x = try? await pc.collegati(genere, id) { gruppi = gruppiCollegati(x) }
         }
+    }
+    @MainActor private func contorno(_ pc: Pc, _ genere: String, _ id: Int) async {
+        cast = ((try? await pc.pagina("cast", [URLQueryItem(name: "tipo", value: genere), URLQueryItem(name: "id", value: "\(id)")]))?.lista("cast") ?? []).map { Persona($0, "ruolo") }
+        guard let x = try? await pc.extra(genere, id) else { return }
+        if let u = x.opz("trailer"), u.hasPrefix("https://") { trailer = URL(string: u) }
+        var visti: [String] = []
+        for n in ["abbonamento", "gratis"].flatMap({ x.ogg("dove")?.testi($0) ?? [] }) where !visti.contains(n) { visti.append(n) }
+        dove = Array(visti.prefix(6))
     }
 }
 
@@ -197,7 +206,7 @@ struct ContenutoOnline: View {
                     if !s.base.trama.isEmpty { Text(s.base.trama).foregroundColor(Colori.tenue).lineSpacing(3) }
                 }.padding(.horizontal, 18)
                 if !s.stagioni.isEmpty { Sezione(tr("Stagioni", "Seasons")); ForEach(Array(s.stagioni.enumerated()), id: \.offset) { _, x in Text(x).font(.subheadline).foregroundColor(Colori.tenue).padding(.horizontal, 18) } }
-                Contorno(t: s.base)
+                Contorno(t: s.base, collegati: true)
             }.padding(.bottom, 30)
         }.ignoresSafeArea(edges: .top)
     }

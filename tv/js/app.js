@@ -51,6 +51,7 @@ const App = {
     if (!Player.aperto && !$(".finestra")) { const torna = prima && this.trova(prima); if (torna) Fuoco.metti(torna); else if (!(a && a.closest("#menu") && a.isConnected && stessa)) Fuoco.primo(r.fuoco); }
     if (r.fra) this.fra = setTimeout(() => this.disegna(true), r.fra);
     if ($("#online")) Schermate.cercaOnline();
+    if ($("#collegati")) Schermate.serieCollegate();
   },
   menu(attivo) {
     const voci = [["home", "home"], ["cerca", "cerca"], ["serie", "elenco/serie"], ["anime", "elenco/anime"], ["film", "elenco/film"], ["calendario", "calendario/arrivo"], ["impostazioni", "impostazioni"]], el = $("#menu");

@@ -1405,6 +1405,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
       <div class="stagioni" id="stagioni" role="group" aria-label="${tr("web.selezione_stagione", "Season selection")}"><div class="per-stagione"></div><div class="comandi-stagione"></div></div>
       <div class="episodi" id="episodi" aria-live="polite"></div>
     </section>
+    <div id="collegati"></div>
     <div id="cast"></div>
   </div>`;
   aggiornaSfondoScheda();
@@ -1417,6 +1418,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
   mostraRipresaSerie(s);
   mostraLacuneSerie(s);
   extra("tv", s.tmdb);
+  mostraCollegati("tv", s.tmdb);
   mostraCast("tv", s.tmdb);
   if (silenziosa) contenuto.scrollTo({ top: y, behavior: "instant" });
   return true;
@@ -1664,6 +1666,45 @@ async function mostraCast(tipo, id) {
 }
 
 // ------------------------------------------------------------------ scheda film
+const mancaParte = (p) => !p.hai && !p.visto && !p.questo;
+// Il tasto sta accanto al collegamento, non dentro: sono due cose diverse da premere.
+const cartaParte = (p) => {
+  const vai = p.questo ? "" : p.film ? "#/film/" + encodeURIComponent(p.film) : p.serie ? "#/serie/" + encodeURIComponent(p.serie) : p.tipo === "serie" ? linkTitolo("tv", p.tmdb) : linkTitolo("film", p.voce.tmdb_id);
+  const segno = p.questo ? `<span class="badge nuovo">${tr("web.this_title", "This title")}</span>` : p.prossimo ? `<span class="badge nuovo">${tr("web.up_next", "Up next")}</span>`
+    : p.visto ? `<span class="badge visto">${tr("web.visto", "Watched")}</span>` : p.hai ? "" : `<span class="badge">${tr("web.non_sul_pc", "Not on your PC")}</span>`;
+  const dentro = `<div class="imm">${immagine(p.poster, p.titolo)}${segno}</div>
+      <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}${p.tipo === "serie" ? " · " + tr("home.series", "Series") : ""}</div>`;
+  return `<div class="card ${mancaParte(p) ? "assente" : ""}" ${p.questo ? "data-questo" : ""}>${vai ? `<a href="${vai}" class="card-link">${dentro}</a>` : dentro}${p.film && !p.questo ? pulsanteCoda(p.film, p.titolo, true) : mancaParte(p) && p.voce
+    ? `<span class="sopra-copertina"><button type="button" class="tondo-lista" data-parte-lista="${esc(p.id_lista)}"></button></span>` : ""}</div>`;
+};
+const filaFilm = (g, extra) => `<section class="fila" style="margin-top:28px">
+    <div class="fila-testa"><h2>${esc(g.nome)}</h2><span class="conta ${extra ? "conta-saga" : ""}">${testoSaga(g)}</span>
+      ${extra || ""}</div>
+    <div class="scorri">${g.parti.map(cartaParte).join("")}</div></section>`;
+/** Il «+» sulle copertine di quello che manca: lo mette in «Da recuperare». */
+function collegaParti(gruppi, dove) {
+  const mancanti = gruppi.flatMap((g) => g ? g.parti : []).filter(mancaParte);
+  $$("[data-parte-lista]", dove).forEach((b) => {
+    const p = mancanti.find((x) => x.id_lista === b.dataset.parteLista);
+    if (!p) return;
+    collegaBottoneLista(p, b);
+    statoBottoneLista(p, b, !!p.in_lista);
+    b.addEventListener("click", () => alternaListaTitolo(p, b));
+  });
+}
+/** Marvel, DC… anche dalle serie e dai titoli che non hai. Arriva dopo la scheda: la prima volta il PC deve chiedere molte cose. */
+async function mostraCollegati(tipo, id) {
+  const el = $("#collegati");
+  if (!id || !el) return;
+  let r;
+  try { r = await api(`/api/collegati?tipo=${tipo}&id=${id}`); } catch (e) { return; }
+  const gruppi = [r.collegati, r.altre].filter(Boolean);
+  if (el !== $("#collegati") || !gruppi.length) return;
+  el.innerHTML = gruppi.map((g) => filaFilm(g)).join("");
+  collegaParti(gruppi, el);
+  collegaFile();
+}
+
 let richiestaFilm = 0, FILM_MOSTRATO = "";
 /** Silenziosa: tornando alla finestra la scheda si ridisegna solo se è cambiato qualcosa, senza passare dalla rotella. */
 async function paginaFilm(id, { silenziosa = false } = {}) {
@@ -1679,21 +1720,6 @@ async function paginaFilm(id, { silenziosa = false } = {}) {
   FILM_MOSTRATO = letto;
   if (silenziosa) requestAnimationFrame(() => { if (corrente()) contenuto.scrollTo({ top: y, behavior: "instant" }); });
   sfondoApp(f.poster || f.sfondo);
-  const manca = (p) => !p.hai && !p.visto && !p.questo;
-  // Il tasto sta accanto al collegamento, non dentro: sono due cose diverse da premere.
-  const cartaParte = (p) => {
-    const vai = p.questo ? "" : p.film ? "#/film/" + encodeURIComponent(p.film) : p.serie ? "#/serie/" + encodeURIComponent(p.serie) : p.tipo === "serie" ? linkTitolo("tv", p.tmdb) : linkTitolo("film", p.voce.tmdb_id);
-    const segno = p.questo ? `<span class="badge nuovo">${tr("web.this_title", "This title")}</span>` : p.prossimo ? `<span class="badge nuovo">${tr("web.up_next", "Up next")}</span>`
-      : p.visto ? `<span class="badge visto">${tr("web.visto", "Watched")}</span>` : p.hai ? "" : `<span class="badge">${tr("web.non_sul_pc", "Not on your PC")}</span>`;
-    const dentro = `<div class="imm">${immagine(p.poster, p.titolo)}${segno}</div>
-        <div class="titolo">${esc(p.titolo)}</div><div class="sotto">${esc(p.anno)}${p.tipo === "serie" ? " · " + tr("home.series", "Series") : ""}</div>`;
-    return `<div class="card ${manca(p) ? "assente" : ""}" ${p.questo ? "data-questo" : ""}>${vai ? `<a href="${vai}" class="card-link">${dentro}</a>` : dentro}${p.film && !p.questo ? pulsanteCoda(p.film, p.titolo, true) : manca(p) && p.voce
-      ? `<span class="sopra-copertina"><button type="button" class="tondo-lista" data-parte-lista="${esc(p.id_lista)}"></button></span>` : ""}</div>`;
-  };
-  const filaFilm = (g, extra) => `<section class="fila" style="margin-top:28px">
-      <div class="fila-testa"><h2>${esc(g.nome)}</h2><span class="conta ${extra ? "conta-saga" : ""}">${testoSaga(g)}</span>
-        ${extra || ""}</div>
-      <div class="scorri">${g.parti.map(cartaParte).join("")}</div></section>`;
   const saga = (f.saga && f.saga.parti.length ? filaFilm(f.saga, f.saga.parti.some((p) => !p.hai && !p.visto && !p.questo) ? `<a href="#" id="b-saga-lista">+ ${tr("web.missing_in_list", "Missing in “To catch up”")}</a>` : " ") : "")
     + [f.collegati, f.altre].map((g) => g ? filaFilm(g) : "").join("");   // Marvel, DC…: in ordine di uscita; poi le serie che raccontano altro
   contenuto.innerHTML = `<div class="pagina">
@@ -1795,13 +1821,7 @@ async function paginaFilm(id, { silenziosa = false } = {}) {
   puntoDaRiprendere((c) => c.tipo === "film" && c.film === f.id);
   extra("movie", f.tmdb);
   mostraCast("movie", f.tmdb);
-  const mancanti = [f.saga, f.collegati, f.altre].flatMap((g) => g ? g.parti : []).filter(manca);
-  $$("[data-parte-lista]").forEach((b) => {
-    const p = mancanti.find((x) => x.id_lista === b.dataset.parteLista);
-    collegaBottoneLista(p, b);
-    statoBottoneLista(p, b, !!p.in_lista);
-    b.addEventListener("click", () => alternaListaTitolo(p, b));
-  });
+  collegaParti([f.saga, f.collegati, f.altre], contenuto);
   const bs = $("#b-saga-lista");
   if (bs) bs.addEventListener("click", async (ev) => {
     ev.preventDefault();

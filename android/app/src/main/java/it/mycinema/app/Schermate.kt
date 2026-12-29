@@ -114,7 +114,8 @@ class Gesti(
 )
 
 /** Ciò che arriva dopo la scheda, da internet. */
-data class Extra(val cast: List<Persona> = emptyList(), val trailer: String? = null, val dove: List<String> = emptyList())
+data class Extra(val cast: List<Persona> = emptyList(), val trailer: String? = null, val dove: List<String> = emptyList(),
+    /** Marvel, DC… anche dalle serie e dai titoli che non sono sul PC: nome e titoli. */ val gruppi: List<Pair<String, List<ParteSaga>>> = emptyList())
 
 private val bordoPagina = 16.dp
 
@@ -386,7 +387,7 @@ fun SchermataFilm(f: SchedaFilm, visto: Boolean, punto: Int, gesti: Gesti, extra
 
 /** I film di una saga o di un universo, in ordine di uscita. */
 @Composable
-private fun FilaFilm(nome: String, parti: List<ParteSaga>, gesti: Gesti) {
+internal fun FilaFilm(nome: String, parti: List<ParteSaga>, gesti: Gesti) {
     Column {
         Fila(nome) {
             items(parti) { p ->
@@ -558,6 +559,7 @@ fun SchermataSerie(s: SchedaSerie, punto: (st: Int, ep: Int) -> Int, visto: (Epi
         items(stagione?.episodi.orEmpty(), key = { "${it.st}x${it.ep}" }) { e -> RigaEpisodio(e, visto(e), s, gesti, scarico(e), segna) }
         val assenti = usciti.filter { !it.hai && !visto(it) }
         if (mancanti != null && assenti.isNotEmpty()) item(key = "mancanti") { Pulsante(stringResource(R.string.add_missing, assenti.size), modifier = Modifier.fillMaxWidth().padding(horizontal = bordoPagina, vertical = 10.dp)) { mancanti(assenti) } }
+        extra.gruppi.forEach { (nome, parti) -> item(key = "gruppo $nome") { FilaFilm(nome, parti, gesti) } }
         if (extra.cast.isNotEmpty()) { sezione(R.string.cast); item(key = "cast") { FilaPersone(extra.cast, gesti.vai) } }
     }
 }

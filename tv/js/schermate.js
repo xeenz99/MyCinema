@@ -20,7 +20,7 @@ const rotta = (t) => t.tipo === "film" ? "film/" + t.id : "serie/" + t.id;
 const scheda = (t) => `<button class="f scheda" data-vai="${esc(rotta(t))}" aria-label="${esc(t.titolo)}">${img(t.poster, "locandina", t.titolo)}${t.visto || (t.totale && t.visti >= t.totale) ? `<em class="visto">${tr("visto")}</em>` : ""}${t.totale && t.visti && t.visti < t.totale ? barra(100 * t.visti / t.totale) : ""}<span class="t">${esc(t.titolo)}</span><span class="s">${esc(t.anno || "")}</span></button>`;
 /** Un film di un universo (Marvel, DC…): sul PC si apre, se manca si vede soltanto. */
 const schedaCollegata = (p, mio) => {
-  const nota = p.questo ? tr("questo") : p.prossimo ? tr("prossimo_breve") : p.visto ? tr("visto") : p.hai ? "" : tr("manca");
+  const nota = p.questo ? tr(p.tipo === "serie" ? "questa" : "questo") : p.prossimo ? tr("prossimo_breve") : p.visto ? tr("visto") : p.hai ? "" : tr("manca");
   return `<button class="f scheda ${mio || p.questo || p.visto ? "" : "assente"}" ${mio && !p.questo ? `data-vai="${esc(rotta(mio))}"` : 'data-niente=""'} aria-label="${esc(p.titolo)}">${img(p.poster, "locandina", p.titolo)}${nota ? `<em class="${p.visto && !p.questo ? "visto" : "nota-film"}">${nota}</em>` : ""}<span class="t">${esc(p.titolo)}</span><span class="s">${esc(p.anno)}${p.tipo === "serie" ? " · " + tr("serie") : ""}</span></button>`;
 };
 /** Un titolo trovato online: se ce l'hai si apre, altrimenti OK mostra di che parla e lo mette in «Da recuperare». */
@@ -104,6 +104,20 @@ const Schermate = {
     const collegati = c2.slice(Math.max(0, qui - 1)).map(carta);
     return { html: testa(f, f.durata, `${pulsante(segno("play") + (punto ? tr("riprendi", orologio(punto)) : tr("guarda")), `data-guarda='${c}' data-nome="${nome}"`, "pieno")}${punto ? pulsante(tr("da_capo"), `data-guarda='${c}' data-nome="${nome}" data-da="0"`) : ""}${pulsante(tr(f.visto ? "segna_non_visto" : "segna_visto"), `data-visto='${esc(JSON.stringify({ film: id, visto: !f.visto }))}'`)}${pulsante((f.in_coda ? "✓ " : "") + tr(f.in_coda ? "in_coda" : "metti_coda"), `data-posto="coda" data-fatto="manda" data-manda='${esc(JSON.stringify({ azione: "coda", cosa: f.in_coda ? "togli" : "aggiungi", film: id }))}'`)}${pollici(f, { film: id })}`) + (f.saga ? riga(f.saga.nome, saga.map(scheda)) : "") + (collegati.length ? riga(f.collegati.nome, collegati) : "") + (f.altre ? riga(f.altre.nome, f.altre.parti.map(carta)) : ""), fuoco: ".pieno" };
   },
+  /** Marvel, DC… anche dalla scheda di una serie. Arriva dopo: la prima volta il PC deve chiedere molte cose. */
+  async serieCollegate() {
+    const box = $("#collegati"), chi = box.dataset.tmdb;
+    let r, h;
+    try { [r, h] = await Promise.all([Pc.chiedi("/api/collegati?tipo=tv&id=" + encodeURIComponent(chi)), App.libreria()]); } catch (e) { return; }
+    const carta = (p) => schedaCollegata(p, p.serie ? { tipo: "serie", id: p.serie } : (h.film || []).find((x) => x.id === p.film));
+    const html = [r.collegati, r.altre].filter(Boolean).map((g) => riga(g.nome, g.parti.slice(Math.max(0, g.parti.findIndex((p) => p.questo) - 1)).map(carta))).join("");
+    const uguale = html === (this.unite && this.unite.chi === chi ? this.unite.html : "");   // già sullo schermo: il fuoco non si tocca
+    this.unite = { chi, html };
+    if (uguale || box !== $("#collegati")) return;
+    const a = Fuoco.attivo(), nome = a && box.contains(a) ? App.nomeDi(a) : "";
+    box.innerHTML = html;
+    if (nome) { const torna = App.trova(nome); if (torna) Fuoco.metti(torna); else Fuoco.primo(".pieno"); }
+  },
   async serie(parametro) {
     const [id, scelta] = parametro.split("|");
     const [grezza, h] = await Promise.all([Pc.chiedi("/api/serie?id=" + encodeURIComponent(id)), App.libreria()]);
@@ -120,7 +134,7 @@ const Schermate = {
     const aiuto = s.ex || !attuale.episodi.length ? "" : `<p class="nota suggerimento">${tr("tieni_ok")}</p>`;
     const tutti = attuale.episodi.filter((e) => e.hai), visti = tutti.length && tutti.every((e) => e.visto), gruppi = {};
     tutti.forEach((e) => { const c = codici(attuale.n, e); (gruppi[c.st] = gruppi[c.st] || []).push(c.ep); });
-    return { html: testa(s, 0, `${da ? pulsante(segno("play") + (quando ? tr("riprendi", sigla(p.st, p.ep) + " · " + orologio(quando)) : tr("guarda") + " " + sigla(p.st, p.ep)), `data-guarda='${esc(JSON.stringify(da))}' data-nome="${esc(s.titolo + " · " + sigla(p.st, p.ep))}"`, "pieno") : ""}${tutti.length ? pulsante(tr(visti ? "segna_non_visto" : "segna_visto") + " · " + (attuale.n ? tr("stagione", attuale.n) : tr("speciali")), `data-visto='${esc(JSON.stringify(Object.keys(gruppi).map((st) => ({ serie: id, st: Number(st), episodi: gruppi[st], visto: !visti }))))}'`) : ""}${s.storia ? pulsante(tr("storia"), `data-vai="${esc("storia/" + id)}"`) : ""}${pollici(s, { serie: id })}`) + stagioni + aiuto + `<div class="episodi">${episodi}</div>`, fuoco: scelta === undefined ? ".pieno" : ".gettone.si" };
+    return { html: testa(s, 0, `${da ? pulsante(segno("play") + (quando ? tr("riprendi", sigla(p.st, p.ep) + " · " + orologio(quando)) : tr("guarda") + " " + sigla(p.st, p.ep)), `data-guarda='${esc(JSON.stringify(da))}' data-nome="${esc(s.titolo + " · " + sigla(p.st, p.ep))}"`, "pieno") : ""}${tutti.length ? pulsante(tr(visti ? "segna_non_visto" : "segna_visto") + " · " + (attuale.n ? tr("stagione", attuale.n) : tr("speciali")), `data-visto='${esc(JSON.stringify(Object.keys(gruppi).map((st) => ({ serie: id, st: Number(st), episodi: gruppi[st], visto: !visti }))))}'`) : ""}${s.storia ? pulsante(tr("storia"), `data-vai="${esc("storia/" + id)}"`) : ""}${pollici(s, { serie: id })}`) + stagioni + aiuto + `<div class="episodi">${episodi}</div>` + (s.tmdb ? `<div id="collegati" data-tmdb="${esc(s.tmdb)}">${this.unite && this.unite.chi === String(s.tmdb) ? this.unite.html : ""}</div>` : ""), fuoco: scelta === undefined ? ".pieno" : ".gettone.si" };
   },
   /** «La storia fin qui»: le trame degli episodi già visti. Ogni blocco prende il fuoco, così si scorre col telecomando. */
   async storia(id) {

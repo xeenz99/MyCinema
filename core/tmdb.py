@@ -999,13 +999,25 @@ def _case_marvel():
     return studios, [c["id"] for c in trovate if re.match(r"marvel\b", c.get("name") or "", re.I)]
 
 
-def universo(id_film):
+def _parole_chiave(tipo, id_tmdb):
+    """Le etichette di un titolo. TMDB le chiama in due modi: «keywords» per i film, «results» per le serie."""
+    d = chiama(f"/{'movie' if tipo == 'film' else 'tv'}/{id_tmdb}/keywords", 7 * 86400) or {}
+    return [p for p in d.get("keywords") or d.get("results") or [] if _UNIVERSI.search(p.get("name") or "")]
+
+
+def universo(id_tmdb, tipo="film"):
     """Film e serie collegati oltre la saga (Marvel, DC…): {nome, parti, altre} in ordine di uscita, None se non ce ne sono.
+    Uguale da qualunque titolo del gruppo si parta, film o serie. Una serie Marvel fuori da quella storia ha solo «altre» (parti è vuoto).
 
     Una serie sta dove è uscita la prima volta. Per la Marvel, tra i film ci sono solo le serie della stessa storia,
     cioè quelle dei Marvel Studios segnate come parte dell'universo; le altre serie Marvel sono in «altre»."""
-    parole = (chiama(f"/movie/{id_film}/keywords", 30 * 86400) or {}).get("keywords") or []
-    trovate = [p for p in parole if _UNIVERSI.search(p.get("name") or "")]
+    trovate, solo_altre = _parole_chiave(tipo, id_tmdb), False
+    if not trovate and tipo == "serie":
+        # X-Men, Spider-Man…: la casa c'è scritta nella scheda della serie, l'etichetta dell'universo no.
+        produttori = {c.get("id") for c in (chiama(f"/tv/{id_tmdb}") or {}).get("production_companies") or []}
+        if produttori and produttori & set(_case_marvel()[1]):
+            cercate = (chiama("/search/keyword", 30 * 86400, query="marvel cinematic universe") or {}).get("results") or []
+            trovate, solo_altre = [p for p in cercate if (p.get("name") or "").lower().startswith("marvel cinematic universe")][:1], True
     if not trovate:
         return None
     parola = max(trovate, key=lambda p: "cinematic" in p["name"].lower())
@@ -1019,7 +1031,14 @@ def universo(id_film):
         parti.update(della_storia)
     else:
         parti.update(_uscite("tv", **serie))
-    if len(parti) < 2:
+    altre = dict(altre)
+    if solo_altre:
+        if ("tv", id_tmdb) not in altre:   # poco nota: fuori dalle prime pagine, ma è della stessa casa
+            propria = chiama(f"/tv/{id_tmdb}") or {}
+            if propria.get("first_air_date"):
+                altre["tv", id_tmdb] = dict(_serie_breve(propria), uscita=propria["first_air_date"])
+        parti = {}
+    if len(parti) < 2 and (not solo_altre or len(altre) < 2):
         return None
     nome = re.sub(r"\s*\([^)]*\)", "", parola["name"]).strip()
     return {"nome": " ".join(x.upper() if x.lower() == "dc" else x.capitalize() for x in nome.split()),

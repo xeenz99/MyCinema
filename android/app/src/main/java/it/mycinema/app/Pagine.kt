@@ -237,22 +237,23 @@ fun SchermataCerca(home: Home?, risultati: Ricerca?, inCorso: Boolean, cerca: (S
 
 // ---------------------------------------------------------------- titoli che non sono sul PC, persone
 @Composable
-fun SchermataOnline(s: SchedaOnline, cast: List<Persona>, trailer: String?, dove: List<String>, inLista: Boolean, gesti: Gesti, lista: (Boolean) -> Unit, url: (String) -> Unit) =
+fun SchermataOnline(s: SchedaOnline, extra: Extra, inLista: Boolean, gesti: Gesti, lista: (Boolean) -> Unit, url: (String) -> Unit) =
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp)) {
         item {
             TestaScheda(s.base.copy(online = false), stringResource(if (s.base.film) R.string.movies else if (s.base.tipo == "anime") R.string.anime else R.string.series) + " · " + stringResource(if (s.visto) R.string.watched else R.string.not_on_pc), s.durata, gesti) {
                 val mio = s.link?.let(::chiaveDaLink)
                 if (mio != null) Pulsante(stringResource(R.string.open_library), R.drawable.ic_play, principale = true, modifier = Modifier.fillMaxWidth()) { gesti.vai(mio) }
                 else if (s.voce != null) Pulsante(stringResource(if (inLista) R.string.in_list_remove else R.string.add_to_list), if (inLista) R.drawable.ic_spunta else null, principale = !inLista, modifier = Modifier.fillMaxWidth()) { lista(!inLista) }
-                trailer?.let { Pulsante(stringResource(R.string.trailer), R.drawable.ic_play, modifier = Modifier.fillMaxWidth()) { url(it) } }
+                extra.trailer?.let { Pulsante(stringResource(R.string.trailer), R.drawable.ic_play, modifier = Modifier.fillMaxWidth()) { url(it) } }
             }
         }
-        item { Dove(dove) }
+        item { Dove(extra.dove) }
         if (s.stagioni.isNotEmpty()) {
             sezione(R.string.seasons)
             items(s.stagioni) { st -> Text(st.nome + "  ·  " + stringResource(R.string.episodes_n, st.episodi) + if (st.anno.isEmpty()) "" else "  ·  " + st.anno, Modifier.padding(horizontal = lato, vertical = 7.dp), color = Colori.tenue, fontSize = 15.sp) }
         }
-        if (cast.isNotEmpty()) { sezione(R.string.cast); item { FilaPersone(cast, gesti.vai) } }
+        extra.gruppi.forEach { (nome, parti) -> item { FilaFilm(nome, parti, gesti) } }
+        if (extra.cast.isNotEmpty()) { sezione(R.string.cast); item { FilaPersone(extra.cast, gesti.vai) } }
     }
 
 @Composable

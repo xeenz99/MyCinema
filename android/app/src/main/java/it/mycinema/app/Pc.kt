@@ -145,6 +145,7 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
     suspend fun fai(azione: String, dati: JSONObject = JSONObject()) = chiedi("/api/fai", dati.put("azione", azione))
     suspend fun arresto(scelta: String, loStesso: Boolean, id: String = "") = fai("arresto",
         JSONObject().put("scelta", scelta).put("lo_stesso", loStesso).apply { if (id.isNotEmpty()) put("id_arresto", id) })
+    suspend fun collegati(tipo: String, tmdb: Long) = chiedi("/api/collegati?tipo=$tipo&id=$tmdb")
     suspend fun extra(tipo: String, tmdb: Long) = chiedi("/api/extra?tipo=$tipo&id=$tmdb")
     suspend fun dispositivi(io: String = "") = chiedi("/api/dispositivi" + if (io.isEmpty()) "" else "?io=" + Uri.encode(io))
         .oggetti("dispositivi").map { Dispositivo(it.testo("sessione"), it.testo("nome"), it.testo("app"), it.testo("sta_guardando")) }

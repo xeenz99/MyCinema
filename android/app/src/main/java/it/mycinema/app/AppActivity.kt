@@ -385,12 +385,17 @@ class AppActivity : ComponentActivity() {
         }
         val base = when (dati) { is SchedaFilm -> dati.base; is SchedaSerie -> dati.base; is SchedaOnline -> dati.base; else -> null } ?: return
         val tmdb = base.tmdb ?: return
-        if (chiave in extra) return
         val genere = if (base.film) "movie" else "tv"
-        val cast = runCatching { leggiCast(p.pagina("cast", "tipo" to genere, "id" to tmdb.toString())) }.getOrDefault(emptyList())
-        val altro = runCatching { p.extra(genere, tmdb) }.getOrNull()
-        val dove = altro?.optJSONObject("dove")?.let { d -> listOf("abbonamento", "gratis").flatMap { k -> d.optJSONArray(k)?.let { a -> (0 until a.length()).map(a::optString) }.orEmpty() } }.orEmpty()
-        extra[chiave] = Extra(cast, altro?.testoONull("trailer")?.takeIf { it.startsWith("https://") }, dove.distinct().take(6))
+        if (chiave !in extra) {
+            val cast = runCatching { leggiCast(p.pagina("cast", "tipo" to genere, "id" to tmdb.toString())) }.getOrDefault(emptyList())
+            val altro = runCatching { p.extra(genere, tmdb) }.getOrNull()
+            val dove = altro?.optJSONObject("dove")?.let { d -> listOf("abbonamento", "gratis").flatMap { k -> d.optJSONArray(k)?.let { a -> (0 until a.length()).map(a::optString) }.orEmpty() } }.orEmpty()
+            extra[chiave] = Extra(cast, altro?.testoONull("trailer")?.takeIf { it.startsWith("https://") }, dove.distinct().take(6))
+        }
+        // Per ultimi: la prima volta il PC deve chiedere molte cose. Le schede dei film li hanno già; un PC di prima non li conosce.
+        if (dati is SchedaFilm) return
+        val gruppi = runCatching { leggiGruppi(p.collegati(genere, tmdb)) }.getOrDefault(emptyList())
+        if (p === pc && gruppi.isNotEmpty()) extra[chiave]?.let { extra[chiave] = it.copy(gruppi = gruppi) }
     }
 
     /** Dopo un ordine si vede subito com'è cambiato, senza un secondo giro continuo. */
@@ -790,7 +795,7 @@ class AppActivity : ComponentActivity() {
                 }
                 is SchedaOnline -> {
                     val x = extra[chiave] ?: Extra()
-                    SchermataOnline(dati, x.cast, x.trailer, x.dove, segni["lista/$chiave"] ?: dati.inLista, gesti, { dati.voce?.let { v -> lista(v, it, chiave) } }, ::apriUrl)
+                    SchermataOnline(dati, x, segni["lista/$chiave"] ?: dati.inLista, gesti, { dati.voce?.let { v -> lista(v, it, chiave) } }, ::apriUrl)
                 }
                 is SchedaPersona -> SchermataPersona(dati, ::indietro, ::vai)
                 is Calendario -> SchermataCalendario(dati, ::indietro, ::vai) { fai("imposta", JSONObject().put("chiave", "uscite_extra").put("valore", it)) }

@@ -2020,6 +2020,7 @@ P.titolo = (rif) => apri(async () => {
     ${stagioni ? `<section class="sezione"><div class="stagioni" id="stagioni" role="group" aria-label="${tr("web.selezione_stagione", "Season selection")}"><div class="per-stagione"></div><div class="comandi-stagione"></div></div>
       <div class="episodi" id="episodi" aria-live="polite"></div></section>` : ""}
     ${saga}
+    <div id="collegati"></div>
     <div id="cast"></div>
   </div>`;
   collegaFile();
@@ -2031,6 +2032,7 @@ P.titolo = (rif) => apri(async () => {
   }
   if (stagioni) stagioniOnline(t, rif, oggiIso, annoOra);
   extra(film ? "movie" : "tv", t.tmdb);
+  mostraCollegati(film ? "movie" : "tv", t.tmdb);
   mostraCast(film ? "movie" : "tv", t.tmdb);
 });
 // ------------------------------------------------------------------ MyCinema sul telefono (Impostazioni)

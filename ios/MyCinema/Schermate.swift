@@ -309,6 +309,29 @@ struct PaginaFilm: View {
     }
 }
 
+/// Saga, Marvel, DC…: film e serie in ordine di uscita.
+struct FileCollegate: View {
+    let gruppi: [GruppoCollegati]
+    var body: some View {
+        ForEach(gruppi, id: \.nome) { g in
+            Fila(nome: g.nome) {
+                ForEach(g.parti) { p in
+                    let carta = VStack(alignment: .leading, spacing: 5) {
+                        Foto(percorso: p.poster, titolo: p.titolo).frame(width: 104, height: 156).clipShape(RoundedRectangle(cornerRadius: 12)).opacity(p.hai || p.visto || p.questo ? 1 : 0.45)
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.questo ? Colori.accento : .clear, lineWidth: 2))
+                        Text(p.anno + (p.serie ? tr(" · Serie", " · Series") : "") + (p.visto ? " · ✓" : "")).font(.caption).foregroundColor(Colori.debole)
+                        Text(p.prossimo ? tr("Prossimo", "Up next") : p.hai || p.visto || p.questo ? " " : tr("Non sul PC", "Not on the PC")).font(.caption2.weight(.semibold)).foregroundColor(p.prossimo ? Colori.accento : Colori.debole).lineLimit(1)
+                    }.accessibilityElement(children: .ignore).accessibilityLabel(p.titolo + " " + p.anno + (p.prossimo ? " · " + tr("Prossimo", "Up next") : ""))
+                    ZStack(alignment: .topTrailing) {
+                        if let dove = p.pagina, !p.questo { NavigationLink(value: dove) { carta }.buttonStyle(.plain) } else { carta }
+                        if !p.hai, !p.visto, !p.questo, p.voce != nil { TastoLista(p: p).padding(.top, 112) }   // nell'angolo in basso della copertina
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct ContenutoFilm: View {
     @EnvironmentObject var stato: Stato
     let s: SchedaFilm
@@ -331,22 +354,7 @@ struct ContenutoFilm: View {
                     }
                     Text(t.trama).foregroundColor(Colori.tenue).lineSpacing(3)
                 }.padding(.horizontal, 18)
-                ForEach(s.gruppi, id: \.nome) { g in
-                    Fila(nome: g.nome) {
-                        ForEach(g.parti) { p in
-                            let carta = VStack(alignment: .leading, spacing: 5) {
-                                Foto(percorso: p.poster, titolo: p.titolo).frame(width: 104, height: 156).clipShape(RoundedRectangle(cornerRadius: 12)).opacity(p.hai || p.visto || p.questo ? 1 : 0.45)
-                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.questo ? Colori.accento : .clear, lineWidth: 2))
-                                Text(p.anno + (p.serie ? tr(" · Serie", " · Series") : "") + (p.visto ? " · ✓" : "")).font(.caption).foregroundColor(Colori.debole)
-                                Text(p.prossimo ? tr("Prossimo", "Up next") : p.hai || p.visto || p.questo ? " " : tr("Non sul PC", "Not on the PC")).font(.caption2.weight(.semibold)).foregroundColor(p.prossimo ? Colori.accento : Colori.debole).lineLimit(1)
-                            }.accessibilityElement(children: .ignore).accessibilityLabel(p.titolo + " " + p.anno + (p.prossimo ? " · " + tr("Prossimo", "Up next") : ""))
-                            ZStack(alignment: .topTrailing) {
-                                if let dove = p.pagina, !p.questo { NavigationLink(value: dove) { carta }.buttonStyle(.plain) } else { carta }
-                                if !p.hai, !p.visto, !p.questo, p.voce != nil { TastoLista(p: p).padding(.top, 112) }   // nell'angolo in basso della copertina
-                            }
-                        }
-                    }
-                }
+                FileCollegate(gruppi: s.gruppi)
                 Contorno(t: t)
             }.padding(.bottom, 30)
         }.ignoresSafeArea(edges: .top)
@@ -424,7 +432,7 @@ struct ContenutoSerie: View {
                     }
                     ForEach(a.episodi) { e in riga(e, a) }
                 }
-                Contorno(t: t)
+                Contorno(t: t, collegati: true)
             }.padding(.bottom, 30)
         }.ignoresSafeArea(edges: .top)
         .sheet(item: $scarico) { ScegliScarico(serie: s, stagione: $0.stagione, episodio: $0.episodio).environmentObject(stato) }

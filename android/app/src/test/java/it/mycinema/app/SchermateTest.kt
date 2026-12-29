@@ -61,6 +61,20 @@ class SchermateTest {
         assertEquals("film/locale", leggiFilm(dati).parti.single().chiave)
     }
 
+    /** The rows of linked titles arrive apart for a series, and open its own pages. */
+    @Test fun titoliCollegatiDallaSerie() {
+        fun parte(tipo: String, titolo: String) = JSONObject().put("tipo", tipo).put("titolo", titolo).put("anno", "2021").put("voce", JSONObject().put("tmdb_id", 9))
+        val parti = org.json.JSONArray().put(parte("film", "Primo").put("hai", true).put("film", "primo")).put(parte("serie", "Questa").put("questo", true).put("tmdb", 7)).put(parte("serie", "Terza").put("tmdb", 8))
+        val gruppi = leggiGruppi(JSONObject().put("collegati", JSONObject().put("nome", "Universo").put("parti", parti)).put("altre", JSONObject().put("nome", "Vuoto").put("parti", org.json.JSONArray())))
+        assertEquals(listOf("Universo"), gruppi.map { it.first })
+        assertEquals(listOf("film/primo", "titolo/serie-7", "titolo/serie-8"), gruppi.single().second.map { it.chiave })
+        assertTrue(leggiGruppi(JSONObject()).isEmpty())
+        mostra { SchermataSerie(leggiSerie(Esempi.di("serie")), { _, _ -> 0 }, { it.visto }, gesti, Extra(gruppi = gruppi)) { _, _ -> } }
+        pagina.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Primo"))
+        pagina.onNodeWithText("Primo").performClick()
+        assertEquals("vai film/primo", fatti.last())
+    }
+
     @Test fun codaDaCopertina() {
         val film = Esempi.home.evidenza.first().copy(tipo = "film", online = false, id = "locale", titolo = "Prova")
         val selezione = androidx.compose.runtime.mutableStateOf(emptySet<String>())

@@ -1309,10 +1309,13 @@ class Dati:
             try:
                 det = tmdb.dettagli_film(b["tmdb"]) or {}
                 if det.get("saga"):
-                    parti = self._parti(tmdb.saga(det["saga"]["id"]), b["tmdb"])
-                universo, altre = self._collegati(b["tmdb"])
+                    parti = self._parti(tmdb.saga(det["saga"]["id"]), ("film", b["tmdb"]))
             except Exception:
                 logging.exception("dettagli film")
+            try:   # a parte: una saga che non risponde non toglie anche l'universo
+                universo, altre = self._collegati(b["tmdb"])
+            except Exception:
+                logging.exception("titoli collegati")
         edizione = info_film.get(percorso) or {}
         if edizione.get("opera_id"):
             b["anno_opera"] = edizione.get("anno_opera")
@@ -1329,7 +1332,7 @@ class Dati:
         return all(os.path.normcase(os.path.abspath(p)) in tenuti for p in percorsi)
 
     def _parti(self, elenco, questo):
-        """I film di una saga o di un universo, con quelli visti e quelli sul PC."""
+        """I film di una saga o di un universo, con quelli visti e quelli sul PC. [questo]: (tipo, id), perché film e serie hanno numeri uguali."""
         from core import da_vedere, media, visti
         info_film, dv = getattr(media.analizza_libreria, "film_info", {}), visti.carica()
         miei, titoli = {}, {}
@@ -1337,8 +1340,8 @@ class Dati:
             miei.setdefault((info_film.get(p) or {}).get("id"), self._id_film(t, anno))
             titoli.setdefault((catalogo.chiave(t), str(anno or "")), self._id_film(t, anno))
         miei.pop(None, None)
-        parti = [self._parte_serie(p, dv) if p.get("tipo") == "serie" else
-                {"tipo": "film", "titolo": p["titolo"], "anno": p["anno"], "poster": _img(p.get("immagine")), "film": mio, "hai": mio is not None, "questo": p["id"] == questo,
+        parti = [self._parte_serie(p, dv, questo) if p.get("tipo") == "serie" else
+                {"tipo": "film", "titolo": p["titolo"], "anno": p["anno"], "poster": _img(p.get("immagine")), "film": mio, "hai": mio is not None, "questo": ("film", p["id"]) == questo,
                  "visto": visti.film_visto(dv, p["titolo"], p["anno"]),
                  "voce": {"tipo": "film", "nome": p["titolo"], "anno": p["anno"], "immagine": p.get("immagine"), "trama": p.get("trama"), "url": p.get("url"), "tmdb_id": p["id"]}}
                 for p in elenco for mio in ((miei.get(p["id"]) or titoli.get((catalogo.chiave(p["titolo"]), str(p["anno"] or "")))) if p.get("tipo") != "serie" else None,)]
@@ -1348,7 +1351,7 @@ class Dati:
             p["in_lista"] = p["id_lista"] in in_lista
         return parti
 
-    def _parte_serie(self, p, dv):
+    def _parte_serie(self, p, dv, questo=None):
         """Una serie tra i film collegati. Vista: niente da vedere sul PC e niente che manca, oppure già vista e cancellata."""
         from core import visti
         nome = catalogo.chiave(p["nome"])
@@ -1357,24 +1360,36 @@ class Dati:
         b = self._serie_breve(mia) if mia else None
         visto = b["visti"] > 0 and not b["disponibili_da_vedere"] and not b["mancanti"] if b else bool(visti.episodi_visti(dv, p["nome"]))
         return {"tipo": "serie", "titolo": p["nome"], "anno": p["anno"], "poster": _img(p.get("immagine")), "serie": b["id"] if b else None,
-                "hai": bool(b and b["episodi"]), "questo": False, "visto": visto, "tmdb": p["id"],
+                "hai": bool(b and b["episodi"]), "questo": ("serie", p["id"]) == questo, "visto": visto, "tmdb": p["id"],
                 "voce": {"tipo": "serie", "nome": p["nome"], "anno": p["anno"], "immagine": p.get("immagine"), "trama": p.get("trama") or "", "url": p.get("url"), "tmdb_id": p["id"]}}
 
-    def _collegati(self, id_tmdb):
+    def collegati(self, tipo, id_tmdb):
+        """Le righe dei titoli collegati per le schede che non le hanno già: serie, anime e titoli che non sono sul PC. A parte, perché la prima volta è lento."""
+        from core import tmdb
+        if tipo not in ("movie", "tv") or not re.fullmatch(r"[0-9]{1,9}", str(id_tmdb)) or not tmdb.attivo():
+            return {}
+        try:
+            universo, altre = self._collegati(int(id_tmdb), "film" if tipo == "movie" else "serie")
+        except Exception:
+            logging.exception("titoli collegati")
+            return {}
+        return {k: v for k, v in (("collegati", universo), ("altre", altre)) if v}
+
+    def _collegati(self, id_tmdb, tipo="film"):
         """Marvel, DC…: film e serie in ordine di uscita. «prossimo» è il primo da vedere dopo questo, None se sono finiti. A parte, le serie della stessa casa che raccontano altro."""
         from core import tmdb
-        u = tmdb.universo(id_tmdb)
+        u = tmdb.universo(id_tmdb, tipo)
         if not u:
             return None, None
-        parti = self._parti(u["parti"], id_tmdb)
+        parti = self._parti(u["parti"], (tipo, id_tmdb))
         for p in parti:
             p["prossimo"] = False
         qui = next((i for i, p in enumerate(parti) if p["questo"]), -1)
-        dopo = next((p for p in parti[qui + 1:] if not p["visto"]), None)
+        dopo = next((p for p in parti[qui + 1:] if not p["visto"]), None) if qui >= 0 else None
         if dopo:
             dopo["prossimo"] = True
-        altre = {"nome": lingua.t("server.altre_marvel"), "parti": self._parti(u["altre"], None)} if u["altre"] else None
-        return {"nome": u["nome"], "parti": parti}, altre
+        altre = {"nome": lingua.t("server.altre_marvel"), "parti": self._parti(u["altre"], (tipo, id_tmdb))} if u["altre"] else None
+        return {"nome": u["nome"], "parti": parti} if parti else None, altre
 
     def coda(self):
         """I film in coda che sono sul PC, nell'ordine scelto."""
@@ -2382,6 +2397,8 @@ class Server:
                     return self._manda(200, server.dati.film_dopo(arg("id")))
                 if percorso == "/api/extra":
                     return self._manda(200, server.dati.extra(arg("tipo"), arg("id")))
+                if percorso == "/api/collegati":
+                    return self._manda(200, server.dati.collegati(arg("tipo"), arg("id")))
                 if percorso == "/api/stato":
                     return self._manda(200, server.dati.stato())
                 if percorso == "/api/pagina":

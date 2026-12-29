@@ -181,16 +181,21 @@ fun leggiScopri(o: JSONObject): Scopri {
     return Scopri(titoli("consigliati"), titoli("online"), titoli("libreria"), o.optBoolean("attesa"))
 }
 
+/** I titoli di una saga o di un universo. */
+internal fun parti(gruppo: JSONObject?): List<ParteSaga> = gruppo?.oggetti("parti").orEmpty().map { p ->
+    val serie = p.testo("tipo") == "serie"
+    val tmdb = ((if (serie) p.opt("tmdb") else p.optJSONObject("voce")?.opt("tmdb_id")) as? Number)?.toLong()
+    ParteSaga(p.testo("titolo"), p.testo("anno"), p.testoONull("poster"), p.optBoolean("hai"), p.optBoolean("visto"),
+        p.optBoolean("questo"), tmdb, p.optBoolean("prossimo"), p.testoONull("film")?.let { "film/$it" } ?: p.testoONull("serie")?.let { "serie/$it" } ?: tmdb?.let { "titolo/${if (serie) "serie" else "film"}-$it" }, serie, p.optJSONObject("voce"), p.optBoolean("in_lista"))
+}
+/** Le righe della richiesta a parte, per le schede che non le hanno già. */
+fun leggiGruppi(o: JSONObject): List<Pair<String, List<ParteSaga>>> =
+    listOf("collegati", "altre").mapNotNull { k -> o.optJSONObject(k)?.let { it.testo("nome") to parti(it) } }.filter { it.second.isNotEmpty() }
+
 fun leggiFilm(o: JSONObject): SchedaFilm {
     if (o.has("errore")) throw RispostaInattesa(o.testo("errore"))
     val saga = o.optJSONObject("saga")
     val universo = o.optJSONObject("collegati")
-    fun parti(gruppo: JSONObject?) = gruppo?.oggetti("parti").orEmpty().map { p ->
-        val serie = p.testo("tipo") == "serie"
-        val tmdb = ((if (serie) p.opt("tmdb") else p.optJSONObject("voce")?.opt("tmdb_id")) as? Number)?.toLong()
-        ParteSaga(p.testo("titolo"), p.testo("anno"), p.testoONull("poster"), p.optBoolean("hai"), p.optBoolean("visto"),
-            p.optBoolean("questo"), tmdb, p.optBoolean("prossimo"), p.testoONull("film")?.let { "film/$it" } ?: p.testoONull("serie")?.let { "serie/$it" } ?: tmdb?.let { "titolo/${if (serie) "serie" else "film"}-$it" }, serie, p.optJSONObject("voce"), p.optBoolean("in_lista"))
-    }
     return SchedaFilm(leggiTitolo(o), o.intero("durata"), saga?.testo("nome"), parti(saga), universo?.testo("nome"), parti(universo),
         o.optJSONObject("altre")?.testo("nome"), parti(o.optJSONObject("altre")), o.intero("giudizio") ?: 0, o.optBoolean("in_coda"))
 }

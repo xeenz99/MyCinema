@@ -131,20 +131,26 @@ struct ParteSaga: Identifiable {
 struct SchedaFilm {
     let base: Titolo
     let durata: Int?
-    let gruppi: [(nome: String, parti: [ParteSaga])]
+    let gruppi: [GruppoCollegati]
     /// Pollice su (1), giù (-1) o niente.
     let giudizio: Int, inCoda: Bool
     init(_ o: J) throws {
         if let e = o.opz("errore") { throw Guasto.risposta(e) }
         base = Titolo(o); durata = o.intero("durata"); giudizio = o.intero("giudizio") ?? 0; inCoda = o.si("in_coda")
-        gruppi = ["saga", "collegati", "altre"].compactMap { k -> (nome: String, parti: [ParteSaga])? in
-            guard let g = o.ogg(k) else { return nil }
-            let p = g.lista("parti").map { x -> ParteSaga in
-                let serie = x.testo("tipo") == "serie"
-                return ParteSaga(titolo: x.testo("titolo"), anno: x.testo("anno"), tmdb: serie ? x.intero("tmdb") : x.ogg("voce")?.intero("tmdb_id"), poster: x.opz("poster"), hai: x.si("hai"), visto: x.si("visto"), questo: x.si("questo"), prossimo: x.si("prossimo"), serie: serie, idSerie: x.opz("serie"), voce: x.ogg("voce")?.d, inLista: x.si("in_lista"))
-            }
-            return p.isEmpty ? nil : (g.testo("nome"), p)
+        gruppi = gruppiCollegati(o, ["saga", "collegati", "altre"])
+    }
+}
+
+typealias GruppoCollegati = (nome: String, parti: [ParteSaga])
+/// Le righe dei titoli collegati: dentro la scheda di un film, o dalla richiesta a parte per serie e titoli online.
+func gruppiCollegati(_ o: J, _ chiavi: [String] = ["collegati", "altre"]) -> [GruppoCollegati] {
+    chiavi.compactMap { k -> GruppoCollegati? in
+        guard let g = o.ogg(k) else { return nil }
+        let p = g.lista("parti").map { x -> ParteSaga in
+            let serie = x.testo("tipo") == "serie"
+            return ParteSaga(titolo: x.testo("titolo"), anno: x.testo("anno"), tmdb: serie ? x.intero("tmdb") : x.ogg("voce")?.intero("tmdb_id"), poster: x.opz("poster"), hai: x.si("hai"), visto: x.si("visto"), questo: x.si("questo"), prossimo: x.si("prossimo"), serie: serie, idSerie: x.opz("serie"), voce: x.ogg("voce")?.d, inLista: x.si("in_lista"))
         }
+        return p.isEmpty ? nil : (g.testo("nome"), p)
     }
 }
 

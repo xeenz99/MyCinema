@@ -134,6 +134,7 @@ final class Pc {
 
     func pagina(_ nome: String, _ q: [URLQueryItem] = []) async throws -> J { try await chiedi("/api/pagina", [URLQueryItem(name: "nome", value: nome)] + q) }
     @discardableResult func fai(_ azione: String, _ dati: [String: Any] = [:]) async throws -> J { try await chiedi("/api/fai", corpo: dati.merging(["azione": azione]) { _, b in b }) }
+    func collegati(_ tipo: String, _ tmdb: Int) async throws -> J { try await chiedi("/api/collegati", [URLQueryItem(name: "tipo", value: tipo), URLQueryItem(name: "id", value: "\(tmdb)")]) }
     func extra(_ tipo: String, _ tmdb: Int) async throws -> J { try await chiedi("/api/extra", [URLQueryItem(name: "tipo", value: tipo), URLQueryItem(name: "id", value: "\(tmdb)")]) }
     func dispositivi(escluso: String = "") async throws -> [J] {
         let q = escluso.isEmpty ? [] : [URLQueryItem(name: "io", value: escluso)]

@@ -1022,7 +1022,13 @@ class FilmCollegati(Preparazione):
             return {"id": n, "title": titolo, "release_date": data}
         def chiama(percorso, *a, **k):
             if percorso.endswith("/keywords"):
+                if percorso.startswith("/tv/"):   # TMDB names them differently for the series
+                    return {"results": self.parole if any(s["id"] == int(percorso.split("/")[2]) and s.get("mcu") for s in self.serie) else [{"id": 7, "name": "parallel universe"}]}
                 return {"keywords": self.parole}
+            if percorso == "/search/keyword":
+                return {"results": [{"id": 9, "name": "marvel cinematic universe (mcu)"}]}
+            if percorso.startswith("/tv/"):
+                return next((dict(s, production_companies=[{"id": int(c)} for c in s.get("case", {"420"})]) for s in self.serie if s["id"] == int(percorso[4:])), {})
             if percorso == "/discover/tv":
                 casa = str(k.get("with_companies", ""))
                 return {"total_pages": 1, "results": [s for s in self.serie if ("with_keywords" not in k or s.get("mcu")) and (not casa or set(casa.split("|")) & s.get("case", {"420"}))]}
@@ -1081,6 +1087,36 @@ class FilmCollegati(Preparazione):
         self.parole = [{"id": 9, "name": "dc extended universe (dceu)"}]
         f = self.dati.film(self.dati._id_film("Iron Man", 2008))
         self.assertEqual(([p["titolo"] for p in f["collegati"]["parti"] if p["tipo"] == "serie"], f["altre"]), (["Loki", "Inhumans"], None))
+
+    def test_le_stesse_righe_da_ogni_titolo(self):
+        """Owner, 29 Dec: the rows were only on the movies. The same group is seen from each of its members."""
+        self.serie = [{"id": 10, "name": "Mutants", "first_air_date": "1992-10-31", "case": {"5"}}, {"id": 1, "name": "Loki", "first_air_date": "2010-01-01", "mcu": True},
+                      {"id": 71, "name": "Dark", "first_air_date": "2011-12-01", "mcu": True}, {"id": 14, "name": "Elsewhere", "first_air_date": "2015-01-01", "case": {"77"}}]
+        def nomi(r, k):
+            return [(p["titolo"], p["questo"]) for p in (r.get(k) or {}).get("parti", [])]
+        film = self.dati.film(self.dati._id_film("Iron Man", 2008))
+        serie = self.dati.collegati("tv", "71")
+        self.assertEqual([n for n, _ in nomi(serie, "collegati")], [n for n, _ in nomi(film, "collegati")])
+        self.assertEqual([n for n, questo in nomi(serie, "collegati") if questo], ["Dark"])
+        self.assertEqual([p["titolo"] for p in serie["collegati"]["parti"] if p["prossimo"]], ["Avengers"])
+        # Loki and Iron Man have the same number on TMDB: only one of them is «this».
+        self.assertEqual([n for n, questo in nomi(self.dati.collegati("tv", "1"), "collegati") if questo], ["Loki"])
+        self.assertEqual([n for n, questo in nomi(film, "collegati") if questo], ["Iron Man"])
+        self.assertEqual(self.dati.collegati("movie", "1")["collegati"], film["collegati"])   # a movie not on the PC has the same page
+        # Another story of the same house: only its own row, and nothing for who has no part in it.
+        altra = self.dati.collegati("tv", "10")
+        self.assertEqual((altra.get("collegati"), nomi(altra, "altre")), (None, []))
+        self.serie.append({"id": 12, "name": "Inhumans", "first_air_date": "2017-09-01", "case": {"6", "5"}})
+        self.assertEqual(self.dati.collegati("tv", "10")["altre"]["parti"][0]["questo"], True)
+        self.assertEqual(nomi(self.dati.collegati("tv", "12"), "altre"), [("Mutants", False), ("Inhumans", True)])
+        self.assertEqual(self.dati.collegati("tv", "14"), {})
+        for storto in (("tv", ""), ("tv", "71/../1"), ("person", "1"), ("tv", "٣")):
+            self.assertEqual(self.dati.collegati(*storto), {})
+        from core import tmdb
+        with patch.object(tmdb, "saga", side_effect=RuntimeError), patch.object(tmdb, "dettagli_film", return_value={"saga": {"id": 3, "nome": "S"}}), self.assertLogs(level="ERROR"):
+            self.assertTrue(self.dati.film(self.dati._id_film("Iron Man", 2008))["collegati"])   # one row that fails does not take the others
+        with patch.object(tmdb, "universo", side_effect=RuntimeError), self.assertLogs(level="ERROR"):
+            self.assertEqual(self.dati.collegati("tv", "71"), {})
 
     def test_un_tema_non_e_un_universo(self):
         self.parole = [{"id": 7, "name": "parallel universe"}, {"id": 8, "name": "shared universe"}]

@@ -146,6 +146,7 @@ final class DatiProve: XCTestCase {
         XCTAssertFalse(Regole.allaFine(coda[0], 6600)); XCTAssertTrue(Regole.allaFine(coda[1], 6600))
         XCTAssertTrue(Regole.mostraProssimo([], 2880, 2900)); XCTAssertFalse(Regole.mostraProssimo([], 100, 2900))
         XCTAssertFalse(Regole.contoAllaRovescia([], 2890, finito: false))
+        XCTAssertEqual([[], [-12889], [-12880, -15628]].map(Regole.attesaAvvio), [45, 25, 2])
     }
     func testVideoRifiutaIndirizziEstranei() {
         XCTAssertThrowsError(try Video(J(["flusso": "http://altrove/x"])))

@@ -26,6 +26,7 @@ AVANTI_BYTE = 1_500_000_000
 INDIETRO = 30          # pezzi già guardati che si tengono, per tornare indietro
 GIRO = 600             # pezzi per ogni avvio: Windows limita la lunghezza dei comandi
 ATTESA = 45
+RISERVA = 20           # secondi al massimo in cui il primo pezzo aspetta i successivi (iPhone)
 SCARTO = .4            # uguale in ogni pezzo: senza, FFmpeg sposterebbe solo quelli del giro che parte da zero
 TIPO = "video/mp2t"
 WEB = {"video": ["h264"], "audio": ["aac"], "hdr": False}
@@ -408,6 +409,7 @@ class PezzoInArrivo:
 
     def __init__(self, lavoro, n, sottotitoli=None):
         self.dati, self.errore = None, None
+        self.da, self.byte = None, 0   # quando è cominciato il video vero, e quanto ne è partito
         self.riempitivo = self.RIEMPITIVO[lavoro.mp4]
         self.pronto, self.lasciato = threading.Event(), threading.Event()
         # Un pezzo di sottotitoli comincia dalla sua intestazione, sempre uguale; poi, aspettando, note che nessuno mostra.
@@ -434,7 +436,14 @@ class PezzoInArrivo:
             return primo
         if not self.pronto.wait(1):
             return self.riempitivo
-        return self.dati.read(quanto) if self.dati else b""
+        blocco = self.dati.read(quanto) if self.dati else b""
+        self.da = self.da or time.monotonic()
+        self.byte += len(blocco)
+        return blocco
+
+    def velocita(self):
+        """(byte, secondi) del solo video, senza l'attesa: quanto regge la rete di chi guarda. Vale anche per un pezzo lasciato a metà."""
+        return self.byte, time.monotonic() - self.da if self.da else 0
 
     def close(self):
         self.lasciato.set()
@@ -502,6 +511,7 @@ class Conversione:
         from core import impostazioni
         self.extra = float(impostazioni.del_dispositivo().get("sottotitoli_extra", 1) or 0)   # di chi sta guardando
         self.impaziente = bool((dispositivo or {}).get("apple"))
+        self.dato = None                   # l'ultimo pezzo consegnato all'iPhone
         togli_avanzi()
         self.cartella = tempfile.mkdtemp(prefix="mycinema-video-")
         # Ogni giro di FFmpeg scrive in una cartella sua: su Windows un pezzo vecchio può non cancellarsi subito (l'antivirus lo
@@ -618,7 +628,28 @@ class Conversione:
             self.fermo = troppo
 
     def pezzo(self, n, lasciato=None):
-        """Il percorso del pezzo, appena è pronto; [lasciato] si accende quando chi lo voleva se n'è andato.
+        """Il percorso del pezzo, appena è pronto; [lasciato] si accende quando chi lo voleva se n'è andato."""
+        file = self._pezzo(n, lasciato)
+        if self.impaziente and lasciato is not None:
+            self._riserva(n, lasciato)
+        return file
+
+    def _riserva(self, n, lasciato):
+        """Il lettore dell'iPhone aspetta con calma il primo pezzo, ma se uno dei successivi ci mette più di quanto dura scarta il
+        video e resta fermo per sempre (CoreMedia -12880). All'inizio e dopo un salto il primo si consegna con i prossimi già pronti."""
+        with self.blocco:
+            segue, self.dato = self.dato is not None and n == self.dato + 1, n
+        fine = time.monotonic() + (0 if segue else RISERVA)
+        ultimo = min(n + (1 if self.mp4 else 2), self.pezzi - 1)
+        while time.monotonic() < fine and not lasciato.wait(.04):
+            with self.blocco:
+                mancano = [k for k in range(n + 1, ultimo + 1) if not self._finito(k)]
+                # Non li sta preparando nessuno: aspettare non serve.
+                if self.chiusa or not mancano or not self.processo or self.processo.poll() is not None or not self.primo <= mancano[0] <= self.ultimo:
+                    return
+
+    def _pezzo(self, n, lasciato=None):
+        """Il pezzo, quando FFmpeg l'ha finito.
 
         Dopo un salto il lettore può aver lasciato in sospeso il pezzo di prima: se anche quello spostasse FFmpeg, i due se lo
         ruberebbero di continuo e non arriverebbe nessuno. Lo sposta solo l'ultimo arrivato; gli altri dopo un po' che è servito."""

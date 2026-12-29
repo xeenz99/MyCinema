@@ -439,6 +439,8 @@ enum Regole {
         if compatibile { return "h264,aac,apple" }
         return dispositivo + (hdr ? ",hdr" : "")
     }
+    /// Dopo quanti secondi senza inizio si riapre il video. Con questi errori il lettore l'ha già scartato e non riprova più da solo.
+    static func attesaAvvio(_ errori: [Int]) -> Int { errori.contains { $0 == -12880 || $0 == -15628 } ? 2 : errori.isEmpty ? 45 : 25 }
     /// La stessa regola di core/riprese.py: niente dopo una pausa breve, poi 5, 10 e 20 secondi.
     static func indietro(_ fermo: Double) -> Double { fermo < 300 ? 0 : fermo < 3600 ? 5 : fermo < 86400 ? 10 : 20 }
     static func daSaltare(_ s: [Segmento], _ pos: Double, ultimo: Bool) -> Segmento? {

@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -103,6 +104,51 @@ class Motore(unittest.TestCase):
         vecchio.close()
         with self.assertRaises(conversione.ErroreConversione):   # whoever hung up asks for nothing more
             v.pezzo(1, vecchio.lasciato)
+
+    def test_iphone_il_primo_pezzo_arriva_con_i_prossimi(self):
+        """AVPlayer drops the whole video when a piece after the first takes longer than it lasts (reproduced in Apple's simulator:
+        CoreMedia -12880 and -15628). The first one, at the start and after a jump, waits for a small reserve."""
+        v = self.apri(dispositivo=dict(TV, apple=True))
+        self.assertFalse(v.mp4)
+        pronti, chiusi = {4}, threading.Event()
+        with patch.object(v, "_pezzo", side_effect=lambda n, _l=None: f"p{n}"), patch.object(v, "_finito", side_effect=lambda n: n in pronti), \
+                patch.object(v, "processo", unittest.mock.Mock(poll=lambda: None)), patch.object(v, "ultimo", v.pezzi - 1), patch.object(v, "_ferma"):
+            def dopo(secondi, *n):
+                t = threading.Timer(secondi, lambda: pronti.update(n))
+                t.start()
+                self.addCleanup(t.cancel)
+
+            def quanto(n):
+                inizio = time.monotonic()
+                self.assertEqual(v.pezzo(n, chiusi), f"p{n}")
+                return time.monotonic() - inizio
+            dopo(.4, 5)
+            dopo(.8, 6)
+            self.assertGreater(quanto(4), .7)
+            self.assertLess(quanto(5), .2)            # the following ones never wait
+            with patch.object(conversione, "RISERVA", .5):
+                self.assertTrue(.4 < quanto(9) < 1)   # after a jump, but not for ever
+            self.assertLess(quanto(v.pezzi - 1), .2)  # nothing after the last one
+            v.dato = None
+            threading.Timer(.3, chiusi.set).start()
+            self.assertLess(quanto(9), 1)             # whoever left does not keep it waiting
+        altro = self.apri()
+        with patch.object(altro, "_riserva", side_effect=AssertionError("only for the iPhone")):
+            altro.pezzo(0, threading.Event())
+
+    def test_iphone_la_rete_si_misura(self):
+        """The speed of the network was never known for pieces sent while being prepared: a heavy video kept starting whole."""
+        v = self.apri(dispositivo=dict(TV, apple=True))
+        p = conversione.PezzoInArrivo(v, 0)
+        self.assertEqual(p.velocita(), (0, 0))
+        dati = b""
+        while blocco := p.read(65536):
+            dati += blocco
+        time.sleep(.2)
+        byte, secondi = p.velocita()
+        p.close()
+        self.assertEqual(byte, len(dati) - dati.count(p.riempitivo) * 188)
+        self.assertGreater(secondi, .19)
 
     def test_pezzo_vecchio_che_non_si_cancella(self):
         """An antivirus may hold a file of the round before a jump back: it must never pass for the new one."""

@@ -2058,7 +2058,11 @@ class Server:
                             peso.pezzo(self.client_address[0], byte, time.monotonic() - inizio)
                 except OSError: pass
                 finally:
-                    if risposta is not None: risposta.close()
+                    if risposta is not None:
+                        if hasattr(risposta, "velocita"):   # senza misura l'iPhone riceveva sempre l'originale, anche su una rete che non lo regge
+                            from core import peso
+                            peso.pezzo(self.client_address[0], *risposta.velocita())
+                        risposta.close()
 
             def _gettone(self):
                 """La sessione dell'app della TV, solo sul server per gli altri dispositivi."""

@@ -1108,7 +1108,8 @@ class Pagine:
         try:
             with open(percorso + ".tmp", "w", encoding="utf-8") as f:
                 json.dump(dict(tutte if isinstance(tutte, dict) else {}, **{di_chi: r}), f, ensure_ascii=False)
-            os.replace(percorso + ".tmp", percorso)
+            from core import registri
+            registri.sostituisci(percorso + ".tmp", percorso)
         except OSError:
             logging.debug("uscite consigliate non salvate", exc_info=True)
 

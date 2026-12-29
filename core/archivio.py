@@ -11,7 +11,7 @@ import os
 import threading
 import time
 
-from core import android, catalogo
+from core import android, catalogo, registri
 
 _blocco = threading.RLock()
 _cerca_in_corso = threading.Lock()
@@ -43,7 +43,7 @@ def salva(d):
         try:
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(d, f, ensure_ascii=False, indent=1)
-            os.replace(tmp, percorso)
+            registri.sostituisci(tmp, percorso)
         finally:
             if os.path.exists(tmp):
                 try:

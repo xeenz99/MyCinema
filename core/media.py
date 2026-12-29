@@ -958,8 +958,7 @@ def nuove_da_avvisare(analisi):
     if nuove:
         visti |= {f"{r[1]}|{r[2]}|{r[3]}" for r in nuove}
         try:
-            with open(_file_visti(), "w", encoding="utf-8") as f:
-                json.dump(sorted(visti), f, ensure_ascii=False)
+            catalogo._scrivi_json_atomico(_file_visti(), sorted(visti))
         except OSError:
             pass
     return nuove

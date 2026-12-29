@@ -13,6 +13,17 @@ class Illeggibile(OSError):
     """Il registro c'è ma non si legge: chi cancella o sposta file deve fermarsi."""
 
 
+def sostituisci(da, a):
+    """os.replace, with patience: on Windows antivirus and indexers hold a file for an instant, and what was being saved would be lost."""
+    for tentativo in range(10):
+        try:
+            return os.replace(da, a)
+        except PermissionError:
+            if tentativo == 9:
+                raise
+            time.sleep(0.2)
+
+
 def _apri(percorso, tipo):
     for tentativo in range(4):
         try:
@@ -27,6 +38,11 @@ def _apri(percorso, tipo):
             if tentativo == 3:
                 raise
             time.sleep(0.1)
+
+
+def apri(percorso):
+    """Whatever JSON is in the file, waiting for whoever holds it for an instant; every fault is raised."""
+    return _apri(percorso, object)
 
 
 def leggi(percorso, tipo, rigorosa=False):
@@ -77,14 +93,7 @@ def scrivi(percorso, dati):
             shutil.copyfile(percorso, percorso + ".rovinato")
         except FileNotFoundError:
             pass
-        for tentativo in range(10):
-            try:
-                os.replace(tmp, percorso)
-                break
-            except PermissionError:
-                if tentativo == 9:
-                    raise
-                time.sleep(0.2)
+        sostituisci(tmp, percorso)
         _nota.discard(percorso)
     finally:
         try:

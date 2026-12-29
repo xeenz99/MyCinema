@@ -16,7 +16,7 @@ import sqlite3
 import stat
 import tempfile
 
-from core import android, impostazioni
+from core import android, impostazioni, registri
 
 TENERE = 7
 
@@ -924,7 +924,7 @@ def _scrivi_journal_ripristino(percorso, dati):
         json.dump(dati, f, ensure_ascii=False, indent=2)
         f.flush()
         os.fsync(f.fileno())
-    os.replace(temporaneo, percorso)
+    registri.sostituisci(temporaneo, percorso)
 
 
 def recupera_ripristini_mycinema_interrotti(radice_dati=None):

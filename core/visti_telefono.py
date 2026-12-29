@@ -6,7 +6,7 @@ import json
 import logging
 import os
 
-from core import impostazioni, notifiche_tel, percorsi_profili, visti
+from core import impostazioni, notifiche_tel, percorsi_profili, registri, visti
 
 def _attesa():
     percorso = percorsi_profili.percorso_personale("tel_da_confermare.json")
@@ -45,7 +45,7 @@ def _salva_attesa(dati):
             json.dump(dati, f, ensure_ascii=False, indent=1)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(temporaneo, percorso)
+        registri.sostituisci(temporaneo, percorso)
     finally:
         try:
             if os.path.exists(temporaneo):

@@ -10,7 +10,7 @@ import threading
 import uuid
 from datetime import datetime
 
-from core import android
+from core import android, registri
 
 _BLOCCO = threading.RLock()
 _REVISIONE_ATTIVO = 0
@@ -94,7 +94,7 @@ def salva(dati):
                 f.write(contenuto)
                 f.flush()
                 os.fsync(f.fileno())
-            os.replace(temporaneo, percorso)
+            registri.sostituisci(temporaneo, percorso)
             if precedente != dati["attivo"]:
                 _REVISIONE_ATTIVO += 1
         finally:

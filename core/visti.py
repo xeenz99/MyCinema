@@ -11,7 +11,7 @@ import re
 import threading
 import tempfile
 
-from core import catalogo, profili, percorsi_profili
+from core import catalogo, profili, percorsi_profili, registri
 
 _blocco = threading.RLock()
 RE_CARTELLA = re.compile(r"[\\/](?:Serie TV|Anime)[\\/]([^\\/]+)[\\/]", re.I)
@@ -49,8 +49,7 @@ def carica(profilo_id=None, *, rigorosa=False):
 def _carica_locale(profilo_id=None, *, rigorosa=False):
     percorso = _file() if profilo_id is None else percorsi_profili.percorso_personale("visti.json", profilo_id)
     try:
-        with open(percorso, encoding="utf-8") as f:
-            d = json.load(f)
+        d = registri.apri(percorso)
     except FileNotFoundError:
         d = {}
     except (OSError, ValueError):
@@ -101,7 +100,7 @@ def _scrivi_atomico(percorso, d):
             json.dump(d, f, ensure_ascii=False, indent=1)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, percorso)
+        registri.sostituisci(tmp, percorso)
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
@@ -130,10 +129,9 @@ def attiva_storico_indipendente(profilo_id=None):
             raise RuntimeError("Backup storico non configurato.")
         destinazione = _file() if profilo_id is None else percorsi_profili.percorso_personale("visti.json", profilo_id)
         try:
-            with open(percorso, encoding="utf-8") as f:
-                remoto = json.load(f)
-                if remoto is None:
-                    raise ValueError("Registro indipendente non valido.")
+            remoto = registri.apri(percorso)
+            if remoto is None:
+                raise ValueError("Registro indipendente non valido.")
         except FileNotFoundError:
             remoto = None
         if remoto is not None:

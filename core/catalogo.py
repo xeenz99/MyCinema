@@ -293,13 +293,14 @@ def correzioni():
 
 def _scrivi_json_atomico(percorso, dati):
     """Pubblica un JSON completo senza rischiare di troncare la versione precedente."""
+    from core import registri
     temporaneo = percorso + ".tmp"
     try:
         with open(temporaneo, "w", encoding="utf-8") as f:
             json.dump(dati, f, ensure_ascii=False, indent=1)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(temporaneo, percorso)
+        registri.sostituisci(temporaneo, percorso)
     except Exception:
         try:
             if os.path.exists(temporaneo):
@@ -451,8 +452,7 @@ def controlla_online(nomi_serie):
         cache = {}
     out = {n: nome_ufficiale(n, cache) for n in nomi_serie}
     try:
-        with open(_file_cache_online(), "w", encoding="utf-8") as f:
-            json.dump(cache, f, ensure_ascii=False)
+        _scrivi_json_atomico(_file_cache_online(), cache)
     except OSError:
         pass
     return out

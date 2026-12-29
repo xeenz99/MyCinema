@@ -7,7 +7,7 @@ import os
 import threading
 import time
 
-from core import percorsi_profili
+from core import percorsi_profili, registri
 
 MASSIMO = 50
 RIPETUTA = 600   # secondi: un nuovo tentativo di consegna non crea una seconda voce
@@ -55,7 +55,7 @@ def _salva(voci):
     temporaneo = percorso + ".tmp"
     with open(temporaneo, "w", encoding="utf-8") as f:
         json.dump(voci[:MASSIMO], f, ensure_ascii=False, indent=1)
-    os.replace(temporaneo, percorso)
+    registri.sostituisci(temporaneo, percorso)
 
 
 def registra(titolo, testo, *, pagina=None):

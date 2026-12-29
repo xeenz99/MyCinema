@@ -14,7 +14,7 @@ import subprocess
 import threading
 from collections import OrderedDict
 
-from core import android, controllo_file
+from core import android, controllo_file, registri
 
 PASSO = 4096 / 3 / 11025        # secondi per ogni numero dell'impronta
 TESTA, CODA = 600, 330          # quanto si ascolta all'inizio e alla fine
@@ -70,7 +70,7 @@ def ricorda(percorso, segmenti, fonte):
         os.makedirs(os.path.dirname(tmp), exist_ok=True)
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"versione": VERSIONE, "voci": voci}, f, ensure_ascii=False)
-        os.replace(tmp, _file())
+        registri.sostituisci(tmp, _file())
     return True
 
 
@@ -297,7 +297,6 @@ def _chiave_stagione(nome, stagione):
 
 
 def _suoni():
-    from core import registri
     try:
         d = registri.leggi(_file_suoni(), dict)
         return d if isinstance(d, dict) else {}
@@ -322,7 +321,6 @@ def suoni_noti(nome, stagione):
 
 def ricorda_suoni(nome, stagione, suoni):
     import base64
-    from core import registri
     if not suoni:
         return
     with _blocco:

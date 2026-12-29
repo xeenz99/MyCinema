@@ -12,7 +12,7 @@ import subprocess
 import threading
 import time
 
-from core import android, controllo_file
+from core import android, controllo_file, registri
 
 PASSO = 5              # secondi di film per ogni misura
 VERSIONE = 1
@@ -50,7 +50,7 @@ def _salva():
     os.makedirs(os.path.dirname(tmp), exist_ok=True)
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(_registro(), f, ensure_ascii=False)
-    os.replace(tmp, _file())
+    registri.sostituisci(tmp, _file())
 
 
 def _chiave(percorso):

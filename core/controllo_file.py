@@ -161,7 +161,7 @@ def _salva_cache(c):
     tmp = _file_cache() + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(c, f, ensure_ascii=False)
-    os.replace(tmp, _file_cache())
+    registri.sostituisci(tmp, _file_cache())
 
 
 def controlla_cartella(cartella, avanzamento=None, ferma=None):

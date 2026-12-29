@@ -895,6 +895,8 @@ async function caricaScopriHome(tentativo = 0) {
   try { d = await api("/api/pagina?nome=home_scopri"); } catch (e) { return; }
   if (giro !== giroScopri || revisione !== REVISIONE_ROTTA || rotta().pagina !== "home") return;
   const prima = SCOPRI;
+  // While the PC is still preparing the rows an empty one is not an answer: forgetting it made the next return to the Home lose its place.
+  if (d.attesa && prima) for (const k of Object.keys(FILE_SCOPRI)) if (!d[k]?.length) d[k] = prima[k];
   SCOPRI = d;
   for (const k of Object.keys(FILE_SCOPRI)) {
     const radice = $("#scopri-" + k);

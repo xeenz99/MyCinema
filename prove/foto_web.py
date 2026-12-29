@@ -1121,8 +1121,15 @@ def verifica_impostazioni_dom():
           };
           try {
             location.hash='#/home'; await casa();
-            for(const [nome,torna] of [['pulsante',()=>$('.scheda-indietro').click()],['cronologia',()=>history.back()],['ricambio',()=>$('.scheda-indietro').click()]]){
-              const p=await prepara(); await apriScheda(p,nome); esito[nome+'Scheda']=alto();
+            for(const [nome,torna] of [['pulsante',()=>$('.scheda-indietro').click()],['cronologia',()=>history.back()],['ricambio',()=>$('.scheda-indietro').click()],['attesa',()=>history.back()]]){
+              const p=await prepara();
+              if(nome==='attesa'){
+                // The PC answers «still preparing, no rows» while a card has the focus: the rows on screen stay known.
+                const vera=window.fetch; let servita=false;
+                window.fetch=async(u,o)=>{ if(!String(u).includes('home_scopri')||servita) return vera(u,o); servita=true; return new Response(JSON.stringify({attesa:true,consigliati:[],online:[],libreria:[]}),{headers:{'Content-Type':'application/json'}}); };
+                p.link.focus({preventScroll:true}); await caricaScopriHome(); window.fetch=vera; esito.attesaServita=servita;
+              }
+              await apriScheda(p,nome); esito[nome+'Scheda']=alto();
               torna(); await casa(); await pausa(400);
               esito[nome]=[p.scorso,p.punto,dove(p.href),document.activeElement?.getAttribute('href')===p.href];
             }
@@ -1158,8 +1165,8 @@ def verifica_impostazioni_dom():
         print("Home return and bell:", json.dumps(ritorno))
         assert ritorno and not ritorno.get("errore"), ritorno
         assert ritorno["viaGrande"] and ritorno["cancellate"], ritorno
-        assert ritorno["ricambioStaccato"], ritorno
-        for modo in ("pulsante", "cronologia", "ricambio"):
+        assert ritorno["ricambioStaccato"] and ritorno["attesaServita"], ritorno
+        for modo in ("pulsante", "cronologia", "ricambio", "attesa"):
             scorso, prima, dopo, fuoco = ritorno[modo]   # what counts is where the opened card is on screen
             assert scorso > 300 and all(abs(a - b) <= 2 for a, b in zip(prima, dopo)) and fuoco and ritorno[modo + "Scheda"] == 0, ritorno
         assert ritorno["menu"] == 0, ritorno

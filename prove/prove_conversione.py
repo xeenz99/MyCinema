@@ -101,6 +101,23 @@ class Motore(unittest.TestCase):
             time.sleep(.05)
         self.assertRegex(v.scorta(), rf"chiesto il pezzo 2 di {v.pezzi}, [1-9]\d* pronti da lì, FFmpeg (al lavoro|in attesa|fermo)")
 
+    def test_disco_quasi_pieno(self):
+        """With little room the PC keeps only the next pieces; the video goes on to the end, and with no room at all the reason is said."""
+        with patch.object(conversione.shutil, "disk_usage", return_value=type("D", (), {"free": 1_000_000_000})()):
+            v = self.apri()
+            for n in range(v.pezzi):
+                self.assertTrue(os.path.getsize(v.pezzo(n)) > 0)
+                if n == 6:
+                    self.assertFalse(os.path.exists(v._file(0)))
+        v = self.apri()
+        v.pezzo(0)
+        v.registro = tempfile.TemporaryFile()
+        v.registro.write(b"av_interleaved_write_frame(): No space left on device")
+        prima = list(v.modi)
+        with self.assertRaisesRegex(conversione.ErroreConversione, "pieno"), self.assertLogs(level="WARNING"):
+            v._fallito()
+        self.assertEqual(v.modi, prima)
+
     def test_due_salti_di_fila(self):
         """The player leaves the first jump pending: the two requests used to steal FFmpeg from each other until both timed out."""
         v = self.apri()

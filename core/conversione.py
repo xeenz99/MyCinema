@@ -23,6 +23,7 @@ from core import controllo_file
 PEZZO = 4.0            # secondi
 AVANTI = 45            # pezzi pronti oltre i quali FFmpeg si ferma ad aspettare
 AVANTI_BYTE = 1_500_000_000
+LIBERI = 2_000_000_000   # sotto questo spazio sul disco non ci si porta avanti: Windows ne ha bisogno, e a disco pieno il video si fermerebbe
 INDIETRO = 30          # pezzi già guardati che si tengono, per tornare indietro
 GIRO = 600             # pezzi per ogni avvio: Windows limita la lunghezza dei comandi
 ATTESA = 45
@@ -616,7 +617,9 @@ class Conversione:
 
     def _regola(self):
         """Ferma FFmpeg quando è molto avanti, lo fa ripartire quando serve; cancella ciò che è già stato visto."""
-        for n in range(max(0, self.chiesto - INDIETRO - 200), self.chiesto - INDIETRO):
+        # A full disk stops FFmpeg halfway: with little room those already seen go at once, and only the next ones are prepared.
+        stretto = self._liberi() < LIBERI
+        for n in range(max(0, self.chiesto - INDIETRO - 200), self.chiesto - (2 if stretto else INDIETRO)):
             self._togli(n)
         if not self.processo or self.processo.poll() is not None:
             return
@@ -627,10 +630,16 @@ class Conversione:
             except OSError:
                 break
             pronti += 1
-        troppo = pronti >= AVANTI or byte >= AVANTI_BYTE
-        if troppo != self.fermo and (troppo or pronti < AVANTI // 2 or byte < AVANTI_BYTE // 2):
+        troppo = pronti >= (5 if stretto else AVANTI) or byte >= AVANTI_BYTE
+        if troppo != self.fermo and (troppo or stretto or pronti < AVANTI // 2 or byte < AVANTI_BYTE // 2):
             _sospendi(self.processo, troppo)
             self.fermo = troppo
+
+    def _liberi(self):
+        try:
+            return shutil.disk_usage(self.cartella).free
+        except OSError:
+            return LIBERI   # not known: as always
 
     def pezzo(self, n, lasciato=None):
         """Il percorso del pezzo, appena è pronto; [lasciato] si accende quando chi lo voleva se n'è andato."""
@@ -724,6 +733,8 @@ class Conversione:
         self.registro.seek(0)
         errore = self.registro.read()[-600:].decode("utf-8", "replace").strip()
         logging.warning("conversione %s non riuscita: %s", self.modi[0], errore)
+        if "No space left" in errore or self._liberi() < 50_000_000:   # another encoder would stop in the same way
+            raise ErroreConversione("Il disco del PC è pieno: libera un po' di spazio e riprova")
         if len(self.modi) < 2:
             raise ErroreConversione("FFmpeg non riesce a preparare questo video")
         # Un lettore che ha già l'inizio in HEVC non può passare a pezzi di un altro formato: riapre il video, convertito.

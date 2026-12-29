@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.content.FileProvider
 import org.json.JSONObject
@@ -65,7 +66,9 @@ object AggiornaApp {
         descrivi(c.packageManager.getPackageInfo(c.packageName, FIRME)), c.packageManager.getPackageArchiveInfo(file.path, FIRME)?.let(::descrivi), attesa)
 
     /** Apre la conferma di Android. La prima volta chiede anche il permesso di installare app da MyCinema. */
-    fun installa(c: Context, file: File) = c.startActivity(Intent(Intent.ACTION_VIEW)
-        .setDataAndType(FileProvider.getUriForFile(c, c.packageName + ".condivisi", file), "application/vnd.android.package-archive")
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+    fun installa(c: Context, file: File) = c.startActivity(conferma(FileProvider.getUriForFile(c, c.packageName + ".condivisi", file)))
+
+    fun conferma(pacchetto: Uri): Intent = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(pacchetto, "application/vnd.android.package-archive")
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
 }

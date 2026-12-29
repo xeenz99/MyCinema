@@ -127,6 +127,19 @@ class RipreseConfermate(unittest.TestCase):
                     self.assertIn("s.ambito", riga)
 
 
+class AppNuova(unittest.TestCase):
+    def test_android_puo_leggere_il_pacchetto(self):
+        """The package is where the app shares files from, and the app may ask Android to install it."""
+        codice = (APP / "AggiornaApp.kt").read_text(encoding="utf-8")
+        cartella = re.search(r'File\(c\.cacheDir, "(\w+/)MyCinema\.apk"\)', codice)[1]
+        condivisi = ET.parse(ANDROID / "main" / "res" / "xml" / "condivisi.xml").getroot()
+        self.assertIn(cartella, [n.get("path") for n in condivisi.findall("cache-path")])
+        self.assertIn('c.packageName + ".condivisi"', codice)
+        manifesto = (ANDROID / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+        self.assertIn('android:authorities="${applicationId}.condivisi"', manifesto)
+        self.assertIn("android.permission.REQUEST_INSTALL_PACKAGES", manifesto)
+
+
 class TestiNelleDueLingue(unittest.TestCase):
     def test_stesse_chiavi_segnaposto_e_nessun_testo_inutile(self):
         def leggi(cartella):

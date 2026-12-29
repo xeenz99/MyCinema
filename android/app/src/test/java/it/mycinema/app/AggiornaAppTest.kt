@@ -20,9 +20,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.io.File
 import java.security.MessageDigest
 
 /** L'app nuova presa dal PC: solo più nuova, intera, della stessa app e con la stessa firma. */
@@ -112,12 +110,12 @@ class AggiornaAppTest {
     }
 
     @Test fun laConfermaEDiAndroid() {
-        file.parentFile!!.mkdirs(); file.writeBytes(contenuto)
-        AggiornaApp.installa(c, File(file.path))
-        val i = shadowOf(c as android.app.Application).nextStartedActivity
+        // Il percorso del file condiviso si controlla in prove_app_android.py: FileProvider non riconosce i percorsi di Windows, dove girano queste prove.
+        val pacchetto = android.net.Uri.parse("content://it.mycinema.app.condivisi/aggiornamento/MyCinema.apk")
+        val i = AggiornaApp.conferma(pacchetto)
         assertEquals(Intent.ACTION_VIEW, i.action)
         assertEquals("application/vnd.android.package-archive", i.type)
-        assertEquals("content://it.mycinema.app.condivisi/aggiornamento/MyCinema.apk", i.data.toString())
+        assertEquals(pacchetto, i.data)
         assertTrue(i.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
     }
 }

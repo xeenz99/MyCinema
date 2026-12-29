@@ -329,7 +329,7 @@ def _cancella_in_automatico(app, stop=None):
         if nuovi and (stop is None or not stop.is_set()):
             nomi = ", ".join(v["titolo"] for v in nuovi[:3]) + (f" e altri {len(nuovi) - 3}" if len(nuovi) > 3 else "")
             app.after(0, lambda: app.notifica("Titoli recuperati: li cancello?", f"{nomi}. Dopo il ripristino di Windows risultano visti: "
-                                                                                  "scegli in Impostazioni › Pulizia se cancellarli o tenerli."))
+                                                                                  "scegli in Impostazioni › Spazio sul disco se cancellarli o tenerli."))
         voci += pulizia_visti.residui_serie_finite(cartella_media())
         for voce in voci:
             voce['identita_file'] = pulizia_visti.identita_file(voce['percorso'])
@@ -371,7 +371,7 @@ def _cancella_in_automatico(app, stop=None):
     fatti = [v for v in voci if v not in [f[0] for f in falliti]]
     if fatti:
         nomi = ", ".join(v["titolo"] for v in fatti[:3]) + (f" e altri {len(fatti) - 3}" if len(fatti) > 3 else "")
-        dove = "in quarantena" if imp.get("pulizia_cestino", True) else "eliminati"
+        dove = "messi da parte" if imp.get("pulizia_cestino", True) else "eliminati"
         app.after(0, lambda: (app.notifica("Pulizia automatica", f"{nome_libero(liberati)} liberati ({dove}): {nomi}"),
                               archivio(app).carica()) if stop is None or not stop.is_set() else None)
 
@@ -390,7 +390,7 @@ def controlla_pulizia(app):
     if not imp.get("pulizia_chiedi", True):
         return
     if imp.get("auto_cancella", True):
-        return   # si cancellano già da soli; a mano: Impostazioni › Pulizia automatica
+        return   # si cancellano già da soli; a mano: Impostazioni › Spazio sul disco
     try:
         voci = pulizia_visti.da_avvisare(cartella_media())
     except Exception:

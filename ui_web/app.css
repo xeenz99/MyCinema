@@ -2556,3 +2556,17 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
 .coda-rapida svg { width: 21px; height: 21px; }
 .coda-rapida[aria-pressed="true"] { background: #43d29a; color: #06231a; }
 .coda-rapida:focus-visible, .coda-poster button:focus-visible { outline: 3px solid var(--accento); outline-offset: 2px; }
+/* Impostazioni: a cosa serve ogni sezione, per chi vale una scelta, e quello che si tocca di rado chiuso in fondo. */
+.impostazioni-titolo { margin-bottom: 4px; }
+.impostazioni-scopo { margin: 0 0 16px; color: var(--tenue); font-size: 14.5px; line-height: 1.5; }
+.riquadro h3:has(.vale) { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.etic.vale { font-family: var(--font, inherit); font-weight: 600; letter-spacing: 0; color: var(--tenue); }
+.riquadro .spiega.attenzione { padding: 10px 14px; border-radius: 12px; background: rgba(255, 181, 71, .12); color: #ffc66e; }
+details.rare { background: none; }
+details.rare > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 12px; min-height: 44px; list-style: none; cursor: pointer; }
+details.rare > summary::-webkit-details-marker { display: none; }
+details.rare > summary h3 { margin: 0; font-size: 16px; }
+details.rare > summary small { color: var(--tenue); font-size: 13.5px; }
+details.rare > summary::after { content: ""; width: 9px; height: 9px; margin: 0 6px 4px auto; border: solid var(--tenue); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+details.rare[open] > summary::after { margin-bottom: -4px; transform: rotate(-135deg); }
+details.rare[open] > div { margin-top: 8px; }

@@ -1452,13 +1452,13 @@ const scelteImpianto = () => [["", tr("settings.sound_unset", "Not chosen")], ["
 // Le spiegazioni lunghe: si legge la prima frase, il resto a richiesta.
 function accorciaSpiegazioni(radice) {
   for (const el of radice.querySelectorAll(".testo-op small")) {
-    const testo = el.textContent.trim(), fine = testo.search(/[.!](\s|$)|: /);
+    const testo = el.textContent.trim(), fine = testo.search(/[.!](\s|$)/);
     if (el.children.length || testo.length < 110 || fine < 20 || fine > 130 || testo.length - fine < 20) continue;
     const resto = document.createElement("span"), b = document.createElement("button");
     resto.hidden = true; resto.textContent = testo.slice(fine + 1);
     b.type = "button"; b.className = "di-piu"; b.textContent = tr("impostazioni.di_piu", "More"); b.setAttribute("aria-expanded", "false");
     b.onclick = (ev) => { ev.preventDefault(); resto.hidden = !resto.hidden; b.setAttribute("aria-expanded", String(!resto.hidden)); b.textContent = resto.hidden ? tr("impostazioni.di_piu", "More") : tr("impostazioni.di_meno", "Less"); };
-    el.replaceChildren(testo.slice(0, fine + 1).replace(/:$/, "."), resto, " ", b);
+    el.replaceChildren(testo.slice(0, fine + 1), resto, " ", b);
   }
 }
 // ================================================================== Impostazioni
@@ -1469,79 +1469,84 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const d = await pagina("impostazioni");
   // Una risposta in ritardo non deve coprire la pagina aperta nel frattempo.
   if (!ancoraQui("impostazioni") || richiesta !== richiestaImpostazioni) return;
-  const sez = (titolo, html, id = "") => `<section class="riquadro" ${id}><h3>${esc(titolo)}</h3><div style="margin-top:8px">${html}</div></section>`;
+  // [vale]: a chi serve la scelta, quando non è per tutti.
+  const sez = (titolo, html, id = "", vale = "") => `<section class="riquadro" ${id}><h3>${esc(titolo)}${vale ? ` <span class="etic vale">${esc(vale)}</span>` : ""}</h3><div style="margin-top:8px">${html}</div></section>`;
+  // Quello che si tocca una volta e poi mai più: c'è, ma chiuso e in fondo.
+  const rare = (html, aperto = false) => html ? `<details class="riquadro rare" ${aperto ? "open" : ""}><summary><h3>${tr("impostazioni.rare", "Rarely used")}</h3><small>${tr("impostazioni.rare_desc")}</small></summary><div>${html}</div></details>` : "";
+  const soloQui = tr(TELEFONO ? "impostazioni.solo_telefono" : "impostazioni.solo_pc"), soloTv = tr("impostazioni.solo_tv");
+  const spiegata = (chiave) => tr("settings.hint." + chiave, "");
   const voce = (titolo, testo, destra) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(titolo)}</b><small>${testo}</small></span>${destra}</div>`;
   const selettore = (titolo, descrizione, chiave, valore, opzioni) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${titolo}</b><small>${descrizione}</small></span><select class="campo" style="width:auto;min-width:190px" data-sel="${chiave}">${opzioni.map(([v,t])=>`<option value="${v}"${v===valore?" selected":""}>${t}</option>`).join("")}</select></div>`;
-  const opzioni = (elenco) => (elenco || []).map((o) => o.tipo === "si_no" ? interr(o.chiave, o.valore, o.testo)
+  const opzioni = (elenco) => (elenco || []).map((o) => o.tipo === "si_no" ? interr(o.chiave, o.valore, o.testo, spiegata(o.chiave))
     : o.tendina ? selettore(o.testo, "", o.chiave, o.valore, [...new Set([...o.valori, o.valore])].map((v) => [v, v]))
-    : `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(o.testo)}</b></span>${o.personalizzabile ? sceltaMinuti(o) : segmenti(o.chiave, o.valori, o.valore, "data-segmento", o.nomi)}</div>`);
+    : `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(o.testo)}</b><small>${spiegata(o.chiave)}</small></span>${o.personalizzabile ? sceltaMinuti(o) : segmenti(o.chiave, o.valori, o.valore, "data-segmento", o.nomi)}</div>`);
   const ICONE_GRUPPI = { generale: IC.cursori, visione: IC.guarda, riposo: IC.luna, pulizia: IC.scopa, notifiche: IC.campana, telefono: IC.telefono, profili: IC.persona, backup: IC.scudo, avanzate: IC.chiave };
   const gruppi = [
-    ["generale",tr("impostazioni.generale","Generale")],["visione",tr("impostazioni.visione","Visione")],["riposo",tr("impostazioni.riposo","Riposo e notte")],["pulizia",tr("impostazioni.pulizia","Pulizia e spazio")],
-    ["notifiche",tr("impostazioni.notifiche","Notifiche")],["telefono",tr("impostazioni.telefono","Telefono")],["profili",tr("impostazioni.profili","Profili")],["backup",tr("impostazioni.backup","Backup e versioni")],["avanzate",tr("impostazioni.avanzate","Avanzate")]
+    ["generale",tr("impostazioni.generale","Generale")],["visione",tr("impostazioni.visione","Visione")],["riposo",tr("impostazioni.riposo","Riposo del PC")],["pulizia",tr("impostazioni.pulizia","Spazio sul disco")],
+    ["notifiche",tr("impostazioni.notifiche","Notifiche")],["telefono",tr("impostazioni.telefono","Telefono")],["profili",tr("impostazioni.profili","Profili")],["backup",tr("impostazioni.backup","Backup e aggiornamenti")],["avanzate",tr("impostazioni.avanzate","Avanzate")]
   ];
-  const sezione = (id, contenutoSezione) => `<section class="impostazioni-pannello" id="impostazioni-${id}" data-sezione-pannello="${id}" hidden>${contenutoSezione}</section>`;
+  const sezione = (id, contenutoSezione) => `<section class="impostazioni-pannello" id="impostazioni-${id}" data-sezione-pannello="${id}" hidden><h2 class="impostazioni-titolo">${gruppi.find((g) => g[0] === id)[1]}</h2><p class="impostazioni-scopo">${tr(`impostazioni.${id}_desc`)}</p>${contenutoSezione}</section>`;
   const linguaScelta = selettore(tr("lingua.titolo", "Lingua dell'app"), tr("lingua.descrizione", "Applica subito. «Come Windows» segue la lingua del PC."), "lingua", d.lingua || "it",
     [["auto",tr("lingua.windows","Come Windows")],["it",tr("lingua.italiano","Italiano")],["en",tr("lingua.inglese","English")]]);
   const libreria = sez(tr("settings.libreria","Libreria"),
     voce(tr("settings.cartella_film","Cartella dei film e delle serie"), `<span class="mono">${esc(d.cartella_media || tr("settings.non_scelta","non scelta"))}</span>`, bp(IC.cartella + tr("settings.cambia","Cambia…"), `id="b-cart"`, "piccolo"))
-    + (TELEFONO ? "" : voce(tr("start.settings", "First setup"), tr("start.settings_desc", "Folder, TMDB, TV, Collection and phone, one step at a time."), `<a class="bp piccolo" href="#/inizio">${tr("start.open", "Open")}</a>`))
-    + voce(tr("settings.tutto_italiano","Tutto in italiano (TMDB)"), d.tmdb ? tr("settings.tmdb_attiva","Chiave TMDB attiva: titoli, trame e consigli in italiano, film compresi.") : tr("settings.tmdb_serve","Con la chiave gratuita di TMDB: tutto in italiano, i film e i consigli veri."), bp(d.tmdb ? TICK + tr("settings.attivo","Attivo") : IC.chiave + tr("settings.attiva","Attiva…"), 'id="b-tmdb"', d.tmdb ? "piccolo" : "primario piccolo")));
+    + voce(tr("settings.tutto_italiano"), tr(d.tmdb ? "settings.tmdb_attiva" : "settings.tmdb_serve"), bp(d.tmdb ? TICK + tr("settings.attivo","Attivo") : IC.chiave + tr("settings.attiva","Attiva…"), 'id="b-tmdb"', d.tmdb ? "piccolo" : "primario piccolo")));
   const numeri = (titolo, testo, chiave, valori, nome) => selettore(titolo, testo, chiave, String(d[chiave]), valori.map((n) => [String(n), nome(n)]));
   const secondi = (n) => tr("settings.seconds", "{n} seconds").replace("{n}", n);
   const pagineBarra = [["", tr("settings.bar_none", "None")], ...["da_recuperare", "coda", "consigliati", "streaming", "raccolta", "controllo", "statistiche", "attivita"].map((k) => [k, esc($(`#barra a[data-pagina="${k}"]`)?.title || k)])];
-  const aspetto = TELEFONO ? "" : sez(tr("settings.look", "Bar at the top"), `<p class="spiega">${tr("settings.bar_desc")}</p>`
-    + selettore(tr("settings.bar_1", "First extra page"), "", "barra_1", d.barra_1, pagineBarra) + selettore(tr("settings.bar_2", "Second extra page"), "", "barra_2", d.barra_2, pagineBarra)
-    + interr("riquadro_visione", d.riquadro_visione, tr("settings.now_card", "Card of what is playing"), tr("settings.now_card_desc")));
+  const casa = sez(tr("settings.home"), interr("recupera_nuovi", d.recupera_nuovi, tr("settings.recupera_nuovi"), tr("settings.recupera_desc"))
+    + interr("consigli_altro", d.consigli_altro, tr("settings.other_recs"), tr("settings.other_recs_desc"))
+    + (TELEFONO ? "" : interr("riquadro_visione", d.riquadro_visione, tr("settings.now_card", "Card of what is playing"), tr("settings.now_card_desc"))));
+  const generaleRare = TELEFONO ? "" : voce(tr("start.settings", "First setup"), tr("start.settings_desc"), `<a class="bp piccolo" href="#/inizio">${tr("start.open", "Open")}</a>`)
+    + selettore(tr("settings.bar_1", "First extra page"), tr("settings.bar_desc"), "barra_1", d.barra_1, pagineBarra) + selettore(tr("settings.bar_2", "Second extra page"), "", "barra_2", d.barra_2, pagineBarra)
+    + voce(tr("settings.restart_app", "Restart MyCinema"), tr("settings.restart_app_desc"), bp(IC.aggiorna + tr("settings.restart_app", "Restart MyCinema"), 'id="b-riavvia-mycinema"', "piccolo"));
   const comandi = sez(tr("settings.controls", "Controls and next episode"), `<p class="spiega">${tr("settings.controls_desc")}</p>`
     + numeri(tr("settings.jump", "Back and forward keys"), tr("settings.jump_desc"), "salto_s", [5, 10, 15, 30], secondi)
     + numeri(tr("settings.next_after", "Next episode"), tr("settings.next_after_desc"), "prossimo_dopo", [0, 5, 10, 15, 30], (n) => n ? tr("settings.next_in", "Starts after {n} seconds").replace("{n}", n) : tr("settings.next_manual", "Only when I choose it"))
     + interr("salta_sigle", d.salta_sigle, tr("player.auto_skip", "Skip intros automatically"), tr("settings.skip_desc"))
-    + interr("torna_indietro", d.torna_indietro, tr("settings.rewind", "Go back a few seconds after a long pause"), tr("settings.rewind_desc"))
-    + (TELEFONO ? "" : interr("anteprime_barra", d.anteprime_barra, tr("settings.seek_pictures", "Pictures while seeking"), `${tr("settings.seek_pictures_desc")} <span id="spazio-anteprime"></span>`)));
+    + interr("torna_indietro", d.torna_indietro, tr("settings.rewind", "Go back a few seconds after a long pause"), tr("settings.rewind_desc")), "", soloQui);
   const avvio = sez(tr("settings.avvio_sezione","Avvio e sottofondo"),
     interr("avvio", d.avvio, tr("settings.avvio","Avvia con Windows"), tr("settings.avvio_desc","Parte nascosto all'accensione, con l'icona vicino all'orologio: raccolta dei download, avvisi delle uscite e PC sveglio mentre guardi funzionano anche a finestra chiusa. Consigliato."), "data-avvio")
     + interr("sfondo", d.sfondo, tr("settings.sfondo","Chiudendo la finestra resta in sottofondo"), tr("settings.sfondo_desc","La X nasconde la finestra invece di chiudere il programma. Per uscire: tasto destro sull'icona › Esci.")));
-  const consigli = sez(tr("menu.consigliati", "Recommendations"), interr("consigli_altro", d.consigli_altro, tr("settings.other_recs", "Popular and top rated titles too"), tr("settings.other_recs_desc")));
-  const nuovi = sez(tr("settings.episodi_nuovi","Episodi nuovi"), interr("recupera_nuovi", d.recupera_nuovi, tr("settings.recupera_nuovi","Metti in «Da recuperare» gli episodi appena usciti"), tr("settings.recupera_desc","Solo per le serie che stai seguendo (ne hai visto almeno un episodio). Quando arrivano nella libreria spariscono da soli dalla lista.")));
-  const visione = sez(tr("settings.durante_visione","Durante la visione"),
-    (TELEFONO ? "" : selettore(tr("settings.buffer"), tr("settings.buffer_desc"), "scorta", d.scorta, [["auto", tr("settings.buffer_auto")], ["normale", tr("settings.buffer_normal")], ["grande", tr("settings.buffer_large")]]))
-    + selettore(tr("settings.mentre_guardi","Mentre guardi qualcosa"), tr("settings.mentre_guardi_desc","A basso regime Raccolta, backup, anteprime e scansione continuano con la priorità più bassa e la copia sul telefono va piano (3 MB/s): la riproduzione ha sempre la precedenza. Se noti scatti, scegli la pausa."), "mentre_guardi", d.mentre_guardi === "pausa" ? "pausa" : "basso", [["basso",tr("settings.lavori_basso","Lavori a basso regime")],["pausa",tr("settings.lavori_pausa","Lavori in pausa")]]));
-  const audioTv = sez(tr("settings.sound", "Sound"), selettore(tr("settings.sound_tv", "What you hear the TV with"), tr("settings.sound_tv_desc"), "impianto", d.impianto || "", scelteImpianto()));
+  const visioneRare = (TELEFONO ? "" : interr("anteprime_barra", d.anteprime_barra, tr("settings.seek_pictures", "Pictures while seeking"), `${tr("settings.seek_pictures_desc")} <span id="spazio-anteprime"></span>`)
+      + selettore(tr("settings.buffer"), tr("settings.buffer_desc"), "scorta", d.scorta, [["auto", tr("settings.buffer_auto")], ["normale", tr("settings.buffer_normal")], ["grande", tr("settings.buffer_large")]]))
+    + selettore(tr("settings.mentre_guardi"), tr("settings.mentre_guardi_desc"), "mentre_guardi", d.mentre_guardi === "pausa" ? "pausa" : "basso", [["basso",tr("settings.lavori_basso")],["pausa",tr("settings.lavori_pausa")]]);
+  const audioTv = sez(tr("settings.sound", "Sound"), selettore(tr("settings.sound_tv", "What you hear the TV with"), tr("settings.sound_tv_desc"), "impianto", d.impianto || "", scelteImpianto()), "", soloTv);
   const sottotitoli = sez(tr("player.subtitles", "Sottotitoli"), interr("sottotitoli_forzati", d.sottotitoli_forzati, tr("settings.forced_subs"), tr("settings.forced_subs_desc"))
-    + selettore(tr("settings.subs_longer"), tr("settings.subs_longer_desc"), "sottotitoli_extra", String(d.sottotitoli_extra), [["0", tr("settings.subs_normal")], ["1", tr("settings.subs_plus1")], ["2", tr("settings.subs_plus2")]]));
+    + selettore(tr("settings.subs_longer"), tr("settings.subs_longer_desc"), "sottotitoli_extra", String(d.sottotitoli_extra), [["0", tr("settings.subs_normal")], ["1", tr("settings.subs_plus1")], ["2", tr("settings.subs_plus2")]]), "", soloQui);
   const notte = opzioni(d.riposo.notte);
-  const addormentato = sez(tr("settings.asleep"), `<p class="spiega">${tr("settings.asleep_desc")}</p>${opzioni(d.riposo.sonno).join("")}${numeri(tr("settings.awake_wait", "Time to answer"), tr("settings.awake_wait_desc"), "sonno_attesa_s", [45, 75, 120, 180], secondi)}`);
+  const addormentato = sez(tr("settings.asleep"), `<p class="spiega">${tr("settings.asleep_desc")}</p>${opzioni([...d.riposo.sonno.slice(1), d.riposo.sonno[0]]).join("")}`);
+  const attesaSonno = numeri(tr("settings.awake_wait", "Time to answer"), tr("settings.awake_wait_desc"), "sonno_attesa_s", [45, 75, 120, 180], secondi);
+  const raroDiGiorno = (o) => o.chiave.startsWith("torna_a_dormire");
   const riposo = notte.length ? sez(tr("settings.night"), `<p class="spiega">${tr("settings.night_desc")}</p>${opzioni(d.riposo.ore).join("")}${notte[0]}<div id="notte-dettagli" ${d.riposo.notte[0].valore === "Come di giorno" ? "hidden" : ""}>${notte.slice(1).join("")}</div>`)
-    + addormentato + sez(tr("settings.day"), opzioni(d.riposo.giorno).join(""))
-    + (d.riposo.spegni ? sez(tr("settings.power_off"), `<p class="spiega">${tr("settings.power_off_desc")}</p>${opzioni(d.riposo.spegni).join("")}`) : "") : addormentato;
-  const pulizia = sez(tr("settings.pulizia_auto","Pulizia automatica"),
+    + sez(tr("settings.day"), opzioni(d.riposo.giorno.filter((o) => !raroDiGiorno(o))).join("")) + addormentato
+    + rare(attesaSonno + opzioni([...d.riposo.giorno.filter(raroDiGiorno), ...(d.riposo.spegni || [])]).join("") + (d.riposo.spegni ? `<p class="spiega">${tr("settings.power_off_desc")}</p>` : "")) : addormentato + rare(attesaSonno);
+  const pulizia = sez(tr("settings.pulizia_auto","Pulizia automatica"), `<p class="spiega attenzione" id="pul-ferma" hidden></p>` +
     interr("auto_cancella", d.auto_cancella, tr("settings.auto_cancella","Cancella da solo quello che hai già visto"), tr("settings.auto_cancella_desc","Episodi: quando hai visto anche il successivo. Serie finita: anche l'ultimo. Mai quelli che hai scelto di tenere, né gli episodi andati avanti mentre dormivi."))
     + numeri(tr("settings.keep_behind", "Watched episodes to keep"), tr("settings.keep_behind_desc"), "auto_cancella_dopo", [1, 2, 3, 5], (n) => n === 1 ? tr("settings.keep_one", "The last one") : tr("settings.keep_n", "The last {n}").replace("{n}", n))
     + selettore(tr("settings.film_finiti","Film finiti e finale di una serie"), tr("settings.film_finiti_desc","Quando li cancello dopo che li hai finiti."), "cancella_finiti", d.cancella_finiti === "subito" ? "subito" : "giorno", [["subito",tr("settings.subito","Subito")],["giorno",tr("settings.giorno_dopo","Il giorno dopo")]])
     + `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${tr("settings.gia_visti","Già visti ancora sul disco")}</b><small id="pul-info">${tr("settings.controllo","Controllo…")}</small></span>${bp(IC.scopa + tr("settings.scegli_cancellare","Scegli cosa cancellare…"), 'id="b-pulizia" disabled', "piccolo")}</div>`
     + (TELEFONO ? "" : `<div class="opzione" id="pul-recuperati" style="cursor:default;align-items:center" hidden><span class="testo-op"><b style="font-weight:650">${tr("settings.recovered_titles", "Recovered titles")}</b><small>${tr("settings.recovered_titles_desc", "Windows went back in time and these came back as watched. I delete them only if you say yes.")}</small></span>${bp(tr("settings.recovered_choose", "Choose…"), 'id="b-recuperati"', "piccolo")}</div>`)
-    + `<p class="spiega" id="pul-ferma" hidden></p>` + interr("pulizia_cestino", d.pulizia_cestino, tr("settings.cestino","Quarantena recuperabile"), tr("settings.cestino_desc"))
+    ) + sez(tr("settings.da_parte"), interr("pulizia_cestino", d.pulizia_cestino, tr("settings.cestino","Quarantena recuperabile"), tr("settings.cestino_desc"))
     + numeri(tr("settings.quarantine_days", "Empty the quarantine after"), tr("settings.quarantine_days_desc"), "quarantena_giorni", [1, 3, 7, 14, 30], (n) => n === 1 ? tr("settings.one_day", "1 day") : tr("settings.n_days", "{n} days").replace("{n}", n))
-    + (TELEFONO ? "" : voce(tr("settings.quarantine_manage","Gestisci quarantena"), tr("settings.quarantine_manage_desc","Restore or permanently delete the videos set aside, one at a time or all together."), bp(tr("settings.quarantine_manage","Gestisci quarantena"), 'id="b-quarantena"', "piccolo"))));
+    + (TELEFONO ? "" : voce(tr("settings.quarantine_manage","Gestisci quarantena"), tr("settings.quarantine_manage_desc","Restore or permanently delete the videos set aside, one at a time or all together."), bp(tr("start.open", "Open"), 'id="b-quarantena"', "piccolo"))));
   const notificheWindows = sez(tr("settings.notifiche_windows","Notifiche di Windows"),
-    interr("notifiche", d.notifiche, tr("settings.notifiche_windows","Notifiche di Windows"), tr("settings.notifiche_windows_desc","Nuovi episodi usciti, arrivi dalla raccolta, cose già viste da cancellare, fine della copia sul telefono.")
+    interr("notifiche", d.notifiche, tr("settings.avvisi_windows"), tr("settings.notifiche_windows_desc","Nuovi episodi usciti, arrivi dalla raccolta, cose già viste da cancellare, fine della copia sul telefono.")
       + (d.icona ? "" : ` <span style="color:var(--attenzione)">${tr("settings.icona_non_disponibile","L&#39;icona vicino all&#39;orologio non è disponibile in questa installazione.")}</span>`)));
   // MyCinema does the alerts by itself. ntfy is somebody else's app: off, apart, and never contacted until chosen.
   const notificheTelefono = sez(tr("settings.notifiche_telefono","Sul telefono"),
     `<p class="s">${tr("settings.avvisi_app","Li mostra l'app Android di MyCinema, senza altri programmi. Si spengono dalle Impostazioni dell'app.")}</p>`
     + interr("riepilogo_settimana", d.riepilogo_settimana, tr("settings.riepilogo","Riepilogo della domenica sera"), tr("settings.riepilogo_desc","Cosa hai visto, cosa è arrivato, cosa esce nei prossimi giorni.")))
-    + sez(tr("settings.ntfy_titolo","Facoltativo: avvisi anche fuori casa"),
-    interr("ntfy_attivo", d.ntfy_attivo, tr("settings.ntfy_usa","Usa anche ntfy"), tr("settings.ntfy_cose","È un'app gratuita di terzi, non fa parte di MyCinema: gli avvisi passano dai suoi server. Utile fuori casa o su iPhone; finché è spento MyCinema non lo contatta."))
+    + rare(interr("ntfy_attivo", d.ntfy_attivo, tr("settings.ntfy_usa","Usa anche ntfy"), tr("settings.ntfy_cose","È un'app gratuita di terzi, non fa parte di MyCinema: gli avvisi passano dai suoi server. Utile fuori casa o su iPhone; finché è spento MyCinema non lo contatta."))
     + (d.ntfy_attivo ? `<p class="s">${tr("settings.ntfy_istruzioni","Installa l'app «ntfy» (Play Store o App Store), premi + e iscriviti a questo nome: ")} ${d.ntfy_nome ? `<b class="mono" style="color:var(--testo)">${esc(d.ntfy_nome)}</b>` : `<b>${tr("settings.ntfy_find_name", "You can find it in MyCinema on your PC")}</b>`}. ${tr("settings.ntfy_privacy_note", "Keep it private: anyone who knows it can read the notifications.")}</p>`
-    + `<div class="azioni" style="gap:8px;margin:6px 0 10px">${d.ntfy_nome ? bp(IC.copia + tr("settings.ntfy_copia","Copia il nome"), 'id="b-ntfy-copia"', "piccolo") : ""}${bp(IC.campana + tr("settings.ntfy_test","Invia una prova"), 'id="b-ntfy-prova"', "piccolo")}</div>` : ""));
+    + `<div class="azioni" style="gap:8px;margin:6px 0 10px">${d.ntfy_nome ? bp(IC.copia + tr("settings.ntfy_copia","Copia il nome"), 'id="b-ntfy-copia"', "piccolo") : ""}${bp(IC.campana + tr("settings.ntfy_test","Invia una prova"), 'id="b-ntfy-prova"', "piccolo")}</div>` : ""), d.ntfy_attivo);
   const telefono = `<section class="riquadro" id="sez-telefono-web"><h3>${tr("settings.telefono","MyCinema sul telefono")}</h3><div id="tw-corpo" style="margin-top:8px">${attendi("…")}</div></section>`;
   const profili = sezProfili(d.profili, sez);
   const backup = sez(tr("settings.backup","Backup"),
     interr("backup_auto", d.backup_auto, tr("settings.backup_auto","Backup automatico ogni giorno"), `${tr("settings.backup_desc","Impostazioni, visti, coda e dati di MyCinema. Pochi MB, tiene gli ultimi 7.")}<br>${tr("settings.folder", "Folder")}: <span class="mono">${esc(d.backup_cartella)}</span><br><span id="bk-esito">${testoEsitoBackup(d)}</span>${TELEFONO ? "" : `<br><span id="bk-disco">${tr("settings.backup_disk_checking", "Checking the backup disk…")}</span>`}`)
     + `<div class="azioni" style="gap:8px;margin-top:8px">${bp(tr("settings.fai_ora","Fai ora"), 'id="b-bk-ora"', "primario piccolo")}${bp(IC.cartella + tr("settings.scegli_cartella","Scegli cartella…"), 'id="b-bk-cart"', "piccolo")}${bp(tr("settings.apri","Apri"), `data-apri-cartella="${esc(d.backup_cartella)}"`, "piccolo")}${bp(IC.annulla + tr("settings.ripristina","Ripristina…"), 'id="b-bk-ripr"', "piccolo")}</div>`);
   const testoDisco = (x) => x === true ? tr("settings.backup_disk_distinct", "Separate disk detected") : x === false ? tr("settings.backup_disk_same", "Same disk: not independent") : tr("settings.backup_disk_unknown", "Disk independence not verified");
-  const verificaStorico = !TELEFONO && d.verifica_storico ? sez(tr("settings.history_review","Verifica storico"), voce(tr("settings.history_review","Verifica storico"), tr(d.verifica_storico.errore ? "settings.history_review_error" : d.verifica_storico.conflitto ? "settings.history_review_conflict" : "settings.history_review_clear"), d.verifica_storico.conflitto ? bp(tr("settings.history_review","Verifica storico"), 'id="b-verifica-storico"', "piccolo") : "") + (!d.verifica_storico.errore && !d.verifica_storico.conflitto && d.verifica_storico.revisione > 0 ? voce(tr("settings.history_recovery"), tr("settings.history_recovery_desc"), bp(esc(tr("settings.history_recovery")), 'id="b-recupero-storico"', "piccolo")) : "")) : "";
+  const verificaStorico = !TELEFONO && d.verifica_storico ? sez(tr("settings.history_review","Verifica storico"), voce(tr("settings.history_state"), tr(d.verifica_storico.errore ? "settings.history_review_error" : d.verifica_storico.conflitto ? "settings.history_review_conflict" : "settings.history_review_clear"), d.verifica_storico.conflitto ? bp(tr("settings.history_check"), 'id="b-verifica-storico"', "piccolo") : "") + (!d.verifica_storico.errore && !d.verifica_storico.conflitto && d.verifica_storico.revisione > 0 ? voce(tr("settings.history_recovery"), tr("settings.history_recovery_desc"), bp(esc(tr("settings.history_recovery")), 'id="b-recupero-storico"', "piccolo")) : "")) : "";
   const aggiornamenti = sez(tr("settings.aggiornamenti","Aggiornamenti"),
     voce(tr("settings.version", "Version {version}").replace("{version}", esc(d.versione)), tr("settings.update_source", "Updates come from github.com/{repo}.").replace("{repo}", esc(d.repo)) + (d.aggiorna_da_solo ? "" : " " + tr("settings.update_requires_confirmation", "They are installed after your confirmation.")), bp(IC.aggiorna + tr("settings.controlla_ora","Controlla ora"), 'id="b-agg"', "piccolo"))
     + interr("aggiorna_da_solo", d.aggiorna_da_solo, tr("settings.installa_update","Installa da solo gli aggiornamenti"), tr("settings.installa_update_desc","Quando c'è una versione nuova la installa mentre non usi il PC (da 10 minuti) e non c'è niente in corso, poi si riapre. Se qualcosa va storto non riprova per un giorno."))
@@ -1552,16 +1557,17 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const fonti = sez(tr("settings.sources", "Data sources"), `<img class="logo-tmdb" src="vendor/tmdb.svg" alt="TMDB"><p class="spiega">${tr("settings.sources_tmdb", "This product uses the TMDB API but is not endorsed or certified by TMDB.")}</p>`
     + `<p class="spiega">${tr("settings.sources_tvmaze", "TV schedules and episodes: TVmaze, CC BY-SA license.")}</p>`
     + `<div class="azioni" style="gap:8px;margin-top:8px">${bp("TMDB", 'data-url="https://www.themoviedb.org"', "piccolo")}${bp("TVmaze", 'data-url="https://www.tvmaze.com"', "piccolo")}</div>`);
+  const segnala = sez(tr("report.title", "Report a problem"), voce(tr("report.make", "Prepare the file"), tr("report.short"), bp(tr("report.make", "Prepare the file"), 'onclick="segnalaProblema()"', "piccolo")));
   const htmlSezioni = [
-    sezione("generale", `<h2 class="impostazioni-titolo">${tr("impostazioni.generale","Generale")}</h2>${sez(tr("settings.lingua","Lingua"), linguaScelta)}${libreria}${aspetto}${avvio}${!TELEFONO ? sez(tr("settings.restart_app", "Restart MyCinema"), `<p class="spiega">${tr("settings.restart_app_desc", "Close and reopen MyCinema safely.")}</p>${bp(IC.aggiorna + tr("settings.restart_app", "Restart MyCinema"), 'id="b-riavvia-mycinema"', "primario piccolo")}`) : ""}`),
-    sezione("visione", `<h2 class="impostazioni-titolo">${tr("impostazioni.visione","Visione")}</h2>${audioTv}${comandi}${sottotitoli}${visione}${consigli}${nuovi}`),
-    sezione("riposo", `<h2 class="impostazioni-titolo">${tr("impostazioni.riposo","Riposo e notte")}</h2>${riposo}`),
-    sezione("pulizia", `<h2 class="impostazioni-titolo">${tr("impostazioni.pulizia","Pulizia e spazio")}</h2>${pulizia}`),
-    sezione("notifiche", `<h2 class="impostazioni-titolo">${tr("impostazioni.notifiche","Notifiche")}</h2>${notificheWindows}${notificheTelefono}`),
-    sezione("telefono", `<h2 class="impostazioni-titolo">${tr("impostazioni.telefono","Telefono")}</h2>${telefono}`),
-    sezione("profili", `<h2 class="impostazioni-titolo">${tr("impostazioni.profili","Profili")}</h2>${profili}`),
-    sezione("backup", `<h2 class="impostazioni-titolo">${tr("impostazioni.backup","Backup e versioni")}</h2>${aggiornamenti}${backup}${verificaStorico}`),
-    sezione("avanzate", `<h2 class="impostazioni-titolo">${tr("impostazioni.avanzate","Avanzate")}</h2>${sez(tr("report.title", "Report a problem"), voce(tr("report.make", "Prepare the file"), tr("report.short"), bp(tr("report.make", "Prepare the file"), 'onclick="segnalaProblema()"', "piccolo")))}${dati}${fonti}`)
+    sezione("generale", libreria + sez(tr("settings.lingua","Lingua"), linguaScelta, "", soloQui) + casa + avvio + rare(generaleRare)),
+    sezione("visione", comandi + sottotitoli + audioTv + rare(visioneRare)),
+    sezione("riposo", riposo),
+    sezione("pulizia", pulizia),
+    sezione("notifiche", notificheWindows + notificheTelefono),
+    sezione("telefono", telefono),
+    sezione("profili", profili),
+    sezione("backup", backup + aggiornamenti + verificaStorico),
+    sezione("avanzate", segnala + dati + fonti)
   ].join("");
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("impostazioni.titolo","Impostazioni"), `MyCinema ${esc(d.versione)}`, "", tr("settings.sistema","Sistema"))}
     <div class="impostazioni-strumenti">
@@ -1574,7 +1580,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   $$('[data-segmento="notte"]').forEach((b) => b.addEventListener("click", () => { $("#notte-dettagli").hidden = b.dataset.valore === "Come di giorno"; }));
   const pannelli = Object.fromEntries(gruppi.map(([id])=>[id,$("#impostazioni-"+id)]));
   // Riconoscere i dischi può richiedere secondi: la riga ha già il suo posto e si riempie quando arriva la risposta.
-  if ($("#spazio-anteprime")) pagina("anteprime").then((r) => { const e = $("#spazio-anteprime"); if (e) e.textContent = tr("settings.seek_pictures_space", "Now {used} MB, never more than {max} MB.").replace("{used}", Math.round(r.byte / 1048576)).replace("{max}", Math.round(r.limite / 1048576)); }).catch(() => {});
+  if ($("#spazio-anteprime")) pagina("anteprime").then((r) => { const e = $("#spazio-anteprime"); if (e) e.textContent = tr("settings.seek_pictures_space", "They take {used} MB, {max} MB at most.").replace("{used}", Math.round(r.byte / 1048576)).replace("{max}", Math.round(r.limite / 1048576)); }).catch(() => {});
   if ($("#pul-recuperati")) pagina("pulizia_recuperati").then((r) => {
     const riga = $("#pul-recuperati");
     if (!riga || !r.voci?.length) return;
@@ -1621,7 +1627,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     if (!q) {
       for (const [id] of gruppi) {
         pannelli[id].querySelectorAll(".opzione,.riga").forEach(el => { el.hidden = false; });
-        pannelli[id].querySelectorAll(".riquadro").forEach(el => { el.hidden = false; });
+        pannelli[id].querySelectorAll(".riquadro").forEach(el => { el.hidden = false; if (el.dataset.dallaRicerca) { el.open = false; delete el.dataset.dallaRicerca; } });
         menu.querySelector('[data-sezione="'+id+'"]').hidden = false;
       }
       scegliSezione(sezioneAperta, false);
@@ -1644,6 +1650,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
           if (match) { trovati++; trovateBox++; }
         }
         box.hidden = trovateBox === 0;
+        if (trovateBox && box.matches("details:not([open])")) { box.open = true; box.dataset.dallaRicerca = "1"; }
       });
       if (sezioneMatch && !pannelli[id].querySelector(".riquadro")) trovati = 1;
       if (sezioneMatch && !pannelli[id].querySelector(".riquadro")) trovati = 1;

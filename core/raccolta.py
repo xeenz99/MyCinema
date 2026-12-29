@@ -1972,7 +1972,7 @@ def _chiudi_annullamento(s, operazione):
             qualita.rimetti(prima_copia["cartella"])
         except (OSError, ValueError, KeyError, TypeError):
             logging.exception("Raccolta: copia precedente non ripristinata")
-            return "La copia di prima è ancora in quarantena: ripristinala da Impostazioni › Pulizia e spazio."   # resta nello storico: ci riprova il giro dopo
+            return "La copia di prima è ancora da parte: rimettila da Impostazioni › Spazio sul disco."   # resta nello storico: ci riprova il giro dopo
     s["storico"] = [o for o in s["storico"] if o != operazione]
     salva_stato(s)
     return ""

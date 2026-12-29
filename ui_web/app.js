@@ -2241,7 +2241,7 @@ function cardOnline(t, rif) {
 }
 
 // ------------------------------------------------------------------ player web locale
-/* Scelte valide in tutti i player (Impostazioni › Visione): arrivano con lo stato. */
+/* Scelte valide in tutti i player (Impostazioni › Riproduzione): arrivano con lo stato. */
 let COMANDI = { salto: 10, prossimo_dopo: 10, salta_sigle: false, torna_indietro: true };
 // Dopo una pausa lunga si ricomincia qualche secondo prima (la stessa regola di core/riprese.py).
 const quantoIndietro = (fermo) => fermo < 300 ? 0 : fermo < 3600 ? 5 : fermo < 86400 ? 10 : 20;

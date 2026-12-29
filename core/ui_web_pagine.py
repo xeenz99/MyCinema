@@ -476,7 +476,7 @@ class Pagine:
                                   for x in ui.in_visione()]
             except Exception:
                 pass
-        # i file già visti non stanno più nella Home: si scelgono da Impostazioni › Pulizia automatica
+        # i file già visti non stanno più nella Home: si scelgono da Impostazioni › Spazio sul disco
         return out
 
     def _pulizia(self):
@@ -2313,7 +2313,7 @@ class Pagine:
         return self._job("pulizia", "Cancello i file già visti", fn)
 
     def p_pulizia(self, q):
-        """File già visti ancora sul disco (Impostazioni › Pulizia automatica)."""
+        """File già visti ancora sul disco (Impostazioni › Spazio sul disco)."""
         self.dati._ricordo.pop("pulizia", None)
         return {"pulizia": self.dati._cache("pulizia", 600, self._pulizia)}
 
@@ -2631,12 +2631,12 @@ class Pagine:
 
         def fn(log):
             stop = getattr(self.app, "_chiusura", None)
-            with coordinatore.lavoro("Raccolta: doppione in quarantena", self.app, stop):
+            with coordinatore.lavoro("Raccolta: doppione messo da parte", self.app, stop):
                 qualita.togli_copia(copia, [x for x in gruppo["copie"] if x is not copia], self.app, stop)
             gruppo["copie"].remove(copia)
             self.doppioni = [g for g in self.doppioni if len(g["copie"]) > 1]
             self.app.after(0, lambda: self.dati.arc().carica())
-            return f"In quarantena: {os.path.basename(copia['percorso'])}"
+            return f"Messo da parte: {os.path.basename(copia['percorso'])}"
         return self._job("doppioni", "Metto da parte un doppione", fn)
 
     def a_raccolta_ignora(self, c):

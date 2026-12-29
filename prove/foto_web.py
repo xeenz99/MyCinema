@@ -624,7 +624,7 @@ def verifica_impostazioni_dom():
           return {menu:!!menu, backupVisibile:!!backup && !backup.hidden && backup.getClientRects().length>0,
             altriNascosti:pannelli.filter(p=>p!==backup).every(p=>p.hidden),
             pulsantePresente:!!pulsante, pulsanteVisibile:!!pulsante && !pulsante.closest('[hidden]') && pulsante.getClientRects().length>0,
-            storicoVisibile:backup.innerText.includes("Verifica storico") || backup.innerText.includes("Review watch history"),
+            storicoVisibile:backup.innerText.includes(tr("settings.history_review")) && backup.innerText.includes(tr("settings.history_state")),
             pannelli:pannelli.length};
         })()""")
         assert verifica and verifica.get("menu"), f"Menu impostazioni assente: {verifica}"

@@ -71,6 +71,33 @@ class ProveLibreria(Base):
         self.assertGreater(mancanti, 0, "the fixture must have missing episodes")
         self.assertNotIn(frase, testo)
 
+    def test_impostazioni_tutte_presenti_e_spiegate(self):
+        """Owner: the settings must be easy to understand. Nothing is lost in the new order and every choice says what it is for."""
+        self.e.apri()
+        self.e.vai("impostazioni")
+        chiavi, mute, grezze, scopi = self.browser.js("""const p = document.querySelector('.impostazioni-contenuto');
+          const righe = [...p.querySelectorAll('.opzione')].map(o => [o, o.querySelector('[data-imposta],[data-sel],[data-segmento],[data-avvio]')]).filter(x => x[1]);
+          const nome = (e) => e.dataset.imposta || e.dataset.sel || e.dataset.segmento || e.dataset.avvio;
+          return [righe.map(x => nome(x[1])).sort(), righe.filter(x => !x[0].querySelector('small')?.textContent.trim()).map(x => nome(x[1])).sort(),
+            (p.textContent.match(/(settings|impostazioni|start|report)\\.[a-z_.]+/g) || []),
+            [...p.querySelectorAll('.impostazioni-scopo')].filter(x => x.textContent.trim().length > 15).length];""")
+        attese = {"lingua", "recupera_nuovi", "consigli_altro", "riquadro_visione", "avvio", "sfondo", "barra_1", "barra_2", "salto_s", "prossimo_dopo", "salta_sigle", "torna_indietro",
+                  "sottotitoli_forzati", "sottotitoli_extra", "impianto", "anteprime_barra", "scorta", "mentre_guardi", "notte_da", "notte_a", "notte", "notte_min", "sospendi_da_solo",
+                  "riposo_min", "sveglio_streaming", "torna_a_dormire", "torna_a_dormire_min", "sonno_attivo", "sonno_film", "sonno_quando", "sonno_attesa_s", "spegni_forzato", "auto_cancella",
+                  "auto_cancella_dopo", "cancella_finiti", "pulizia_cestino", "quarantena_giorni", "notifiche", "riepilogo_settimana", "ntfy_attivo", "backup_auto", "aggiorna_da_solo"}
+        self.assertEqual(chiavi, sorted(attese))   # each one, once
+        self.assertEqual(mute, ["barra_2", "notte_a", "notte_da", "sonno_quando"])   # the title says it all
+        self.assertEqual((grezze, scopi), ([], 9))
+
+    def test_cercare_un_impostazione_apre_quelle_chiuse(self):
+        self.e.apri()
+        self.e.vai("impostazioni")
+        prima, trovata, dopo = self.browser.js("""const e = document.querySelector('[data-sel="barra_1"]'), i = document.querySelector('#cerca-impostazione');
+          const visibile = () => e.checkVisibility(), cerca = (t) => { i.value = t; i.dispatchEvent(new Event('input')); };
+          const prima = visibile(); cerca(e.closest('.opzione').querySelector('b').textContent); const trovata = visibile(); cerca('');
+          return [prima, trovata, visibile()];""")
+        self.assertEqual((prima, trovata, dopo), (False, True, False))
+
     def test_impostazioni_non_si_spostano_quando_arriva_il_disco(self):
         self.e.apri()
         self.e.vai("impostazioni")

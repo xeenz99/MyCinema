@@ -439,6 +439,19 @@ class TitoliColorati(unittest.TestCase):
             self.assertIsNone(segmenti.titoli_film(self.film, 1260, gia=[{"tipo": "coda", "inizio": 1000, "fine": 1100}]))
         self.assertFalse(letti.call_args.args[3])
 
+    def test_un_tratto_giusto_non_si_tocca(self):
+        """Some known times are already right (owner): looking again never moves, shortens or loses them."""
+        giusto = {"tipo": "coda", "inizio": 1103.0, "fine": 1217.5}
+        trovati = segmenti.titoli_film(self.film, 1260, gia=[giusto])
+        self.assertIn((1103.0, 1217.5, 1103.0), [(s["inizio"], s["fine"], s["sicuro"]) for s in trovati])
+        # Known, but not seen this time (the whole last quarter is looked at): it stays, next to the new ones.
+        lontano = {"tipo": "coda", "inizio": 1070.0, "fine": 1090.0}
+        trovati = segmenti.titoli_film(self.film, 1260, gia=[lontano])
+        self.assertIn((1070.0, 1090.0, 1070.0), [(s["inizio"], s["fine"], s["sicuro"]) for s in trovati])
+        self.assertGreater(len(trovati), 1)
+        with patch.object(segmenti, "righe_fitte", return_value=0), patch.object(segmenti, "titoli_su_nero", return_value=[]):
+            self.assertEqual(segmenti.titoli_film(self.film, 1260, gia=[lontano]), [lontano])
+
     def test_i_film_gia_guardati_si_riguardano_una_volta(self):
         film = [("Eroi", 2020, self.film)]
         for fonte, versione, atteso in (("immagini", 1, [self.film]), ("capitoli", 1, []), ("immagini", 2, [])):

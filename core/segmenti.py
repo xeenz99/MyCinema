@@ -638,7 +638,8 @@ def tratti_cartelli(conti):
 
 def titoli_film(percorso, durata, stop=None, ritmo=None, avanti=None, gia=()):
     """I titoli di coda di un film, su qualunque fondo; None se non si è potuto guardare.
-    [gia]: quelli su nero già trovati da una versione precedente. Se arrivano in fondo al film si guarda solo quello che viene prima."""
+    [gia]: quelli su nero già trovati da una versione precedente. Se arrivano in fondo al film si guarda solo quello che viene prima.
+    Un tratto già segnato non sparisce, non si accorcia e non si ritocca di pochi secondi: cambia solo se accanto ci sono altri titoli per almeno [FILA] secondi."""
     import cv2
     import numpy as np
 
@@ -649,7 +650,8 @@ def titoli_film(percorso, durata, stop=None, ritmo=None, avanti=None, gia=()):
             yield float(x), _quadri(percorso, float(x), min(pezzo, a - float(x)), attento, stop, ritmo)
 
     inizio = durata - min(25 * 60, durata * .25)
-    neri = [s for s in gia if s["tipo"] == "coda" and inizio <= s["inizio"] < s["fine"] <= durata]
+    segnati = [s for s in gia if s["tipo"] == "coda" and s["inizio"] < s["fine"] <= durata + 2]
+    neri = [s for s in segnati if inizio <= s["inizio"]]
     if not neri or durata - max(s["fine"] for s in neri) > 60:   # dopo c'è una scena, o titoli che non si vedevano
         neri = None
     piccoli, conti, attesi = [], [], len(np.arange(inizio, durata, 300))
@@ -671,7 +673,7 @@ def titoli_film(percorso, durata, stop=None, ritmo=None, avanti=None, gia=()):
         neri = titoli_su_nero(np.array(piccoli), inizio, durata)
     tratti = [[inizio + a, inizio + b] for a, b in tratti_fitti(conti)] + [[s["inizio"], s["fine"]] for s in neri]
     if not tratti:
-        return []
+        return segnati
     primo = min(t[0] for t in tratti)
     da = max(durata * .5, primo - PRIMA)
     ferme = []
@@ -706,6 +708,13 @@ def titoli_film(percorso, durata, stop=None, ritmo=None, avanti=None, gia=()):
             segni = [n for n, i in enumerate(range(0, len(q) - 2, 2)) if max(righe_fitte(q[i + 1]), righe_ferme(q[i:i + 3])) >= 2]
             if segni:
                 t[1] = min(t[1], x + segni[-1] + 1)
+    for s in segnati:
+        dentro = [t for t in fuori if t[0] < s["fine"] and s["inizio"] < t[1]]
+        a, b = (min(t[0] for t in dentro), max(t[1] for t in dentro)) if dentro else (s["inizio"], s["fine"])
+        fuori = [t for t in fuori if t not in dentro]
+        fuori.append([a if s["inizio"] - a >= FILA else s["inizio"], b if b - s["fine"] >= FILA else s["fine"]])
+    fuori.sort()
+    neri = neri + segnati
     return [{"tipo": "coda", "inizio": round(a, 2), "fine": round(durata if durata - b < 8 else b, 2),
              "sicuro": min((s["inizio"] for s in neri if a <= s["inizio"] < b), default=None)} for a, b in fuori]
 

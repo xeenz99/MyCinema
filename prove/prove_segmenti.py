@@ -262,6 +262,66 @@ class Suoni(Regole):
         self.assertEqual((segmenti.da_migliorare(serie), segmenti.migliora(serie)), ([], 0))
         self.assertIn("sigla", segmenti.suoni_noti("Prova", 1))
 
+    def test_si_correggono_solo_gli_episodi_non_visti(self):
+        """Owner: the wrong times he noticed were in episodes already watched; the ones still to watch are checked against the season."""
+        serie = [{"nome": "Prova", "locale": {1: dict(enumerate(self.episodi, 1))}}]
+        def nota(n, sposta=0):
+            return [{"tipo": "sigla", "inizio": self.attesi[n][0] + sposta, "fine": self.attesi[n][0] + sposta + 40.0}]
+        visto, giusto, sbagliato, largo = self.episodi
+        prima = {visto: nota(0, 30), giusto: nota(1, 1), sbagliato: nota(2, 60), largo: [{"tipo": "sigla", "inizio": 60.0, "fine": 130.0}]}
+        def segna():
+            with patch.object(segmenti, "VERSIONE", 1):
+                for p, s in prima.items():
+                    segmenti.ricorda(p, s, "audio")
+        segna()
+        # Stopped half way: nothing changes, and it starts again.
+        giri = iter([True] * 6)
+        self.assertEqual(segmenti.migliora(serie, avanti=lambda: next(giri, False), da_vedere={giusto, sbagliato, largo}), 0)
+        self.assertEqual({p: segmenti.noti(p) for p in prima}, prima)
+        self.assertEqual(segmenti.migliora(serie, da_vedere={giusto, sbagliato, largo}), 1)
+        dopo = {p: next(s for s in segmenti.noti(p) if s["tipo"] == "sigla") for p in prima}
+        self.assertEqual((dopo[visto], dopo[giusto]), (prima[visto][0], prima[giusto][0]))
+        for p, n in ((sbagliato, 2), (largo, 3)):
+            self.assertAlmostEqual(dopo[p]["inizio"], self.attesi[n][0], delta=2.5)
+            self.assertAlmostEqual(dopo[p]["fine"], self.attesi[n][0] + 40, delta=2.5)
+        self.assertEqual(segmenti.da_migliorare(serie), [])
+
+    def test_chi_e_ancora_da_vedere(self):
+        from types import SimpleNamespace
+        from core import compiti, visti
+        a = SimpleNamespace(film=[("Uno", 2020, "1.mkv"), ("Due", 2021, "2.mkv")],
+                            analisi=[{"nome": "Prova", "locale": {1: {1: "a.mkv", 2: "b.mkv"}}}])
+        with (patch.object(compiti, "archivio", return_value=a), patch.object(visti, "carica", return_value={}),
+              patch.object(visti, "film_visto", side_effect=lambda d, t, anno: t == "Uno"),
+              patch.object(visti, "episodi_visti", return_value={(1, 1)})):
+            self.assertEqual(compiti.ancora_da_vedere(None), {"2.mkv", "b.mkv"})
+            with patch.object(visti, "carica", side_effect=ValueError("damaged")), self.assertLogs(level="ERROR"):
+                self.assertEqual(compiti.ancora_da_vedere(None), set())   # not known: nothing is corrected
+
+    def test_due_episodi_non_bastano_per_correggere(self):
+        serie = [{"nome": "Prova", "locale": {1: dict(enumerate(self.episodi[:2], 1))}}]
+        prima = [{"tipo": "sigla", "inizio": 100.0, "fine": 130.0}]
+        with patch.object(segmenti, "VERSIONE", 1):
+            for p in self.episodi[:2]:
+                segmenti.ricorda(p, prima, "audio")
+        self.assertEqual(segmenti.migliora(serie, da_vedere=set(self.episodi)), 1)
+        self.assertEqual([segmenti.noti(p) for p in self.episodi[:2]], [prima, prima])
+
+    def test_un_altra_sigla_o_un_capitolo_restano(self):
+        """A season may change its opening half way, and chapters written in the file are the best source."""
+        altro = str(self.suoni / "Altra sigla.mkv")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-stream_loop", "3", "-i", str(self.suoni / "b.wav"), "-c:a", "aac", altro], check=True)
+        file = [*self.episodi, altro]
+        serie = [{"nome": "Prova", "locale": {1: dict(enumerate(file, 1))}}]
+        prima = [{"tipo": "sigla", "inizio": 100.0, "fine": 130.0}]
+        with patch.object(segmenti, "VERSIONE", 1):
+            for p in file:
+                segmenti.ricorda(p, prima, "capitoli" if p == file[0] else "audio")
+        segmenti.migliora(serie, da_vedere=set(file))
+        sigle = [next(s for s in segmenti.noti(p) if s["tipo"] == "sigla") for p in file]
+        self.assertEqual((sigle[0], sigle[4]), (prima[0], prima[0]))
+        self.assertAlmostEqual(sigle[1]["inizio"], self.attesi[1][0], delta=2.5)
+
     def test_migliora_interrotto_riprende(self):
         serie = [{"nome": "Prova", "locale": {1: dict(enumerate(self.episodi, 1))}}]
         with patch.object(segmenti, "VERSIONE", 1):
@@ -438,6 +498,21 @@ class TitoliColorati(unittest.TestCase):
         with patch.object(segmenti, "_quadri", return_value=None) as letti:
             self.assertIsNone(segmenti.titoli_film(self.film, 1260, gia=[{"tipo": "coda", "inizio": 1000, "fine": 1100}]))
         self.assertFalse(letti.call_args.args[3])
+
+    def test_i_film_non_visti_si_ricontrollano_da_capo(self):
+        film = [("Film", 2020, self.film)]
+        sbagliato, giusto = {"tipo": "coda", "inizio": 1000.0, "fine": 1050.0}, {"tipo": "coda", "inizio": 1098.5, "fine": 1218.0}
+        def riguarda(prima, da_vedere):
+            with patch.object(segmenti, "_letti", None):
+                Path(segmenti._file()).unlink(missing_ok=True)
+                with patch.object(segmenti, "VERSIONE", 1):
+                    segmenti.ricorda(self.film, prima, "immagini")
+                self.assertEqual(segmenti.lavora_film(film, da_vedere=da_vedere), 1)
+                return [(s["inizio"], s["fine"]) for s in segmenti.noti(self.film)]
+        nuovi = riguarda([sbagliato], {self.film})
+        self.assertNotIn((1000.0, 1050.0), nuovi)
+        self.assertEqual(len(nuovi), 2)
+        self.assertIn((1098.5, 1218.0), riguarda([giusto], {self.film}))   # confirmed: not even a second is moved
 
     def test_un_tratto_giusto_non_si_tocca(self):
         """Some known times are already right (owner): looking again never moves, shortens or loses them."""

@@ -507,6 +507,21 @@ def avvia_raccolta_automatica(app, primo_s=90):
         oss.start()
 
 
+def ancora_da_vedere(app):
+    """I file di film ed episodi che il profilo attivo non ha ancora visto; vuoto se non si può sapere (allora non si corregge niente)."""
+    from core import visti
+    try:
+        a, d = archivio(app), visti.carica()
+        fuori = {p for t, anno, p in a.film or [] if not visti.film_visto(d, t, anno)}
+        for s in a.analisi or []:
+            gia = visti.episodi_visti(d, s["nome"], s.get("alias", []))
+            fuori |= {p for st, eps in s.get("locale", {}).items() for ep, p in eps.items() if isinstance(p, str) and (st, ep) not in gia}
+        return fuori
+    except Exception:
+        logging.exception("sigle: visti non leggibili")
+        return set()
+
+
 def avvia_sigle(app, primo=6 * 60_000, ogni=10 * 60_000):
     """Sigle e code con priorità al player e budget tra estrazioni."""
     from core import coordinatore, segmenti
@@ -532,6 +547,7 @@ def avvia_sigle(app, primo=6 * 60_000, ogni=10 * 60_000):
             serie = a.analisi or []
             if not segmenti.da_fare(serie) and not segmenti.film_da_fare(a.film) and not segmenti.da_migliorare(serie):
                 return
+            da_vedere = ancora_da_vedere(app)
 
             def sorveglia():
                 while not fermo.wait(1):
@@ -553,11 +569,11 @@ def avvia_sigle(app, primo=6 * 60_000, ogni=10 * 60_000):
                                     massimo=3, ritmo=ritmo, cache=cache, avanti=avanti)
                     if avanti():   # dopo i nuovi: quelli già segnati si completano, non si rifanno
                         segmenti.migliora(serie, fermo, lambda nome, st: attivita.dettaglio(lav, f"{nome} S{int(st):02d}"),
-                                          massimo=20, ritmo=ritmo, cache=cache, avanti=avanti)
+                                          massimo=20, ritmo=ritmo, cache=cache, avanti=avanti, da_vedere=da_vedere)
 
                 def film():
                     segmenti.lavora_film(a.film, fermo, lambda nome: attivita.dettaglio(lav, nome),
-                                         massimo=5, ritmo=ritmo, avanti=avanti)
+                                         massimo=5, ritmo=ritmo, avanti=avanti, da_vedere=da_vedere)
 
                 # Alternate who receives the first budget; never cancel a decoder merely for playback.
                 lavori = (film, episodi) if prima_film else (episodi, film)

@@ -396,6 +396,66 @@ def da_fare(analisi):
     return [(nome, st, file) for _, nome, st, file in sorted(fuori, key=lambda x: -x[0])]
 
 
+def suono_condiviso(estratti, segnati):
+    """Il suono che torna in più episodi, con i bordi su cui sono d'accordo in più; None se non lo dicono almeno tre.
+    [estratti]: {percorso: impronta}; [segnati]: {percorso: (inizio, fine)} nell'impronta, per partire da quello che si conosce."""
+    import numpy as np
+    chi = [p for p, x in estratti.items() if x is not None]
+    if len(chi) < 3:
+        return None
+    tratti = [(p, *segnati[p]) for p in chi if p in segnati]
+    tratti += [(p, r[0], r[0] + r[2]) for p, q in zip(chi, chi[1:]) if (r := comune(estratti[p], estratti[q]))]
+    migliore = None
+    for p, inizio, fine in tratti:
+        suono = estratti[p][max(0, round(inizio / PASSO)):round(fine / PASSO)]
+        uguali = [r for q in chi if q != p and (r := comune(estratti[q], suono))]
+        punti = sum(r[2] for r in uguali)
+        if len(uguali) >= 2 and (migliore is None or punti > migliore[0]):
+            da, a = np.median([r[1] for r in uguali]), np.median([r[1] + r[2] for r in uguali])
+            migliore = (punti, suono[round(da / PASSO):round(a / PASSO)])
+    return migliore[1] if migliore and len(migliore[1]) * PASSO >= CORTA else None
+
+
+def _ricontrolla(file, prima, da_vedere, cache, stop, ritmo, continua):
+    """I tempi già segnati degli episodi [da_vedere] messi a confronto con tutta la stagione: ({percorso: [segmenti]} da correggere, suoni).
+    Si corregge solo con almeno tre episodi d'accordo; chi ha un'altra sigla resta com'è. None se ci si è fermati prima della fine."""
+    corretti, suoni, durate = {}, {}, {}
+    for p in file:
+        if not continua():
+            return None
+        durate[p] = _guarda(p, stop, ritmo)[1]
+    for tipo in ("sigla", "coda"):
+        estratti, segnati = {}, {}
+        for p in file:
+            if durate[p] < 300:
+                continue
+            if not continua():
+                return None
+            da, quanto = _tratto(tipo, durate[p])
+            estratti[p] = cache.leggi(p, da, quanto, stop, ritmo)
+            for s in prima[p]:
+                if s["tipo"] == tipo and da <= s["inizio"] and CORTA <= s["fine"] - s["inizio"] <= LUNGA:
+                    segnati[p] = (s["inizio"] - da, s["fine"] - da)
+        if not continua():
+            return None
+        suono = suono_condiviso(estratti, segnati)
+        if suono is None:
+            continue
+        suoni[tipo] = suono
+        for p in estratti:
+            vecchio = next((s for s in prima[p] if s["tipo"] == tipo), None)
+            if vecchio is None or p not in da_vedere or (_voce(p)[1] or {}).get("fonte", "audio") != "audio" or estratti[p] is None:
+                continue
+            r = comune(estratti[p], suono)
+            if not r or r[2] < .7 * len(suono) * PASSO:
+                continue
+            da = _tratto(tipo, durate[p])[0]
+            inizio, fine = round(da + r[0], 2), round(min(durate[p], da + r[0] + r[2]), 2)
+            if abs(inizio - vecchio["inizio"]) > SCARTO or abs(fine - vecchio["fine"]) > SCARTO:
+                corretti[p] = [{"tipo": tipo, "inizio": inizio, "fine": fine} if s is vecchio else s for s in corretti.get(p, prima[p])]
+    return corretti, suoni
+
+
 def da_migliorare(analisi):
     """Le stagioni guardate prima della beta 38: [(serie, stagione, [file])]. I tempi già segnati restano, si completano soltanto."""
     fuori = []
@@ -407,8 +467,9 @@ def da_migliorare(analisi):
     return fuori
 
 
-def migliora(analisi, stop=None, avanzamento=None, massimo=None, ritmo=None, cache=None, avanti=None):
-    """Impara la sigla e la coda di ogni stagione dagli episodi già segnati e la cerca in quelli dove manca. Ritorna quante stagioni."""
+def migliora(analisi, stop=None, avanzamento=None, massimo=None, ritmo=None, cache=None, avanti=None, da_vedere=()):
+    """Impara la sigla e la coda di ogni stagione dagli episodi già segnati e la cerca in quelli dove manca. Ritorna quante stagioni.
+    I tempi già segnati si ricontrollano soltanto negli episodi [da_vedere]."""
     fatte = 0
     cache = cache if cache is not None else Impronte()
 
@@ -420,6 +481,15 @@ def migliora(analisi, stop=None, avanzamento=None, massimo=None, ritmo=None, cac
         if avanzamento:
             avanzamento(nome, st)
         prima = {p: noti(p) or [] for p in file}
+        for n in range(0, len(file), 12):
+            gruppo = file[n:n + 12] if len(file) - n > 2 or n == 0 else file[max(0, len(file) - 3):]
+            if len(gruppo) < 3 or not any(p in da_vedere and prima[p] for p in gruppo):
+                continue
+            esito = _ricontrolla(gruppo, prima, da_vedere, cache, stop, ritmo, continua)
+            if esito is None:
+                return fatte
+            prima.update(esito[0])
+            ricorda_suoni(nome, st, esito[1])
         suoni = suoni_noti(nome, st)
         for tipo in ("sigla", "coda"):
             # Basta un episodio: quello con il tratto più lungo tra quelli che si ascoltano davvero.
@@ -505,6 +575,8 @@ def lavora(analisi, stop=None, avanzamento=None, massimo=None, ritmo=None, cache
 # --------------------------------------------------------------------------- titoli di coda dei film
 OGNI = 2                        # secondi tra un'immagine guardata e l'altra
 LATO = (64, 36)
+SCARTO = 4                      # secondi: sotto, un tempo ricontrollato è quello che c'era già
+SCARTO_FILM = 12                # le immagini sono meno precise del suono
 FILA = 45                       # scritte su nero più brevi di così non sono titoli di coda
 
 
@@ -670,7 +742,9 @@ def titoli_film(percorso, durata, stop=None, ritmo=None, avanti=None, gia=()):
     if (neri is None and not conti) or (stop is not None and stop.is_set()) or (avanti is not None and not avanti()):
         return None
     if neri is None:
-        neri = titoli_su_nero(np.array(piccoli), inizio, durata)
+        # Un fondo nero senza neanche una riga di nomi è una scena buia, non i titoli.
+        neri = [s for s in titoli_su_nero(np.array(piccoli), inizio, durata)
+                if np.mean([c > 0 for c in conti[int((s["inizio"] - inizio) / OGNI):int((s["fine"] - inizio) / OGNI)]] or [1]) >= .1]
     tratti = [[inizio + a, inizio + b] for a, b in tratti_fitti(conti)] + [[s["inizio"], s["fine"]] for s in neri]
     if not tratti:
         return segnati
@@ -741,8 +815,15 @@ def _da_guardare(percorso):
     return k is not None and (voce is None or voce.get("fonte") == "immagini" and voce.get("v", 1) < VERSIONE)
 
 
-def lavora_film(film, stop=None, avanzamento=None, massimo=None, ritmo=None, avanti=None):
-    """Cerca i titoli di coda dei film nuovi, uno alla volta. Ritorna quanti ne ha guardati."""
+def _confronta(vecchi, nuovi):
+    """Un film ancora da vedere si riguarda da capo: dove il tempo di prima è confermato resta quello, altrimenti vale il nuovo."""
+    return [next((v | {"sicuro": n["sicuro"] and v["inizio"]} for v in vecchi if v["tipo"] == "coda" and abs(v["inizio"] - n["inizio"]) <= SCARTO_FILM
+                  and abs(v["fine"] - n["fine"]) <= SCARTO_FILM), n) for n in nuovi]
+
+
+def lavora_film(film, stop=None, avanzamento=None, massimo=None, ritmo=None, avanti=None, da_vedere=()):
+    """Cerca i titoli di coda dei film nuovi, uno alla volta. Ritorna quanti ne ha guardati.
+    Di quelli già guardati da una versione precedente si ricontrollano da capo solo i film [da_vedere]."""
     fatti = 0
     for p in film_da_fare(film)[:massimo]:
         if (stop is not None and stop.is_set()) or (avanti is not None and not avanti()):
@@ -761,12 +842,13 @@ def lavora_film(film, stop=None, avanzamento=None, massimo=None, ritmo=None, ava
             if durata >= 20 * 60:
                 if avanti is not None and not avanti():
                     break
-                coda = titoli_film(p, durata, stop, ritmo, avanti, noti(p) or ())
+                vecchi = noti(p) or []
+                coda = titoli_film(p, durata, stop, ritmo, avanti, () if p in da_vedere else vecchi)
                 if stop is not None and stop.is_set():
                     break
                 if coda is None:
                     continue
-                trovati = trovati + coda
+                trovati = trovati + (_confronta(vecchi, coda) if p in da_vedere else coda)
         if firma is None or _firma_lavoro(p) != firma or (stop is not None and stop.is_set()):
             continue
         ricorda(p, trovati, fonte)

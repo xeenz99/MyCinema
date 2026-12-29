@@ -638,7 +638,7 @@ class Conversione:
     def _liberi(self):
         try:
             return shutil.disk_usage(self.cartella).free
-        except OSError:
+        except (OSError, AttributeError):
             return LIBERI   # not known: as always
 
     def pezzo(self, n, lasciato=None):

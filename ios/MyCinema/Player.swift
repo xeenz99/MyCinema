@@ -226,8 +226,9 @@ import SwiftUI
     private func avvioFermo() {
         guard let i = player.currentItem, errore == nil, !locale, domanda == nil, !chiuso else { fermoDa = 0; return }
         fermoDa += 1
-        guard fermoDa >= Regole.attesaAvvio(i.errorLog()?.events.map(\.errorStatusCode) ?? []) else { return }
+        guard fermoDa >= Regole.attesaAvvio(i.errorLog()?.events.map(\.errorStatusCode) ?? [], tentativi: tentativi) else { return }
         fermoDa = 0; tentativi += 1
+        Registro.scrivi("video: non parte dopo \(Regole.attesaAvvio(i.errorLog()?.events.map(\.errorStatusCode) ?? [], tentativi: tentativi - 1)) s, tentativo \(tentativi)")
         if tentativi > 3 { errore = tr("Questo video non parte.", "This video does not start.") } else { apri(pos > 0 ? pos : nil, audio) }
     }
     private func battito(_ n: Int) {

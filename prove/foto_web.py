@@ -1131,8 +1131,16 @@ def verifica_impostazioni_dom():
               }
               await apriScheda(p,nome); esito[nome+'Scheda']=alto();
               if(nome==='tardi') SCOPRI=null;   // the rows arrive only after the page: the place is found again then
+              // For whoever reads a failure: every drawing of the page and every movement after the return.
+              const eventi=[], t0=performance.now(), nota=x=>eventi.length<40&&eventi.push(Math.round(performance.now()-t0)+' '+x);
+              const vede=new MutationObserver(m=>{ if(m.some(x=>x.target===contenuto)) nota('page '+(contenuto.firstElementChild?.className||'')+' '+Math.round(contenuto.scrollHeight)); });
+              vede.observe(contenuto,{childList:true});
+              const corre=()=>nota('scroll '+alto()), cambia=()=>nota('hash '+location.hash.slice(0,8)), fuoca=ev=>nota('focus '+(ev.target.tagName||'')+' '+(ev.target.getAttribute?.('href')===p.href));
+              contenuto.addEventListener('scroll',corre); window.addEventListener('hashchange',cambia,true); document.addEventListener('focusin',fuoca);
               torna(); await casa(); await pausa(400);
+              vede.disconnect(); contenuto.removeEventListener('scroll',corre); window.removeEventListener('hashchange',cambia,true); document.removeEventListener('focusin',fuoca);
               esito[nome]=[p.scorso,p.punto,dove(p.href),document.activeElement?.getAttribute('href')===p.href];
+              if(!esito[nome][3]) esito[nome+'Eventi']=eventi;
             }
             const p=await prepara(); await apriScheda(p,'menu');
             $('#barra a[data-pagina="home"]').click(); await casa(); await pausa(400);

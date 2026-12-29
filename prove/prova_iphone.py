@@ -98,6 +98,8 @@ def principale():
                         c.setdefault("richieste", []).append(f"{r}:{t0:.1f}-{time.monotonic() - c['via']:.1f} {tot} {esito}")
                     return
                 attesa = max(0, c.get("parte", 0) + (n + 1) * c.get("ogni", 0) - t0)
+                if c.get("buco") and n == (2 if c["v"] == "mp4" else 3): attesa = c["buco"]
+            if c.get("dichiara") and r in ("video", "m") or r[0] == "t": corpo = re.sub(rb"TARGETDURATION:\d+", b"TARGETDURATION:%d" % c.get("dichiara", 4), corpo)
             esito = "ok"
             try:
                 self.send_response(200); self.send_header("Content-Type", tipo); self.end_headers()
@@ -144,17 +146,14 @@ def principale():
             c["motore"].chiudi()
         print("ESITO", dove, nome, "=>", testo[:900], "\n      ", c.get("richieste", [])[:20], flush=True)
     prova("riscaldamento", v="ts")
-    for giro in range(4):
-        prova("vivo", v="ts", vivo=True)
-        prova("vivo carico 4", v="ts", vivo=True, carico=4)
-        prova("vivo carico 12", v="ts", vivo=True, carico=12)
-        prova("vivo mp4", v="mp4", vivo=True)
-    for q in (3, 6, 9, 12, 20):
-        prova(f"primo dopo {q}", v="ts", parte=q)
-    for q in (3, 5, 6):
-        prova(f"uno ogni {q}", v="ts", ogni=q)
-        prova(f"mp4 uno ogni {q}", v="mp4", ogni=q)
-    prova("uno ogni 5", "mac", v="ts", ogni=5)
+    prova("riscaldamento", v="ts")
+    for t in (4, 8, 12, 20):
+        for q in (0, 3, 5, 7):
+            prova(f"durata dichiarata {t}, uno ogni {q}", v="ts", ogni=q, dichiara=t)
+    for t in (4, 12):
+        for q in (5, 9, 14):
+            prova(f"durata dichiarata {t}, buco di {q} al quarto pezzo", v="ts", buco=q, dichiara=t)
+            prova(f"mp4 durata dichiarata {t}, buco di {q} al terzo pezzo", v="mp4", buco=q, dichiara=max(t, 11))
 
 
 principale()

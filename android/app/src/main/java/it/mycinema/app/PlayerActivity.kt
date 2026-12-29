@@ -729,8 +729,11 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         stato = stato.copy(comandi = true)
         orologioComandi?.cancel()
         orologioComandi = ambito.launch {
-            delay(4000)
-            if (player.isPlaying && stato.pannello == null && stato.errore == null) stato = stato.copy(comandi = false)
+            // Un pannello aperto o la rete lenta non consumano l'unica occasione: si riprova. Dalla pausa si riparte con onIsPlayingChanged.
+            do {
+                delay(4000)
+                if (player.isPlaying && stato.pannello == null && stato.errore == null) stato = stato.copy(comandi = false)
+            } while (stato.comandi && player.playWhenReady && stato.errore == null)
         }
     }
 

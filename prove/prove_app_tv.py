@@ -896,6 +896,35 @@ Ascolto.esegui({ordine:"vai",pos:400}); risposta(); assert.equal(Player.pos,400)
 assert.deepEqual(chiamate,[110000,120000,130000,150000,120000,400000]);
 """)
 
+    def test_comandi_spariscono_anche_dopo_un_salto_lento(self):
+        """Owner, 29 Dec: now and then the commands stayed on the screen. Their only chance fell during a slow seek."""
+        self.prova(r"""
+const attese=new Map(), base=globalThis.setTimeout;
+globalThis.setTimeout=(f,ms)=>{const id=base(f);attese.set(id,ms);return id;};
+function comandi(p,ms) {const id=p.viaComandi,f=timers.get(id);assert.ok(f,"nobody will hide them any more");assert.equal(attese.get(id),ms);timers.delete(id);f();}
+const nuovo=()=>{const p=player(100);Object.assign(p,{mostra:Player.mostra,comandi:false,pannello:false,inPausa:false,disegna(){}});return p;};
+let p=nuovo(); p.mostra(); comandi(p,3000); assert.equal(p.comandi,false);
+assert.ok(!timers.has(p.viaComandi),"hidden: nothing keeps running");
+// The TV is still moving when the time is up.
+p=nuovo(); p.passo(10); timer(p); comandi(p,3000); assert.equal(p.comandi,true);
+comandi(p,500); assert.equal(p.comandi,true);
+risposta(); comandi(p,500); assert.equal(p.comandi,false);
+// In pause and with an open panel they stay, then they go away by themselves.
+for (const k of ["inPausa","pannello"]) {
+  p=nuovo(); p.mostra(); p[k]=true; comandi(p,3000); assert.equal(p.comandi,true);
+  p[k]=false; comandi(p,3000); assert.equal(p.comandi,false);
+}
+// A closed player does not start again.
+p=nuovo(); p.mostra(); p.inPausa=true; p.aperto=false; comandi(p,3000); assert.ok(!timers.has(p.viaComandi));
+""")
+
+    def test_comandi_degli_altri_player_riprovano(self):
+        """A panel open when the time is up must not keep the commands on the phone for ever."""
+        android = (ROOT / "android/app/src/main/java/it/mycinema/app/PlayerActivity.kt").read_text(encoding="utf-8").split("private fun mostraComandi()", 1)[1].split("private fun ", 1)[0]
+        self.assertRegex(android, r"(?s)do \{\s+delay\(4000\).*comandi = false\)\s+\} while \(stato\.comandi && player\.playWhenReady")
+        iphone = (ROOT / "ios/MyCinema/Player.swift").read_text(encoding="utf-8").split(".task(id: ultimo)", 1)[1][:500]
+        self.assertRegex(iphone, r"(?s)while visibili \{.*Task\.sleep.*if Task\.isCancelled \{ return \}.*visibili = false")
+
     def test_gli_altri_player_sommano_al_punto_vero(self):
         for percorso, atteso in (("android/app/src/main/java/it/mycinema/app/PlayerActivity.kt", 'posizione() + o.optDouble("di", 0.0)'),
                                  ("ios/MyCinema/Player.swift", 'pos + o.num("di")'), ("ui_web/app.js", '"salta:" + Math.round(o.di)')):

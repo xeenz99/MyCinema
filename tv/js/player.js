@@ -1,5 +1,6 @@
 "use strict";
 // Player della TV: il lettore Samsung (AVPlay) legge il file originale dal PC; sopra, comandi e sottotitoli.
+const COMANDI_VIA = 3000;   // i comandi spariscono dopo 3 secondi senza tasti
 const Player = {
   aperto: false, cosa: null, nome: "", video: null, pronto: false, pos: 0, scarto: 0, inPausa: false, tracce: null,
 
@@ -492,9 +493,18 @@ const Player = {
   // ---------------------------------------------------------------- schermo
   mostra() {
     this.comandi = true;
-    clearTimeout(this.viaComandi);
-    this.viaComandi = setTimeout(() => { if (!this.inPausa && !this.pannello && this.cerca === null) { this.comandi = false; this.disegna(); } }, 4500);
+    this.nascondiFra(COMANDI_VIA);
     this.disegna();
+  },
+  /** Se in quel momento non si può (salto in corso, pannello aperto, pausa) si riprova: una sola occasione persa li lasciava lì per sempre. */
+  nascondiFra(ms) {
+    clearTimeout(this.viaComandi);
+    this.viaComandi = setTimeout(() => {
+      if (!this.aperto || !this.comandi) return;
+      if (this.inPausa || this.pannello || this.cerca !== null) return this.nascondiFra(this.cerca !== null ? 500 : COMANDI_VIA);
+      this.comandi = false;
+      this.disegna();
+    }, ms);
   },
   disegna() {
     const el = $("#player"), prima = Fuoco.attivo(), chiave = prima && prima.dataset.p;

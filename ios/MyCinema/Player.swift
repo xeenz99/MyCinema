@@ -653,7 +653,13 @@ struct Comandi: View {
             }.animation(.easeOut(duration: 0.2), value: visibili)
         }
         .foregroundColor(.white)
-        .task(id: ultimo) { try? await Task.sleep(nanoseconds: 4_000_000_000); if !Task.isCancelled, !m.inPausa, foglio == nil, trascina == nil { visibili = false } }
+        .task(id: ultimo) {   // in pausa, con un foglio aperto o mentre si trascina si riprova: un'occasione sola li lasciava lì per sempre
+            while visibili {
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                if Task.isCancelled { return }
+                if !m.inPausa, foglio == nil, trascina == nil { visibili = false }
+            }
+        }
     }
 
     private func tocco(_ f: @escaping () -> Void) -> () -> Void { { ultimo = Date(); f() } }

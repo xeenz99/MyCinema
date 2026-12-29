@@ -1,4 +1,55 @@
-# Novità della versione 1.8.0-beta.37
+# Novità della versione 1.8.0-beta.38
+
+Questa versione è dedicata soprattutto a stabilità, sicurezza e protezione dei dati.
+
+## Miglioramenti e correzioni
+
+- **I tuoi dati:** se Windows torna indietro a un punto precedente, TV e telefoni ridanno al PC i punti di ripresa e i visti che ricordano. I titoli recuperati così si cancellano solo dopo la tua conferma. Ogni profilo resta separato, e un profilo eliminato non aggiunge niente agli altri.
+- **Salvataggi:** visti, profili e altri registri aspettano se un antivirus tiene occupato il file, invece di perdere la modifica.
+- **Serie con lo stesso nome:** le edizioni di anni diversi (per esempio 1999 e 2011) non si mescolano più. Da Backup e aggiornamenti si possono recuperare gli episodi già visti di una vecchia edizione.
+- **Accendi la TV Samsung dal PC:** in «Guarda su…» la TV compare anche quando è spenta. Dopo un solo consenso si accende, apre MyCinema e fa partire il film.
+- **Riposo del PC e «Sei sveglio?»:** la domanda arriva anche dopo titoli di coda lunghi, e di notte il PC segue quello che hai scelto senza addormentarsi prima.
+- **iPhone:** un video rifiutato viene chiesto da solo in un formato più facile; il lettore tiene più scorta; le locandine non rallentano più le altre richieste; un PC lento ha più tempo per preparare il film.
+- **Qualità del video:** «Massima» dice la misura vera del file, per esempio «Massima (4K, file originale)», e «Automatica» segue la rete.
+- **Sigle e titoli di coda:** riconosciuti anche quando non sono su sfondo nero. I tempi già corretti restano, quelli dei titoli ancora da vedere vengono ricontrollati una volta.
+- **TV:** il salto di 10 secondi dal telefono è esatto, i comandi spariscono sempre, il formato dell'immagine segue i video che cambiano proporzioni.
+- **Titoli collegati:** compaiono anche nelle serie, negli anime e nei titoli che non sono sul PC.
+- **Impostazioni:** meno voci, parole più semplici, stesso ordine su PC, telefoni e TV; ogni scelta si può disattivare da sola.
+- **Home sui telefoni:** titoli grandi da scorrere anche su iPhone, senza salti.
+- **Aggiornamento delle app:** quella Android si aggiorna dal PC con la conferma del telefono, quella della TV Samsung con un pulsante sul PC.
+- **Sicurezza:** collegamenti a Internet più controllati, componenti video aggiornati, nessun altro programma può usare la stessa porta di MyCinema su Windows, un dispositivo scollegato interrompe subito i suoi scaricamenti.
+- **Spazio:** copertine e anteprime stanno in una cartella sola, spostate senza riscaricarle. Con il disco quasi pieno il video continua preparandone meno alla volta.
+
+## COSA PROVARE
+
+- **PC** — Al primo avvio controlla che copertine e visti siano al loro posto. Guarda le nuove Impostazioni. Con l'opzione «Spegni» attiva, la mattina dopo controlla che il PC si sia spento.
+- **Telefono** — Su iPhone, con la qualità su Automatica, riprova Loki e Captain Marvel. Se un video si ferma, manda subito la segnalazione. Su Android questa volta l'app si installa ancora a mano; dalla prossima si aggiorna dal PC.
+- **TV** — Aprici MyCinema una volta, poi sul PC vai in Impostazioni › Telefono e premi Consenti accanto al suo nome. Spegnila e sceglila da «Guarda su…». Prova anche i 10 secondi dal telefono e il formato dell'immagine su WandaVision.
+
+## Problemi noti
+
+- Le prove automatiche non sostituiscono quelle sui dispositivi reali. Il giro completo «accendi la TV, apri l'app, fai partire il film» è da confermare su una TV vera.
+- Su iPhone la causa delle brevi fermate con i film 4K HDR non è ancora certa: questa versione scrive nel registro se il ritardo è del PC o della rete.
+- Sul PC, tornando indietro da una scheda, la Home può raramente non ritrovare il punto.
+- L'accensione dal PC funziona con TV Samsung in standby collegate alla rete, non se staccate dalla corrente.
+- L'app iPhone è ancora una versione di prova. Può svegliare il PC solo sulla rete di casa e solo se è in sospensione, non se è spento.
+- Lo spegnimento con il PC già in sospensione richiede che Windows permetta i timer di riattivazione.
+- Le immagini sulla barra compaiono un po' alla volta: il PC le prepara quando è libero.
+- L'episodio o il film chiesto su un altro telefono si scarica quando quel telefono apre MyCinema.
+- Sull'iPhone, nei video scaricati, i sottotitoli delle scene straniere non aspettano il cambio di inquadratura.
+- Fuori casa MyCinema non si raggiunge: si guardano i video scaricati sul telefono.
+- Nel player dell'app mancano "Allunga solo i bordi" e la nitidezza.
+- Sul telefono i sottotitoli dei Blu-ray si vedono solo quando il file viene letto direttamente.
+- Le sigle si trovano solo nelle stagioni con almeno due episodi. Con una libreria grande la prima ricerca dura ore, un po' alla volta.
+- Gli scaricamenti sul telefono partono solo se la rete ha anche Internet: è una regola di Android. Con il Wi-Fi di casa senza linea restano allo 0%.
+- Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
+- Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
+- Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
+- Torrent lenti durante lo streaming: causa non ancora trovata.
+- La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
+- Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
+
+## Novità della versione 1.8.0-beta.37
 
 ## Miglioramenti e correzioni
 

@@ -1137,7 +1137,9 @@ def verifica_impostazioni_dom():
               vede.observe(contenuto,{childList:true});
               const corre=()=>nota('scroll '+alto()), cambia=()=>nota('hash '+location.hash.slice(0,8)), fuoca=ev=>nota('focus '+(ev.target.tagName||'')+' '+(ev.target.getAttribute?.('href')===p.href));
               contenuto.addEventListener('scroll',corre); window.addEventListener('hashchange',cambia,true); document.addEventListener('focusin',fuoca);
-              torna(); await casa(); await pausa(400);
+              torna(); await casa();
+              // The rows come with an answer of their own, late on a busy computer: what is measured is where they put the card.
+              await attendi(()=>$$('#scopri-libreria a.card, #scopri-libreria .card > a.card-link').some(x=>x.getAttribute('href')===p.href),'righe '+nome); await pausa(400);
               vede.disconnect(); contenuto.removeEventListener('scroll',corre); window.removeEventListener('hashchange',cambia,true); document.removeEventListener('focusin',fuoca);
               esito[nome]=[p.scorso,p.punto,dove(p.href),document.activeElement?.getAttribute('href')===p.href];
               if(!esito[nome][3]) esito[nome+'Eventi']=eventi;

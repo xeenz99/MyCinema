@@ -172,11 +172,11 @@ class Motore(unittest.TestCase):
         dati = b""
         while blocco := p.read(65536):
             dati += blocco
-        time.sleep(.2)
+        time.sleep(.3)
         byte, secondi = p.velocita()
         p.close()
         self.assertEqual(byte, len(dati) - dati.count(p.riempitivo) * 188)
-        self.assertGreater(secondi, .19)
+        self.assertGreater(secondi, .25)   # the clock of Windows moves in steps of 16 ms
 
     def test_pezzo_vecchio_che_non_si_cancella(self):
         """An antivirus may hold a file of the round before a jump back: it must never pass for the new one."""

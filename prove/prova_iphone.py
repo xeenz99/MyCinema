@@ -22,7 +22,9 @@ class Casa(Prova):
     def video_veri(self):
         super().video_veri()
         # What most good copies are today: HEVC and surround sound. It must reach the phone without encoding again.
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=24:d=60", "-f", "lavfi", "-i", "sine=440:d=60", "-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=error",
+        # Twelve pictures a second: the refused one is then converted for real, and this computer at 24 did it at half the speed of the
+        # film (CI 52625423641, a piece of 4 s in more than 7): no player can follow that, and it is not what the test is about.
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=12:d=60", "-f", "lavfi", "-i", "sine=440:d=60", "-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=error:keyint=125",
                         "-pix_fmt", "yuv420p10le", "-c:a", "ac3", "-ac", "6", str(Path(self.casa, "libreria", "Film", "Blade Runner 2049 (2017).mkv"))], check=True)
 
 

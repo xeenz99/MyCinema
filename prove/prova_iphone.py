@@ -53,7 +53,7 @@ def principale(foto):
     foto.mkdir(parents=True, exist_ok=True)
     casa = Casa()
     casa.video_veri()
-    casa.pc = Applicazione("telefono", MYCINEMA_PROVA_CASA=casa.casa)
+    casa.pc = Applicazione("telefono", MYCINEMA_PROVA_CASA=casa.casa, MYCINEMA_PROVA_REGISTRO="1")
     versione, nome, ident = simulatore()
     print("simulator:", nome, versione, flush=True)
     try:
@@ -64,7 +64,7 @@ def principale(foto):
         racconta(esito)
         if r:
             casa.pc.registro.seek(0)
-            print("SERVER", *casa.pc.registro.read().splitlines()[-60:], sep="\nSERVER ", flush=True)
+            print("SERVER", *casa.pc.registro.read().splitlines()[-120:], sep="\nSERVER ", flush=True)
         return r
     finally:
         casa.pc.chiudi()

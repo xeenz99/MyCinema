@@ -431,8 +431,8 @@ class PezzoInArrivo:
             finally:
                 self.pronto.set()   # anche per un errore imprevisto: chi legge non resta ad aspettare
             quanto = time.monotonic() - inizio
-            if sottotitoli is None and quanto > LENTO and not self.errore and not self.lasciato.is_set():
-                logging.info("player: pezzo %d pronto dopo %.1f s (%s)", n, quanto, getattr(lavoro, "modalita", ""))
+            if sottotitoli is None and quanto > LENTO:
+                logging.info("player: pezzo %d %s dopo %.1f s (%s)", n, "lasciato da chi guardava" if self.lasciato.is_set() else "non arrivato" if self.errore else "pronto", quanto, getattr(lavoro, "modalita", ""))
         threading.Thread(target=prepara, daemon=True, name="pezzo-in-arrivo").start()
 
     def read(self, quanto):

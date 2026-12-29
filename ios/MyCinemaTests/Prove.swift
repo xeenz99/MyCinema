@@ -607,7 +607,7 @@ final class RegoleNuoveProve: XCTestCase {
     }
     private func finche(_ cosa: String, _ secondi: Double = 40, _ vero: () -> Bool) async throws {
         let fine = Date().addingTimeInterval(secondi)
-        while !vero() { if Date() > fine { XCTFail("not reached: " + cosa + " | " + stato()); throw Fermo() }; try await Task.sleep(nanoseconds: 200_000_000) }
+        while !vero() { if Date() > fine { XCTFail("not reached: " + cosa + " | " + stato() + " | " + Registro.tutto.suffix(6).joined(separator: " / ")); throw Fermo() }; try await Task.sleep(nanoseconds: 200_000_000) }
     }
     func testDalPinAlPuntoDiRipresa() async throws {
         guard let origine = ProcessInfo.processInfo.environment["MYCINEMA_PC"] else { throw XCTSkip("no PC here") }

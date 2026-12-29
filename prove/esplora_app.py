@@ -36,6 +36,9 @@ def _servi(modo):
     """Child process: the real server on a small library shaped like the owner's one, without any network."""
     casa = os.environ.get("MYCINEMA_PROVA_CASA") or tempfile.mkdtemp()   # kept between two starts by the phone test
     os.environ["LOCALAPPDATA"] = casa
+    if os.environ.get("MYCINEMA_PROVA_REGISTRO"):   # what the PC did, with the time, for whoever reads a failed test
+        import logging
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     blocchi = os.environ.get("MYCINEMA_ORDINE_BLOCCHI") == "1"
     if blocchi:   # before any lock of the program exists
         from prove import ordine_blocchi

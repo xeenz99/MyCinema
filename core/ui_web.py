@@ -375,7 +375,8 @@ class Dati:
         """Quando cominciano i titoli di coda, se si conoscono; 0 altrimenti."""
         from core import segmenti
         try:
-            return min((s["inizio"] for s in segmenti.noti(voce.get("percorso") or "") or [] if s["tipo"] == "coda" and s["inizio"] > durata / 2), default=0)
+            inizi = [segmenti.inizio_sicuro(s) for s in segmenti.noti(voce.get("percorso") or "") or [] if s["tipo"] == "coda"]
+            return min((x for x in inizi if x is not None and x > durata / 2), default=0)
         except Exception:
             logging.exception("titoli di coda non letti")
             return 0

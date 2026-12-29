@@ -120,7 +120,7 @@ class Sfondo(unittest.TestCase):
 
     def test_film_decoder_fallito_non_fissa_esito_vuoto(self):
         film = [("Film", 2020, str(self.file))]
-        with patch.object(segmenti, "_guarda", return_value=([], 2000)), patch.object(segmenti, "_immagini", return_value=None):
+        with patch.object(segmenti, "_guarda", return_value=([], 2000)), patch.object(segmenti, "_quadri", return_value=None):
             self.assertEqual(segmenti.lavora_film(film), 0)
             self.assertIsNone(segmenti.noti(str(self.file)))
 
@@ -219,6 +219,30 @@ class Suoni(Regole):
             self.assertAlmostEqual(trovati["coda"]["inizio"], coda, delta=2.5)
         self.assertEqual(segmenti.da_fare([{"nome": "Prova", "locale": {1: dict(enumerate(self.episodi, 1))}}]), [])
 
+    def test_un_episodio_solo_usa_la_sigla_gia_sentita(self):
+        """The owner's episodes are deleted once watched: the last one left has nobody to be compared with."""
+        def serie(file, stagione=1):
+            return [{"nome": "Prova", "locale": {stagione: dict(enumerate(file, 1))}}]
+        ultimo, (sigla, coda) = self.episodi[3], self.attesi[3]
+        self.assertEqual(segmenti.da_fare(serie([ultimo])), [])   # nothing known yet: it waits for another episode
+        segmenti.lavora(serie(self.episodi[:3]))
+        self.assertEqual(segmenti.da_fare(serie([ultimo], 2)), [])   # another season has its own opening
+        self.assertEqual(segmenti.lavora(serie([ultimo])), 1)
+        trovati = {s["tipo"]: s for s in segmenti.noti(ultimo)}
+        self.assertAlmostEqual(trovati["sigla"]["inizio"], sigla, delta=2.5)
+        self.assertAlmostEqual(trovati["sigla"]["fine"], sigla + 40, delta=2.5)
+        self.assertAlmostEqual(trovati["coda"]["inizio"], coda, delta=2.5)
+        self.assertIsNone(segmenti.inizio_sicuro(trovati["coda"]))
+        self.assertLess(os.path.getsize(segmenti._file_suoni()), 10_000)
+        # An episode without that opening gets nothing, and a damaged register only means «not known».
+        altro = str(self.suoni / "Altro.mkv")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-stream_loop", "3", "-i", str(self.suoni / "b.wav"), "-c:a", "aac", altro], check=True)
+        segmenti.lavora(serie([altro]))
+        self.assertEqual(segmenti.noti(altro), [])
+        for nome in ("sigle_note.json", "sigle_note.json.prima"):
+            Path(segmenti._file_suoni()).with_name(nome).write_text("{")
+        self.assertEqual(segmenti.suoni_noti("Prova", 1), {})
+
     def test_impronta_adattiva_identica(self):
         import numpy as np
         from core import coordinatore, peso
@@ -280,9 +304,9 @@ class TitoliDeiFilm(unittest.TestCase):
         import numpy as np
         from core import coordinatore, peso
         stop = threading.Event()
-        normale = segmenti._immagini(self.film, 1240)
+        normale = segmenti._quadri(self.film, 1240, 20, False)
         with patch.object(peso, "in_affanno", return_value=False), patch.object(coordinatore, "_pressione_cpu", return_value=.2):
-            adattive = segmenti._immagini(self.film, 1240, stop, coordinatore.RitmoAnalisi(stop, True))
+            adattive = segmenti._quadri(self.film, 1240, 20, False, stop, coordinatore.RitmoAnalisi(stop, True))
         self.assertIsNotNone(normale)
         self.assertGreater(len(normale), 2)
         np.testing.assert_array_equal(adattive, normale)
@@ -292,6 +316,94 @@ class TitoliDeiFilm(unittest.TestCase):
         stop.set()
         segmenti.lavora_film([("Film", 2020, self.film)], stop)
         self.assertIsNone(segmenti.noti(self.film))
+
+
+class TitoliColorati(unittest.TestCase):
+    """Marvel, as the owner described it: names over moving colours, a scene, more names, a last scene. Never a black background."""
+    setUp = Regole.setUp
+
+    @classmethod
+    def setUpClass(cls):
+        import cv2
+        import numpy as np
+        cls.dove = Path(tempfile.mkdtemp())
+        cls.film = str(cls.dove / "Eroi (2020).mkv")
+        caso = np.random.default_rng(1)
+        y, x = np.mgrid[0:360, 0:640].astype(np.float32)
+        nomi = ["".join(caso.choice(list("ABCDEFGHILMNOPRSTUVZ"), 7)) + " " + "".join(caso.choice(list("ABCDEFGHILMNOPRSTUVZ"), 9)) for _ in range(400)]
+
+        def quadro(t):
+            fondo = 110 + 45 * np.sin(x / 70 + t / 3) + 40 * np.cos(y / 50 - t / 2) + 15 * np.sin((x + y) / 23 + t)
+            fondo = np.clip(fondo, 0, 255).astype(np.uint8)
+            if 1060 <= t < 1100 or t >= 1220 or t < 960:   # scenes: big moving shapes, a shop sign for a moment
+                for n in range(12):
+                    cv2.circle(fondo, (int(50 * n + 40 * np.sin(t + n)), int(180 + 120 * np.cos(t / 2 + n))), 18 + 3 * n, 30 + 18 * n, -1)
+                if 925 <= t < 935:
+                    cv2.putText(fondo, "GRAND HOTEL PARIS", (150, 90), cv2.FONT_HERSHEY_SIMPLEX, 1, 250, 2, cv2.LINE_AA)
+            elif t < 1060:   # title cards of a few seconds, with a pause between them
+                if (t - 960) % 6 < 5:
+                    n = int((t - 960) // 6)
+                    for riga, alto in ((nomi[n], 150), (nomi[n + 50], 190)):
+                        cv2.putText(fondo, riga, (60 + 40 * (n % 5), alto), cv2.FONT_HERSHEY_SIMPLEX, .8, 252, 2, cv2.LINE_AA)
+            else:   # rolling names
+                for n in range(200):
+                    alto = int(370 + n * 18 - (t - 1100) * 30)
+                    if -10 < alto < 370:
+                        cv2.putText(fondo, nomi[n], (190, alto), cv2.FONT_HERSHEY_SIMPLEX, .42, 252, 1, cv2.LINE_AA)
+            return fondo.tobytes()
+        with subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=2:d=900", "-f", "rawvideo", "-pix_fmt", "gray", "-s", "640x360",
+                               "-r", "2", "-i", "-", "-filter_complex", "[0]format=yuv420p[a];[1]format=yuv420p[b];[a][b]concat=n=2",
+                               "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-g", "20", cls.film], stdin=subprocess.PIPE) as p:
+            for n in range(1800, 2520):
+                p.stdin.write(quadro(n / 2))
+
+    tearDownClass = classmethod(TitoliDeiFilm.tearDownClass.__func__)
+
+    def test_due_tratti_e_nessuna_scena_saltata(self):
+        film = [("Eroi", 2020, self.film)]
+        self.assertEqual(segmenti.lavora_film(film), 1)
+        trovati = segmenti.noti(self.film)
+        self.assertEqual(len(trovati), 2, trovati)
+        for s, (inizio, fine) in zip(trovati, ((960, 1060), (1100, 1220))):
+            self.assertTrue(inizio - 3 <= s["inizio"] <= inizio + 12, trovati)
+            self.assertTrue(fine - 14 <= s["fine"] <= fine + 1, trovati)   # skipping lands before the scene, never inside it
+        self.assertEqual(segmenti.film_da_fare(film), [])
+
+    def test_sottotitoli_impressi_e_scritte_ferme(self):
+        import cv2
+        import numpy as np
+        caso = np.random.default_rng(2)
+        fondi = [cv2.GaussianBlur(caso.integers(0, 200, (360, 640), dtype=np.uint8), (0, 0), 9) for _ in range(3)]
+
+        def tre(alto):
+            fuori = [f.copy() for f in fondi]
+            for f in fuori:
+                for n, testo in enumerate(("I never said that to him", "and you know it very well")):
+                    cv2.putText(f, testo, (130, alto + 32 * n), cv2.FONT_HERSHEY_SIMPLEX, .8, 252, 2, cv2.LINE_AA)
+            return np.stack(fuori)
+        self.assertGreaterEqual(segmenti.righe_ferme(tre(150)), 2)
+        self.assertEqual(segmenti.righe_ferme(tre(305)), 0)
+        self.assertEqual(segmenti.righe_ferme(np.stack(fondi)), 0)
+
+    def test_il_pulsante_non_dice_che_il_film_e_finito(self):
+        """The start of the credits also decides when a film may be deleted: only the certain ones count."""
+        from core.ui_web import Dati
+        voce = {"percorso": self.film}
+        segmenti.ricorda(self.film, [{"tipo": "coda", "inizio": 960, "fine": 1060, "sicuro": None}, {"tipo": "coda", "inizio": 1100, "fine": 1220, "sicuro": 1150}], "immagini")
+        self.assertEqual(Dati._coda_di(voce, 1260), 1150)
+        segmenti.ricorda(self.film, [{"tipo": "coda", "inizio": 960, "fine": 1060, "sicuro": None}], "immagini")
+        self.assertEqual(Dati._coda_di(voce, 1260), 0)
+        segmenti.ricorda(self.film, [{"tipo": "coda", "inizio": 1000, "fine": 1060}], "capitoli")   # chapters and earlier versions
+        self.assertEqual(Dati._coda_di(voce, 1260), 1000)
+
+    def test_i_film_gia_guardati_si_riguardano_una_volta(self):
+        film = [("Eroi", 2020, self.film)]
+        for fonte, versione, atteso in (("immagini", 1, [self.film]), ("capitoli", 1, []), ("immagini", 2, [])):
+            segmenti._letti = None
+            Path(segmenti._file()).unlink(missing_ok=True)
+            with patch.object(segmenti, "VERSIONE", versione):
+                segmenti.ricorda(self.film, [], fonte)
+            self.assertEqual(segmenti.film_da_fare(film), atteso, (fonte, versione))
 
 
 if __name__ == "__main__":

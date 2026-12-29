@@ -84,6 +84,19 @@ def principale():
             else:
                 n = int(r[1:])
                 corpo, tipo = pezzi[c["v"]][n], "video/mp4" if c["v"] == "mp4" else "video/mp2t"
+                if c.get("motore"):
+                    f = conversione.PezzoInArrivo(c["motore"], n)
+                    self.send_response(200); self.send_header("Content-Type", tipo); self.end_headers()
+                    esito, tot = "ok", 0
+                    try:
+                        while b := f.read(65536):
+                            self.wfile.write(b); tot += len(b)
+                    except OSError as exc:
+                        esito = type(exc).__name__
+                    f.close()
+                    with blocco:
+                        c.setdefault("richieste", []).append(f"{r}:{t0:.1f}-{time.monotonic() - c['via']:.1f} {tot} {esito}")
+                    return
                 attesa = max(0, c.get("parte", 0) + (n + 1) * c.get("ogni", 0) - t0)
             esito = "ok"
             try:
@@ -102,25 +115,46 @@ def principale():
     threading.Thread(target=http.serve_forever, daemon=True).start()
     Path(casa, "p.swift").write_text(SWIFT)
     subprocess.run(["swiftc", "-O", f"{casa}/p.swift", "-o", f"{casa}/p"], check=True)
-    tutti = {}
-    for v in ("ts", "mp4"):
-        tutti[f"{v} subito"] = dict(v=v)
-        for d in (3, 6, 9, 12, 20):
-            tutti[f"{v} primo dopo {d}"] = dict(v=v, parte=d)
-        for o in (1, 2, 3, 4, 6):
-            tutti[f"{v} uno ogni {o}"] = dict(v=v, ogni=o)
-        tutti[f"{v} dopo 12 senza riempitivo"] = dict(v=v, parte=12, riempi=False)
-        tutti[f"{v} dopo 12, tanti riempitivi"] = dict(v=v, parte=12, passo=.2, quanti=50)
-        tutti[f"{v} dopo 12, elenco semplice"] = dict(v=v, parte=12, completo=False)
-        tutti[f"{v} uno ogni 3, elenco semplice"] = dict(v=v, ogni=3, completo=False)
-    for i, (nome, c) in enumerate(tutti.items()):
-        scenari[str(i)] = c
-    nomi = list(tutti)
-    for a in range(0, len(nomi), 4):
-        giri = [(n, subprocess.Popen([f"{casa}/p", f"http://127.0.0.1:{http.server_address[1]}/{nomi.index(n)}/m", "50"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)) for n in nomi[a:a + 4]]
-        for n, g in giri:
-            testo = g.communicate()[0].strip()
-            print("ESITO", n, "=>", testo, "\n      ", tutti[n].get("richieste", [])[:24], flush=True)
+    sdk = subprocess.run(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-path"], capture_output=True, text=True).stdout.strip()
+    subprocess.run(["xcrun", "--sdk", "iphonesimulator", "swiftc", "-O", "-target", "x86_64-apple-ios17.0-simulator", "-sdk", sdk, f"{casa}/p.swift", "-o", f"{casa}/ps"], check=True)
+    d = json.loads(subprocess.run(["xcrun", "simctl", "list", "devices", "available", "-j"], capture_output=True, text=True).stdout)["devices"]
+    udid = [x["udid"] for k, l in sorted(d.items()) if "iOS" in k for x in l if x["name"] == "iPhone 17 Pro"][-1]
+    subprocess.run(["xcrun", "simctl", "bootstatus", udid, "-b"], stdout=subprocess.DEVNULL)
+    n = 0
+
+    def prova(nome, dove="sim", **c):
+        nonlocal n
+        n += 1
+        sid = str(n)
+        scenari[sid] = c
+        if c.get("vivo"):
+            f = f"{casa}/{c['v']}.mkv"
+            c["motore"] = conversione.Conversione(f, controllo_file.leggi(f), {"video": ["h264", "hevc"], "audio": ["aac", "ac3", "eac3"], "hdr": False, "apple": True})
+        url = f"http://127.0.0.1:{http.server_address[1]}/{sid}/m"
+        comando = [f"{casa}/p", url, "45"] if dove == "mac" else ["xcrun", "simctl", "spawn", udid, f"{casa}/ps", url, "45"]
+        carico = [subprocess.Popen(["yes"], stdout=subprocess.DEVNULL) for _ in range(c.get("carico", 0))]
+        try:
+            testo = subprocess.run(comando, capture_output=True, text=True, timeout=120)
+            testo = (testo.stdout + testo.stderr).strip()
+        except subprocess.TimeoutExpired:
+            testo = "TIMEOUT"
+        for x in carico:
+            x.kill()
+        if c.get("motore"):
+            c["motore"].chiudi()
+        print("ESITO", dove, nome, "=>", testo[:900], "\n      ", c.get("richieste", [])[:20], flush=True)
+    prova("riscaldamento", v="ts")
+    for giro in range(4):
+        prova("vivo", v="ts", vivo=True)
+        prova("vivo carico 4", v="ts", vivo=True, carico=4)
+        prova("vivo carico 12", v="ts", vivo=True, carico=12)
+        prova("vivo mp4", v="mp4", vivo=True)
+    for q in (3, 6, 9, 12, 20):
+        prova(f"primo dopo {q}", v="ts", parte=q)
+    for q in (3, 5, 6):
+        prova(f"uno ogni {q}", v="ts", ogni=q)
+        prova(f"mp4 uno ogni {q}", v="mp4", ogni=q)
+    prova("uno ogni 5", "mac", v="ts", ogni=5)
 
 
 principale()

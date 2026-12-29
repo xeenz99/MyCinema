@@ -396,6 +396,58 @@ def da_fare(analisi):
     return [(nome, st, file) for _, nome, st, file in sorted(fuori, key=lambda x: -x[0])]
 
 
+def da_migliorare(analisi):
+    """Le stagioni guardate prima della beta 38: [(serie, stagione, [file])]. I tempi già segnati restano, si completano soltanto."""
+    fuori = []
+    for s in analisi or []:
+        for st, episodi in (s.get("locale") or {}).items():
+            file = [p for _, p in sorted(episodi.items()) if isinstance(p, str) and (v := _voce(p)[1]) and v.get("v", 1) < VERSIONE and os.path.isfile(p)]
+            if file:
+                fuori.append((s["nome"], st, file))
+    return fuori
+
+
+def migliora(analisi, stop=None, avanzamento=None, massimo=None, ritmo=None, cache=None, avanti=None):
+    """Impara la sigla e la coda di ogni stagione dagli episodi già segnati e la cerca in quelli dove manca. Ritorna quante stagioni."""
+    fatte = 0
+    cache = cache if cache is not None else Impronte()
+
+    def continua():
+        return not (stop is not None and stop.is_set()) and (avanti is None or avanti())
+    for nome, st, file in da_migliorare(analisi)[:massimo]:
+        if not continua():
+            break
+        if avanzamento:
+            avanzamento(nome, st)
+        prima = {p: noti(p) or [] for p in file}
+        suoni = suoni_noti(nome, st)
+        for tipo in ("sigla", "coda"):
+            # Basta un episodio: quello con il tratto più lungo tra quelli che si ascoltano davvero.
+            for _lungo, p, s in sorted(((s["fine"] - s["inizio"], p, s) for p in file for s in prima[p] if s["tipo"] == tipo), key=lambda x: -x[0]):
+                if tipo in suoni or not CORTA <= _lungo <= LUNGA:
+                    continue
+                if not continua():
+                    return fatte
+                durata = _guarda(p, stop, ritmo)[1]
+                da, quanto = _tratto(tipo, durata)
+                if durata >= 300 and da <= s["inizio"] and s["fine"] <= da + quanto:
+                    nuovi = _suoni_di({p: [s]}, {p: durata}, cache, stop, ritmo)
+                    ricorda_suoni(nome, st, nuovi)
+                    suoni.update(nuovi)
+        for p in file:
+            if not continua():
+                return fatte
+            completo, firma = prima[p], _firma_lavoro(p)
+            if any(all(s["tipo"] != tipo for s in completo) for tipo in suoni):
+                completo = con_i_suoni(p, _guarda(p, stop, ritmo)[1], completo, suoni, cache, stop, ritmo) or completo
+            if stop is not None and stop.is_set():
+                return fatte
+            if firma is not None and _firma_lavoro(p) == firma:
+                ricorda(p, completo, (_voce(p)[1] or {}).get("fonte", "audio"))
+        fatte += 1
+    return fatte
+
+
 def lavora(analisi, stop=None, avanzamento=None, massimo=None, ritmo=None, cache=None, avanti=None):
     """Guarda le stagioni nuove, un gruppo alla volta; il budget si verifica tra estrazioni."""
     fatte = 0
@@ -584,8 +636,9 @@ def tratti_cartelli(conti):
     return fuori
 
 
-def titoli_film(percorso, durata, stop=None, ritmo=None, avanti=None):
-    """I titoli di coda di un film, su qualunque fondo; None se non si è potuto guardare."""
+def titoli_film(percorso, durata, stop=None, ritmo=None, avanti=None, gia=()):
+    """I titoli di coda di un film, su qualunque fondo; None se non si è potuto guardare.
+    [gia]: quelli su nero già trovati da una versione precedente. Se arrivano in fondo al film si guarda solo quello che viene prima."""
     import cv2
     import numpy as np
 
@@ -596,8 +649,11 @@ def titoli_film(percorso, durata, stop=None, ritmo=None, avanti=None):
             yield float(x), _quadri(percorso, float(x), min(pezzo, a - float(x)), attento, stop, ritmo)
 
     inizio = durata - min(25 * 60, durata * .25)
+    neri = [s for s in gia if s["tipo"] == "coda" and inizio <= s["inizio"] < s["fine"] <= durata]
+    if not neri or durata - max(s["fine"] for s in neri) > 60:   # dopo c'è una scena, o titoli che non si vedevano
+        neri = None
     piccoli, conti, attesi = [], [], len(np.arange(inizio, durata, 300))
-    for n, (da, q) in enumerate(leggi(inizio, durata, 300, False), 1):
+    for n, (da, q) in enumerate(leggi(inizio, durata, 300, False) if neri is None else (), 1):
         if q is None:
             return None
         # Ogni pezzo occupa il suo posto anche se il video finisce un po' prima del file.
@@ -609,9 +665,10 @@ def titoli_film(percorso, durata, stop=None, ritmo=None, avanti=None):
         if n < attesi and len(q) < posti:
             piccoli += [np.full(LATO[::-1], 255, np.uint8)] * (posti - len(q))
             conti += [0] * (posti - len(q))
-    if not conti or (stop is not None and stop.is_set()) or (avanti is not None and not avanti()):
+    if (neri is None and not conti) or (stop is not None and stop.is_set()) or (avanti is not None and not avanti()):
         return None
-    neri = titoli_su_nero(np.array(piccoli), inizio, durata)
+    if neri is None:
+        neri = titoli_su_nero(np.array(piccoli), inizio, durata)
     tratti = [[inizio + a, inizio + b] for a, b in tratti_fitti(conti)] + [[s["inizio"], s["fine"]] for s in neri]
     if not tratti:
         return []
@@ -621,7 +678,8 @@ def titoli_film(percorso, durata, stop=None, ritmo=None, avanti=None):
     for x, q in leggi(da, primo, 120, True):
         if q is None:
             return None
-        ferme += [righe_ferme(q[i:i + 3]) for i in range(0, len(q) - 2, 2)]
+        # I nomi che scorrono su un fondo colorato non stanno fermi, ma sono tanti.
+        ferme += [max(righe_ferme(q[i:i + 3]), 2 * (righe_fitte(q[i + 1]) >= FITTE)) for i in range(0, len(q) - 2, 2)]
         ferme += [0] * (round(x - da + min(120, primo - x)) - len(ferme))
     if (stop is not None and stop.is_set()) or (avanti is not None and not avanti()):
         return None
@@ -663,11 +721,15 @@ def film_da_fare(film):
     return sorted(file, key=os.path.getmtime, reverse=True)
 
 
-def _da_guardare(percorso):
+def _voce(percorso):
     k = _chiave(percorso)
     with _blocco:
-        voce = _registro().get(k) if k else None
-        return k is not None and (voce is None or voce.get("fonte") == "immagini" and voce.get("v", 1) < VERSIONE)
+        return k, _registro().get(k) if k else None
+
+
+def _da_guardare(percorso):
+    k, voce = _voce(percorso)
+    return k is not None and (voce is None or voce.get("fonte") == "immagini" and voce.get("v", 1) < VERSIONE)
 
 
 def lavora_film(film, stop=None, avanzamento=None, massimo=None, ritmo=None, avanti=None):
@@ -690,7 +752,7 @@ def lavora_film(film, stop=None, avanzamento=None, massimo=None, ritmo=None, ava
             if durata >= 20 * 60:
                 if avanti is not None and not avanti():
                     break
-                coda = titoli_film(p, durata, stop, ritmo, avanti)
+                coda = titoli_film(p, durata, stop, ritmo, avanti, noti(p) or ())
                 if stop is not None and stop.is_set():
                     break
                 if coda is None:

@@ -530,7 +530,7 @@ def avvia_sigle(app, primo=6 * 60_000, ogni=10 * 60_000):
             if a.in_corso or not aggiorna() or (not ritmo.guardando and sta_per_riposare()):
                 return
             serie = a.analisi or []
-            if not segmenti.da_fare(serie) and not segmenti.film_da_fare(a.film):
+            if not segmenti.da_fare(serie) and not segmenti.film_da_fare(a.film) and not segmenti.da_migliorare(serie):
                 return
 
             def sorveglia():
@@ -551,6 +551,9 @@ def avvia_sigle(app, primo=6 * 60_000, ogni=10 * 60_000):
                 def episodi():
                     segmenti.lavora(serie, fermo, lambda nome, st: attivita.dettaglio(lav, f"{nome} S{int(st):02d}"),
                                     massimo=3, ritmo=ritmo, cache=cache, avanti=avanti)
+                    if avanti():   # dopo i nuovi: quelli già segnati si completano, non si rifanno
+                        segmenti.migliora(serie, fermo, lambda nome, st: attivita.dettaglio(lav, f"{nome} S{int(st):02d}"),
+                                          massimo=20, ritmo=ritmo, cache=cache, avanti=avanti)
 
                 def film():
                     segmenti.lavora_film(a.film, fermo, lambda nome: attivita.dettaglio(lav, nome),

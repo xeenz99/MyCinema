@@ -243,6 +243,36 @@ class Suoni(Regole):
             Path(segmenti._file_suoni()).with_name(nome).write_text("{")
         self.assertEqual(segmenti.suoni_noti("Prova", 1), {})
 
+    def test_gli_episodi_gia_segnati_si_completano_senza_rifarli(self):
+        """The owner's library is already examined: known times stay, the missing ones are added, one episode teaches the others."""
+        serie = [{"nome": "Prova", "locale": {1: dict(enumerate(self.episodi, 1))}}]
+        nota = [{"tipo": "sigla", "inizio": 20.0, "fine": 60.0}]
+        mio = [{"tipo": "sigla", "inizio": 1.0, "fine": 30.0}]   # already marked: never moved
+        with patch.object(segmenti, "VERSIONE", 1):
+            for p, s in zip(self.episodi, (nota, [], mio, [])):
+                segmenti.ricorda(p, s, "audio")
+        self.assertEqual(segmenti.da_fare(serie), [])
+        with patch.object(segmenti, "analizza_stagione", side_effect=AssertionError("compared again")):
+            self.assertEqual(segmenti.migliora(serie), 1)
+        self.assertEqual([segmenti.noti(p) for p in (self.episodi[0], self.episodi[2])], [nota, mio])
+        for n in (1, 3):
+            s, = segmenti.noti(self.episodi[n])
+            self.assertEqual(s["tipo"], "sigla")
+            self.assertAlmostEqual(s["inizio"], self.attesi[n][0], delta=2.5)
+        self.assertEqual((segmenti.da_migliorare(serie), segmenti.migliora(serie)), ([], 0))
+        self.assertIn("sigla", segmenti.suoni_noti("Prova", 1))
+
+    def test_migliora_interrotto_riprende(self):
+        serie = [{"nome": "Prova", "locale": {1: dict(enumerate(self.episodi, 1))}}]
+        with patch.object(segmenti, "VERSIONE", 1):
+            for p in self.episodi:
+                segmenti.ricorda(p, [], "audio")
+        self.assertEqual(segmenti.migliora(serie, avanti=lambda: False), 0)
+        self.assertEqual(len(segmenti.da_migliorare(serie)), 1)
+        with patch.object(segmenti, "impronta", side_effect=AssertionError("nothing to learn, nothing to hear")):
+            self.assertEqual(segmenti.migliora(serie), 1)
+        self.assertEqual(segmenti.da_migliorare(serie), [])
+
     def test_impronta_adattiva_identica(self):
         import numpy as np
         from core import coordinatore, peso
@@ -395,6 +425,19 @@ class TitoliColorati(unittest.TestCase):
         self.assertEqual(Dati._coda_di(voce, 1260), 0)
         segmenti.ricorda(self.film, [{"tipo": "coda", "inizio": 1000, "fine": 1060}], "capitoli")   # chapters and earlier versions
         self.assertEqual(Dati._coda_di(voce, 1260), 1000)
+
+    def test_da_un_tratto_gia_noto_si_guarda_solo_prima(self):
+        noto = {"tipo": "coda", "inizio": 1150, "fine": 1220}
+        with patch.object(segmenti, "_quadri", side_effect=segmenti._quadri) as letti:
+            trovati = segmenti.titoli_film(self.film, 1260, gia=[noto])
+        self.assertTrue(all(c.args[3] for c in letti.call_args_list), "the last quarter is not read again")
+        self.assertEqual([s["sicuro"] for s in trovati], [None, 1150], trovati)
+        for s, (inizio, fine) in zip(trovati, ((960, 1060), (1100, 1220))):
+            self.assertTrue(inizio - 3 <= s["inizio"] <= inizio + 12 and fine - 14 <= s["fine"] <= fine + 1, trovati)
+        # The known part ends long before the film: there may be more after it, and everything is looked at.
+        with patch.object(segmenti, "_quadri", return_value=None) as letti:
+            self.assertIsNone(segmenti.titoli_film(self.film, 1260, gia=[{"tipo": "coda", "inizio": 1000, "fine": 1100}]))
+        self.assertFalse(letti.call_args.args[3])
 
     def test_i_film_gia_guardati_si_riguardano_una_volta(self):
         film = [("Eroi", 2020, self.film)]

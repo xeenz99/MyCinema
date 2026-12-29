@@ -7,7 +7,7 @@ const Ascolto = {
   stato(attesa) {
     const p = Player.aperto && Player.pronto && Player.cosa, sveglio = this.sveglio;
     this.sveglio = false;
-    return { dispositivo: this.id(), nome: Pc.nomeTv(), app: "MyCinema per TV", attesa, sveglio, video: p ? Object.assign(corpo(Player.cosa), { pos: Player.cerca === null ? Player.pos : Player.cerca, durata: Player.durata(), pausa: Player.inPausa }) : null };
+    return { dispositivo: this.id(), nome: Pc.nomeTv(), app: "MyCinema per TV", versione: App.versione(), attesa, sveglio, video: p ? Object.assign(corpo(Player.cosa), { pos: Player.cerca === null ? Player.pos : Player.cerca, durata: Player.durata(), pausa: Player.inPausa }) : null };
   },
   async manda(attesa) {
     const r = await Pc.chiedi("/api/comandi", this.stato(attesa), attesa * 1000 + 10000);

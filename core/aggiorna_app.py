@@ -1,4 +1,4 @@
-"""L'app Android nuova, data dal PC: quella pubblicata insieme alla versione di MyCinema installata qui.
+"""Le app nuove per telefono e TV, prese dal PC: quella pubblicata insieme alla versione di MyCinema installata qui.
 
 L'app segue il PC, mai il contrario: non le si propone una versione che questo PC non conosce ancora. Il pacchetto arriva solo dalla
 pagina ufficiale della versione, si consegna dopo aver confrontato l'impronta pubblicata da GitHub, e se ne tiene uno solo.
@@ -18,21 +18,24 @@ MASSIMO = 100 * 1024 * 1024
 _blocco = threading.Lock()
 
 
-def _nome(versione):
-    return f"MyCinema_Android_{versione}.apk"
+TIPI = {"Android": "apk", "TV": "zip"}
+
+
+def _nome(versione, tipo="Android"):
+    return f"MyCinema_{tipo}_{versione}.{TIPI[tipo]}"
 
 
 def _cartella():
-    return os.path.join(android.cartella_dati(), "app_telefono")
+    return os.path.join(android.cartella_dati(), "app_dispositivi")
 
 
-def _pubblicato():
+def _pubblicato(tipo="Android"):
     """{"versione", "byte", "sha256", "url"} del pacchetto di questa versione di MyCinema; None se non è pubblicato come deve."""
     base = aggiornamenti.repo()
     rilascio = aggiornamenti._risposta_github(f"{base}/releases/tags/v{VERSIONE}", 10, dict)
     if not rilascio or rilascio.get("draft") or rilascio.get("tag_name") != "v" + VERSIONE:
         return None
-    nome = _nome(VERSIONE)
+    nome = _nome(VERSIONE, tipo)
     for a in rilascio.get("assets") or []:
         if not isinstance(a, dict) or a.get("name") != nome:
             continue
@@ -41,7 +44,7 @@ def _pubblicato():
         if (impronta and type(byte) is int and 0 < byte <= MASSIMO
                 and url.casefold() == f"https://github.com/{base}/releases/download/v{VERSIONE}/{nome}".casefold()):
             return {"versione": VERSIONE, "byte": byte, "sha256": impronta[1], "url": url}
-        logging.warning("app Android: il pacchetto pubblicato non ha i dati per controllarlo")
+        logging.warning("app %s: il pacchetto pubblicato non ha i dati per controllarlo", tipo)
     return None
 
 
@@ -64,14 +67,14 @@ def _impronta(percorso):
     return conto.hexdigest()
 
 
-def pacchetto():
-    """Il percorso del pacchetto, già controllato; si scarica la prima volta che un telefono lo chiede. None se non c'è."""
+def pacchetto(tipo="Android"):
+    """Il percorso del pacchetto, già controllato; si scarica la prima volta che serve. None se non c'è."""
     with _blocco:   # due telefoni insieme: un solo download
-        p = _pubblicato()
+        p = _pubblicato(tipo)
         if p is None:
             return None
         cartella = _cartella()
-        finale = os.path.join(cartella, _nome(p["versione"]))
+        finale = os.path.join(cartella, _nome(p["versione"], tipo))
         if os.path.isfile(finale) and os.path.getsize(finale) == p["byte"] and _impronta(finale) == p["sha256"]:
             return finale
         os.makedirs(cartella, exist_ok=True)
@@ -88,10 +91,10 @@ def pacchetto():
                     conto.update(blocco)
                     f.write(blocco)
             if letti != p["byte"] or conto.hexdigest() != p["sha256"]:
-                logging.warning("app Android: il pacchetto scaricato non è quello pubblicato, lo butto")
+                logging.warning("app %s: il pacchetto scaricato non è quello pubblicato, lo butto", tipo)
                 return None
             for vecchio in os.listdir(cartella):   # ne serve uno solo
-                if vecchio.startswith("MyCinema_Android_") and vecchio.endswith(".apk"):
+                if vecchio.startswith(f"MyCinema_{tipo}_"):
                     os.remove(os.path.join(cartella, vecchio))
             os.replace(parte, finale)
             return finale

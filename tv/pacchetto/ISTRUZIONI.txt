@@ -1,7 +1,8 @@
 MYCINEMA PER TV SAMSUNG (Tizen 6 o successivo) - VERSIONE DI PROVA
 
 Samsung accetta app fuori dal suo negozio solo se firmate per una TV precisa, con l'account
-Samsung di chi la usa. La preparazione si fa una volta; per gli aggiornamenti basta il punto 5.
+Samsung di chi la usa. La preparazione si fa una volta; per gli aggiornamenti basta il pulsante in
+MyCinema (Impostazioni, Telefono) con la TV accesa e MyCinema aperto, oppure il punto 5.
 PC e TV devono essere nella stessa rete.
 
 1. INSTALLA TIZEN STUDIO SUL PC

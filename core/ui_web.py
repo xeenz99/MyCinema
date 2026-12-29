@@ -2286,6 +2286,8 @@ class Server:
                     n = int(self.headers.get("Content-Length") or 0)
                     corpo = json.loads(self.rfile.read(n).decode("utf-8") or "{}") if n else {}
                     if u.path == "/api/comandi":   # resta aperta a lungo: non passa dalle azioni, che la chiusura aspetta
+                        if isinstance(corpo, dict) and self._gettone():
+                            server.vista_tv(corpo, self.client_address[0])
                         return self._manda(200, server.comandi(corpo if isinstance(corpo, dict) else {}, self.remoto))
                     if self.remoto:
                         corpo["_remoto"] = True
@@ -2582,6 +2584,15 @@ class Server:
                                  "poster": self.dati.copertina(*(("film", v["film"]) if v.get("film") else ("serie", v["serie"])))}
             voci.append(voce)
         return {"voci": voci, "salto_s": impostazioni.comandi_player()["salto"], "arresto": spegnimento.in_corso()}
+
+    def vista_tv(self, corpo, ip):
+        """La versione dell'app sulla TV: se è rimasta indietro lo si dice una volta sul PC."""
+        from core import aggiorna_tv, lingua
+        try:
+            if corpo.get("chiuso") is not True and aggiorna_tv.ricorda(corpo.get("dispositivo"), corpo.get("app"), corpo.get("versione"), ip):
+                self.app.notifica("MyCinema", lingua.t("tv_app.avviso"))
+        except Exception:   # noqa: BLE001 - un avviso mancato non deve togliere gli ordini alla TV
+            logging.debug("versione della TV non annotata", exc_info=True)
 
     def comandi(self, corpo, remoto):
         """La richiesta che ogni app tiene aperta per ricevere ordini. Non conta come uso: il PC può andare a riposo."""

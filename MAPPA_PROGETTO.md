@@ -20,6 +20,7 @@ Navigation index, not a dependency contract. Verified file headers/imports on ha
 | Profiles, data isolation | core/profili.py; core/percorsi_profili.py (percorso_personale); core/impostazioni.py (atomic JSON); core/ui_web.py (access boundary) |
 | Backup/restore/migration | core/backup.py; core/archivio_db.py; core/migrazione.py; MyCinema.py (startup recovery before migration) |
 | Android app update from the PC | core/aggiorna_app.py (official package, digest); core/ui_web.py (`/api/app`, `/api/app_pacchetto`); android AggiornaApp.kt, Pc.kt, AppActivity.kt; prove/prove_aggiorna_app.py |
+| Samsung TV app update from the PC | core/aggiorna_tv.py; core/aggiorna_app.py (package); core/ui_web_pagine.py (`aggiorna_tv`); ui_web/pagine.js (`telefonoWeb`); prove/prove_aggiorna_tv.py |
 | Updates/rollback | core/aggiornamenti.py; core/recupero_aggiornamento.py; launcher.py; core/versione.py; installer/ (locate build files) |
 | Subtitle download and alignment | core/sottotitoli.py (provider HTTPS download), core/sincronia_sub.py (audio alignment), core/file_sottotitoli.py (atomic sidecar publication and first backup) |
 | Authenticated external API requests | core/rete_sicura.py (HTTPS host validation and same-host redirects), core/tmdb.py, core/sottotitoli.py (explicit validated login base and bounded redacted error response) |

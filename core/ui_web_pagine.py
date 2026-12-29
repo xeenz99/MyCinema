@@ -3001,7 +3001,7 @@ class Pagine:
         return out
 
     def p_telefono_web(self, q):
-        from core import cavo
+        from core import aggiorna_tv, cavo
         imp = impostazioni.carica()
         attivo = bool(imp.get("web_telefono")) and bool(getattr(self.app, "ui", None) and self.app.ui.httpd_tel)
         if q.get("_remoto"):
@@ -3009,7 +3009,7 @@ class Pagine:
         ui = getattr(self.app, "ui", None)
         return {"attivo": attivo, "pin": imp.get("web_pin") or "", "indirizzi": self._indirizzi_telefono() if attivo else [],
                 "cavo": dict(cavo.stato(), attivo=cavo.attivo()),
-                "tv": ui.tv.elenco() if ui else [],
+                "tv": ui.tv.elenco() if ui else [], "app_tv": [] if self.lavori.in_corso("aggiorna_tv") else aggiorna_tv.da_aggiornare(),
                 "dispositivi": [{"id": k[:10], "tv": v.get("modo") == "tv", "nome": _descrivi_dispositivo(v.get("nome", ""), v.get("modo", "")),
                                  "creato": v.get("creato", "")}
                                 for k, v in (imp.get("web_sessioni") or {}).items()]}
@@ -3067,6 +3067,14 @@ class Pagine:
         if not ui.tv.decidi(c.get("codice"), consenti, lambda nome: ui._nuova_sessione(nome, "tv", giorni=365)):
             return {"ok": False, "errore": "Il codice è scaduto: chiedine uno nuovo dalla TV."}
         return {"ok": True, "testo": "TV collegata." if consenti else "Richiesta rifiutata."}
+
+    def a_aggiorna_tv(self, c):
+        """L'app della TV Samsung alla versione di questo PC. Solo dal PC, con un clic."""
+        from core import aggiorna_tv, lingua
+        if c.get("_remoto"):
+            return {"ok": False, "errore": "Questa si fa dal PC."}
+        ident = str(c.get("id") or "")
+        return self._job("aggiorna_tv", lingua.t("tv_app.titolo"), lambda log: aggiorna_tv.aggiorna(ident, log, getattr(self.app, "_chiusura", None)))
 
     def a_telefono_cavo(self, c):
         """Gli scaricamenti dell'app passano dal cavo quando il telefono è collegato. La prima volta servono i programmi di Google."""

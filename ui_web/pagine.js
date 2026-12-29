@@ -2057,6 +2057,7 @@ async function telefonoWeb() {
       ${d.cavo.attivo ? `<p class="spiega" id="tw-cavo" role="status">${statoCavo(d.cavo)}</p>` : ""}
       ${d.tv.map((x) => `<div class="opzione" role="status" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(tr("telefono.tv_chiede", "{name} wants to connect").replace("{name}", x.nome))}</b><small>${tr("telefono.tv_codice", "Allow it only if you see this code on the TV.")}</small></span>
         <span style="font-size:26px;font-weight:800;letter-spacing:.2em;font-family:var(--font-titoli)">${esc(x.codice)}</span>${bp(tr("telefono.tv_consenti", "Allow"), `data-tv="${esc(x.codice)}"`, "primario piccolo")}${bp(tr("telefono.tv_rifiuta", "Refuse"), `data-tv-no="${esc(x.codice)}"`, "fantasma piccolo")}</div>`).join("")}
+      ${d.app_tv.map((x) => `<div class="opzione" role="status" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(tr("tv_app.riga", "Update the app on {name}").replace("{name}", x.nome))}</b><small>${esc(tr("tv_app.riga_desc", "Leave the TV on with MyCinema open. Use the PC where you installed it the first time.").replace("{version}", x.versione))}</small></span>${bp(IC.aggiorna + tr("tv_app.aggiorna", "Update"), `data-app-tv="${esc(x.id)}"`, "primario piccolo")}</div>`).join("")}
       <div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${tr("telefono.pin","PIN")}</b><small>${tr("telefono.pin_una_volta","Lo chiede una volta sola per ogni telefono.")}</small></span>
         <span style="font-size:26px;font-weight:800;letter-spacing:.2em;font-family:var(--font-titoli)">${esc(d.pin)}</span>${bp(tr("telefono.nuovo_pin","Nuovo PIN"), 'id="tw-pin"', "fantasma piccolo")}</div>
       ${d.indirizzi.map((x) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(x.dove)}</b><small class="mono">${esc(x.url)}</small></span>
@@ -2073,13 +2074,14 @@ async function telefonoWeb() {
   if ($("[data-tw-cavo]", el)) $("[data-tw-cavo]", el).addEventListener("change", async (e) => { await fai("telefono_cavo", { valore: e.target.checked }); telefonoWeb(); });
   for (const [chiave, consenti] of [["tv", true], ["tvNo", false]])
     $$(consenti ? "[data-tv]" : "[data-tv-no]", el).forEach((b) => b.onclick = async () => { await fai("telefono_tv", { codice: b.dataset[chiave], consenti }); telefonoWeb(); });
+  $$("[data-app-tv]", el).forEach((b) => b.onclick = async () => { b.disabled = true; await fai("aggiorna_tv", { id: b.dataset.appTv }); telefonoWeb(); });
   // Una TV può chiedere di entrare mentre questa pagina è aperta: il codice deve comparire da solo.
   if (d.attivo) setTimeout(async () => {
     while (el.isConnected && el === $("#tw-corpo")) {
       let x;
       try { x = await pagina("telefono_web"); } catch (e) { x = null; }
       if (!el.isConnected || el.dataset.giro !== giro) return;
-      if (x && JSON.stringify([x.tv, x.cavo.attivo]) !== JSON.stringify([d.tv, d.cavo.attivo])) return telefonoWeb();
+      if (x && JSON.stringify([x.tv, x.app_tv, x.cavo.attivo]) !== JSON.stringify([d.tv, d.app_tv, d.cavo.attivo])) return telefonoWeb();
       if (x && $("#tw-cavo")) $("#tw-cavo").innerHTML = statoCavo(x.cavo);
       await new Promise((r) => setTimeout(r, 4000));
     }

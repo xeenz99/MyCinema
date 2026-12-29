@@ -48,7 +48,7 @@ class Base(unittest.TestCase):
             self.addCleanup(t.stop)
 
     def file(self):
-        c = Path(self.dir, "app_telefono")
+        c = Path(self.dir, "app_dispositivi")
         return sorted(os.listdir(c)) if c.is_dir() else []
 
 
@@ -73,7 +73,7 @@ class Pacchetto(Base):
         self.assertEqual(self.scaricati, [])
 
     def test_si_scarica_una_volta_e_ne_resta_uno(self):
-        c = Path(self.dir, "app_telefono")
+        c = Path(self.dir, "app_dispositivi")
         c.mkdir()
         (c / "MyCinema_Android_1.8.0-beta.37.apk").write_bytes(b"x")
         p = aggiorna_app.pacchetto()
@@ -93,11 +93,35 @@ class Pacchetto(Base):
         self.assertIsNotNone(aggiorna_app.pacchetto())
 
 
+class PacchettoTV(Base):
+    def test_stessa_strada_e_file_separati(self):
+        apk = aggiorna_app.pacchetto()
+        nome = f"MyCinema_TV_{V}.zip"
+        self.assertIsNone(aggiorna_app.pacchetto("TV"))   # not published
+        self.rel = rilascio(name=nome, browser_download_url=URL.replace(NOME, nome))
+        self.assertEqual(Path(aggiorna_app.pacchetto("TV")).read_bytes(), DATI)
+        self.assertEqual(self.file(), [NOME, nome])
+        self.assertTrue(os.path.isfile(apk))
+
+
 class Server(prove_app_tv.Accesso):
     """The same addresses as the phone calls, on the real server."""
     def test_solo_con_l_accesso(self):
         for percorso in ("/api/app?versione=1.8.0-beta.37", "/api/app_pacchetto"):
             self.assertEqual(self.chiedi("GET", percorso)[0], 403, percorso)
+
+    def test_la_tv_viene_annotata_senza_perdere_gli_ordini(self):
+        from core import aggiorna_tv
+        _tok, testa = self.entra()
+        visti, avvisi = [], []
+        corpo = {"dispositivo": "tv-prova-annotata", "nome": "TV", "app": "MyCinema per TV", "versione": "1.8.37", "attesa": 0}
+        with patch.object(self.srv.app, "notifica", lambda *a: avvisi.append(a)):
+            with patch.object(aggiorna_tv, "ricorda", lambda *a: visti.append(a) or True):
+                self.assertEqual(self.chiedi("POST", "/api/comandi", corpo, **testa)[:2], (200, {"ok": True, "ordini": []}))
+            with patch.object(aggiorna_tv, "ricorda", side_effect=OSError("disco")):
+                self.assertEqual(self.chiedi("POST", "/api/comandi", corpo, **testa)[:2], (200, {"ok": True, "ordini": []}))
+        self.assertEqual(visti, [("tv-prova-annotata", "MyCinema per TV", "1.8.37", "127.0.0.1")])
+        self.assertEqual(len(avvisi), 1)
 
     def test_risposta_e_file(self):
         _tok, testa = self.entra()
@@ -120,7 +144,7 @@ for _n in [n for n in dir(prove_app_tv.Accesso) if n.startswith("test_") and n n
 
 
 def load_tests(loader, _standard, _modello):
-    return unittest.TestSuite(loader.loadTestsFromTestCase(c) for c in (Pacchetto, Server))
+    return unittest.TestSuite(loader.loadTestsFromTestCase(c) for c in (Pacchetto, PacchettoTV, Server))
 
 
 if __name__ == "__main__":

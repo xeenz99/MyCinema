@@ -914,7 +914,7 @@ assert.deepEqual(chiamate,[990000,995000]);
         """Owner, 29 Dec: +10 from the phone moved the TV by 7, 8 or 11 seconds. The estimate of the PC no longer counts."""
         ascolto = (ROOT / "tv/js/ascolto.js").read_text(encoding="utf-8").replace('"use strict";', "")
         self.prova(ascolto + r"""
-Object.assign(globalThis,{Memoria:{leggi:()=>"tv-1"},Pc:{nomeTv:()=>"TV"},corpo:()=>({film:"a"})});
+Object.assign(globalThis,{Memoria:{leggi:()=>"tv-1"},Pc:{nomeTv:()=>"TV"},App:{versione:()=>"1.8.38"},corpo:()=>({film:"a"})});
 const invii=[]; Ascolto.manda=()=>{invii.push(Ascolto.stato(0).video.pos);return Promise.resolve();}; Ascolto.vivo=true;
 const p=player(100); p.cosa={film:"a"}; for (const k of ["passo","vai","annullaSalti","tempo","limiteSalto","durata"]) p[k]=Player[k];
 Object.assign(Player,p);

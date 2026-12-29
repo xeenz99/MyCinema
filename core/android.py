@@ -10,10 +10,14 @@ import io
 import os
 import shutil
 import subprocess
+import tempfile
 import urllib.request
 import zipfile
 
+from core import rete_sicura
+
 URL_PLATFORM_TOOLS = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip"
+MASSIMO_SCARICO, MASSIMO_APERTO = 64 << 20, 256 << 20   # today about 7 and 20 MB
 
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -40,23 +44,57 @@ def percorso_adb():
     return p if os.path.exists(p) else None
 
 
+def _installa_strumenti(dati, stop=None):
+    """Only the platform-tools folder, prepared apart and put in place complete: this archive never touches the other data."""
+    base = cartella_dati()
+    destinazione = os.path.join(base, "platform-tools")
+    provvisoria = tempfile.mkdtemp(prefix=".platform-tools-", dir=base)
+    try:
+        try:
+            with zipfile.ZipFile(io.BytesIO(dati)) as z:
+                voci = z.infolist()
+                nomi = [v.filename.split("/") for v in voci]
+                if (sum(v.file_size for v in voci) > MASSIMO_APERTO or ["platform-tools", "adb.exe"] not in nomi
+                        or any(n[0] != "platform-tools" or len(n) < 2 or any(x in (".", "..") or "\\" in x or ":" in x for x in n) for n in nomi)):
+                    raise ErroreAndroid("Gli strumenti Android scaricati non sono validi.")
+                for v in voci:
+                    if stop is not None and stop.is_set():
+                        raise InterruptedError("Download ADB interrotto.")
+                    z.extract(v, provvisoria)   # checks the CRC of every file
+        except zipfile.BadZipFile as exc:
+            raise ErroreAndroid("Gli strumenti Android scaricati non sono validi.") from exc
+        vecchia = os.path.join(provvisoria, "precedente")
+        if os.path.exists(destinazione):
+            os.replace(destinazione, vecchia)
+        try:
+            os.replace(os.path.join(provvisoria, "platform-tools"), destinazione)
+        except OSError:
+            if os.path.exists(vecchia):
+                os.replace(vecchia, destinazione)
+            raise
+    finally:
+        shutil.rmtree(provvisoria, ignore_errors=True)
+
+
 def scarica_adb(log=print, stop=None):
     """Scarica gli strumenti ufficiali Google (circa 7 MB) in modo interrompibile."""
     if stop is not None and stop.is_set():
         raise InterruptedError("Download ADB interrotto.")
     log("Scarico gli strumenti Android di Google (solo la prima volta)…")
-    with urllib.request.urlopen(URL_PLATFORM_TOOLS, timeout=60) as r:
-        parti = []
+    with rete_sicura.apri_api(urllib.request.Request(URL_PLATFORM_TOOLS), {"dl.google.com"}, 60) as r:
+        parti, letti = [], 0
         while True:
             if stop is not None and stop.is_set():
                 raise InterruptedError("Download ADB interrotto.")
             blocco = r.read(65536)
             if not blocco:
                 break
+            letti += len(blocco)
+            if letti > MASSIMO_SCARICO:
+                raise ErroreAndroid("Gli strumenti Android scaricati non sono validi.")
             parti.append(blocco)
         dati = b"".join(parti)
-    with zipfile.ZipFile(io.BytesIO(dati)) as z:
-        z.extractall(cartella_dati())
+    _installa_strumenti(dati, stop)
     p = percorso_adb()
     if not p:
         raise ErroreAndroid("Download degli strumenti Android non riuscito.")

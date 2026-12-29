@@ -1,4 +1,5 @@
 """Prove dei timeout e dell'interruzione cooperativa dei comandi ADB."""
+import io
 import os
 import shutil
 import subprocess
@@ -6,6 +7,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -152,10 +154,56 @@ class ProveADB(unittest.TestCase):
             self.assertEqual(android.dispositivi(stop=stop), [])
         self.assertIs(comando.call_args.kwargs["stop"], stop)
 
+    def _scarica(self, dati, dove, stop=None):
+        with (mock.patch.dict(android.os.environ, LOCALAPPDATA=dove), mock.patch.object(android.shutil, "which", return_value=None),
+              mock.patch.object(android.rete_sicura, "apri_api", return_value=io.BytesIO(dati)) as rete):
+            p = android.scarica_adb(lambda _t: None, stop)
+        self.assertEqual(rete.call_args.args[1], {"dl.google.com"})
+        return p
+
+    @staticmethod
+    def _archivio(**altri):
+        fuori = io.BytesIO()
+        with zipfile.ZipFile(fuori, "w") as z:
+            for nome, testo in {"platform-tools/adb.exe": "nuovo", "platform-tools/adb": "nuovo", **altri}.items():
+                z.writestr(nome, testo)
+        return fuori.getvalue()
+
+    def test_strumenti_android_messi_solo_se_completi(self):
+        """The archive contains programs that are then run: it stays in its folder and never leaves half of them."""
+        with tempfile.TemporaryDirectory() as t:
+            dati = Path(t) / "MyCinema"
+            (dati / "platform-tools").mkdir(parents=True)
+            (dati / "platform-tools" / "resto").write_text("a meta'")   # an earlier interruption
+            (dati / "visti.json").write_text("miei")
+            buono = self._archivio()
+            rotto = bytearray(buono)
+            rotto[rotto.index(b"nuovo")] ^= 1
+            pesante = mock.patch.object(android, "MASSIMO_SCARICO", 10)
+            cattivi = [b"<html>", buono[:-30], bytes(rotto), self._archivio(**{"visti.json": "altri"}),
+                       self._archivio(**{"platform-tools/../visti.json": "altri"}), self._archivio(**{"platform-tools/..\\visti.json": "altri"}),
+                       self._archivio(**{"C:/x": "altri"})]
+            for n, d in enumerate(cattivi):
+                with self.subTest(n), self.assertRaises(android.ErroreAndroid):
+                    self._scarica(d, t)
+            with pesante, self.assertRaises(android.ErroreAndroid):
+                self._scarica(buono, t)
+            with mock.patch.object(android, "MASSIMO_APERTO", 5), self.assertRaises(android.ErroreAndroid):
+                self._scarica(buono, t)
+            vero = android.os.replace
+            with (mock.patch.object(android.os, "replace", side_effect=lambda a, b: (_ for _ in ()).throw(OSError()) if str(a).endswith("platform-tools") and ".platform-tools-" in str(a) else vero(a, b)),
+                  self.assertRaises(OSError)):
+                self._scarica(buono, t)
+            self.assertEqual(sorted(x.name for x in dati.rglob("*")), ["platform-tools", "resto", "visti.json"])
+            self.assertEqual((dati / "visti.json").read_text(), "miei")
+            p = Path(self._scarica(buono, t))
+            self.assertEqual((p.parent, p.read_text()), (dati / "platform-tools", "nuovo"))
+            self.assertEqual(sorted(x.name for x in dati.iterdir()), ["platform-tools", "visti.json"])
+
     def test_scarica_adb_gia_interrotto_non_avvia_download(self):
         stop = threading.Event()
         stop.set()
-        with mock.patch.object(android.urllib.request, "urlopen") as apertura:
+        with mock.patch.object(android.rete_sicura, "apri_api") as apertura:
             with self.assertRaises(InterruptedError):
                 android.scarica_adb(stop=stop)
         apertura.assert_not_called()

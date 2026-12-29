@@ -454,6 +454,8 @@ enum Regole {
     }
     static func contoAllaRovescia(_ s: [Segmento], _ pos: Double, finito: Bool) -> Bool { finito || s.contains { $0.tipo == "coda" && pos >= $0.inizio && pos < $0.fine } }
     /// Il video si è fermato lontano dalla fine: non vale come visto.
+    /// Closed where it had just been opened: this iPhone does not want the video, it is not the network.
+    static func rifiutato(_ pos: Double, _ partenza: Double) -> Bool { abs(pos - partenza) < 2 }
     static func interrotto(_ pos: Double, _ durata: Double) -> Bool { durata > 0 && pos < durata * 0.9 }
     /// Come sul PC: dai titoli di coda se si conoscono, altrimenti il 90% ma non prima degli ultimi 10 minuti.
     static func finito(_ pos: Double, _ durata: Double, _ segmenti: [Segmento] = []) -> Bool {

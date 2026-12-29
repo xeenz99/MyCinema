@@ -129,7 +129,7 @@ import SwiftUI
                 audio = traccia ?? (locale ? linguaAudio.flatMap { l in v.audio.first { $0.lingua == l }?.indice } : nil) ?? v.audioScelto ?? prima
                 // I sottotitoli scelti valgono per tutta la serie; senza una scelta, i soli dialoghi stranieri che indica il PC.
                 sottotitolo = ricordata("sottotitoli").map { l -> Int? in l.isEmpty ? nil : v.sottotitoli.first { $0.lingua == l && !$0.forzati }?.indice ?? v.sottotitoli.first { $0.lingua == l }?.indice } ?? v.sottotitoloScelto
-                pos = da ?? v.posizione
+                pos = da ?? v.posizione; partenza = pos
                 if v.segmenti.isEmpty, !locale { video = v; v.segmenti = (try? await pc.segmenti(c)) ?? [] ; if Task.isCancelled { return } }
                 video = v
                 richiediAnteprime()
@@ -152,14 +152,20 @@ import SwiftUI
         if i.status == .readyToPlay { iniziato = true; mossoAlle = Date(); fermoDa = 0; tentativi = 0; tendina(); Task { if locale { await suona(audio) }; await mostraSottotitolo(sottotitolo) } }
         if i.status == .failed {
             Registro.scrivi("video: \((i.error as NSError?).map { "\($0.domain) \($0.code)" } ?? "guasto") a \(Int(pos)) s, " + (locale ? "sul telefono" : video?.sessione.isEmpty == true ? "diretto" : "preparato dal PC"))
-            // Il file com'è non si apre: una volta sola lo si fa preparare dal PC.
-            if !convertito, !locale, video?.sessione.isEmpty == true { convertito = true; return apri(pos, nil) }
-            // L'HDR passa com'è agli schermi che lo mostrano; se qui non si apre, il PC lo prepara con i colori normali.
-            if !senzaHdr, !locale, AVPlayer.eligibleForHDRPlayback { senzaHdr = true; return apri(pos, audio) }
-            // Preparato senza toccare il video e fermo a metà: l'ultima strada è convertirlo.
-            if !convertito, !locale { convertito = true; return apri(pos, audio) }
-            errore = tr("Questo video non parte.", "This video does not start.")
+            if !unAltroModo() { errore = tr("Questo video non parte.", "This video does not start.") }
         }
+    }
+    /// L'iPhone non vuole questo video: ogni volta si chiede al PC una versione più facile, dallo stesso punto. false: non ce ne sono più.
+    private func unAltroModo() -> Bool {
+        guard !locale else { return false }
+        // Il file com'è non si apre: una volta sola lo si fa preparare dal PC.
+        if !convertito, video?.sessione.isEmpty == true { convertito = true; apri(pos, nil); return true }
+        // L'HDR passa com'è agli schermi che lo mostrano; se qui non si apre, il PC lo prepara con i colori normali.
+        if !senzaHdr, AVPlayer.eligibleForHDRPlayback { senzaHdr = true }
+        else if !compatibile, qualita != "originale" { convertito = true; compatibile = true }   // l'ultima strada: convertirlo davvero
+        else if !convertito { convertito = true } else { return false }
+        apri(pos, audio)
+        return true
     }
     /// «auto», «originale» o i Mbit/s scelti a mano: la scelta a mano vince sempre.
     @AppStorage("player_qualita") var qualita = "auto"
@@ -313,8 +319,17 @@ import SwiftUI
     }
     /// Il flusso si è chiuso lontano dalla fine (PC riavviato, rete caduta): non è finito, si riprende da lì.
     private func interrotto() {
-        if locale || abs(pos - interrottoA) < 30 { interrottoA = -100; errore = tr("Il PC non risponde.", "The PC does not answer.") } else { interrottoA = pos; apri(pos, audio) }
+        // Captain Marvel and Loki on the owner's iPhone: «finished» half a second after opening, no error, nothing on the screen.
+        if Regole.rifiutato(pos, partenza) {
+            let i = player.currentItem, passati = i?.accessLog()?.events.last?.numberOfBytesTransferred ?? 0
+            Registro.scrivi("video: finito appena aperto a \(Int(pos)) s su \(Int(durata)), " + (locale ? "sul telefono" : video?.sessione.isEmpty == true ? "diretto" : "preparato dal PC") + (senzaHdr ? ", senza HDR" : "") + (convertito ? ", convertito" : "")
+                + ", durata letta \(Int(i?.duration.seconds.isFinite == true ? i!.duration.seconds : -1)), byte \(passati), errori \(i?.errorLog()?.events.suffix(3).map { "\($0.errorDomain) \($0.errorStatusCode)" } ?? [])")
+            if unAltroModo() { return }
+        }
+        if locale || abs(pos - interrottoA) < 30 { interrottoA = -100; errore = tr("Il video si è interrotto. Riprova.", "The video stopped. Try again.") } else { interrottoA = pos; apri(pos, audio) }
     }
+    /// Il punto da cui è partita l'ultima apertura.
+    private var partenza = 0.0
     private var interrottoA = -100.0
     @objc nonisolated private func finito(_ n: Notification) {
         Task { @MainActor in guard (n.object as? AVPlayerItem) === player.currentItem else { return }; if Regole.interrotto(pos, durata) { return interrotto() }; pos = durata; if !haProssimo || annullato { esci(fino: durata) } else { offreProssimo = true } }

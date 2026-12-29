@@ -654,6 +654,19 @@ final class RegoleNuoveProve: XCTestCase {
         try await finche("HEVC after a jump") { h.pos > 47 && !h.attesa }
         h.chiudi()
 
+        // Refused without an error, «finished» as soon as it opens (Captain Marvel, Loki): the PC is asked for an easier one, from the same point.
+        let r = Motore(pc, DaGuardare(cosa: .film(nuovo.id), nome: nuovo.titolo))
+        ora = r
+        r.avvia(20)
+        try await finche("opened", 60) { r.player.currentItem != nil }
+        let primo = r.player.currentItem
+        NotificationCenter.default.post(name: .AVPlayerItemDidPlayToEndTime, object: primo)
+        try await finche("another version after the refusal", 60) { r.player.currentItem != nil && r.player.currentItem !== primo || r.errore != nil }
+        try await finche("it plays from the same point", 100) { r.pos > 22 && r.pos < 45 && !r.attesa || r.errore != nil }
+        XCTAssertNil(r.errore, stato())
+        XCTAssertTrue(Registro.tutto.contains { $0.contains("finito appena aperto a 20 s") }, "\(Registro.tutto.suffix(4))")
+        r.chiudi()
+
         // A codec the iPhone cannot read: the PC converts it.
         let altro = try XCTUnwrap(home?.film.first { $0.titolo.hasPrefix("Iron Man") })
         let c = Motore(pc, DaGuardare(cosa: .film(altro.id), nome: altro.titolo))

@@ -124,7 +124,9 @@ class GestorePlayer:
         def traccia(voce, nome):
             return {"nome": " · ".join(x for x in (nome["titolo"] or nome["lingua"],) if x) or f"Traccia {voce['indice']}", **nome}
         risorsa = "/api/video/risorsa?sid=" + sid + "&r="
-        logging.info("player: MyCinema, %s, %d pezzi, preparazione %.1f s", lavoro.modalita, lavoro.pezzi, time.monotonic() - inizio)
+        v = info.get("video") or {}
+        logging.info("player: MyCinema, %s, %d pezzi, preparazione %.1f s, da %s; %s %sx%s %s", lavoro.modalita, lavoro.pezzi, time.monotonic() - inizio, round(posizione),
+                     v.get("codec"), v.get("larghezza"), v.get("altezza"), " ".join(str(v[k]) for k in ("profilo", "trasferimento") if v.get(k)) + (f" Dolby Vision {v.get('dv_profilo')}" if v.get("dolby_vision") else ""))
         return {"sessione": sid, "modalita": "conversione", "motore": "mycinema", "flusso": "/api/video/flusso.m3u8?sid=" + sid + access_suffix,
                 "flusso_completo": risorsa + "m" + access_suffix,
                 "titolo": os.path.basename(percorso)[:250], "versione": "", "durata_secondi": round(lavoro.durata, 1), "durata_ticks": int(lavoro.durata * 1e7),

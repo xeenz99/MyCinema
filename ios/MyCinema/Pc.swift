@@ -111,7 +111,10 @@ final class Pc {
     }
 
     /// Il lettore e le immagini non mandano la sessione: basta un biglietto, che apre solo video e locandine.
-    func apri() async throws { biglietto = try await chiedi("/api/biglietto").testo("b") }
+    /// Il PC risponde in un attimo: se la prima richiesta si perde (rete appena risvegliata) si riprova, invece di aspettare mezzo minuto sul nero.
+    func apri() async throws {
+        do { biglietto = try await chiedi("/api/biglietto", attesa: 6).testo("b") } catch Guasto.assente { biglietto = try await chiedi("/api/biglietto").testo("b") }
+    }
     func media(_ percorso: String?) -> URL? {
         guard let p = percorso, p.hasPrefix("/"), !p.hasPrefix("//") else { return nil }
         let ha = p.range(of: #"[?&]b="#, options: .regularExpression) != nil

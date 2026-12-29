@@ -480,8 +480,13 @@ def riordina_pc(cartella, mappa, log=print):
     try:
         with open(registro, encoding="utf-8") as f:
             prima = json.load(f)
-    except (OSError, ValueError):
+        if not isinstance(prima, list):
+            raise ValueError("struttura inattesa")
+    except FileNotFoundError:
         pass
+    except ValueError:   # rovinato: non si può più usare, ma non si cancella. Se è solo occupato ci si ferma (OSError)
+        prima = []
+        os.replace(registro, registro + ".rovinato")
     _scrivi_json_atomico(registro, prima + pianificati)
     try:
         import ctypes

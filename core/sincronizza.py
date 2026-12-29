@@ -4,7 +4,7 @@ import os
 
 from . import percorsi_profili
 
-IGNORA = {"desktop.ini", "thumbs.db", ".ds_store", ".devicedesk_rinomina.json"}
+IGNORA = {"desktop.ini", "thumbs.db", ".ds_store", ".devicedesk_rinomina.json", ".devicedesk_rinomina.json.rovinato"}
 # estensioni con cui i programmi di download e MyCinema segnano un file ancora incompleto: non è pronto
 IN_ARRIVO = (".part", ".dd_parziale", ".!qb", ".crdownload", ".tmp", ".partial", ".download")
 

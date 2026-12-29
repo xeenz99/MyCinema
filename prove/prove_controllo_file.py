@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core import analisi_video, controllo_file, pulizia_visti  # noqa: E402
+from core import analisi_video, android, controllo_file, media, pulizia_visti, registri  # noqa: E402
 from prove.prove_sottotitoli_scaricati import Cartella  # noqa: E402
 
 FFMPEG = shutil.which("ffmpeg") and shutil.which("ffprobe")
@@ -114,6 +114,77 @@ class ProveFileVeri(Cartella):
             with self.assertRaisesRegex(RuntimeError, "disco pieno"):
                 controllo_file.sistema_audio(str(self.film), lambda _m: None)
         self.assertEqual({p.name: p.read_bytes() for p in self.film.parent.iterdir()}, prima)
+
+    def _spento(self, punto, film=None):
+        """The conversion runs in another process that dies without any cleaning, as when the PC loses power."""
+        codice = f"""
+import os, shutil, sys
+sys.path.insert(0, {str(Path(controllo_file.__file__).parents[1])!r})
+from core import android, controllo_file, pulizia_visti
+android.cartella_dati = lambda **k: {android.cartella_dati()!r}
+controllo_file._strumento = shutil.which
+vero, volte = controllo_file._sposta_esclusivo, []
+def sposta(da, a):
+    volte.append(1)
+    if len(volte) == {punto}:
+        os._exit(9)
+    vero(da, a)
+controllo_file._sposta_esclusivo = sposta
+controllo_file._togli_originale = lambda p: os._exit(9)
+controllo_file.sistema_audio({str(film or self.film)!r}, lambda _m: None)
+"""
+        r = subprocess.run([sys.executable, "-c", codice], capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 9, r.stderr)
+
+    def test_spegnimento_durante_la_conversione(self):
+        """Whatever the moment, the next reading of the library finds the film and no leftovers."""
+        cartella, impronta = self.film.parent, self.film.read_bytes()
+        cestino = patch.object(pulizia_visti, "_nel_cestino", side_effect=lambda f: [os.remove(x) for x in f] or True)
+        for punto, codec in ((1, "dts"), (2, "dts"), (3, "eac3")):   # before the exchange, in the middle, before the Recycle Bin
+            with self.subTest(punto):
+                self._spento(punto)
+                self.assertEqual(self.film.exists(), punto != 2)
+                self.assertGreater(len(list(cartella.iterdir())), 1)
+                with cestino, patch("core.media.scheda_serie", return_value=None), patch("core.tmdb.attivo", return_value=False):
+                    _, film = media.analizza_libreria(str(cartella))
+                self.assertEqual([f[2] for f in film], [str(self.film)])
+                self.assertEqual([p.name for p in cartella.iterdir()], [self.film.name])
+                self.assertEqual(controllo_file.leggi(str(self.film))["audio"][0]["codec"], codec)
+                self.assertEqual(self.film.read_bytes() == impronta, codec == "dts")
+                self.assertEqual(registri.leggi(controllo_file._file_giornale(), dict), {})
+
+    def test_recupero_nel_dubbio_non_tocca_i_video(self):
+        cartella = self.film.parent
+        self._spento(2)
+        vecchio, = cartella.glob("*.originale")
+        buono = vecchio.read_bytes()
+        # A different file with the same name is not the film that was being converted.
+        vecchio.rename(self.dir / "vero")
+        vecchio.write_bytes(b"altro")
+        controllo_file.recupera_conversioni()
+        self.assertEqual((vecchio.read_bytes(), self.film.exists()), (b"altro", False))
+        vecchio.unlink()
+        (self.dir / "vero").rename(self.film)
+        # A damaged copy never sends the original away.
+        self._spento(3)
+        self.film.write_bytes(b"rovinato")
+        with patch.object(pulizia_visti, "_nel_cestino") as cestino, self.assertLogs(level="WARNING"):
+            controllo_file.recupera_conversioni()
+        cestino.assert_not_called()
+        self.assertEqual(vecchio.read_bytes(), buono)
+        # The disk is disconnected, then a work folder that is not ours.
+        voce = {"percorso": str(self.dir / "staccato" / "a.mkv"), "vecchio": "x", "nuovo": "y", "identita": [0, 0, 0, 0]}
+        registri.scrivi(controllo_file._file_giornale(), {"z": voce, str(cartella): dict(voce, percorso=str(cartella / "b.mkv"))})
+        with self.assertLogs(level="ERROR"):
+            controllo_file.recupera_conversioni()
+        self.assertEqual(len(registri.leggi(controllo_file._file_giornale(), dict)), 2)
+        self.assertEqual(vecchio.read_bytes(), buono)
+
+    def test_senza_giornale_non_si_converte(self):
+        prima = self.film.read_bytes()
+        with patch.object(registri, "scrivi", side_effect=OSError("full")), self.assertRaises(OSError):
+            controllo_file.sistema_audio(str(self.film), lambda _m: None)
+        self.assertEqual(([p.name for p in self.film.parent.iterdir()], self.film.read_bytes()), ([self.film.name], prima))
 
     def test_durata_e_tipo(self):
         if analisi_video._cv2() is None:

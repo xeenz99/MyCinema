@@ -73,6 +73,22 @@ def main():
         assert catalogo.annulla_riordino(cartella_pc) == 1
         assert os.path.exists(origine) and not os.path.exists(destinazione)
 
+        # An unreadable register is kept aside, one that is only busy stops the operation.
+        registro = os.path.join(cartella_pc, ".devicedesk_rinomina.json")
+        with open(registro, "w") as f:
+            f.write('[["a.mkv", "b')
+        assert catalogo.riordina_pc(cartella_pc, {"film.mkv": "Film/Film (2020).mkv"}) == 1
+        assert open(registro + ".rovinato").read() == '[["a.mkv", "b'
+        assert catalogo.annulla_riordino(cartella_pc) == 1 and os.path.exists(origine)
+        os.mkdir(registro)   # any read error that is not «missing»
+        try:
+            catalogo.riordina_pc(cartella_pc, {"film.mkv": "Film/Film (2020).mkv"})
+        except OSError:
+            pass
+        else:
+            raise AssertionError("Il riordino doveva fermarsi con il registro occupato")
+        assert os.path.exists(origine)
+
     print("OK correzioni salvate in modo atomico")
     print("OK un errore non altera il file precedente")
     print("OK registro di annullamento scritto prima dello spostamento")

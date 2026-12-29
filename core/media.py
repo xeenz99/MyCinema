@@ -498,6 +498,8 @@ def riconcilia_serie(analisi):
 
 def analizza_libreria(cartella, avanzamento=None, forza=False, osservazione=None):
     """Libreria completa con il confronto online. [{nome, locale, info, stagioni, mancanti, trovata}], film."""
+    from core import controllo_file
+    controllo_file.recupera_conversioni()   # un film rimasto a metà torna visibile già in questa lettura
     inventario = {}
     serie, film = libreria(cartella, inventario=inventario, osservazione=osservazione)
     cache = _carica_cache()

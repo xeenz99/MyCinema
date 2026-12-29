@@ -8,15 +8,17 @@ MP3, FLAC) va diretto.
 """
 
 import json
+import logging
 import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import tempfile
 import uuid
 
-from core import android, catalogo
+from core import android, catalogo, registri
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 AUDIO_NO_TV = {"dts", "truehd", "mlp"}
@@ -224,6 +226,85 @@ def _sposta_esclusivo(da, a):
         os.unlink(da)
 
 
+# Il giornale delle conversioni: se il PC si spegne durante lo scambio, il film avrebbe solo il nome «.originale», che la
+# libreria non riconosce, e la copia di lavoro resterebbe sul disco per sempre.
+_conversione = threading.Lock()
+_LAVORO = ".mycinema-audio-"
+
+
+def _file_giornale():
+    return os.path.join(android.cartella_dati(), "conversione_audio.json")
+
+
+def _annota(lavoro, voce=None):
+    """Scrive o, senza [voce], toglie una conversione dal giornale."""
+    d = registri.per_modificare(_file_giornale(), dict)
+    if voce is None and lavoro not in d:
+        return
+    d.pop(lavoro, None)
+    if voce is not None:
+        d[lavoro] = voce
+    registri.scrivi(_file_giornale(), d)
+
+
+def _togli_originale(vecchio):
+    from core import pulizia_visti
+    if os.name == "nt":
+        return pulizia_visti._nel_cestino([vecchio])
+    os.remove(vecchio)
+    return True
+
+
+def _togli_lavoro(lavoro, percorso):
+    """Solo la cartella fatta da MyCinema accanto al film, e solo ciò che ci ha messo dentro."""
+    if not os.path.lexists(lavoro):
+        return
+    if (os.path.islink(lavoro) or not os.path.basename(lavoro).startswith(_LAVORO)
+            or os.path.normcase(os.path.dirname(lavoro)) != os.path.normcase(os.path.dirname(os.path.abspath(percorso)))):
+        raise OSError("cartella di lavoro non riconosciuta")
+    for nome in ("audio.mkv", "audio.mp4"):
+        if os.path.lexists(os.path.join(lavoro, nome)):
+            os.remove(os.path.join(lavoro, nome))
+    os.rmdir(lavoro)
+
+
+def _recupera(lavoro, voce):
+    """True se di questa conversione non resta più niente da sistemare. Nel dubbio non tocca nessun video."""
+    from core import pulizia_visti
+    percorso, vecchio, nuovo = voce["percorso"], voce["vecchio"], voce["nuovo"]
+    if not os.path.isdir(os.path.dirname(percorso)):
+        return False   # disco scollegato: si riprova quando torna
+    if os.path.lexists(vecchio) and list(pulizia_visti.identita_file(vecchio)[:4]) == voce["identita"]:
+        if os.path.lexists(nuovo):   # lo scambio era finito, mancava solo il Cestino
+            if _copia_non_buona(leggi(vecchio), nuovo):
+                logging.warning("conversione audio interrotta: tengo sia l'originale sia la copia")
+                return False
+            if not _togli_originale(vecchio):
+                return False
+        elif not os.path.lexists(percorso):
+            _sposta_esclusivo(vecchio, percorso)
+            logging.warning("conversione audio interrotta: rimesso al suo posto il film originale")
+    _togli_lavoro(lavoro, percorso)
+    return True
+
+
+def recupera_conversioni():
+    """Prima di leggere la libreria: rimette a posto le conversioni dell'audio interrotte da uno spegnimento."""
+    if not os.path.exists(_file_giornale()) or not _conversione.acquire(blocking=False):
+        return
+    try:
+        for lavoro, voce in list(registri.leggi(_file_giornale(), dict).items()):
+            try:
+                if _recupera(lavoro, voce):
+                    _annota(lavoro)
+            except Exception:   # noqa: BLE001 - una voce storta non ferma le altre né la libreria
+                logging.exception("conversione audio interrotta: non riesco ancora a sistemarla")
+    except OSError:
+        logging.exception("giornale delle conversioni non leggibile")
+    finally:
+        _conversione.release()
+
+
 def sistema_audio(percorso, log=print, avanzamento=None):
     """Converte SOLO le tracce audio DTS/TrueHD in Dolby Digital Plus (E-AC3, lo legge ogni TV), copiando video
     e sottotitoli così come sono (veloce, nessuna perdita di qualità). L'originale va nel Cestino."""
@@ -236,9 +317,19 @@ def sistema_audio(percorso, log=print, avanzamento=None):
         return False
     base, est = os.path.splitext(percorso)
     est_out = ".mp4" if est.lower() == ".mp4" else ".mkv"
-    with tempfile.TemporaryDirectory(prefix=".mycinema-audio-", dir=os.path.dirname(os.path.abspath(percorso))) as lavoro:
-        tmp = os.path.join(lavoro, "audio" + est_out)
-        return _converti_audio(percorso, log, avanzamento, info, da_convertire, base, est, tmp, ffmpeg)
+    with _conversione:
+        lavoro = None
+        try:
+            with tempfile.TemporaryDirectory(prefix=_LAVORO, dir=os.path.dirname(os.path.abspath(percorso))) as lavoro:
+                tmp = os.path.join(lavoro, "audio" + est_out)
+                return _converti_audio(percorso, log, avanzamento, info, da_convertire, base, est, tmp, ffmpeg)
+        finally:
+            # Se il film non è tornato al suo posto la voce resta: ci pensa la prossima lettura della libreria.
+            if lavoro and not os.path.lexists(lavoro) and (os.path.lexists(percorso) or os.path.lexists(base + est_out)):
+                try:
+                    _annota(lavoro)
+                except OSError:
+                    logging.exception("giornale delle conversioni non aggiornato")
 
 
 def _converti_audio(percorso, log, avanzamento, info, da_convertire, base, est, tmp, ffmpeg):
@@ -256,6 +347,11 @@ def _converti_audio(percorso, log, avanzamento, info, da_convertire, base, est, 
     prima = pulizia_visti.identita_file(percorso)
     if shutil.disk_usage(os.path.dirname(os.path.abspath(percorso))).free < os.path.getsize(percorso) + 500 * 1024 ** 2:
         raise RuntimeError("non c'è abbastanza spazio sul disco")
+    vecchio_tmp = percorso + ".originale"
+    if os.path.lexists(vecchio_tmp):
+        vecchio_tmp = percorso + "." + uuid.uuid4().hex + ".originale"
+    _annota(os.path.dirname(tmp), {"percorso": os.path.abspath(percorso), "vecchio": os.path.abspath(vecchio_tmp),
+                                   "nuovo": os.path.abspath(nuovo), "identita": list(prima[:4])})
     log(f"Sistemo l'audio di {os.path.basename(percorso)}…")
     durata = (info.get("durata") or 0) * 60
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
@@ -280,10 +376,9 @@ def _converti_audio(percorso, log, avanzamento, info, da_convertire, base, est, 
     if motivo:
         os.remove(tmp)
         raise RuntimeError(f"conversione scartata, l'originale resta com'era: {motivo}")
+    with open(tmp, "r+b") as f:   # davvero sul disco prima di togliere l'originale
+        os.fsync(f.fileno())
     # l'originale nel Cestino, il nuovo al suo posto (stesso nome: visti e registro non cambiano)
-    vecchio_tmp = percorso + ".originale"
-    if os.path.lexists(vecchio_tmp):
-        vecchio_tmp = percorso + "." + uuid.uuid4().hex + ".originale"
     _sposta_esclusivo(percorso, vecchio_tmp)
     try:
         _sposta_esclusivo(tmp, nuovo)
@@ -291,10 +386,7 @@ def _converti_audio(percorso, log, avanzamento, info, da_convertire, base, est, 
         _sposta_esclusivo(vecchio_tmp, percorso)   # il film resta al suo posto, com'era
         os.remove(tmp)
         raise
-    if os.name == "nt":
-        if not pulizia_visti._nel_cestino([vecchio_tmp]):
-            log("  l'originale è rimasto accanto, con «.originale» in fondo al nome")
-    else:
-        os.remove(vecchio_tmp)
+    if not _togli_originale(vecchio_tmp):
+        log("  l'originale è rimasto accanto, con «.originale» in fondo al nome")
     time.sleep(0.2)
     return nuovo

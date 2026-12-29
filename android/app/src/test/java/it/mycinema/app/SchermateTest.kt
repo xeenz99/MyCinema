@@ -170,6 +170,18 @@ class SchermateTest {
         pagina.onNodeWithText("Uno").assertIsDisplayed()
     }
 
+    /** No line where the picture of the big title ends: its last rows are the colour of the page. */
+    @Test fun vetrinaSfumaSenzaRiga() {
+        mostra { Vetrina(Esempi.home.evidenza.take(1).map { it.copy(titolo = "Uno", motivo = "") }, emptyList(), gesti) }
+        val i = java.io.File("build/schermate/1c-sfumatura.png").also { pagina.onRoot().captureRoboImage(it.path) }.let { android.graphics.BitmapFactory.decodeFile(it.path) }
+        val fondo = android.graphics.Color.rgb(7, 7, 11)
+        fun lontano(y: Int) = i.getPixel(i.width - 5, y).let { p -> maxOf(kotlin.math.abs(android.graphics.Color.red(p) - android.graphics.Color.red(fondo)), kotlin.math.abs(android.graphics.Color.green(p) - android.graphics.Color.green(fondo)), kotlin.math.abs(android.graphics.Color.blue(p) - android.graphics.Color.blue(fondo))) }
+        val fine = 120 + i.width * 9 / 16   // 60 dp above the picture, two pixels each
+        assertTrue("the picture area is drawn", lontano(fine / 2) > 8)
+        for (y in fine - 8..fine + 8) assertTrue("row $y: ${lontano(y)}", lontano(y) <= 4)
+        for (y in 1 until fine) assertTrue("step at $y", kotlin.math.abs(lontano(y) - lontano(y - 1)) <= 4)
+    }
+
     @Test fun home() {
         mostra { val stato = androidx.compose.foundation.lazy.rememberLazyListState()
             Column { Box(Modifier.weight(1f)) { SchermataHome(Esempi.home, leggiScopri(Esempi.di("scopri")), gesti, stato = stato); BarraAlta(stato, 2, gesti.vai) }; MenuBasso(Scheda.HOME) { fatti += "tab ${it.name}" } } }

@@ -63,11 +63,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.SubcomposeLayout
 import coil.compose.AsyncImage
@@ -192,14 +189,14 @@ private fun ImmagineVetrina(t: Titolo) {
     val corrente = indice
     val url = percorsi.getOrNull(corrente)?.let { LocalImmagine.current(it) }
     val lati = LocalConfiguration.current.screenWidthDp > LARGA_VETRINA
-    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Colori.fondo, Color(0xFF211F2B), Colori.fondo))),
-        contentAlignment = Alignment.Center) {
-        Box(Modifier.widthIn(max = LARGA_VETRINA.dp).fillMaxWidth().aspectRatio(16f / 9f)
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(Modifier.widthIn(max = LARGA_VETRINA.dp).fillMaxWidth().aspectRatio(16f / 9f).background(Color(0xFF211F2B))
             .drawWithContent {
                 drawContent()
-                drawRect(Brush.verticalGradient(0f to Color.Transparent, .1f to Color.Black, .55f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-                if (lati) drawRect(Brush.horizontalGradient(0f to Color.Transparent, .14f to Color.Black, .86f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                // The page colour laid over the picture: a transparency mask left a black line at the edge.
+                val niente = Colori.fondo.copy(alpha = 0f)
+                drawRect(Brush.verticalGradient(0f to Colori.fondo, .1f to niente, .55f to niente, .97f to Colori.fondo, 1f to Colori.fondo))
+                if (lati) drawRect(Brush.horizontalGradient(0f to Colori.fondo, .14f to niente, .86f to niente, 1f to Colori.fondo))
             }) {
             if (url != null) AsyncImage(model = url, contentDescription = null, modifier = Modifier.fillMaxSize(),
                 contentScale = scalaVetrina, onError = { indice = corrente + 1 })

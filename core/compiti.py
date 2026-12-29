@@ -843,6 +843,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             return
         adesso = time.time()
         if adesso - stato["ultimo"] > 150:   # il controllo ogni minuto è saltato: il PC dormiva
+            logging.info("il PC ha dormito per %d minuti", (adesso - stato["ultimo"]) // 60)
             stato["risveglio"] = adesso
             stato["usato"] = False
         stato["ultimo"] = adesso
@@ -901,7 +902,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             return
         try:
             with blocco_sonno:
-                azioni = sorvegliante.controlla(sonno.sessioni_nostre(dispositivi.elenco(), dati._voce_ripresa))
+                azioni = sorvegliante.controlla(sonno.sessioni_nostre(dispositivi.elenco(), dati._voce_ripresa, dati._coda_di))
         except Exception:
             return
         if stop.is_set():
@@ -920,6 +921,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             if tipo == "chiedi":
                 try:
                     dispositivi.ordina(sid[3:], {"ordine": "sonno", "tipo": "chiedi", "titolo": seg["titolo"]})
+                    logging.info("%s è partito da solo: chiedo «Sei sveglio?»", seg["titolo"])
                 except Exception:
                     logging.exception("sei sveglio")
                 veloce = True
@@ -931,6 +933,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                     avanti=[sonno.titolo_di(i) for i in dict.fromkeys(seg["andati_avanti"][:-1])])})
             except Exception:
                 logging.exception("pausa sonno")
+            logging.info("nessuna risposta a «Sei sveglio?»: in pausa, si torna a %s", seg["titolo"])
             # subito: il punto dov'eri torna da riprendere e niente risulta visto (né da cancellare)
             try:
                 dati.torna_dove_eri(seg)
@@ -1082,8 +1085,10 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                 except Exception:
                     logging.exception("pulizia automatica rimandata")
             imp = impostazioni.carica()
-            # Di notte «Resta acceso»: il riposo del giorno è impostato anche in Windows, che altrimenti lo fermerebbe da solo.
-            guardando = bool(imp.get("sveglio_streaming", True) and ora_guarda) or notte_acceso(imp, time.time())
+            # Di notte decide MyCinema: il riposo del giorno è impostato anche in Windows, che altrimenti farebbe prima. «Resta acceso»
+            # si fermerebbe da solo, e con «Spegni» il PC si addormenterebbe soltanto: uno che dorme non può spegnersi.
+            adesso = time.time()
+            guardando = bool(imp.get("sveglio_streaming", True) and ora_guarda) or notte_acceso(imp, adesso) or di_notte(imp, adesso) is not None
             stato["giri"] = stato.get("giri", 0) + 1
             if guardava and not ora_guarda or stato["giri"] % 60 == 0:
                 archivio(app).aggiorna_visti()   # hai appena finito di guardare (o, per sicurezza, ogni ora)

@@ -202,6 +202,8 @@ class Dispositivi(Base):
         self.assertEqual(giro(3, 5, 3430)[0][0], "chiedi")
         tipo, sid, seg = giro(3, 85, 3510)[0]
         self.assertEqual((tipo, sid, sonno.titolo_di(seg["item"])["ep"]), ("pausa", "mc:tv-12345", 2))
+        coda = lambda v, durata: 1900 if (v["episodio"], durata) == (3, 2400.0) else 0   # noqa: E731
+        self.assertEqual(sonno.sessioni_nostre(dispositivi.elenco(), lambda v: dict(EP, episodio=v["ep"]), coda)[0]["NowPlayingItem"]["CodaS"], 1900)
         self.apri(app="MyCinema web")
         self.assertEqual(sonno.sessioni_nostre(dispositivi.elenco(), lambda v: EP), [])
 

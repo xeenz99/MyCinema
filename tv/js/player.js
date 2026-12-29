@@ -581,7 +581,7 @@ const Player = {
     if (chiave === "tracce" || chiave === "formato") { this.pannello = chiave; if (chiave === "formato") this.leggiBande().then(() => { this.disegnato = ""; this.disegna(); }); return this.mostra(); }
     if (/^q-/.test(chiave || "")) { this.pannello = false; return this.cambiaQualita(chiave.slice(2)); }
     if (/^f-/.test(chiave || "")) { this.formato(chiave.slice(2)); return this.disegna(); }
-    if (chiave === "prossimo" || chiave === "vai-prossimo") return this.prossimo();
+    if (chiave === "prossimo" || chiave === "vai-prossimo") { Ascolto.sveglio = true; return this.prossimo(); }   // pressed by hand: nobody to ask
     if (chiave === "annulla-prossimo") { this.annullato = true; this.offriProssimo = false; this.conto = 0; if (this.finito) return this.chiudi(); return this.aggiorna(); }
     if (chiave === "salta") {
       const s = this.salta;

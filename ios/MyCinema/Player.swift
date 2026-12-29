@@ -294,6 +294,8 @@ import SwiftUI
         if Regole.allaFine(s, durata) { esci(fino: durata) } else { vai(s.fine) }
     }
     func annullaProssimo() { annullato = true; offreProssimo = false }
+    /// Pressed by hand: whoever is watching is awake, the PC does not ask.
+    func scegliProssimo() { Ascolto.qui.sveglio = true; prossimo() }
     func prossimo() {
         guard let p = video?.prossimo, case .episodio(let serie, _, _) = cosa else { return }
         let n = nome.replacingOccurrences(of: #"\s*·?\s*S\d+E\d+.*$"#, with: "", options: .regularExpression) + " · " + sigla(p.st, p.ep)
@@ -695,7 +697,7 @@ struct Comandi: View {
                     comando("captions.bubble", tr("Audio e sottotitoli", "Audio and subtitles"), nomi) { foglio = foglio == .tracce ? nil : .tracce }
                     Spacer(minLength: 0)
                     comando("gearshape", tr("Impostazioni", "Settings"), nomi) { foglio = foglio == .opzioni ? nil : .opzioni }
-                    if m.haProssimo { Spacer(minLength: 0); comando("forward.end.fill", tr("Prossimo episodio", "Next episode"), nomi) { m.prossimo() } }
+                    if m.haProssimo { Spacer(minLength: 0); comando("forward.end.fill", tr("Prossimo episodio", "Next episode"), nomi) { m.scegliProssimo() } }
                     Spacer(minLength: 0)
                 }
             }.padding(.horizontal, 22).padding(.vertical, 8)
@@ -744,7 +746,7 @@ struct Comandi: View {
             if m.offreProssimo, let p = m.video?.prossimo {
                 let dettaglio = sigla(p.st, p.ep) + (m.conto > 0 ? tr(" · parte fra ", " · starts in ") + "\(max(1, (m.video?.prossimoDopo ?? 10) - m.conto + 1)) s" : "")
                 SchedaProssimo(titolo: tr("Prossimo episodio", "Next episode"), dettaglio: dettaglio,
-                               ridotta: ridotta, annulla: m.annullaProssimo, guarda: m.prossimo)
+                               ridotta: ridotta, annulla: m.annullaProssimo, guarda: m.scegliProssimo)
             }
             if let s = m.salta {
                 Button(action: tocco(m.saltaOra)) { Label(s.tipo == "sigla" ? tr("Salta sigla", "Skip intro") : s.tipo == "coda" ? tr("Salta titoli di coda", "Skip credits") : tr("Salta riassunto", "Skip recap"), systemImage: "forward.end.fill") }.buttonStyle(Pieno(stretto: true))

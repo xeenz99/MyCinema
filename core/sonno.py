@@ -48,8 +48,9 @@ def titolo_di(item):
     return json.loads(item[len(PREFISSO):])
 
 
-def sessioni_nostre(elenco, voce):
-    """I dispositivi con MyCinema come li legge il guardiano; voce(video) dà l'identità del titolo o None."""
+def sessioni_nostre(elenco, voce, coda=None):
+    """I dispositivi con MyCinema come li legge il guardiano; voce(video) dà l'identità del titolo o None,
+    coda(voce, durata) il secondo in cui cominciano i titoli di coda (0 se non si sa): da lì parte l'episodio dopo."""
     from core import dispositivi
     fuori = []
     for d in elenco:
@@ -61,6 +62,7 @@ def sessioni_nostre(elenco, voce):
             continue
         item = {"Id": PREFISSO + json.dumps({k: v[k] for k in dispositivi.CAMPI if k in v}, ensure_ascii=False, sort_keys=True), "RunTimeTicks": int(v["durata"] * TICK)}
         if quale["tipo"] == "episodio":
+            item["CodaS"] = coda(quale, v["durata"]) if coda else 0
             item.update(Type="Episode", SeriesName=quale["serie"], ParentIndexNumber=quale["stagione"], IndexNumber=quale["episodio"])
         else:
             item.update(Type="Movie", Name=quale["titolo"])
@@ -129,10 +131,14 @@ class Guardiano:
                 continue
             st = prima
             if it["Id"] != st["item"]:
-                finito = st["durata"] and st["pos"] >= st["durata"] - max(240, st["durata"] * 0.1)
+                # The last position is up to a minute old, and the apps start the next episode with the credits, which can last ten minutes.
+                arrivato = st["pos"] + (0 if st["pausa"] else max(0, adesso - st["t"]))
+                finito = st["durata"] and arrivato >= min(st["durata"] - max(240, st["durata"] * 0.1), st.get("coda") or st["durata"])
+                if ps.get("Sveglio") != st.get("sveglio"):   # ha premuto lui «prossimo»
+                    st["sveglio"], finito = ps.get("Sveglio"), False
                 if finito:   # l'episodio prima era alla fine: questo è partito da solo
                     st["automatici"].append({"item": st["item"], "titolo": st["titolo"]})
-                st.update(item=it["Id"], titolo=self._titolo(it), durata=durata, pos=pos, t=adesso)
+                st.update(item=it["Id"], titolo=self._titolo(it), durata=durata, pos=pos, t=adesso, coda=it.get("CodaS") or 0)
                 if not finito:   # hai scelto tu un altro episodio
                     self._interazione(st, it["Id"], pos)
                 elif not st["avvisato"] and chiedo:
@@ -158,7 +164,7 @@ class Guardiano:
                 if ps.get("Sveglio") != st.get("sveglio"):   # ha risposto «sì» sulla TV o sul telefono
                     st["sveglio"] = ps.get("Sveglio")
                     self._interazione(st, it["Id"], pos)
-                st.update(pos=pos, t=adesso)
+                st.update(pos=pos, t=adesso, coda=it.get("CodaS") or st.get("coda") or 0)
             st["pausa"] = pausa
             if st.get("chiesto_t") and adesso - st["chiesto_t"] >= attesa and not st["avvisato"]:
                 st["avvisato"] = True
@@ -175,7 +181,7 @@ class Guardiano:
 
     def _nuovo(self, s, it, pos, adesso):
         return {"item": it["Id"], "titolo": self._titolo(it), "durata": (it.get("RunTimeTicks") or 0) / TICK,
-                "pos": pos, "t": adesso, "pausa": bool((s.get("PlayState") or {}).get("IsPaused")),
+                "coda": it.get("CodaS") or 0, "pos": pos, "t": adesso, "pausa": bool((s.get("PlayState") or {}).get("IsPaused")),
                 "automatici": [], "avvisato": False, "sveglio": (s.get("PlayState") or {}).get("Sveglio"),
                 "segno_item": it["Id"], "segno_titolo": self._titolo(it), "segno_pos": pos}
 

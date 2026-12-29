@@ -99,7 +99,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     private lateinit var vista: PlayerView
     private var sessioneMedia: MediaSession? = null
     private var notifica: PlayerNotificationManager? = null
-    private val comandiSistema = ComandiSistema({ if (iniziato) vai(posizione() + it) }, { if (iniziato) vaiAlProssimo(finito = stato.prossimo != null || RegoleScarichi.finito(posizione(), durata(), segmenti())) })
+    private val comandiSistema = ComandiSistema({ if (iniziato) vai(posizione() + it) }, { if (iniziato) Ascolto.sveglio = true; if (iniziato) vaiAlProssimo(finito = stato.prossimo != null || RegoleScarichi.finito(posizione(), durata(), segmenti())) })
     private var pc: Pc? = null
 
     private var cosa: Cosa? = null
@@ -779,7 +779,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         comandi = { if (stato.comandi) { orologioComandi?.cancel(); stato = stato.copy(comandi = false) } else mostraComandi() },
         pannello = { stato = stato.copy(pannello = it); if (it != null) aggiornaTracce(); mostraComandi() }, blocca = { stato = stato.copy(bloccato = it, pannello = null); mostraComandi() },
         pip = ::entraRiquadro, orizzontale = { prefs.edit().putBoolean("player_orizzontale", it).apply(); stato = stato.copy(orizzontale = it); orientamento() },
-        salta = { Regole.daSaltare(segmenti(), posizione(), prossimo() == null)?.let { if (Regole.allaFine(it, durata())) finisci() else vai(it.fine) } }, prossimo = { vaiAlProssimo() }, annullaProssimo = { annullatoProssimo = true; stato = stato.copy(prossimo = null) },
+        salta = { Regole.daSaltare(segmenti(), posizione(), prossimo() == null)?.let { if (Regole.allaFine(it, durata())) finisci() else vai(it.fine) } }, prossimo = { Ascolto.sveglio = true; vaiAlProssimo() }, annullaProssimo = { annullatoProssimo = true; stato = stato.copy(prossimo = null) },
         riprova = { val da = stato.posizione.takeIf { it > 0 }; riprovato = false; lascia(tieni = da) { apri(da, audioScelto) } },
         qualita = ::cambiaQualita,
         anteprime = ::richiediAnteprime,

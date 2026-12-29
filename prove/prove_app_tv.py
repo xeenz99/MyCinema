@@ -208,6 +208,22 @@ class Accesso(unittest.TestCase):
         tok = self.srv._nuova_sessione("TV", "tv", giorni=365)
         return tok, {"Authorization": "Bearer " + tok}
 
+    def test_un_video_in_pausa_non_tiene_acceso_il_pc(self):
+        """Owner, 29 Dec: asleep with the video paused on the TV. What the app keeps saying by itself is not use."""
+        _tok, testa = self.entra()
+        video = {"film": "x", "pos": 100, "durata": 5000, "pausa": True}
+        self.srv.ultimo_telefono = 0
+        try:
+            self.chiedi("POST", "/api/posizioni", {"dispositivo": "TV", "aperto": True, "in_corso": False, "voci": []}, **testa)
+            self.chiedi("POST", "/api/comandi", {"dispositivo": "tv-in-pausa", "app": "MyCinema per TV", "attesa": 0, "video": video}, **testa)
+            self.chiedi("POST", "/api/video/ping?sid=x&pos=100&pausa=1&seq=1", {}, **testa)
+            self.assertEqual(self.srv.ultimo_telefono, 0)
+            self.assertFalse(self.srv.telefono_attivo(1800))
+            self.chiedi("POST", "/api/posizioni", {"dispositivo": "TV", "aperto": True, "in_corso": True, "voci": []}, **testa)
+            self.assertTrue(self.srv.telefono_attivo(1800))
+        finally:
+            self.srv.ultimo_telefono = 0
+
     def test_senza_sessione(self):
         self.assertEqual(self.chiedi("GET", "/api/tv")[:2], (200, {"mycinema": True}))
         for percorso in ("/api/home", "/api/biglietto", "/api/tv/altro", "/api/pagina?nome=telefono_web", "/img?u=x", "/api/scarica?film=x"):

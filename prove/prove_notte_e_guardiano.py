@@ -67,6 +67,27 @@ class ProveSeiSveglio(Cartella):
         sonno.togli_segnalibro(s["quando"])
         self.assertEqual(sonno.segnalibri(), [])
 
+    def test_titoli_di_coda_lunghi(self):
+        """Owner, 29 Dec: asleep, in the morning the series was further on. The next episode starts with the credits, eight minutes before the end."""
+        def ep(n, pos, coda=1680, **stato):
+            s = sessione(f"e{n}", pos, 2160, ep=n)
+            s["NowPlayingItem"]["CodaS"] = coda
+            s["PlayState"].update(stato)
+            return s
+        self.vai(0, ep(1, 1580))
+        self.vai(60, ep(1, 1640))   # the last known position is before the credits
+        self.assertEqual(self.vai(120, ep(2, 10)), [("chiedi", "Dark S01E02")])
+        self.assertEqual(self.vai(200, ep(2, 90)), [("pausa", "Dark S01E01")])
+        self.assertEqual(sonno.segnalibri()[0]["posizione"], 1580)
+        for nome, prima, dopo in (("another episode chosen half way", ep(1, 900), ep(5, 3)), ("credits not known yet", ep(1, 1640, 0), ep(2, 10)),
+                                  ("paused before the credits", ep(1, 1640, IsPaused=True), ep(2, 10)), ("«next» pressed in the credits", ep(1, 1690), ep(2, 10, Sveglio=7.0))):
+            with self.subTest(nome):
+                self.g = sonno.Guardiano()
+                self.vai(0, prima)
+                self.assertEqual(self.vai(60, dopo), [])
+                dopo["PlayState"]["PositionTicks"] += 300 * TICK
+                self.assertEqual(self.vai(360, dopo), [])
+
     def test_basta_pausa_salto_o_scelta_per_dire_sveglio(self):
         for nome, dopo in (("pausa", sessione("e2", 30, pausa=True, ep=2)), ("salto", sessione("e2", 900, ep=2)), ("altro episodio", sessione("e7", 3, ep=7))):
             with self.subTest(nome):
@@ -230,6 +251,28 @@ class Guardiano(Cartella):
         impostazioni.imposta("notte", "Come di giorno")
         self.minuti(25)
         self.assertEqual((self.s.sospendi.call_count, spegni.call_count), (1, 1))
+
+    def test_di_notte_windows_non_fa_prima(self):
+        """Owner, 29 Dec: «Shut down» after 30 minutes, but the 15 minutes of the day are also the timer of Windows: the PC fell asleep and stayed so."""
+        for chiave, valore in (("notte", "Spegni"), ("notte_da", "00:00"), ("notte_min", "30 min"), ("riposo_min", "15 min")):
+            impostazioni.imposta(chiave, valore)
+        spegni = self.applica(patch.object(spegnimento, "avvia"))
+        self.applica(patch.object(pc, "sveglia_alle"))
+        ora = self.applica(patch.object(compiti.time, "localtime", return_value=SimpleNamespace(tm_hour=23, tm_min=0, tm_year=2026, tm_mon=12, tm_mday=28)))
+        self.minuti(12)
+        self.s.tieni_sveglio.assert_not_called()   # by day the timer of Windows stays free
+        ora.return_value.tm_hour = 3
+        self.s.secondi_inattivo.return_value = 20 * 60
+        self.minuti(2)
+        self.s.tieni_sveglio.assert_called_once_with(True)
+        spegni.assert_not_called()
+        self.s.secondi_inattivo.return_value = 30 * 60
+        self.minuti()
+        spegni.assert_called_once()
+        self.s.sospendi.assert_not_called()
+        ora.return_value.tm_hour = 9
+        self.minuti()
+        self.s.tieni_sveglio.assert_called_with(False)
 
     def test_di_notte_resta_acceso_e_di_giorno_no(self):
         """Owner, 29 Dec: the sleep at night had no switch of its own. The timer of Windows is held too, but only in those hours."""

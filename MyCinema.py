@@ -568,6 +568,7 @@ if __name__ == "__main__":
         from core import giro_di_prova
         sentinella = giro_di_prova.Sentinella().avvia()
     app = App()
+    logging.info("MyCinema %s aperto%s", VERSIONE, " con Windows" if sfondo.avviato_in_sfondo() else "")
     # L'avviatore versionato considera riuscito l'avvio solo dopo che la UI ha
     # completato la fase iniziale; in caso contrario può tornare alla versione precedente.
     def _segnala_avvio_launcher():

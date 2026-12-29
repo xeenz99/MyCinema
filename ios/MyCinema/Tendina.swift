@@ -47,7 +47,7 @@ import MediaPlayer
         su(c.togglePlayPauseCommand) { m, _ in m.pausa() }
         su(c.skipBackwardCommand) { m, _ in m.passo(-(m.video?.salto ?? 10)) }
         su(c.skipForwardCommand) { m, _ in m.passo(m.video?.salto ?? 10) }
-        su(c.nextTrackCommand) { m, _ in m.prossimo() }
+        su(c.nextTrackCommand) { m, _ in m.scegliProssimo() }
         su(c.changePlaybackPositionCommand) { m, e in if let p = (e as? MPChangePlaybackPositionCommandEvent)?.positionTime { m.vai(p) } }
         c.previousTrackCommand.isEnabled = false
     }

@@ -347,12 +347,11 @@ class SchermateTest {
         mostra { SchermataImpostazioni("1.8.0", "http://192.168.1.10:47672/", true, true, false, "it", JSONObject("""{"versione":"1.8.0","recupera_nuovi":true}"""), gesti.indietro,
             GestiImpostazioni(avvisi = { fatti += "avvisi $it" }, soloWifi = { fatti += "wifi $it" }, pc = { k, v -> fatti += "$k $v" }, sveglia = {})) }
         foto("13-impostazioni")
-        pagina.onNodeWithText("Scarica solo con il Wi-Fi").performClick()
-        for (n in listOf("Solo se lo scelgo", "Sottotitoli delle scene in lingua straniera", "Episodi appena usciti in Da recuperare")) {
+        for (n in listOf("Solo se lo scelgo", "Traduci le scene in lingua straniera", "Scarica solo con il Wi-Fi", "Ricordami gli episodi appena usciti")) {
             pagina.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(n))
             pagina.onNodeWithText(n).performClick()
         }
-        assertEquals(listOf("wifi false", "prossimo_dopo 0", "sottotitoli_forzati false", "recupera_nuovi false"), fatti)
+        assertEquals(listOf("prossimo_dopo 0", "sottotitoli_forzati false", "wifi false", "recupera_nuovi false"), fatti)
     }
 }
 

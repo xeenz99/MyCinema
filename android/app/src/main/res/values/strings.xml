@@ -94,7 +94,7 @@
     <string name="picture_original">Originale</string>
     <string name="picture_fill">Riempi, tagliando i bordi</string>
     <string name="picture_stretch">Allunga a tutto schermo</string>
-    <string name="auto_skip">Salta le sigle da solo</string>
+    <string name="auto_skip">Salta la sigla da sola</string>
     <string name="lock">Blocca i tocchi</string>
     <string name="unlock">Tieni premuto per sbloccare</string>
     <string name="pip">Riquadro sopra le altre app</string>
@@ -194,15 +194,14 @@
     <string name="sign_out">Scollega il telefono</string>
     <string name="sign_out_help">Al prossimo accesso serve il PIN. I video scaricati restano.</string>
     <string name="language">Lingua</string>
-    <string name="on_mycinema">MyCinema sul PC</string>
-    <string name="set_new_episodes">Episodi appena usciti in Da recuperare</string>
-    <string name="set_new_episodes_help">Solo per le serie che segui.</string>
+    <string name="on_mycinema">Per tutti i tuoi dispositivi</string>
+    <string name="set_new_episodes">Ricordami gli episodi appena usciti</string>
+    <string name="set_new_episodes_help">In «Da recuperare», solo per le serie che segui.</string>
     <string name="set_phone_notifications">Avvisi con ntfy</string>
     <string name="set_phone_notifications_help">Subito e anche fuori casa, con l’app ntfy collegata sul PC. Se è acceso, l’app non li ripete.</string>
-    <string name="set_weekly">Riepilogo della domenica</string>
-    <string name="set_weekly_help">Cosa hai visto, cosa è arrivato, cosa esce.</string>
+    <string name="set_weekly">Riepilogo della domenica sera</string>
+    <string name="set_weekly_help">Cosa hai visto, cosa è arrivato e cosa esce.</string>
     <string name="on_pc_only">Cartelle, pulizia, backup e aggiornamenti si gestiscono dal PC.</string>
-    <string name="sources">Fonti dei dati</string>
     <string name="sources_text" formatted="false">This product uses the TMDB API but is not endorsed or certified by TMDB.\nTrame, locandine e voti vengono da TMDB, che non approva né certifica questa app. Uscite ed episodi delle serie: TVmaze, licenza CC BY-SA.</string>
     <string name="versions">App %1$s · PC %2$s</string>
     <string name="watch_on">Guarda su un altro dispositivo</string>
@@ -257,16 +256,15 @@
     <string name="sleep_stay">Continua da qui</string>
     <string name="up_next">Prossimo</string>
     <string name="next_to_watch">Il prossimo da vedere</string>
-    <string name="set_controls">Player di questo telefono</string>
-    <string name="set_forced_subs">Sottotitoli delle scene in lingua straniera</string>
-    <string name="set_longer_subs">Sottotitoli a schermo più a lungo</string>
-    <string name="set_jump">Tasti avanti e indietro</string>
+    <string name="set_controls">Riproduzione su questo telefono</string>
+    <string name="set_forced_subs">Traduci le scene in lingua straniera</string>
+    <string name="set_longer_subs">Lascia i sottotitoli più a lungo</string>
+    <string name="set_jump">Avanti e indietro</string>
     <string name="set_seconds">%1$d s</string>
-    <string name="set_next">L\'episodio dopo parte dopo</string>
+    <string name="set_next">Episodio successivo, dopo la fine</string>
     <string name="set_next_manual">Solo se lo scelgo</string>
-    <string name="set_awake">Tempo per rispondere a «Sei sveglio?»</string>
-    <string name="set_other_recs">Consigli di tendenza e più votati</string>
-    <string name="set_other_recs_help">Uno ogni tre, oltre a quelli legati a ciò che hai visto.</string>
+    <string name="set_other_recs">Consigliami anche i titoli più popolari</string>
+    <string name="set_other_recs_help">Spento: solo titoli simili a quelli che hai visto.</string>
     <string name="rec_trending">Molto seguito questa settimana</string>
     <string name="rec_top">Tra i più votati</string>
     <string name="rec_because">Perché hai visto %1$s</string>
@@ -296,7 +294,7 @@
     <string name="follows_phone">Il video gira insieme al telefono.</string>
     <string name="avoid_camera">Lascia fuori la fotocamera</string>
     <string name="app_alerts">Avvisi su questo telefono</string>
-    <string name="app_alerts_help">Nuovi episodi, arrivi e cose da controllare. L’app chiede al PC circa ogni 15 minuti.</string>
+    <string name="app_alerts_help">Episodi usciti, video arrivati e cose da controllare. Possono arrivare con circa 15 minuti di ritardo.</string>
     <string name="app_alerts_ntfy">Ora arrivano con ntfy: spegnilo qui sotto per riceverli da quest’app.</string>
     <string name="delete_all">Cancella tutte</string>
     <string name="delete_notification">Cancella «%1$s»</string>
@@ -339,9 +337,11 @@
     <string name="pc_off_undone">Annullato: il PC resta acceso</string>
     <string name="also_download">Scarica anche su</string>
     <string name="also_download_done">Lo scaricherà anche %1$s, appena apre MyCinema</string>
-    <string name="set_rewind">Torna un po’ indietro dopo una pausa lunga</string>
-    <string name="set_rewind_help">5 secondi dopo 5 minuti, 10 dopo un’ora, 20 dopo un giorno.</string>
     <string name="report">Segnala un problema</string>
-    <string name="report_help">Prepara un file da allegare: versione, impostazioni e registro. Niente parte da solo, e non ci sono PIN o indirizzi.</string>
+    <string name="report_help">Un file da mandare a chi ti aiuta. Non parte da solo e non contiene PIN o indirizzi.</string>
     <string name="close">Chiudi</string>
+    <string name="your_pc">Il tuo PC</string>
+    <string name="help_info">Aiuto e informazioni</string>
+    <string name="skip_help">Spento: compare il pulsante «Salta» e decidi tu.</string>
+    <string name="forced_help">Mostra da solo quei sottotitoli, se il film li ha.</string>
 </resources>

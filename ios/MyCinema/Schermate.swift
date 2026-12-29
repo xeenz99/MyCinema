@@ -491,45 +491,45 @@ struct Impostazioni: View {
     private struct FilePronto: Identifiable { let id = UUID(); let url: URL }
     var body: some View {
         Form {
+            // Stesso ordine e stessi nomi della pagina del PC; ogni gruppo dice per chi vale.
+            if delPc != nil {
+                Section(tr("Riproduzione su questo iPhone", "Playback on this iPhone")) {
+                    numero("salto_s", 10, tr("Avanti e indietro", "Forward and back"), [5, 10, 15, 30])
+                    numero("prossimo_dopo", 10, tr("Episodio successivo, dopo la fine", "Next episode, after the end"), [0, 5, 10, 15, 30])
+                    si("salta_sigle", tr("Salta la sigla da sola", "Skip intros automatically"), tr("Spento: compare il pulsante «Salta» e decidi tu.", "Off: the “Skip” button appears and you decide."))
+                    si("sottotitoli_forzati", tr("Traduci le scene in lingua straniera", "Translate scenes in a foreign language"), tr("Mostra da solo quei sottotitoli, se il film li ha.", "Shows those subtitles by itself, if the movie has them."))
+                    Toggle(tr("Tieni il video in orizzontale", "Keep the video horizontal"), isOn: $orizzontale)
+                }.listRowBackground(Colori.pannello)
+            }
             Section(tr("Questo iPhone", "This iPhone")) {
-                Toggle(tr("Avvisi su questo iPhone", "Alerts on this iPhone"), isOn: $avvisi).onChange(of: avvisi) { _ in Avvisi.permesso(); Avvisi.programma() }
-                Text(delPc?.si("ntfy_attivo") == true ? tr("Ora arrivano con ntfy: spegnilo sul PC per riceverli da quest'app.", "They now arrive with ntfy: turn it off on the PC to get them from this app.") : tr("Nuovi episodi, arrivi e cose da controllare. Decide iOS ogni quanto guardare: possono arrivare con un po' di ritardo.", "New episodes, arrivals and things to check. iOS decides how often to look: they can arrive a little late.")).font(.footnote).foregroundColor(Colori.debole)
+                Toggle(isOn: $avvisi) { spiegata(tr("Avvisi su questo iPhone", "Alerts on this iPhone"), delPc?.si("ntfy_attivo") == true ? tr("Ora arrivano con ntfy: spegnilo sul PC per riceverli da quest'app.", "They now arrive with ntfy: turn it off on the PC to get them from this app.") : tr("Episodi usciti, video arrivati e cose da controllare. Decide iOS ogni quanto guardare: possono arrivare in ritardo.", "Episodes released, videos arrived and things to check. iOS decides how often to look: they can be late.")) }.onChange(of: avvisi) { _ in Avvisi.permesso(); Avvisi.programma() }
                 Toggle(tr("Scarica solo con il Wi-Fi", "Download on Wi-Fi only"), isOn: $scarichi.soloWifi)
-                Toggle(tr("Tieni il video in orizzontale", "Keep the video horizontal"), isOn: $orizzontale)
+                if delPc == nil { Toggle(tr("Tieni il video in orizzontale", "Keep the video horizontal"), isOn: $orizzontale) }
                 Picker(tr("Lingua", "Language"), selection: $stato.lingua) { Text("Italiano").tag("it"); Text("English").tag("en") }
             }.listRowBackground(Colori.pannello)
             if delPc != nil {
-                Section(header: Text(tr("Player di questo iPhone", "Player on this iPhone"))) {
-                    numero("salto_s", 10, tr("Tasti avanti e indietro", "Back and forward keys"), [5, 10, 15, 30])
-                    numero("prossimo_dopo", 10, tr("L'episodio dopo parte dopo", "The next episode starts after"), [0, 5, 10, 15, 30])
-                    si("salta_sigle", tr("Salta le sigle da solo", "Skip intros automatically"))
-                    si("torna_indietro", tr("Torna un po\u{2019} indietro dopo una pausa lunga", "Go back a little after a long pause"))
-                    si("sottotitoli_forzati", tr("Sottotitoli delle scene in lingua straniera", "Subtitles for foreign scenes"))
-                }.listRowBackground(Colori.pannello)
-                Section(tr("MyCinema sul PC", "MyCinema on the PC")) {
-                    numero("sonno_attesa_s", 75, tr("Tempo per rispondere a «Sei sveglio?»", "Time to answer “Are you awake?”"), [45, 75, 120, 180])
-                    si("consigli_altro", tr("Consigli di tendenza e più votati", "Popular and top rated suggestions"))
-                    si("recupera_nuovi", tr("Episodi appena usciti in Da recuperare", "New episodes in To catch up"))
-                    si("riepilogo_settimana", tr("Riepilogo della domenica", "Sunday summary"))
+                Section(tr("Per tutti i tuoi dispositivi", "For all your devices")) {
+                    si("recupera_nuovi", tr("Ricordami gli episodi appena usciti", "Remind me of episodes just released"), tr("In «Da recuperare», solo per le serie che segui.", "In “To catch up”, only for shows you follow."))
+                    si("consigli_altro", tr("Consigliami anche i titoli più popolari", "Recommend popular titles too"), tr("Spento: solo titoli simili a quelli che hai visto.", "Off: only titles similar to those you watched."))
+                    si("riepilogo_settimana", tr("Riepilogo della domenica sera", "Sunday evening summary"), tr("Cosa hai visto, cosa è arrivato e cosa esce.", "What you watched, what arrived and what is coming."))
                 }.listRowBackground(Colori.pannello)
             }
             Section(tr("Il tuo PC", "Your PC")) {
-                Text(stato.pc?.origine ?? "").foregroundColor(Colori.debole)
-                Button(tr("Cambia indirizzo", "Change address")) { stato.collega(nil) }
-                if stato.mac != nil { Button(stato.svegliando ? tr("Sveglio il PC…", "Waking the PC…") : tr("Sveglia il PC", "Wake the PC")) { stato.svegliaPc() }.disabled(stato.svegliando) }
                 if delPc != nil {
                     Button(tr("Metti il PC a riposo", "Put the PC to sleep")) { arresto = Arresto(scelta: "sospendi") }
                     Button(tr("Spegni il PC", "Shut down the PC")) { arresto = Arresto(scelta: "spegni") }
                 }
-                Button(tr("Segnala un problema", "Report a problem")) { segnala() }
-                Text(tr("Prepara un file da allegare: versione, impostazioni e registro. Niente parte da solo, e non ci sono PIN o indirizzi.", "Prepares a file to attach: version, settings and log. Nothing is sent by itself, and there are no PINs or addresses.")).font(.footnote).foregroundColor(Colori.debole)
-                Button(tr("Esci da questo PC", "Sign out of this PC"), role: .destructive) { stato.pc?.esci(); stato.home = .pin }
-                Text("App \(Pc.versione) · PC \(delPc?.opz("versione") ?? "—")").font(.footnote).foregroundColor(Colori.debole)
+                if stato.mac != nil { Button(stato.svegliando ? tr("Sveglio il PC…", "Waking the PC…") : tr("Sveglia il PC", "Wake the PC")) { stato.svegliaPc() }.disabled(stato.svegliando) }
+                Button { stato.collega(nil) } label: { spiegata(tr("Cambia indirizzo", "Change address"), stato.pc?.origine ?? "") }
+                Button(tr("Scollega questo iPhone", "Disconnect this iPhone"), role: .destructive) { stato.pc?.esci(); stato.home = .pin }
+                if delPc != nil { Text(tr("Cartelle, pulizia, backup e aggiornamenti si gestiscono dal PC.", "Folders, cleanup, backup and updates are managed on the PC.")).font(.footnote).foregroundColor(Colori.debole) }
             }.listRowBackground(Colori.pannello)
-            Section(tr("Fonti dei dati", "Data sources")) {
+            Section(tr("Aiuto e informazioni", "Help and information")) {
+                Button { segnala() } label: { spiegata(tr("Segnala un problema", "Report a problem"), tr("Un file da mandare a chi ti aiuta. Non parte da solo e non contiene PIN o indirizzi.", "One file to send to whoever helps you. It is not sent by itself and has no PINs or addresses.")) }
                 Image("Tmdb").accessibilityLabel("TMDB")
                 Text("This product uses the TMDB API but is not endorsed or certified by TMDB.").font(.footnote)
                 Text(tr("Trame, locandine e voti vengono da TMDB, che non approva né certifica questa app. Uscite ed episodi delle serie: TVmaze, licenza CC BY-SA.", "TMDB provides plots, posters and ratings. TV schedules and episodes: TVmaze, CC BY-SA license.")).font(.footnote).foregroundColor(Colori.debole)
+                Text("App \(Pc.versione) · PC \(delPc?.opz("versione") ?? "—")").font(.footnote).foregroundColor(Colori.debole)
             }.listRowBackground(Colori.pannello)
         }.scrollContentBackground(.hidden).navigationTitle(tr("Impostazioni", "Settings"))
         .confirmationDialog(arresto.map(titolo) ?? "", isPresented: Binding(get: { arresto != nil }, set: { if !$0 { arresto = nil } }), titleVisibility: .visible, presenting: arresto) { a in
@@ -577,7 +577,10 @@ struct Impostazioni: View {
             do { try testo.write(to: u, atomically: true, encoding: .utf8); file = FilePronto(url: u) } catch { stato.di(tr("Non riesco a scrivere il file.", "I cannot write the file.")) }
         }
     }
-    private func si(_ k: String, _ nome: String) -> some View { Toggle(nome, isOn: Binding(get: { delPc?.si(k) ?? false }, set: { imposta(k, $0) })) }
+    private func si(_ k: String, _ nome: String, _ spiega: String) -> some View { Toggle(isOn: Binding(get: { delPc?.si(k) ?? false }, set: { imposta(k, $0) })) { spiegata(nome, spiega) } }
+    private func spiegata(_ nome: String, _ spiega: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) { Text(nome); if !spiega.isEmpty { Text(spiega).font(.footnote).foregroundColor(Colori.debole) } }
+    }
     private func numero(_ k: String, _ base: Int, _ nome: String, _ valori: [Int]) -> some View {
         Picker(nome, selection: Binding(get: { delPc?.intero(k) ?? base }, set: { imposta(k, $0) })) { ForEach(valori, id: \.self) { Text($0 == 0 ? tr("Solo se lo scelgo", "Only when I choose it") : "\($0) s").tag($0) } }
     }

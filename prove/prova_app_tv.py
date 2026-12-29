@@ -425,7 +425,7 @@ class App(Prova):
         self.b.js("window.PRIMA=App.pila.slice()")
         self.menu("Settings")
         self.premi("ok")
-        self.testo("Skip intros automatically", "Subtitles for foreign scenes")
+        self.testo("Skip intros automatically", "Translate scenes in a foreign language")
         self.b.js("Fuoco.metti(document.querySelector('[data-posto=\"salta_sigle-true\"]'))")
         self.premi("ok")
         self.attendi("document.activeElement.dataset.posto==='salta_sigle-true'&&document.activeElement.classList.contains('si')", "chosen on this TV")

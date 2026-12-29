@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -61,9 +62,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.SubcomposeLayout
 import coil.compose.AsyncImage
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -82,6 +88,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -176,20 +184,32 @@ internal fun immaginiVetrina(t: Titolo) =
 
 internal val scalaVetrina = ContentScale.Fit
 
+/** L'immagine intera, che sfuma nello sfondo: in alto appena, in basso sotto il testo, e ai lati quando lo schermo è più largo. */
 @Composable
 private fun ImmagineVetrina(t: Titolo) {
     val percorsi = immaginiVetrina(t)
     var indice by remember(t.id, percorsi) { mutableIntStateOf(0) }
     val corrente = indice
     val url = percorsi.getOrNull(corrente)?.let { LocalImmagine.current(it) }
+    val lati = LocalConfiguration.current.screenWidthDp > LARGA_VETRINA
     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Colori.fondo, Color(0xFF211F2B), Colori.fondo))),
         contentAlignment = Alignment.Center) {
-        Box(Modifier.widthIn(max = 480.dp).fillMaxWidth().aspectRatio(16f / 9f)) {
+        Box(Modifier.widthIn(max = LARGA_VETRINA.dp).fillMaxWidth().aspectRatio(16f / 9f)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(Brush.verticalGradient(0f to Color.Transparent, .1f to Color.Black, .55f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                if (lati) drawRect(Brush.horizontalGradient(0f to Color.Transparent, .14f to Color.Black, .86f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+            }) {
             if (url != null) AsyncImage(model = url, contentDescription = null, modifier = Modifier.fillMaxSize(),
                 contentScale = scalaVetrina, onError = { indice = corrente + 1 })
         }
     }
 }
+
+private const val LARGA_VETRINA = 480
+/** Quanto il testo sale sulla parte sfumata dell'immagine. */
+private val SOPRA_IMMAGINE = 30.dp
 
 internal class CodaCopertine(val disponibili: Set<String>, val dentro: Set<String>, val cambia: (String, Boolean) -> Unit)
 internal val LocalCoda = androidx.compose.runtime.staticCompositionLocalOf<CodaCopertine?> { null }
@@ -210,31 +230,53 @@ internal fun TastoCoda(id: String?, nome: String, modifier: Modifier = Modifier)
     }
 }
 
+/**
+ * I titoli grandi della Home. Tutte le pagine sono alte uguale, quanto serve al testo più lungo: scorrendo, immagine, pulsanti,
+ * puntini e righe sotto restano fermi, anche con i caratteri grandi.
+ */
 @Composable
-private fun Vetrina(titoli: List<Titolo>, continua: List<Ripresa>, gesti: Gesti) {
+internal fun Vetrina(tutti: List<Titolo>, continua: List<Ripresa>, gesti: Gesti) {
+    val titoli = remember(tutti) { tutti.distinctBy { it.chiave } }
     val pagine = rememberPagerState { titoli.size }
-    Box {
-        HorizontalPager(pagine, Modifier.fillMaxWidth()) { i ->
-            val t = titoli[i]
-            Column(Modifier.fillMaxWidth().clickable { gesti.apri(t) }.statusBarsPadding().padding(top = 60.dp)) {
+    SubcomposeLayout(Modifier.fillMaxWidth()) { spazio ->
+        val libero = spazio.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)
+        val alto = titoli.indices.maxOf { i ->
+            subcompose(i) { Box(Modifier.clearAndSetSemantics {}) { TestiVetrina(titoli[i], continua, gesti) } }.maxOf { it.measure(libero).height }
+        }.toDp()
+        val vista = subcompose("pagine") { PagineVetrina(titoli, pagine, alto, continua, gesti) }.map { it.measure(libero) }
+        layout(spazio.maxWidth, vista.maxOf { it.height }) { vista.forEach { it.place(0, 0) } }
+    }
+}
+
+@Composable
+private fun PagineVetrina(titoli: List<Titolo>, pagine: PagerState, alto: Dp, continua: List<Ripresa>, gesti: Gesti) = Box {
+    // La chiave tiene lo stesso titolo davanti anche quando la Home si rilegge e l'ordine cambia.
+    HorizontalPager(pagine, Modifier.fillMaxWidth(), key = { titoli[it].chiave }, verticalAlignment = Alignment.Top) { i ->
+        val t = titoli[i]
+        Box(Modifier.fillMaxWidth().clickable { gesti.apri(t) }.statusBarsPadding().padding(top = 60.dp)) {
+            Column {
                 ImmagineVetrina(t)
-                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 34.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    motivo(t.motivo)?.let { Text(stringResource(it).uppercase(), color = Colori.accento, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp) }
-                    Text(t.titolo, Modifier.semantics { heading() }, color = Color.White, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    DatiTitolo(t)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { AzioniVetrina(t, continua, gesti) }
-                }
+                Spacer(Modifier.height((alto - SOPRA_IMMAGINE).coerceAtLeast(0.dp)))
             }
+            Box(Modifier.align(Alignment.BottomStart)) { TestiVetrina(t, continua, gesti) }
         }
-        if (titoli.size > 1) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp), Arrangement.spacedBy(6.dp)) {
-            repeat(titoli.size) { i ->
-                val attivo = i == pagine.currentPage
-                Box(Modifier.size(if (attivo) 22.dp else 7.dp, 7.dp).clip(CircleShape).background(if (attivo) Color.White else Color.White.copy(alpha = .35f)))
-            }
+    }
+    if (titoli.size > 1) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp), Arrangement.spacedBy(6.dp)) {
+        repeat(titoli.size) { i ->
+            val attivo = i == pagine.currentPage
+            Box(Modifier.size(if (attivo) 22.dp else 7.dp, 7.dp).clip(CircleShape).background(if (attivo) Color.White else Color.White.copy(alpha = .35f)))
         }
     }
 }
+
+@Composable
+private fun TestiVetrina(t: Titolo, continua: List<Ripresa>, gesti: Gesti) =
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 34.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        motivo(t.motivo)?.let { Text(stringResource(it).uppercase(), color = Colori.accento, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp) }
+        Text(t.titolo, Modifier.semantics { heading() }, color = Color.White, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        DatiTitolo(t)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { AzioniVetrina(t, continua, gesti) }
+    }
 
 @Composable
 private fun AzioniVetrina(t: Titolo, continua: List<Ripresa>, gesti: Gesti) {

@@ -517,6 +517,29 @@ final class RegoleNuoveProve: XCTestCase {
         }
     }
 
+    /// The big titles of the Home: whatever page is in front, the rows below stay where they are.
+    func testVetrinaAltaUguale() throws {
+        let s = stato
+        func t(_ id: String, _ titolo: String, _ altro: [String: Any] = [:]) -> Titolo { Titolo(J(["id": id, "tipo": "film", "titolo": titolo].merging(altro) { $1 })) }
+        let titoli = [t("a", "Uno"), t("b", "Un titolo molto lungo che deve per forza andare a capo due volte", ["motivo": "Titoli del momento"]), t("c", "Tre", ["motivo": "Appena arrivato"])]
+        let riprese = [try XCTUnwrap(Ripresa(J(["film": "c", "punto_s": 80, "puoi_guardare": true])))]
+        for largo in [320, 390, 844] as [CGFloat] {
+            func alta(_ l: [Titolo], _ scelta: String = "") -> CGFloat {
+                UIHostingController(rootView: Vetrina(l, riprese, scelta: scelta).fixedSize(horizontal: false, vertical: true).environmentObject(s)).sizeThatFits(in: CGSize(width: largo, height: 3000)).height
+            }
+            let prima = alta(titoli)
+            XCTAssertGreaterThan(prima, 200)
+            for x in titoli { XCTAssertEqual(alta(titoli, x.chiave), prima, accuracy: 0.5, "\(largo) \(x.id)") }
+            XCTAssertEqual(alta(titoli.reversed(), "film/b"), prima, accuracy: 0.5)
+            XCTAssertEqual(alta(titoli + titoli), prima, accuracy: 0.5, "a duplicate is shown once")
+            XCTAssertLessThanOrEqual(alta([titoli[0]]), prima)
+        }
+        XCTAssertEqual(Vetrina.davanti("film/c", titoli), 2)
+        XCTAssertEqual(Vetrina.davanti("film/c", titoli.reversed()), 0)
+        XCTAssertEqual(Vetrina.davanti("film/sparito", titoli), 0)
+        XCTAssertEqual(Vetrina.davanti("", []), 0)
+    }
+
     func testSchermate() async throws {
         Lingua.codice = "it"
         Immagini.qui.prova = disegno(1280, 720)
@@ -524,6 +547,7 @@ final class RegoleNuoveProve: XCTestCase {
         let s = stato
         try await foto("1-collegamento", Collegamento().environmentObject(s))
         try await foto("2-home", Schede().environmentObject(s))
+        try await foto("2b-home-seconda", NavigationStack { ScrollView { VStack(alignment: .leading, spacing: 28) { Vetrina(Esempi.home.evidenza, Esempi.home.punti, scelta: Esempi.home.evidenza[1].chiave); Fila(nome: "Riga sotto") { ForEach(Esempi.home.film, id: \.chiave) { Locandina(t: $0) } } } } }.environmentObject(s))
         try await foto("3-film", ContenutoFilm(s: try SchedaFilm(Esempi.di("film"))).environmentObject(s))
         try await foto("4-serie", ContenutoSerie(s: try SchedaSerie(Esempi.di("serie"))).environmentObject(s))
         s.scopri = Stato.Scopri(consigliati: Esempi.di("scopri").lista("consigliati").map(Titolo.init), online: Esempi.di("scopri").lista("online").map(Titolo.init), libreria: [])

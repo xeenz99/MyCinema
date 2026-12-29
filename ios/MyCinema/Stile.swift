@@ -46,12 +46,14 @@ struct Foto: View {
     @EnvironmentObject var stato: Stato
     let percorso: String?
     var titolo = ""
+    /// Tutta l'immagine, senza tagli: ciò che avanza resta del colore della pagina.
+    var intera = false
     @State private var immagine: UIImage?
     var body: some View {
         // Le misure le decide lo sfondo, che prende solo lo spazio dato: un'immagine che riempie sarebbe più larga dello schermo e allargherebbe la pagina.
-        LinearGradient(colors: Foto.tinte(percorso ?? titolo), startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(colors: intera ? [Colori.fondo, Colori.fondo] : Foto.tinte(percorso ?? titolo), startPoint: .topLeading, endPoint: .bottomTrailing)
         .overlay {
-            if let i = immagine ?? percorso.flatMap({ Immagini.qui.gia($0) }) { Image(uiImage: i).resizable().scaledToFill() } else if !titolo.isEmpty { Text(titolo).font(.footnote.weight(.semibold)).foregroundColor(Colori.tenue).multilineTextAlignment(.center).padding(8) }
+            if let i = immagine ?? percorso.flatMap({ Immagini.qui.gia($0) }) { Image(uiImage: i).resizable().aspectRatio(contentMode: intera ? .fit : .fill) } else if !titolo.isEmpty { Text(titolo).font(.footnote.weight(.semibold)).foregroundColor(Colori.tenue).multilineTextAlignment(.center).padding(8) }
         }
         .clipped()
         .task(id: percorso) {

@@ -24,6 +24,9 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.foundation.verticalScroll
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.json.JSONObject
@@ -117,6 +120,54 @@ class SchermateTest {
                 assertTrue(image.height * scale.scaleY <= area.height + 0.01f)
             }
         }
+    }
+
+    /** Video del proprietario, 28 dicembre: scorrendo i titoli grandi, immagine, pulsanti e righe sotto saltavano in su e in giù. */
+    @Test fun vetrinaFermaMentreSiScorre() {
+        val base = Esempi.home.evidenza.first()
+        val mischia = listOf(
+            base.copy(id = "a", titolo = "Uno", generi = emptyList(), motivo = "", online = false, tipo = "film"),
+            base.copy(id = "b", titolo = "Un titolo molto lungo che deve per forza andare a capo due volte", online = true, tipo = "film", motivo = "Titoli del momento"),
+            base.copy(id = "c", titolo = "Tre", generi = listOf("Fantascienza", "Avventura", "Animazione"), online = false, tipo = "serie", azione = null))
+        val elenco = androidx.compose.runtime.mutableStateOf(mischia)
+        val carattere = androidx.compose.runtime.mutableStateOf(1f)
+        mostra {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, carattere.value)) {
+                Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) { Vetrina(elenco.value, emptyList(), gesti); androidx.compose.material3.Text("RIGA SOTTO") }
+            }
+        }
+        fun sotto() = pagina.onNodeWithText("RIGA SOTTO").fetchSemanticsNode().positionInRoot.y
+        fun pulsanti() = pagina.onAllNodesWithText("Dettagli").fetchSemanticsNodes().filter { it.boundsInRoot.width > 0 }.map { it.positionInRoot.y + it.size.height }.distinct()
+        for (grande in listOf(1f, 2f)) {
+            carattere.value = grande
+            pagina.waitForIdle()
+            val riga = sotto()
+            val tasti = pulsanti()
+            assertEquals(1, tasti.size)
+            for (n in 1..2) {
+                pagina.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * .8f, 300f), androidx.compose.ui.geometry.Offset(width * .1f, 300f), 200) }
+                pagina.waitForIdle()
+                pagina.onNodeWithText(mischia[n].titolo).assertIsDisplayed()
+                assertEquals(riga, sotto(), .5f)
+                assertEquals(tasti, pulsanti())
+            }
+            if (grande == 1f) foto("1b-home-terza")
+            repeat(2) {
+                pagina.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * .1f, 300f), androidx.compose.ui.geometry.Offset(width * .9f, 300f), 200) }
+                pagina.waitForIdle()
+            }
+            pagina.onNodeWithText("Uno").assertIsDisplayed()
+            assertEquals(riga, sotto(), .5f)
+        }
+        // La Home riletta: il titolo davanti resta quello, anche se l'ordine è cambiato. Un doppione non la fa cadere.
+        elenco.value = listOf(mischia[2], mischia[1], mischia[0], mischia[1])
+        pagina.waitForIdle()
+        pagina.onNodeWithText("Uno").assertIsDisplayed()
+        // Uno solo.
+        elenco.value = mischia.take(1)
+        pagina.waitForIdle()
+        pagina.onNodeWithText("Uno").assertIsDisplayed()
     }
 
     @Test fun home() {

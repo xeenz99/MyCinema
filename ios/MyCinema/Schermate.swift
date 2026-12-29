@@ -102,7 +102,7 @@ struct PaginaHome: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     if stato.muto { VStack(spacing: 12) { Text(tr("Il PC non risponde: quello che vedi è di prima.", "The PC does not answer: this is what it said before.")).foregroundColor(Colori.stella); TastiSveglia() }.frame(maxWidth: .infinity).padding(18) }
-                    if let e = h.evidenza.first { Evidenza(t: e, ripresa: h.punti.first { $0.corrisponde(e) }) }
+                    if !h.evidenza.isEmpty { Vetrina(h.evidenza, h.punti) }
                     if !h.continua.isEmpty {
                         Fila(nome: tr("Continua a guardare", "Continue watching")) {
                             ForEach(h.continua) { r in
@@ -140,22 +140,67 @@ struct PaginaHome: View {
     }
 }
 
+/// I titoli grandi della Home, da scorrere. Tutte le pagine sono alte quanto la più alta: righe, pulsanti e puntini non si muovono.
+struct Vetrina: View {
+    private let titoli: [Titolo]
+    private let riprese: [Ripresa]
+    @State private var scelta: String
+    init(_ tutti: [Titolo], _ riprese: [Ripresa], scelta: String = "") {
+        var gia = Set<String>()
+        titoli = tutti.filter { gia.insert($0.chiave).inserted }
+        self.riprese = riprese
+        _scelta = State(initialValue: scelta)
+    }
+    /// Il titolo davanti resta lo stesso quando la Home si rilegge; se non c'è più si torna al primo.
+    static func davanti(_ scelta: String, _ titoli: [Titolo]) -> Int { titoli.firstIndex { $0.chiave == scelta } ?? 0 }
+    private func pagina(_ t: Titolo, misura: Bool = false) -> Evidenza { Evidenza(t: t, ripresa: riprese.first { $0.corrisponde(t) }, misura: misura) }
+
+    var body: some View {
+        let n = Vetrina.davanti(scelta, titoli)
+        VStack(spacing: 8) {
+            ZStack(alignment: .top) { ForEach(titoli, id: \.chiave) { pagina($0, misura: true).fixedSize(horizontal: false, vertical: true) } }
+                .hidden().accessibilityHidden(true)
+                .overlay {
+                    if titoli.count > 1 {
+                        TabView(selection: Binding(get: { titoli[n].chiave }, set: { scelta = $0 })) { ForEach(titoli, id: \.chiave) { pagina($0).tag($0.chiave) } }
+                            .tabViewStyle(.page(indexDisplayMode: .never))
+                    } else if let t = titoli.first { pagina(t) }
+                }
+            if titoli.count > 1 {
+                HStack(spacing: 6) { ForEach(titoli.indices, id: \.self) { i in Capsule().fill(Color.white.opacity(i == n ? 1 : 0.35)).frame(width: i == n ? 22 : 7, height: 7) } }
+                    .accessibilityElement().accessibilityLabel(tr("Titolo \(n + 1) di \(titoli.count)", "Title \(n + 1) of \(titoli.count)"))
+                    .accessibilityAdjustableAction { verso in
+                        let nuovo = verso == .increment ? n + 1 : n - 1
+                        if titoli.indices.contains(nuovo) { scelta = titoli[nuovo].chiave }
+                    }
+            }
+        }
+    }
+}
+
 struct Evidenza: View {
     @EnvironmentObject var stato: Stato
+    @Environment(\.horizontalSizeClass) private var larghezza
+    @Environment(\.verticalSizeClass) private var altezza
     let t: Titolo
     let ripresa: Ripresa?
+    /// Solo per sapere quanto è alta: niente immagine.
+    var misura = false
+    private var lati: Bool { larghezza == .regular || altezza == .compact }
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            Foto(percorso: t.sfondo ?? t.poster).frame(height: 330).frame(maxWidth: .infinity).clipped()
-            LinearGradient(colors: [.clear, Colori.fondo], startPoint: .center, endPoint: .bottom)
+        VStack(spacing: -30) {   // il testo sale sulla parte sfumata
+            Group { if misura { Color.clear } else { Foto(percorso: t.sfondo ?? t.poster, intera: true) } }
+                .aspectRatio(16 / 9, contentMode: .fit).frame(maxWidth: 480).fixedSize(horizontal: false, vertical: true)   // mai più piccola per fare posto al testo
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.1), .init(color: .black, location: 0.55), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                .mask(LinearGradient(stops: [.init(color: lati ? .clear : .black, location: 0), .init(color: .black, location: 0.14), .init(color: .black, location: 0.86), .init(color: lati ? .clear : .black, location: 1)], startPoint: .leading, endPoint: .trailing))
             VStack(alignment: .leading, spacing: 9) {
                 if !t.motivo.isEmpty { Text(t.motivo.uppercased()).font(.caption.weight(.bold)).foregroundColor(Colori.accento) }
-                Text(t.titolo).font(.system(size: 30, weight: .heavy)).lineLimit(2)
+                Text(t.titolo).font(.system(size: 30, weight: .heavy)).lineLimit(2).accessibilityAddTraits(.isHeader)
                 HStack(spacing: 10) {
                     if let r = ripresa, r.puoiGuardare { Button { stato.guarda = DaGuardare(cosa: r.cosa, nome: r.nome, da: nil) } label: { Label(r.etichetta, systemImage: "play.fill") }.buttonStyle(Pieno()) }
                     if let p = t.pagina { NavigationLink(value: p) { Text(tr("Apri", "Open")) }.buttonStyle(Pieno(principale: false)) }
-                }.frame(maxWidth: 380)
-            }.padding(18)
+                }.frame(maxWidth: 380, minHeight: 50)
+            }.padding(.horizontal, 18).padding(.bottom, 6).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
     }
 }

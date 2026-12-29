@@ -2728,7 +2728,7 @@ class Server:
             from core import accendi_tv, dispositivi
             dove = str(corpo.get("sessione") or "")
             try:
-                if dove.startswith("tv:"):
+                if dove.startswith("tv:") or accendi_tv.addormentata(dove[3:]):
                     accendi_tv.guarda(dove[3:], corpo, self.nome_video(corpo), getattr(self.app, "_chiusura", None), lambda testo: self.app.notifica("MyCinema", testo))
                 else:
                     dispositivi.guarda(dove.removeprefix("mc:"), corpo, nome=self.nome_video(corpo))

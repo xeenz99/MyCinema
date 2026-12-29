@@ -3003,7 +3003,7 @@ class Pagine:
         return out
 
     def p_telefono_web(self, q):
-        from core import aggiorna_tv, cavo
+        from core import accendi_tv, aggiorna_tv, cavo
         imp = impostazioni.carica()
         attivo = bool(imp.get("web_telefono")) and bool(getattr(self.app, "ui", None) and self.app.ui.httpd_tel)
         if q.get("_remoto"):
@@ -3011,7 +3011,7 @@ class Pagine:
         ui = getattr(self.app, "ui", None)
         return {"attivo": attivo, "pin": imp.get("web_pin") or "", "indirizzi": self._indirizzi_telefono() if attivo else [],
                 "cavo": dict(cavo.stato(), attivo=cavo.attivo()),
-                "tv": ui.tv.elenco() if ui else [], "app_tv": [] if self.lavori.in_corso("aggiorna_tv") else aggiorna_tv.da_aggiornare(),
+                "tv": ui.tv.elenco() if ui else [], "accendi_tv": accendi_tv.elenco(), "app_tv": [] if self.lavori.in_corso("aggiorna_tv") else aggiorna_tv.da_aggiornare(),
                 "dispositivi": [{"id": k[:10], "tv": v.get("modo") == "tv", "nome": _descrivi_dispositivo(v.get("nome", ""), v.get("modo", "")),
                                  "creato": v.get("creato", "")}
                                 for k, v in (imp.get("web_sessioni") or {}).items()]}
@@ -3077,6 +3077,17 @@ class Pagine:
             return {"ok": False, "errore": "Questa si fa dal PC."}
         ident = str(c.get("id") or "")
         return self._job("aggiorna_tv", lingua.t("tv_app.titolo"), lambda log: aggiorna_tv.aggiorna(ident, log, getattr(self.app, "_chiusura", None)))
+
+    def a_tv_accensione(self, c):
+        """Il permesso di accendere la TV da qui, chiesto sullo schermo della TV. Solo dal PC, con un clic."""
+        from core import accendi_tv, lingua
+        if c.get("_remoto"):
+            return {"ok": False, "errore": "Questa si fa dal PC."}
+        ident = str(c.get("id") or "")
+        if c.get("valore") is not True:
+            accendi_tv.dimentica(ident)
+            return {"ok": True}
+        return self._job("tv_accensione", lingua.t("tv_accendi.titolo"), lambda log: accendi_tv.consenti(ident, log))
 
     def a_telefono_cavo(self, c):
         """Gli scaricamenti dell'app passano dal cavo quando il telefono è collegato. La prima volta servono i programmi di Google."""

@@ -3,7 +3,11 @@ import http.server
 import json
 import os
 import re
+import shutil
 import socket
+import ssl
+import struct
+import subprocess
 import sys
 import tempfile
 import threading
@@ -51,6 +55,147 @@ class TvFinta:
         self.fatti.append("sveglia " + mac)
         if self.stato in ("spenta", "riposo"):
             self.stato = "accesa"
+
+
+class TastiFinti:
+    """The remote of the TV over the network: TLS with its own certificate, permission, keys."""
+    def __init__(self, tv, cartella, consente=True):
+        self.tv, self.consente, self.permesso, self.tasti = tv, consente, "12345678", []
+        c, k = os.path.join(cartella, "c.pem"), os.path.join(cartella, "k.pem")
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", k, "-out", c, "-days", "2", "-subj", "/CN=tv"], check=True, capture_output=True)
+        self.contesto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self.contesto.load_cert_chain(c, k)
+        self.s = socket.create_server(("127.0.0.1", 0))
+        self.porta = self.s.getsockname()[1]
+        threading.Thread(target=self.gira, daemon=True).start()
+
+    def gira(self):
+        while True:
+            try:
+                grezzo, _ = self.s.accept()
+            except OSError:
+                return
+            try:
+                with self.contesto.wrap_socket(grezzo, server_side=True) as s:
+                    self.uno(s)
+            except OSError:
+                pass
+
+    def dice(self, s, d, tipo=1):
+        x = d if isinstance(d, bytes) else json.dumps(d).encode()
+        s.sendall(bytes([128 | tipo]) + (bytes([len(x)]) if len(x) < 126 else bytes([126]) + struct.pack(">H", len(x))) + x)
+
+    def uno(self, s):
+        testa = b""
+        while not testa.endswith(b"\r\n\r\n"):
+            testa += s.recv(1)
+        s.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
+        self.dice(s, b"x", 9)   # a ping in the middle
+        self.dice(s, {"event": "ed.edenTV.update", "data": "y" * 300})
+        m = re.search(rb"token=(\d+)", testa)
+        if m and m[1].decode() != self.permesso or not m and not self.consente:
+            return self.dice(s, {"event": "ms.channel.unauthorized"})
+        self.dice(s, {"event": "ms.channel.connect", "data": {} if m else {"token": self.permesso}})
+        while True:
+            a, b = accendi_tv._leggi_esatto(s, 2)
+            n = b & 127
+            n = struct.unpack(">H", accendi_tv._leggi_esatto(s, 2))[0] if n == 126 else n
+            k = accendi_tv._leggi_esatto(s, 4)
+            x = bytes(c ^ k[i % 4] for i, c in enumerate(accendi_tv._leggi_esatto(s, n)))
+            if a & 15 == 1:
+                self.tasti.append(json.loads(x)["params"]["DataOfCmd"])
+                self.tv.stato = "riposo" if self.tv.stato == "accesa" else "accesa"   # the same key turns it off
+
+
+@unittest.skipUnless(shutil.which("openssl"), "needs openssl")
+class Permesso(unittest.TestCase):
+    """The owner's TV: awake on the network in standby, deaf to the packet, on with the key of the remote."""
+    def setUp(self):
+        AccendiTv.setUp(self)
+        x = patch.object(accendi_tv, "_cifra", lambda d, cifra=True: b"#" + d if cifra else d[1:])
+        x.start()
+        self.addCleanup(x.stop)
+        self.p = tempfile.TemporaryDirectory()
+        self.addCleanup(self.p.cleanup)
+        self.t = AccendiTv.tv(self, stato="accesa")
+        self.t.sveglia = lambda *_a: self.t.fatti.append("sveglia")
+        x = patch.object(accendi_tv, "_sveglia", self.t.sveglia)
+        x.start()
+        self.addCleanup(x.stop)
+        self.tasti()
+        AccendiTv.nota(self)
+
+    def tasti(self, **k):
+        self.r = TastiFinti(self.t, self.p.name, **k)
+        self.addCleanup(self.r.s.close)
+        x = patch.object(accendi_tv, "PORTA_TASTI", self.r.porta)
+        x.start()
+        self.addCleanup(x.stop)
+
+    def test_permesso_poi_accende(self):
+        self.t.stato = "riposo"
+        with self.assertRaises(RuntimeError):   # the request would not be seen
+            accendi_tv.consenti("tv-salotto")
+        self.assertIn("TV del salotto", accendi_tv.apri("tv-salotto"))
+        self.assertEqual((self.r.tasti, self.t.stato), ([], "riposo"))
+        self.t.stato = "accesa"
+        accendi_tv.consenti("tv-salotto")
+        self.assertTrue(accendi_tv.elenco()[0]["consentita"])
+        with open(accendi_tv._file(), encoding="utf-8") as f:
+            self.assertNotIn(self.r.permesso, f.read())
+        self.t.stato, self.t.fatti = "riposo", []
+        self.assertEqual(accendi_tv.apri("tv-salotto"), "")
+        self.assertEqual((self.r.tasti, self.t.stato), (["KEY_POWER"], "accesa"))
+        self.assertEqual([f.split()[0] for f in self.t.fatti], ["apri"])
+        dispositivi._aperti.clear()
+        self.assertEqual(accendi_tv.apri("tv-salotto"), "")   # already on: the key would turn it off
+        self.assertEqual(self.r.tasti, ["KEY_POWER"])
+        accendi_tv.dimentica("tv-salotto")
+        self.assertFalse(accendi_tv.elenco()[0]["consentita"])
+
+    def test_app_aperta_a_schermo_spento(self):
+        accendi_tv.consenti("tv-salotto")
+        self.assertFalse(accendi_tv.addormentata("tv-salotto"))
+        self.t.stato, self.t.fatti = "riposo", []
+        dispositivi.ascolta("tv-salotto", "TV", accendi_tv.APP, None, 0)
+        self.assertTrue(accendi_tv.addormentata("tv-salotto"))
+        self.assertEqual(accendi_tv.apri("tv-salotto"), "")
+        self.assertEqual((self.r.tasti, self.t.fatti), (["KEY_POWER"], []))
+
+    def test_stato_che_non_cambia_un_tasto_solo(self):
+        accendi_tv.consenti("tv-salotto")
+        self.t.stato = "riposo"
+        vero, accendi_tv_leggi = accendi_tv.leggi, lambda ip: {"mac": MAC, "accesa": False}
+        with patch.object(accendi_tv, "leggi", accendi_tv_leggi):
+            self.assertIn("TV del salotto", accendi_tv.apri("tv-salotto"))
+        self.assertEqual(self.r.tasti, ["KEY_POWER"])
+        self.assertTrue(vero("127.0.0.1")["accesa"])
+
+    def test_rifiuto_e_altro_certificato(self):
+        self.r.consente = False
+        with self.assertRaises(RuntimeError):
+            accendi_tv.consenti("tv-salotto")
+        self.assertFalse(accendi_tv.elenco()[0]["consentita"])
+        self.r.consente = True
+        accendi_tv.consenti("tv-salotto")
+        self.t.stato = "riposo"
+        self.tasti()   # something else answers at that address: it gets neither the permission nor the key
+        self.assertIn("TV del salotto", accendi_tv.apri("tv-salotto"))
+        self.assertEqual((self.r.tasti, self.t.stato), ([], "riposo"))
+
+    def test_permesso_di_un_altro_windows(self):
+        accendi_tv.consenti("tv-salotto")
+        with patch.object(accendi_tv, "_cifra", side_effect=OSError("DPAPI")):
+            self.assertFalse(accendi_tv.elenco()[0]["consentita"])
+
+    def test_il_permesso_resta_quando_la_tv_parla(self):
+        accendi_tv.consenti("tv-salotto")
+        accendi_tv.annota("tv-reinstallata", accendi_tv.APP, "TV del salotto", "127.0.0.1")
+        for _ in range(100):
+            if [x["id"] for x in accendi_tv.elenco()] == ["tv-reinstallata"]:
+                break
+            time.sleep(.05)
+        self.assertEqual(accendi_tv.elenco(), [{"id": "tv-reinstallata", "nome": "TV del salotto", "consentita": True}])
 
 
 class AccendiTv(unittest.TestCase):

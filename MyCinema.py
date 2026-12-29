@@ -46,6 +46,9 @@ except Exception as errore_recupero:
 
 # La migrazione legacy parte solo dopo aver recuperato eventuali transazioni interrotte.
 migrazione.da_devicedesk()
+# Artwork and seek previews in one folder: two renames, before anyone reads them.
+from core import cache_layout
+cache_layout.riunisci(DATI)
 
 
 def _togli_migliora(stop=None):
@@ -65,6 +68,12 @@ def _togli_migliora(stop=None):
         os.remove(os.path.join(base, "migliora.json"))
     except OSError:
         pass
+    if stop is not None and stop.is_set():
+        return
+    try:
+        cache_layout.unisci_arrivi(base, stop)
+    except OSError:
+        logging.exception("cache")
     if stop is not None and stop.is_set():
         return
     try:

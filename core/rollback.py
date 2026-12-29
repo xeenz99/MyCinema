@@ -17,7 +17,7 @@ import os
 import shutil
 import time
 
-from core import android, percorsi_profili, profili, sfondo
+from core import android, cache_layout, percorsi_profili, profili, sfondo
 from core.versione import VERSIONE
 
 NOME_MANIFEST = "active.txt"
@@ -350,5 +350,6 @@ def torna_indietro(con_dati=False, log=print):
         os.replace(tmp, os.path.join(st["radice"], NOME_MANIFEST))
     except OSError as exc:
         logging.info("active.txt non scrivibile (%s): vale la scelta per utente", exc)
+    cache_layout.riporta(android.cartella_dati())
     log(f"Al prossimo avvio parte la versione {st['precedente']}.")
     return [os.path.join(st["radice"], sfondo.NOME_LAUNCHER)]

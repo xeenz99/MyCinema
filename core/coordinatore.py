@@ -24,12 +24,39 @@ def limite_telefono(app):
     return VELOCITA_TELEFONO if getattr(app, "guardando", False) else None
 
 
+OGNI_GIOCO_S = 2          # how often a running job looks at the screen
+CODA_GIOCO_S = 2 * 60     # a loading screen or a glance at the desktop is still the same game
+_gioco = {"prossimo": 0.0, "fino": 0.0}
+
+
+def in_gioco(app):
+    """A full-screen game (or video of another program) on this PC.
+
+    The guardian of compiti looks once a minute: too late for a job already running when the game starts. Whoever is
+    about to work asks here, and the screen is read at most every two seconds; with no work nobody asks."""
+    import time
+    if app is None:
+        return False
+    if getattr(app, "gioco", False):
+        return True
+    ora = time.monotonic()
+    if ora >= _gioco["prossimo"]:
+        _gioco["prossimo"] = ora + OGNI_GIOCO_S
+        try:
+            from core import pc
+            if pc.schermo_intero_attivo():
+                _gioco["fino"] = ora + CODA_GIOCO_S
+        except Exception:
+            pass
+    return ora < _gioco["fino"]
+
+
 VELOCITA_BACKUP = 8 * 1024 * 1024   # backup chiesto da te mentre guardi o giochi (byte/s)
 
 
 def limite_backup(app):
     """Velocità massima del backup adesso (None = piena): si adatta se cominci o smetti di guardare."""
-    if not (getattr(app, "guardando", False) or getattr(app, "gioco", False)):
+    if not (getattr(app, "guardando", False) or in_gioco(app)):
         return None
     from core import peso
     return min(VELOCITA_BACKUP, 1024 * 1024) if peso.in_affanno() else VELOCITA_BACKUP
@@ -79,7 +106,7 @@ def _motivo(app, ignora, manuale=False):
         return "stai guardando qualcosa"
     # gioco a schermo intero: Raccolta e telefono continuano piano (modalità sfondo di Windows), il resto
     # (backup, sigle, aggiornamenti) aspetta che hai finito
-    if not manuale and app is not None and getattr(app, "gioco", False) and not ignora.startswith(("Raccolta", "Telefono")):
+    if not manuale and app is not None and in_gioco(app) and not ignora.startswith(("Raccolta", "Telefono")):
         return "c'è un gioco a schermo intero"
     for testo in lavori_pesanti():
         if not (ignora and testo.startswith(ignora)):
@@ -291,11 +318,11 @@ class RitmoRaccolta:
         return True
 
     def _priorita(self):
-        return self.affanno or self._visione.leggi(self.ora()) or getattr(self.app, "gioco", False)
+        return self.affanno or self._visione.leggi(self.ora()) or in_gioco(self.app)
 
     def prima(self):
         from core import peso
-        attivita.sfondo(bool(getattr(self.app, "gioco", False)))
+        attivita.sfondo(bool(in_gioco(self.app)))
         # An explicitly selected pause remains a user preference. Adaptive mode
         # does not wait in a loop for the player to become idle.
         while self.stop is None or not self.stop.is_set():
@@ -409,7 +436,7 @@ class RitmoAnalisi:
         import time
         from core import peso
         return (self.guardando or self._visione.leggi(time.monotonic())
-                or getattr(self.app, "gioco", False) or peso.in_affanno())
+                or in_gioco(self.app) or peso.in_affanno())
 
     def comando(self, comando):
         # Only FFmpeg inputs (not ffprobe). Never alter the playback command.

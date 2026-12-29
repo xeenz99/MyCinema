@@ -17,6 +17,7 @@ import psutil
 
 ROOT = Path(__file__).resolve().parents[1]
 FERMO = 40            # seconds left to the start, which is allowed to work
+AVVIO = 30            # seconds to a ready Home, on a slow test machine
 MBIT = 60             # a heavy 4K movie
 # % of ONE core, MB of memory, MB written per minute
 LIMITI = {"in sfondo": (2, 200, 3), "finestra aperta": (4, 220, 6), "film in rete": (20, 330, 6)}
@@ -96,9 +97,18 @@ def main(secondi=60):
         esiti["in sfondo"] = p.misura(secondi)
     finally:
         p.chiudi()
+    partito = time.monotonic()
     p = Programma(casa / "dati")
     try:
         base, chiave = p.indirizzo().split("/?")
+        while True:   # from the double click to the movies on the screen, new data folder
+            with urllib.request.urlopen(f"{base}/api/home?{chiave}", timeout=30) as r:
+                if json.load(r).get("pronta"):
+                    break
+            if time.monotonic() - partito > AVVIO * 2:
+                raise SystemExit("the Home never became ready")
+            time.sleep(.2)
+        pronta = time.monotonic() - partito
         time.sleep(FERMO)
         esiti["finestra aperta"] = p.misura(secondi)
         t = threading.Thread(target=guarda, args=(base, re.search(r"t=([\w-]+)", chiave)[1], secondi + 5), daemon=True)
@@ -106,7 +116,8 @@ def main(secondi=60):
         esiti["film in rete"] = p.misura(secondi)
     finally:
         p.chiudi()
-    troppo = []
+    print(f"start: Home ready after {pronta:.1f} s", flush=True)
+    troppo = [f"start: {pronta:.1f} s > {AVVIO}"] if pronta > AVVIO else []
     for nome, e in esiti.items():
         cpu, ram, scritti = LIMITI[nome]
         print(f"{nome}: CPU {e['cpu']}% of one core, memory {e['ram']} MB, written {e['scritti']} MB/min, read {e['letti']} MB/min, threads {e['fili']}", flush=True)

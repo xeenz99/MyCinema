@@ -1681,7 +1681,8 @@ class Pagine:
             attese.append(f"Raccolta: parte da sola quando arriva un file; controllo completo fra "
                           f"{attivita.durata(max(0, oss.prossimo_completo - ora))}")
         guardando = bool(getattr(self.app, "guardando", False))
-        if getattr(self.app, "gioco", False):
+        from core import coordinatore
+        if coordinatore.in_gioco(self.app):
             attese.insert(0, "Gioco a schermo intero: backup automatico, sigle e aggiornamenti aspettano, "
                              "Raccolta e telefono vanno piano")
         attivi_uniti = [

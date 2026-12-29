@@ -279,9 +279,9 @@ def cancella_in_automatico(app, stop=None):
 
 def cura_quarantena(app, stop=None):
     """Una cartella sola, e via da soli i video rimasti lì per i giorni scelti. Non mentre guardi o giochi."""
-    from core import pulizia_visti
+    from core import coordinatore, pulizia_visti
     cartella = cartella_media()
-    if not cartella or getattr(app, "guardando", False) or getattr(app, "gioco", False) or (stop is not None and stop.is_set()):
+    if not cartella or getattr(app, "guardando", False) or coordinatore.in_gioco(app) or (stop is not None and stop.is_set()):
         return
     try:
         pulizia_visti.raccogli_quarantena(cartella)
@@ -295,7 +295,7 @@ def cura_quarantena(app, stop=None):
 
 def _cancella_in_automatico(app, stop=None):
     """Cancella i file maturi; interrompe prima di iniziare se MyCinema sta chiudendo."""
-    from core import identificazioni, pulizia_visti, visti, profili, backup
+    from core import coordinatore, identificazioni, pulizia_visti, visti, profili, backup
     from contextlib import contextmanager
     if stop is not None and stop.is_set():
         return
@@ -305,7 +305,7 @@ def _cancella_in_automatico(app, stop=None):
     if getattr(getattr(app, "archivio_media", None), "in_corso", False):
         app._pulizia_in_attesa = True
         return
-    if getattr(app, "guardando", False) or getattr(app, "gioco", False):
+    if getattr(app, "guardando", False) or coordinatore.in_gioco(app):
         # Mentre guardi (o giochi) niente cancellazioni: scrivono sul disco da cui arriva il video. Tutte insieme quando hai finito.
         if not getattr(app, "_pulizia_in_attesa", False):
             logging.info("stai guardando: la pulizia automatica aspetta che hai finito")
@@ -366,7 +366,7 @@ def _cancella_in_automatico(app, stop=None):
                            and impostazioni.carica().get("auto_cancella", True) and bool(voluti([voce], impostazioni.carica()))
                            and impostazioni.carica().get("pulizia_cestino", True) is imp.get("pulizia_cestino", True)
                            and not getattr(app, "guardando", False)
-                           and not getattr(app, "gioco", False))
+                           and not coordinatore.in_gioco(app))
             except (OSError, ValueError, RuntimeError, TypeError):
                 ammessa = False
             yield ammessa
@@ -546,7 +546,7 @@ def avvia_sigle(app, primo=6 * 60_000, ogni=10 * 60_000):
 
             def aggiorna():
                 ritmo.guardando = in_visione_ovunque(app)
-                if app._chiusura.is_set() or getattr(app, "gioco", False) or (ritmo.guardando and not coordinatore.basso_regime()):
+                if app._chiusura.is_set() or coordinatore.in_gioco(app) or (ritmo.guardando and not coordinatore.basso_regime()):
                     fermo.set()
                 return not fermo.is_set()
 
@@ -694,7 +694,7 @@ def avvia_pesi(app, primo=8 * 60_000, ogni=5 * 60_000):
 
             def aggiorna():
                 ritmo.guardando = in_visione_ovunque(app)
-                if app._chiusura.is_set() or getattr(app, "gioco", False) or (ritmo.guardando and not coordinatore.basso_regime()):
+                if app._chiusura.is_set() or coordinatore.in_gioco(app) or (ritmo.guardando and not coordinatore.basso_regime()):
                     fermo.set()
                 return not fermo.is_set()
 

@@ -251,6 +251,59 @@ class ProveGioco(unittest.TestCase):
             self.assertEqual(coordinatore.occupato(app, ignora="Backup"), "")
 
 
+class GiocoAppenaAperto(unittest.TestCase):
+    """The guardian looks at the screen once a minute: a job already running must notice the game by itself."""
+    def setUp(self):
+        from core import pc
+        self.ora, self.schermo, self.letture = [1000.0], [False], [0]
+
+        def leggi():
+            self.letture[0] += 1
+            if self.schermo[0] is None:
+                raise OSError("no desktop")
+            return self.schermo[0]
+        for t in (patch.dict(coordinatore._gioco, prossimo=0.0, fino=0.0), patch.object(time, "monotonic", lambda: self.ora[0]), patch.object(pc, "schermo_intero_attivo", leggi)):
+            t.start()
+            self.addCleanup(t.stop)
+        self.app = SimpleNamespace(guardando=False, gioco=False)
+
+    def test_entro_due_secondi_e_senza_leggere_di_continuo(self):
+        for _ in range(50):
+            self.assertFalse(coordinatore.in_gioco(self.app))
+        self.assertEqual(self.letture[0], 1)
+        self.schermo[0] = True
+        self.ora[0] += coordinatore.OGNI_GIOCO_S
+        self.assertTrue(coordinatore.in_gioco(self.app))
+        self.assertEqual(self.letture[0], 2)
+
+    def test_un_caricamento_non_fa_ripartire_i_lavori(self):
+        self.schermo[0] = True
+        self.assertTrue(coordinatore.in_gioco(self.app))
+        self.schermo[0] = False
+        self.ora[0] += coordinatore.CODA_GIOCO_S - 1
+        self.assertTrue(coordinatore.in_gioco(self.app))
+        self.ora[0] += 2
+        self.assertFalse(coordinatore.in_gioco(self.app))
+
+    def test_ammissione_backup_e_raccolta(self):
+        with patch.object(coordinatore, "lavori_pesanti", return_value=[]), patch("core.raccolta.in_corso", return_value=False):
+            self.assertEqual(coordinatore.occupato(self.app, ignora="Backup"), "")
+            self.assertIsNone(coordinatore.limite_backup(self.app))
+            self.schermo[0] = True
+            self.ora[0] += 2
+            self.assertEqual(coordinatore.occupato(self.app, ignora="Backup"), "c'è un gioco a schermo intero")
+            self.assertEqual(coordinatore.occupato(self.app, ignora="Raccolta"), "")
+            self.assertEqual(coordinatore.limite_backup(self.app), coordinatore.VELOCITA_BACKUP)
+        self.assertTrue(coordinatore.RitmoAnalisi(None, app=self.app).pressione())
+
+    def test_guardiano_e_schermo_non_leggibile(self):
+        self.schermo[0] = None
+        self.assertFalse(coordinatore.in_gioco(self.app))
+        self.assertFalse(coordinatore.in_gioco(None))
+        self.app.gioco = True   # what the guardian saw still counts
+        self.assertTrue(coordinatore.in_gioco(self.app))
+
+
 class ProveLavoroBloccato(unittest.TestCase):
     def test_lavoro_fermo_da_ore_non_blocca_gli_altri(self):
         from core import attivita, coordinatore

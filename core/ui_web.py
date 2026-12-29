@@ -883,8 +883,9 @@ class Dati:
                 evidenza.append(dict(b, motivo="Appena arrivato" if b in nuovi else "Dalla tua libreria", azione={}))
         ex = self._non_piu_sul_pc(a, serie, info_film, d)
         da_finire = [s for s in serie if 0 < s["visti"] < s["totale"]]
+        from core import coordinatore
         app = getattr(self, "app", None)
-        libero = not (getattr(app, "guardando", False) or getattr(app, "gioco", False))
+        libero = not (getattr(app, "guardando", False) or coordinatore.in_gioco(app))
         if not self._locandine_compattate and libero:   # una volta per avvio, in sottofondo, a PC libero
             self._locandine_compattate = True
 
@@ -1606,10 +1607,10 @@ class Server:
     _scarichi_iphone = None
 
     def scarichi_iphone(self):
-        from core import compiti, scarico_iphone
+        from core import compiti, coordinatore, scarico_iphone
         with self._player_lock:
             if self._scarichi_iphone is None:
-                self._scarichi_iphone = scarico_iphone.Scarichi(lambda: compiti.in_visione_ovunque(self.app) or bool(getattr(self.app, "gioco", False)),
+                self._scarichi_iphone = scarico_iphone.Scarichi(lambda: compiti.in_visione_ovunque(self.app) or coordinatore.in_gioco(self.app),
                                                                lambda: setattr(self, "ultimo_telefono", time.monotonic()))
             return self._scarichi_iphone
 

@@ -92,6 +92,14 @@ def leggibile(info, dispositivo, lingua=""):
     return any(a["codec"] in dispositivo["audio"] for a in pari)
 
 
+def misura_file(info):
+    """"4K", "1080p"…: how big the picture of the file is, by either side (films lose their black bars). Empty if not known."""
+    v = info.get("video") or {}
+    lati = [int(v.get(k) or 0) for k in ("larghezza", "altezza")]
+    largo, alto = max(lati), min(lati)
+    return next((nome for l, a, nome in ((3200, 1700, "4K"), (2200, 1300, "1440p"), (1700, 950, "1080p"), (1100, 650, "720p"), (1, 1, "480p")) if largo >= l or alto >= a), "")
+
+
 def nomi(info, lingua=""):
     """Le tracce, con quelle da far partire: «preferita» per l'audio, «predefinito» per i sottotitoli. Sono nell'ordine in cui le conta un lettore: la TV sa scegliere una traccia ma non sempre dirne la lingua."""
     def voce(t):

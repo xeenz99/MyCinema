@@ -443,7 +443,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         val attesa = player.playbackState == Player.STATE_BUFFERING || (!iniziato && stato.errore == null)
         stato = stato.copy(inPausa = !player.playWhenReady, caricamento = attesa, posizione = pos, durata = durata(),
             salta = salta?.let { getString(when (it.tipo) { "sigla" -> R.string.skip_intro; "coda" -> R.string.skip_credits; else -> R.string.skip_recap }) },
-            haProssimo = prossimo() != null, finisce = finisce(pos), diretto = if (locale != null) null else video?.diretto, qualita = if (locale != null) null else qualita(), banda = video?.banda ?: 0.0)
+            haProssimo = prossimo() != null, finisce = finisce(pos), diretto = if (locale != null) null else video?.diretto, qualita = if (locale != null) null else qualita(), banda = video?.banda ?: 0.0, misuraFile = video?.misuraFile.orEmpty())
         val comandi = comandiRiquadro().joinToString()
         if (comandi != riquadroCon) { riquadroCon = comandi; aggiornaRiquadro() }
     }

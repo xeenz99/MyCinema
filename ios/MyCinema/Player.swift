@@ -769,6 +769,11 @@ struct Comandi: View {
         }.frame(maxWidth: .infinity, alignment: .trailing)
     }
 
+    /// The file as it is, with its real size: «Massima (4K)».
+    private var massima: String {
+        let misura = m.video?.misuraFile ?? ""
+        return tr("Massima", "Maximum") + (misura.isEmpty ? "" : " (" + misura + ")")
+    }
     private func pannello(_ f: Foglio) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
@@ -789,7 +794,7 @@ struct Comandi: View {
                     if Fotocamera.presente { voce(tr("Lascia fuori la fotocamera", "Keep the camera out of the picture"), foroFuori) { foroFuori.toggle() } }
                     if !m.locale {
                         titolo(tr("Qualità", "Quality"))
-                        ForEach([("auto", tr("Automatica", "Automatic")), ("originale", tr("Sempre originale", "Always original")), ("12", tr("Alta (1080p)", "High (1080p)")), ("5", tr("Media (720p)", "Medium (720p)")), ("2", tr("Bassa (480p)", "Low (480p)"))], id: \.0) { v, n in voce(n, m.qualita == v) { m.cambiaQualita(v) } }
+                        ForEach([("auto", tr("Automatica", "Automatic")), ("originale", massima), ("12", tr("Alta (1080p)", "High (1080p)")), ("5", tr("Media (720p)", "Medium (720p)")), ("2", tr("Bassa (480p)", "Low (480p)"))], id: \.0) { v, n in voce(n, m.qualita == v) { m.cambiaQualita(v) } }
                         if let b = m.video?.banda, b > 0 { nota(tr("Adesso \(b.formatted()) Mbit/s, quelli che regge la rete.", "Now \(b.formatted()) Mbit/s, what the network can take.")) }
                     }
                     titolo(tr("Velocità", "Speed"))

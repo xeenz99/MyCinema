@@ -150,6 +150,7 @@ final class DatiProve: XCTestCase {
     }
     func testVideoRifiutaIndirizziEstranei() {
         XCTAssertThrowsError(try Video(J(["flusso": "http://altrove/x"])))
+        XCTAssertEqual(["4K", nil].map { try? Video(J(["flusso": "/api/scarica?film=x", "misura_file": $0 as Any])).misuraFile }, ["4K", ""])
         let pc = Pc("http://127.0.0.1:9")
         for x in ["http://altrove/x", "//altrove/x", "", nil] as [String?] { XCTAssertNil(pc.media(x)) }
         XCTAssertEqual(pc.media("/img?u=a")?.absoluteString, "http://127.0.0.1:9/img?u=a&b=")

@@ -130,7 +130,7 @@ data class StatoPlayer(
     val audio: List<Scelta> = emptyList(), val sottotitoli: List<Scelta> = emptyList(), val velocita: Float = 1f, val formato: Int = 0,
     val saltaDaSolo: Boolean = false, val salto: Int = 10, val orizzontale: Boolean = true, val pip: Boolean = true, /** Vuoto se lo schermo non ha il foro della fotocamera. */ val foroFuori: Boolean? = null, val bloccato: Boolean = false, val comandi: Boolean = true, val pannello: Pannello? = null,
     val indicatore: Pair<Boolean, Float>? = null, /** «Finisce alle 23:45». */ val finisce: String? = null,
-    /** La scelta (null per un video sul telefono) e i Mbit/s di adesso, se la rete non regge l'originale. */ val qualita: String? = null, val banda: Double = 0.0,
+    /** La scelta (null per un video sul telefono) e i Mbit/s di adesso, se la rete non regge l'originale. */ val qualita: String? = null, val banda: Double = 0.0, /** «4K»: quanto è grande il file. */ val misuraFile: String = "",
     val anteprime: Anteprime? = null,
 )
 
@@ -371,7 +371,7 @@ private fun PannelloPlayer(quale: Pannello, s: StatoPlayer, g: GestiPlayer) = Co
     s.foroFuori?.let { interruttore(R.string.avoid_camera, it, g.foroFuori) }
     s.qualita?.let { q ->
         titolo(R.string.quality)
-        listOf("auto" to R.string.quality_auto, "originale" to R.string.quality_original, "12" to R.string.quality_high, "5" to R.string.quality_medium, "2" to R.string.quality_low).forEach { (v, n) -> voce(Scelta(stringResource(n), q == v) { g.qualita(v) }) }
+        listOf("auto" to R.string.quality_auto, "originale" to R.string.quality_original, "12" to R.string.quality_high, "5" to R.string.quality_medium, "2" to R.string.quality_low).forEach { (v, n) -> voce(Scelta(stringResource(n) + if (v == "originale" && s.misuraFile.isNotEmpty()) " (${s.misuraFile})" else "", q == v) { g.qualita(v) }) }
         if (s.banda > 0) Text(stringResource(R.string.quality_now, s.banda.toString().removeSuffix(".0")), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = Colori.debole, fontSize = 13.sp)
     }
     titolo(R.string.speed)

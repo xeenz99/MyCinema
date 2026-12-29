@@ -2735,7 +2735,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       <p class="player-niente" data-player-niente="audio">${tr("player.one_audio", "This video has only one language.")}</p>
       <p class="player-niente" data-player-niente="sottotitoli">${tr("player.no_subtitles", "This video has no subtitles.")}</p>
       <label class="player-traccia player-interruttore"><input type="checkbox" data-player-salta-auto> ${tr("player.auto_skip", "Skip intros automatically")}</label>
-      <label class="player-traccia">${tr("player.quality", "Quality")} <select data-player-qualita><option value="auto">${tr("player.quality_auto", "Automatic")}</option><option value="originale">${tr("player.quality_original", "Always original")}</option><option value="12">${tr("player.quality_high", "High (1080p)")}</option><option value="5">${tr("player.quality_medium", "Medium (720p)")}</option><option value="2">${tr("player.quality_low", "Low (480p)")}</option></select></label>
+      <label class="player-traccia">${tr("player.quality", "Quality")} <select data-player-qualita><option value="auto">${tr("player.quality_auto", "Automatic")}</option><option value="originale">${tr("player.quality_original", "Maximum")}</option><option value="12">${tr("player.quality_high", "High (1080p)")}</option><option value="5">${tr("player.quality_medium", "Medium (720p)")}</option><option value="2">${tr("player.quality_low", "Low (480p)")}</option></select></label>
       <label class="player-traccia">${tr("player.speed", "Speed")} <select data-player-velocita aria-label="${tr("player.speed_label", "Playback speed")}"><option value="0.75">0.75×</option><option value="1" selected>${tr("player.speed_normal", "Normal")}</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>
       <label class="player-traccia">${tr("player.picture", "Picture format")} <select data-player-formato><option value="originale">${tr("player.picture_original", "Original")}</option><option value="riempi">${tr("player.picture_fill", "Fill, cropping the edges")}</option><option value="allunga">${tr("player.picture_stretch", "Stretch to fill")}</option><option value="graduale">${tr("player.picture_gradual", "Stretch the edges only")}</option><option value="zoom">${tr("player.picture_zoom", "Manual zoom")}</option></select></label>
       <label class="player-traccia" data-player-zoom-wrap hidden><span>${tr("player.picture_zoom", "Manual zoom")} <b data-player-zoom-valore></b></span> <input type="range" min="100" max="200" step="5" value="115" data-player-zoom></label>
@@ -2981,6 +2981,9 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     }
     stato.tracceRicordate = true;
     stato.tracceInfo = info;
+    // The file as it is, with its real size: «Massima (4K)».
+    const massima = $('[data-player-qualita] option[value="originale"]', root);
+    if (massima) massima.textContent = tr("player.quality_original", "Maximum") + (info.misura_file ? ` (${info.misura_file})` : "");
   };
   const applicaSottotitoli = () => {
     video.querySelectorAll("track").forEach((traccia) => traccia.remove());

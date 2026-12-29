@@ -225,7 +225,7 @@
     <string name="notifications">Notifications</string>
     <string name="quality">Quality</string>
     <string name="quality_auto">Automatic</string>
-    <string name="quality_original">Always original</string>
+    <string name="quality_original">Maximum</string>
     <string name="quality_high">High (1080p)</string>
     <string name="quality_medium">Medium (720p)</string>
     <string name="quality_low">Low (480p)</string>

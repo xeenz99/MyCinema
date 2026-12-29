@@ -428,5 +428,15 @@ class ProvePlayer(unittest.TestCase):
         self.assertNotIn("pct", next(e for e in risultato["stagioni"][0]["episodi"] if e["n"] == 14))
 
 
+class MisuraDelFile(unittest.TestCase):
+    def test_nome_della_qualita_massima(self):
+        """Owner, 29 Dec: his films are in 4K, and the choices seemed to stop at 1080p."""
+        from core import diretto
+        casi = {(3840, 2160): "4K", (3840, 1608): "4K", (4096, 1716): "4K", (2560, 1440): "1440p", (1920, 1080): "1080p", (1920, 800): "1080p", (1440, 1080): "1080p",
+                (1280, 720): "720p", (1280, 536): "720p", (720, 576): "480p", (2160, 3840): "4K", (None, None): ""}
+        self.assertEqual({k: diretto.misura_file({"video": {"larghezza": k[0], "altezza": k[1]}}) for k in casi}, casi)
+        self.assertEqual(diretto.misura_file({}), "")
+
+
 if __name__ == "__main__":
     unittest.main()

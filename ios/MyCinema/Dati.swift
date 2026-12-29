@@ -256,6 +256,8 @@ struct Video {
     var tornaIndietro = true
     /// Mbit/s a cui il PC lo prepara perché la rete non regge il file com'è; 0 se non serve.
     let banda: Double
+    /// «4K», «1080p»: how big the file is.
+    let misuraFile: String
     /// The scope of the profile that opened it (see Ambiti).
     var ambito: String?
 
@@ -276,13 +278,13 @@ struct Video {
         segmenti = Video.segmenti(o)
         prossimo = o.ogg("prossimo").flatMap { p in p.intero("st").flatMap { st in p.intero("ep").map { (st, $0) } } }
         let c = o.ogg("comandi")
-        salto = c?.intero("salto") ?? 10; prossimoDopo = c?.intero("prossimo_dopo") ?? 10; saltaSigle = c?.si("salta_sigle") ?? false; tornaIndietro = c?.d["torna_indietro"] == nil || c?.si("torna_indietro") == true; banda = o.num("banda")
+        salto = c?.intero("salto") ?? 10; prossimoDopo = c?.intero("prossimo_dopo") ?? 10; saltaSigle = c?.si("salta_sigle") ?? false; tornaIndietro = c?.d["torna_indietro"] == nil || c?.si("torna_indietro") == true; banda = o.num("banda"); misuraFile = o.testo("misura_file")
     }
     /// Un video che sta sul telefono: nessuna sessione con il PC.
     @MainActor init(_ s: Scaricato) {
         ambito = s.ambito; flusso = ""; sessione = ""; durata = s.durata; posizione = s.visto ? 0 : s.posizione; audio = s.audio; sottotitoli = s.sottotitoli
         audioScelto = (s.audio.first { $0.lingua.hasPrefix(Lingua.codice) } ?? s.audio.first)?.indice; sottotitoloScelto = nil
-        segmenti = s.segmenti; prossimo = Scarichi.qui.dopo(s).map { ($0.st, $0.ep) }; salto = 10; prossimoDopo = 10; saltaSigle = UserDefaults.standard.bool(forKey: "pc_salta_sigle"); banda = 0
+        segmenti = s.segmenti; prossimo = Scarichi.qui.dopo(s).map { ($0.st, $0.ep) }; salto = 10; prossimoDopo = 10; saltaSigle = UserDefaults.standard.bool(forKey: "pc_salta_sigle"); banda = 0; misuraFile = ""
     }
     static func traccia(_ x: J) -> Traccia {
         Traccia(indice: x.intero("indice") ?? -1, nome: Regole.nomeTraccia(x.testo("titolo"), x.testo("lingua")), lingua: x.testo("lingua"), forzati: x.si("forzati"))

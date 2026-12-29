@@ -631,7 +631,7 @@ class Dati:
         tipo, ident = ("film", corpo["film"]) if corpo.get("film") else ("serie", corpo["serie"])
         from core.player import GestorePlayer
         q = {k: corpo[k] for k in ("film", "serie", "st", "ep") if corpo.get(k) not in (None, "")}
-        return {"sessione": "", "modalita": "diretta", "flusso": "/api/scarica?" + urllib.parse.urlencode(q),
+        return {"sessione": "", "modalita": "diretta", "misura_file": diretto.misura_file(info), "flusso": "/api/scarica?" + urllib.parse.urlencode(q),
                 "durata_secondi": round((info.get("durata") or 0) * 60, 1), "posizione_secondi": self._punto_di_ripresa(voce) if voce else 0,
                 "scorta": peso.scorta(percorso, chi, (info.get("durata") or 0) * 60, impostazioni.carica().get("scorta") or "auto"),
                 "sottotitoli_extra": impostazioni.del_dispositivo().get("sottotitoli_extra", 1), "audio": [], "sottotitoli": [], "segmenti": [], "cartelli": cartelli.noti(percorso), "tracce": diretto.nomi(info, lingua), "copertina": self.copertina(tipo, ident),

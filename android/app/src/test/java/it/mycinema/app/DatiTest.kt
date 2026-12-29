@@ -48,6 +48,12 @@ class DatiTest {
         assertEquals(originale, nuovo.getString("titolo"))
     }
 
+    @Test fun quantoEGrandeIlFile() {
+        fun v(extra: String) = leggiVideo(JSONObject("""{"flusso":"/api/scarica?film=x","modalita":"diretta"$extra}""")).misuraFile
+        assertEquals("4K", v(""","misura_file":"4K""""))
+        assertEquals("", v(""))   // a PC of before
+    }
+
     @Test fun homeCompleta() {
         val h = Esempi.home
         assertEquals(listOf("ilfaro", "nebbia", "online-film-99"), h.evidenza.map { it.id })

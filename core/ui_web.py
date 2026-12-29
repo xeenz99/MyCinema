@@ -17,7 +17,7 @@ import sys
 import threading
 import time
 import urllib.parse
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer as _ServerBase
 
 from core import android, catalogo, impostazioni, lingua
 from core import generi as _generi
@@ -80,6 +80,18 @@ def _fmt_data(d):
 
 # Richieste che le app ripetono da sole finché sono aperte: uno schermo dimenticato acceso non deve tenere sveglio il PC.
 DA_SOLE = frozenset({"/api/avvisi", "/api/visione", "/api/stato"})
+
+
+class ThreadingHTTPServer(_ServerBase):
+    """The server of the window and of the other devices."""
+    # A phone opening the Home asks for tens of pictures together, each on its own connection: with the usual five in the queue the others were refused.
+    request_queue_size = 128
+    # On Windows «reuse» would let a second program listen on the same port and receive the sessions of the phones.
+    allow_reuse_address = os.name != "nt"
+
+
+ATTESA_RICHIESTA = 30   # seconds to finish asking: a phone gone out of the house must not keep a thread forever
+TENTATIVI_PORTA = 20    # after an update the previous program can hold the port for a moment
 
 
 class NonAncora(RuntimeError):
@@ -1776,7 +1788,7 @@ class Server:
         try:
             self.httpd_tel = ThreadingHTTPServer(("0.0.0.0", self.PORTA_TELEFONO), self._gestore)
         except OSError:
-            logging.exception("MyCinema sul telefono: porta occupata")
+            logging.warning("MyCinema sul telefono: porta %d occupata", self.PORTA_TELEFONO, exc_info=True)
             self.httpd_tel = None
             return False
         self.httpd_tel.daemon_threads = True
@@ -1838,6 +1850,16 @@ class Server:
         class Gestore(BaseHTTPRequestHandler):
             def log_message(self, *a):
                 pass
+
+            def setup(self):
+                super().setup()
+                self.connection.settimeout(ATTESA_RICHIESTA)
+
+            def parse_request(self):
+                bene = super().parse_request()
+                if bene and self.command != "POST":   # a film in pause does not read for minutes: the limit is only for asking
+                    self.connection.settimeout(None)
+                return bene
 
             def _manda(self, codice, corpo, tipo="application/json; charset=utf-8", cache=None):
                 if isinstance(corpo, (dict, list)):
@@ -2453,9 +2475,20 @@ class Server:
         self.porta = self.httpd.server_address[1]
         self._thread_server = threading.Thread(target=self.httpd.serve_forever, daemon=True, name="ui-web")
         self._thread_server.start()
-        if impostazioni.carica().get("web_telefono"):
-            self.avvia_telefono()
+        if impostazioni.carica().get("web_telefono") and not self.avvia_telefono():
+            threading.Thread(target=self._riprova_telefono, args=(self.httpd,), daemon=True, name="ui-web-porta").start()
         return self
+
+    def _riprova_telefono(self, httpd, pausa=3):
+        """The port was taken at the start: the devices must not stay out until the next one."""
+        for _ in range(TENTATIVI_PORTA):
+            time.sleep(pausa)
+            if self.httpd is not httpd or getattr(self, "httpd_tel", None) or not impostazioni.carica().get("web_telefono"):
+                return False
+            if self.avvia_telefono():
+                logging.info("MyCinema sul telefono: porta di nuovo libera")
+                return True
+        return False
 
     def chiudi(self):
         """Arresta il server locale e libera la porta usata dalla nuova grafica."""

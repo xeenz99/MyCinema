@@ -23,7 +23,7 @@ enum Colori {
     static let qui = Immagini()
     private let pronte = NSCache<NSString, UIImage>()
     private func dati(_ p: String, _ pc: Pc) async -> Data? {
-        guard let u = pc.media(p), let (d, r) = try? await Pc.rete.data(from: u), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard let u = pc.media(p), let (d, r) = try? await Pc.immagini.data(from: u), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return d
     }
     /// La locandina di un video scaricato resta anche senza PC.

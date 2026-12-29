@@ -50,12 +50,16 @@ final class Pc {
     private let sessione: Sessione
     private(set) var biglietto = ""
     static let versione = Bundle.main.object(forInfoDictionaryKey: "MCVersione") as? String ?? ""
-    static let rete: URLSession = {
+    /// Pictures on connections of their own: a Home asks for tens of them, and the few allowed for each address were all taken.
+    /// Whoever pressed a title waited in the queue until «Il PC non risponde» (owner, 28 and 29 Dec: thirty seconds, with the PC on).
+    static let immagini: URLSession = nuova()
+    static let rete: URLSession = nuova()
+    private static func nuova() -> URLSession {
         let c = URLSessionConfiguration.ephemeral
         c.httpShouldSetCookies = false; c.httpCookieAcceptPolicy = .never; c.timeoutIntervalForRequest = 30; c.waitsForConnectivity = false
         c.urlCache = URLCache(memoryCapacity: 20 << 20, diskCapacity: 0)
         return URLSession(configuration: c, delegate: SenzaRinvii(), delegateQueue: nil)
-    }()
+    }
 
     init(_ origine: String, sessione: Sessione = Portachiavi()) { self.origine = origine; self.sessione = sessione }
     var collegato: Bool { sessione.leggi(origine) != nil }

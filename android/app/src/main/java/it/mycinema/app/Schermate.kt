@@ -207,6 +207,8 @@ private fun ImmagineVetrina(t: Titolo) {
     }
 }
 
+/** A title without a page of its own has no key. */
+private val Titolo.identita get() = chiave ?: "$tipo/$id/$titolo"
 private const val LARGA_VETRINA = 480
 /** Quanto il testo sale sulla parte sfumata dell'immagine. */
 private val SOPRA_IMMAGINE = 30.dp
@@ -236,7 +238,7 @@ internal fun TastoCoda(id: String?, nome: String, modifier: Modifier = Modifier)
  */
 @Composable
 internal fun Vetrina(tutti: List<Titolo>, continua: List<Ripresa>, gesti: Gesti) {
-    val titoli = remember(tutti) { tutti.distinctBy { it.chiave } }
+    val titoli = remember(tutti) { tutti.distinctBy { it.identita } }
     val pagine = rememberPagerState { titoli.size }
     SubcomposeLayout(Modifier.fillMaxWidth()) { spazio ->
         val libero = spazio.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)
@@ -251,7 +253,7 @@ internal fun Vetrina(tutti: List<Titolo>, continua: List<Ripresa>, gesti: Gesti)
 @Composable
 private fun PagineVetrina(titoli: List<Titolo>, pagine: PagerState, alto: Dp, continua: List<Ripresa>, gesti: Gesti) = Box {
     // La chiave tiene lo stesso titolo davanti anche quando la Home si rilegge e l'ordine cambia.
-    HorizontalPager(pagine, Modifier.fillMaxWidth(), key = { titoli[it].chiave }, verticalAlignment = Alignment.Top) { i ->
+    HorizontalPager(pagine, Modifier.fillMaxWidth(), key = { titoli[it].identita }, verticalAlignment = Alignment.Top) { i ->
         val t = titoli[i]
         Box(Modifier.fillMaxWidth().clickable { gesti.apri(t) }.statusBarsPadding().padding(top = 60.dp)) {
             Column {

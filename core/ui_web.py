@@ -2466,7 +2466,7 @@ class Server:
                 if percorso == "/api/pagina":
                     return self._manda(200, server.pagine.pagina(arg("nome"), q))
                 if percorso == "/api/dispositivi":
-                    return self._manda(200, server.dispositivi(arg("io")))
+                    return self._manda(200, server.dispositivi(arg("io"), chiuse=True))
                 return self._manda(404, {"errore": "non trovato"})
 
         self._gestore = Gestore
@@ -2547,11 +2547,12 @@ class Server:
         return (segmenti.noti(p) or segmenti.di(p)) if p else []
 
     # ------------------------------------------------------------------ altri dispositivi
-    def dispositivi(self, escluso=""):
-        """Dove si può guardare: le app MyCinema aperte."""
-        from core import dispositivi
+    def dispositivi(self, escluso="", chiuse=False):
+        """Dove si può guardare: le app MyCinema aperte e, se [chiuse], le TV che il PC sa accendere."""
+        from core import accendi_tv, dispositivi
+        spente = accendi_tv.chiuse() if chiuse else []
         return {"dispositivi": [{"sessione": "mc:" + d["id"], "nome": d["nome"], "app": d["app"], "sta_guardando": self.titolo_video(d["video"])}
-                                for d in dispositivi.elenco() if d["id"] != escluso]}
+                                for d in dispositivi.elenco() if d["id"] != escluso] + spente}
 
     def titolo_video(self, video):
         voce = self.dati._voce_ripresa(video) if video else None
@@ -2621,8 +2622,10 @@ class Server:
 
     def vista_tv(self, corpo, ip):
         """La versione dell'app sulla TV: se è rimasta indietro lo si dice una volta sul PC."""
-        from core import aggiorna_tv, lingua
+        from core import accendi_tv, aggiorna_tv, lingua
         try:
+            if corpo.get("chiuso") is not True:
+                accendi_tv.annota(corpo.get("dispositivo"), corpo.get("app"), corpo.get("nome"), ip)
             if corpo.get("chiuso") is not True and aggiorna_tv.ricorda(corpo.get("dispositivo"), corpo.get("app"), corpo.get("versione"), ip):
                 self.app.notifica("MyCinema", lingua.t("tv_app.avviso"))
         except Exception:   # noqa: BLE001 - un avviso mancato non deve togliere gli ordini alla TV
@@ -2722,9 +2725,13 @@ class Server:
             p = d.percorso(corpo)
             if not p:
                 return {"ok": False, "errore": lingua.t("server.episodio_non_in_libreria")}
-            from core import dispositivi
+            from core import accendi_tv, dispositivi
+            dove = str(corpo.get("sessione") or "")
             try:
-                dispositivi.guarda(str(corpo.get("sessione") or "").removeprefix("mc:"), corpo, nome=self.nome_video(corpo))
+                if dove.startswith("tv:"):
+                    accendi_tv.guarda(dove[3:], corpo, self.nome_video(corpo), getattr(self.app, "_chiusura", None), lambda testo: self.app.notifica("MyCinema", testo))
+                else:
+                    dispositivi.guarda(dove.removeprefix("mc:"), corpo, nome=self.nome_video(corpo))
             except (RuntimeError, ValueError) as exc:
                 return {"ok": False, "errore": str(exc)}
             return {"ok": True}

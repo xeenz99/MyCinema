@@ -90,6 +90,17 @@ class Motore(unittest.TestCase):
         v.pezzo(2)
         self.pezzi_giusti(v, range(3, 10))
 
+    def test_quanto_e_avanti_il_pc(self):
+        """Owner's iPhone, 29 Dec: three stops on Loki and nothing in the log about who was late."""
+        v = self.apri()
+        self.assertIn(", 0 pronti", v.scorta())
+        v.pezzo(2)
+        for _ in range(200):
+            if "chiesto il pezzo 2 di" in v.scorta() and ", 0 pronti" not in v.scorta():
+                break
+            time.sleep(.05)
+        self.assertRegex(v.scorta(), rf"chiesto il pezzo 2 di {v.pezzi}, [1-9]\d* pronti da lì, FFmpeg (al lavoro|in attesa|fermo)")
+
     def test_due_salti_di_fila(self):
         """The player leaves the first jump pending: the two requests used to steal FFmpeg from each other until both timed out."""
         v = self.apri()

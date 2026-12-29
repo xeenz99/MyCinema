@@ -77,7 +77,7 @@ import SwiftUI
     func avvia(_ da: Double?) {
         try? AVAudioSession.sharedInstance().setActive(true)
         orologioPlayer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main) { [weak self] t in MainActor.assumeIsolated { self?.tempo(t.seconds) } }
-        osserva = [player.observe(\.timeControlStatus) { [weak self] p, _ in Task { @MainActor in self?.attesa = p.timeControlStatus == .waitingToPlayAtSpecifiedRate; if p.timeControlStatus != .waitingToPlayAtSpecifiedRate { self?.mosso(p.timeControlStatus == .paused) } } }]
+        osserva = [player.observe(\.timeControlStatus) { [weak self] p, _ in Task { @MainActor in self?.attesa = p.timeControlStatus == .waitingToPlayAtSpecifiedRate; self?.sosta(); if p.timeControlStatus != .waitingToPlayAtSpecifiedRate { self?.mosso(p.timeControlStatus == .paused) } } }]
         NotificationCenter.default.addObserver(self, selector: #selector(finito), name: .AVPlayerItemDidPlayToEndTime, object: nil)
         giro = Task { [weak self] in
             var n = 0
@@ -125,6 +125,8 @@ import SwiftUI
                     u = x
                 }
                 let item = AVPlayerItem(asset: AVURLAsset(url: u))
+                // A minute of video ahead: a short gap of the network, or a piece that the PC gives late, is not seen.
+                if !locale { item.preferredForwardBufferDuration = 60 }
                 osserva.append(item.observe(\.status) { [weak self] i, _ in Task { @MainActor in self?.stato(i) } })
                 audio = traccia ?? (locale ? linguaAudio.flatMap { l in v.audio.first { $0.lingua == l }?.indice } : nil) ?? v.audioScelto ?? prima
                 // I sottotitoli scelti valgono per tutta la serie; senza una scelta, i soli dialoghi stranieri che indica il PC.
@@ -172,6 +174,21 @@ import SwiftUI
     private var ridotta = 0.0, mossoAlle = Date.distantPast, scattato = Date.distantPast
     @Published var annuncio: String?
     func cambiaQualita(_ q: String) { qualita = q; ridotta = 0; apri(pos, linguaAudio == nil ? nil : audio) }
+    /// The owner's iPhone, 29 Dec: on Loki it stops for a moment and shows again the last second. Every stop while watching leaves a line: how long, from where to where, what was ready.
+    private var fermato: (quando: Date, pos: Double, scorta: Double)?
+    private func sosta() {
+        guard iniziato, !chiuso, let i = player.currentItem else { fermato = nil; return }
+        if attesa {
+            guard fermato == nil, Date().timeIntervalSince(mossoAlle) > 3 else { return }
+            let fino = i.loadedTimeRanges.map { $0.timeRangeValue.end.seconds }.filter { $0.isFinite && $0 >= pos }.max() ?? pos
+            fermato = (Date(), pos, fino - pos)
+        } else if let f = fermato {
+            fermato = nil
+            let l = i.accessLog()?.events.last
+            Registro.scrivi(Regole.rigaSosta(f.pos, player.currentTime().seconds, Date().timeIntervalSince(f.quando), scorta: f.scorta, rete: (l?.observedBitrate ?? 0) / 1e6, come: locale ? "sul telefono" : video?.sessione.isEmpty == true ? "diretto" : "preparato dal PC")
+                + (i.errorLog()?.events.suffix(2).map { " \($0.errorDomain) \($0.errorStatusCode)" }.joined() ?? ""))
+        }
+    }
     /// La scorta è finita mentre si guardava (non dopo l'avvio o un salto): se la rete non regge si continua più leggeri, dallo stesso punto.
     private func scatto() {
         guard iniziato, !locale, !inPausa, !chiuso, Date().timeIntervalSince(mossoAlle) > 8, Date().timeIntervalSince(scattato) > 5 else { return }
@@ -180,6 +197,7 @@ import SwiftUI
         Task {
             guard let meno = await pc.scatto(c, pos, b), c == cosa, qualita == "auto", iniziato, !chiuso else { return }
             ridotta = meno
+            Registro.scrivi("video: rete lenta a \(Int(pos)) s, continuo a \(meno) Mbit/s")
             annuncio = tr("La rete è lenta: continuo con una qualità più leggera.", "The network is slow: going on with a lighter quality.")
             apri(pos, linguaAudio == nil ? nil : audio)
             try? await Task.sleep(nanoseconds: 5_000_000_000)
@@ -218,7 +236,7 @@ import SwiftUI
         guard iniziato, let v = video else { return }
         // Il lettore ogni tanto si arrende dopo un salto o un buco di rete: si riparte dallo stesso punto.
         fermoDa = attesa && !inPausa && !locale ? fermoDa + 1 : 0
-        if fermoDa >= 25 { fermoDa = 0; return apri(pos, audio) }
+        if fermoDa >= 25 { fermoDa = 0; Registro.scrivi("video: fermo da 25 s a \(Int(pos)) s, lo riapro"); return apri(pos, audio) }
         let arrivato = durata > 0 && pos >= durata - 0.5
         if offreProssimo, domanda == nil, v.prossimoDopo > 0, !inPausa || arrivato, Regole.contoAllaRovescia(v.segmenti, pos, finito: arrivato) {
             conto += 1
@@ -326,7 +344,7 @@ import SwiftUI
                 + ", durata letta \(Int(i?.duration.seconds.isFinite == true ? i!.duration.seconds : -1)), byte \(passati), errori \(i?.errorLog()?.events.suffix(3).map { "\($0.errorDomain) \($0.errorStatusCode)" } ?? [])")
             if unAltroModo() { return }
         }
-        if locale || abs(pos - interrottoA) < 30 { interrottoA = -100; errore = tr("Il video si è interrotto. Riprova.", "The video stopped. Try again.") } else { interrottoA = pos; apri(pos, audio) }
+        if locale || abs(pos - interrottoA) < 30 { interrottoA = -100; errore = tr("Il video si è interrotto. Riprova.", "The video stopped. Try again.") } else { interrottoA = pos; Registro.scrivi("video: flusso chiuso a \(Int(pos)) s su \(Int(durata)), lo riapro"); apri(pos, audio) }
     }
     /// Il punto da cui è partita l'ultima apertura.
     private var partenza = 0.0
@@ -769,10 +787,11 @@ struct Comandi: View {
         }.frame(maxWidth: .infinity, alignment: .trailing)
     }
 
-    /// The file as it is, with its real size: «Massima (4K)».
+    /// The file as it is, with its real size: «Massima (4K, file originale)».
     private var massima: String {
         let misura = m.video?.misuraFile ?? ""
-        return tr("Massima", "Maximum") + (misura.isEmpty ? "" : " (" + misura + ")")
+        let m = misura.isEmpty ? "" : misura + ", "
+        return tr("Massima (\(m)file originale)", "Maximum (\(m)original file)")
     }
     private func pannello(_ f: Foglio) -> some View {
         ScrollView {
@@ -794,7 +813,7 @@ struct Comandi: View {
                     if Fotocamera.presente { voce(tr("Lascia fuori la fotocamera", "Keep the camera out of the picture"), foroFuori) { foroFuori.toggle() } }
                     if !m.locale {
                         titolo(tr("Qualità", "Quality"))
-                        ForEach([("auto", tr("Automatica", "Automatic")), ("originale", massima), ("12", tr("Alta (1080p)", "High (1080p)")), ("5", tr("Media (720p)", "Medium (720p)")), ("2", tr("Bassa (480p)", "Low (480p)"))], id: \.0) { v, n in voce(n, m.qualita == v) { m.cambiaQualita(v) } }
+                        ForEach([("auto", tr("Automatica (segue la rete)", "Automatic (follows the network)")), ("originale", massima), ("12", tr("Alta (1080p)", "High (1080p)")), ("5", tr("Media (720p)", "Medium (720p)")), ("2", tr("Bassa (480p)", "Low (480p)"))], id: \.0) { v, n in voce(n, m.qualita == v) { m.cambiaQualita(v) } }
                         if let b = m.video?.banda, b > 0 { nota(tr("Adesso \(b.formatted()) Mbit/s, quelli che regge la rete.", "Now \(b.formatted()) Mbit/s, what the network can take.")) }
                     }
                     titolo(tr("Velocità", "Speed"))

@@ -276,6 +276,12 @@ class GestorePlayer:
         self._termina(sessione)
         return True
 
+    def scorte(self):
+        """What the PC has ready for each video being watched: one line for the log when a player runs dry."""
+        with self.lock:
+            lavori = [s["lavoro"] for s in self.sessions.values() if not s.get("pausa")]
+        return "; ".join(x.scorta() for x in lavori)
+
     def in_uso(self):
         """True se qualcuno sta guardando dal player (telefono, app o browser): il PC non deve andare a riposo.
         Conta la riproduzione e le pause brevi; un player lasciato in pausa per ore non tiene sveglio il PC."""

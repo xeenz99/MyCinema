@@ -2679,7 +2679,9 @@ class Server:
             from core import diretto
             attuale = _numero(corpo.get("banda")) if corpo.get("banda") else 0
             meno = peso.riduci(p, corpo.get("chi") or "", float((diretto.tracce(p) or {}).get("durata") or 0) * 60, max(0, attuale))
-            logging.info("scatto: scorta finita a %d s%s", pos, f", meglio {meno} Mbit/s" if meno else "")
+            v = peso.velocita(corpo.get("chi") or "", 20)
+            logging.info("scatto: scorta finita a %d s%s; rete %s; PC: %s", pos, f", meglio {meno} Mbit/s" if meno else "", f"{v:.0f} Mbit/s" if v else "non misurata",
+                         self._gestore_player().scorte() or "file diretto")
             return {"ok": True, "riduci": meno}
         if percorso == "/api/segmenti":
             return {"segmenti": self._segmenti(corpo)}

@@ -371,7 +371,7 @@ private fun PannelloPlayer(quale: Pannello, s: StatoPlayer, g: GestiPlayer) = Co
     s.foroFuori?.let { interruttore(R.string.avoid_camera, it, g.foroFuori) }
     s.qualita?.let { q ->
         titolo(R.string.quality)
-        listOf("auto" to R.string.quality_auto, "originale" to R.string.quality_original, "12" to R.string.quality_high, "5" to R.string.quality_medium, "2" to R.string.quality_low).forEach { (v, n) -> voce(Scelta(stringResource(n) + if (v == "originale" && s.misuraFile.isNotEmpty()) " (${s.misuraFile})" else "", q == v) { g.qualita(v) }) }
+        listOf("auto" to R.string.quality_auto, "originale" to R.string.quality_original, "12" to R.string.quality_high, "5" to R.string.quality_medium, "2" to R.string.quality_low).forEach { (v, n) -> voce(Scelta(if (v == "originale" && s.misuraFile.isNotEmpty()) stringResource(R.string.quality_original_size, s.misuraFile) else stringResource(n), q == v) { g.qualita(v) }) }
         if (s.banda > 0) Text(stringResource(R.string.quality_now, s.banda.toString().removeSuffix(".0")), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = Colori.debole, fontSize = 13.sp)
     }
     titolo(R.string.speed)

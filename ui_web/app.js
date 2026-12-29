@@ -909,6 +909,7 @@ async function caricaScopriHome(tentativo = 0) {
     collegaFile(radice);
     if (sopra) contenuto.scrollTo({ top: y + radice.offsetHeight - altezza, behavior: "instant" });
   }
+  riprendiPosizioneSospesa();
   if (d.attesa && tentativo < 20) setTimeout(() => { if (giro === giroScopri && revisione === REVISIONE_ROTTA) caricaScopriHome(tentativo + 1); }, 3000);
 }
 document.addEventListener("click", ev => {
@@ -2735,7 +2736,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       <p class="player-niente" data-player-niente="audio">${tr("player.one_audio", "This video has only one language.")}</p>
       <p class="player-niente" data-player-niente="sottotitoli">${tr("player.no_subtitles", "This video has no subtitles.")}</p>
       <label class="player-traccia player-interruttore"><input type="checkbox" data-player-salta-auto> ${tr("player.auto_skip", "Skip intros automatically")}</label>
-      <label class="player-traccia">${tr("player.quality", "Quality")} <select data-player-qualita><option value="auto">${tr("player.quality_auto", "Automatic")}</option><option value="originale">${tr("player.quality_original", "Maximum")}</option><option value="12">${tr("player.quality_high", "High (1080p)")}</option><option value="5">${tr("player.quality_medium", "Medium (720p)")}</option><option value="2">${tr("player.quality_low", "Low (480p)")}</option></select></label>
+      <label class="player-traccia">${tr("player.quality", "Quality")} <select data-player-qualita><option value="auto">${tr("player.quality_auto", "Automatic (follows the network)")}</option><option value="originale">${tr("player.quality_original", "Maximum (original file)")}</option><option value="12">${tr("player.quality_high", "High (1080p)")}</option><option value="5">${tr("player.quality_medium", "Medium (720p)")}</option><option value="2">${tr("player.quality_low", "Low (480p)")}</option></select></label>
       <label class="player-traccia">${tr("player.speed", "Speed")} <select data-player-velocita aria-label="${tr("player.speed_label", "Playback speed")}"><option value="0.75">0.75×</option><option value="1" selected>${tr("player.speed_normal", "Normal")}</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>
       <label class="player-traccia">${tr("player.picture", "Picture format")} <select data-player-formato><option value="originale">${tr("player.picture_original", "Original")}</option><option value="riempi">${tr("player.picture_fill", "Fill, cropping the edges")}</option><option value="allunga">${tr("player.picture_stretch", "Stretch to fill")}</option><option value="graduale">${tr("player.picture_gradual", "Stretch the edges only")}</option><option value="zoom">${tr("player.picture_zoom", "Manual zoom")}</option></select></label>
       <label class="player-traccia" data-player-zoom-wrap hidden><span>${tr("player.picture_zoom", "Manual zoom")} <b data-player-zoom-valore></b></span> <input type="range" min="100" max="200" step="5" value="115" data-player-zoom></label>
@@ -2983,7 +2984,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     stato.tracceInfo = info;
     // The file as it is, with its real size: «Massima (4K)».
     const massima = $('[data-player-qualita] option[value="originale"]', root);
-    if (massima) massima.textContent = tr("player.quality_original", "Maximum") + (info.misura_file ? ` (${info.misura_file})` : "");
+    if (massima) massima.textContent = info.misura_file ? tr("player.quality_original_size", "Maximum ({size}, original file)").replace("{size}", info.misura_file) : tr("player.quality_original", "Maximum (original file)");
   };
   const applicaSottotitoli = () => {
     video.querySelectorAll("track").forEach((traccia) => traccia.remove());
@@ -4394,6 +4395,19 @@ function ritrovaPosizione(hash) {
   const p = POSIZIONE_RITORNO;
   POSIZIONE_RITORNO = null;
   if (!p || p.hash !== hash) return false;
+  // The row of the opened card is still to come (the PC was preparing it): its place is taken again as soon as it is drawn.
+  if (!rimettiPosizione(p) && p.sopra !== null) POSIZIONE_SOSPESA = { p, revisione: REVISIONE_ROTTA, fino: Date.now() + 15000 };
+  return true;
+}
+let POSIZIONE_SOSPESA = null;
+// Whoever has moved in the meantime is not dragged away.
+for (const gesto of ["wheel", "touchstart", "pointerdown", "keydown"]) document.addEventListener(gesto, () => { POSIZIONE_SOSPESA = null; }, { capture: true, passive: true });
+function riprendiPosizioneSospesa() {
+  const s = POSIZIONE_SOSPESA;
+  if (!s) return;
+  if (s.revisione !== REVISIONE_ROTTA || Date.now() > s.fino || rimettiPosizione(s.p)) POSIZIONE_SOSPESA = null;
+}
+function rimettiPosizione(p) {
   // Le animazioni di ingresso sposterebbero le misure, e rivederle tornando indietro è solo un lampeggio.
   $$(".pagina, .scorri, .griglia", contenuto).forEach(el => el.classList.add("senza-animazione"));
   for (const [id, x] of p.righe) $("#" + id + " .scorri")?.scrollTo({ left: x, behavior: "instant" });
@@ -4403,7 +4417,7 @@ function ritrovaPosizione(hash) {
     link.focus({ preventScroll: true });
     contenuto.scrollTo({ top: contenuto.scrollTop + link.getBoundingClientRect().top - p.sopra, behavior: "instant" });
   }
-  return true;
+  return !!link;
 }
 document.addEventListener("click", ev => {
   const link = ev.target instanceof Element ? ev.target.closest("a[href]") : null;

@@ -26,6 +26,7 @@ AVANTI_BYTE = 1_500_000_000
 INDIETRO = 30          # pezzi già guardati che si tengono, per tornare indietro
 GIRO = 600             # pezzi per ogni avvio: Windows limita la lunghezza dei comandi
 ATTESA = 45
+LENTO = 2.0            # secondi oltre i quali un pezzo che arriva tardi si annota: chi guarda può averlo visto fermarsi
 RISERVA = 20           # secondi al massimo in cui il primo pezzo aspetta i successivi (iPhone)
 SCARTO = .4            # uguale in ogni pezzo: senza, FFmpeg sposterebbe solo quelli del giro che parte da zero
 TIPO = "video/mp2t"
@@ -416,6 +417,7 @@ class PezzoInArrivo:
         self.inizio = b"" if sottotitoli is None else (lavoro.TESTA_VTT).encode()
 
         def prepara():
+            inizio = time.monotonic()
             try:
                 if sottotitoli is not None:
                     self.riempitivo = b"NOTE\n\n"
@@ -428,6 +430,9 @@ class PezzoInArrivo:
                     logging.warning("conversione: pezzo %d non arrivato (%s)", n, exc)
             finally:
                 self.pronto.set()   # anche per un errore imprevisto: chi legge non resta ad aspettare
+            quanto = time.monotonic() - inizio
+            if sottotitoli is None and quanto > LENTO and not self.errore and not self.lasciato.is_set():
+                logging.info("player: pezzo %d pronto dopo %.1f s (%s)", n, quanto, getattr(lavoro, "modalita", ""))
         threading.Thread(target=prepara, daemon=True, name="pezzo-in-arrivo").start()
 
     def read(self, quanto):
@@ -794,6 +799,12 @@ class Conversione:
             return f"{int(s // 3600):02d}:{int(s // 60 % 60):02d}:{s % 60:06.3f}"
         ordine = sorted((secondi(q.split(" ")[0]), secondi(q.split("--> ")[1].split()[0]), t) for q, t in battute.items())
         return "WEBVTT\n\n" + "".join(f"{scritto(da)} --> {scritto(a)}\n{t}\n\n" for da, a, t in cartelli.allunga(self._con_calma(ordine, self.extra), cartelli.noti(self.percorso, indice)))
+
+    def scorta(self):
+        """In words, for the log: how far the PC is ahead of who watches. It tells a PC that is late from a network that is."""
+        with self.blocco:
+            pronti = next((k for k in range(self.pezzi - self.chiesto) if not self._finito(self.chiesto + k)), self.pezzi - self.chiesto)
+            return f"{self.modalita}: chiesto il pezzo {self.chiesto} di {self.pezzi}, {pronti} pronti da lì, FFmpeg {'in attesa' if self.fermo else 'al lavoro' if self.processo and self.processo.poll() is None else 'fermo'}"
 
     def in_lavoro(self):
         with self.blocco:

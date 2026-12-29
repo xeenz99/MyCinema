@@ -1121,7 +1121,7 @@ def verifica_impostazioni_dom():
           };
           try {
             location.hash='#/home'; await casa();
-            for(const [nome,torna] of [['pulsante',()=>$('.scheda-indietro').click()],['cronologia',()=>history.back()],['ricambio',()=>$('.scheda-indietro').click()],['attesa',()=>history.back()]]){
+            for(const [nome,torna] of [['pulsante',()=>$('.scheda-indietro').click()],['cronologia',()=>history.back()],['ricambio',()=>$('.scheda-indietro').click()],['attesa',()=>history.back()],['tardi',()=>history.back()]]){
               const p=await prepara();
               if(nome==='attesa'){
                 // The PC answers «still preparing, no rows» while a card has the focus: the rows on screen stay known.
@@ -1130,6 +1130,7 @@ def verifica_impostazioni_dom():
                 p.link.focus({preventScroll:true}); await caricaScopriHome(); window.fetch=vera; esito.attesaServita=servita;
               }
               await apriScheda(p,nome); esito[nome+'Scheda']=alto();
+              if(nome==='tardi') SCOPRI=null;   // the rows arrive only after the page: the place is found again then
               torna(); await casa(); await pausa(400);
               esito[nome]=[p.scorso,p.punto,dove(p.href),document.activeElement?.getAttribute('href')===p.href];
             }
@@ -1166,7 +1167,7 @@ def verifica_impostazioni_dom():
         assert ritorno and not ritorno.get("errore"), ritorno
         assert ritorno["viaGrande"] and ritorno["cancellate"], ritorno
         assert ritorno["ricambioStaccato"] and ritorno["attesaServita"], ritorno
-        for modo in ("pulsante", "cronologia", "ricambio", "attesa"):
+        for modo in ("pulsante", "cronologia", "ricambio", "attesa", "tardi"):
             scorso, prima, dopo, fuoco = ritorno[modo]   # what counts is where the opened card is on screen
             assert scorso > 300 and all(abs(a - b) <= 2 for a, b in zip(prima, dopo)) and fuoco and ritorno[modo + "Scheda"] == 0, ritorno
         assert ritorno["menu"] == 0, ritorno

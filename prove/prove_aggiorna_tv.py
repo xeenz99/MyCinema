@@ -207,9 +207,9 @@ class Programmi(Base):
     def test_un_bat_vero_riceve_i_nomi_interi(self):
         c = self.dir / "Tizen & C"
         c.mkdir()
-        (c / "tizen.bat").write_text("@echo off\r\necho [%~1] [%~2]\r\n", encoding="ascii")
+        (c / "tizen.bat").write_text("@echo off\r\necho %1 %2\r\n", encoding="ascii")
         codice, testo = aggiorna_tv._esegui([str(c / "tizen.bat"), "package", str(c)], 30)
-        self.assertEqual((codice, testo.strip()), (0, f"[package] [{c}]"))
+        self.assertEqual((codice, testo.strip()), (0, f'"package" "{c}"'))
 
 
 class SoloDalPC(Base):

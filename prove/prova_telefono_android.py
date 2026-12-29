@@ -317,10 +317,16 @@ class Prova:
         if dove > punto + 25:
             raise Fallita(f"resumed at {dove}, left at {punto}")
         adb("shell", "input", "keyevent", "KEYCODE_HOME")   # the video becomes a small window or stops: the app must come back
+        inizio = time.monotonic()   # a loaded emulator needs more than two seconds: the time is written, a window that never comes still fails
+        while "pinned" not in adb("shell", "dumpsys", "activity", "activities"):
+            if time.monotonic() - inizio > 10:
+                t.foto("fuori-dall-app")
+                print("--- no small window: " + adb("shell", "dumpsys activity activities | grep -iE 'ResumedActivity|PlayerActivity|windowingMode|autoEnter' | head -40")[:5000])
+                raise Fallita("no small window when leaving the app during a video")
+            time.sleep(.5)
+        print(f"    small window after {time.monotonic() - inizio:.1f} s")
         time.sleep(2)
         t.foto("fuori-dall-app")
-        if "pinned" not in adb("shell", "dumpsys", "activity", "activities"):
-            raise Fallita("no small window when leaving the app during a video")
         t.avvia()
         time.sleep(2)
 

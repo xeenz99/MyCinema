@@ -790,6 +790,15 @@ def di_notte(imp, adesso):
         return notte, 20
 
 
+def regola_riposo(imp, adesso):
+    """Che cosa fa MyCinema se il PC resta fermo adesso: ("Sospendi" o "Spegni", minuti), None se non lo ferma lui."""
+    notte = di_notte(imp, adesso)   # vale anche se di giorno il PC non va mai a riposo
+    if notte or notte_acceso(imp, adesso):
+        return notte
+    scelta = str(imp.get("riposo_min", "30 min")).split()[0]
+    return ("Sospendi", int(scelta)) if imp.get("sospendi_da_solo", True) and scelta.isdigit() else None
+
+
 def notte_acceso(imp, adesso):
     """È notte e il PC deve restare acceso: MyCinema non lo ferma, e non lo lascia fermare a Windows. Di giorno vale la regola del giorno."""
     from core import sonno
@@ -962,14 +971,11 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             stato["svegliato"] = adesso
         stato["giro_sosp"] = adesso
         imp = impostazioni.carica()
-        scelta = str(imp.get("riposo_min", "30 min"))
         stato.setdefault("avvio", adesso)
-        if notte_acceso(imp, adesso):
+        regola = regola_riposo(imp, adesso)
+        if regola is None:
             return
-        notte = di_notte(imp, adesso)   # vale anche se di giorno il PC non va mai a riposo
-        if notte is None and (not imp.get("sospendi_da_solo", True) or not scelta.split()[0].isdigit()):
-            return
-        fine, minuti = notte or ("Sospendi", int(scelta.split()[0]))
+        fine, minuti = regola
         # appena acceso o appena svegliato (dalla TV): do il tempo di aprire MyCinema; dopo il risveglio decide
         # «torna a dormire»
         if adesso - stato.setdefault("avvio", adesso) < 10 * 60:
@@ -1085,10 +1091,10 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
                 except Exception:
                     logging.exception("pulizia automatica rimandata")
             imp = impostazioni.carica()
-            # Di notte decide MyCinema: il riposo del giorno è impostato anche in Windows, che altrimenti farebbe prima. «Resta acceso»
-            # si fermerebbe da solo, e con «Spegni» il PC si addormenterebbe soltanto: uno che dorme non può spegnersi.
-            adesso = time.time()
-            guardando = bool(imp.get("sveglio_streaming", True) and ora_guarda) or notte_acceso(imp, adesso) or di_notte(imp, adesso) is not None
+            # Quando c'è una regola di MyCinema decide lui, non Windows, che ha gli stessi minuti del giorno ma non sa di telefoni, TV e
+            # lavori: chiuso il video sulla TV addormentava il PC mentre lo si riprendeva dal telefono, e di notte con «Spegni» arrivava prima.
+            adesso, segue = time.time(), bool(imp.get("sveglio_streaming", True))
+            guardando = bool(segue and ora_guarda) or notte_acceso(imp, adesso) or bool(regola_riposo(imp, adesso) and (segue or not ora_guarda))
             stato["giri"] = stato.get("giri", 0) + 1
             if guardava and not ora_guarda or stato["giri"] % 60 == 0:
                 archivio(app).aggiorna_visti()   # hai appena finito di guardare (o, per sicurezza, ogni ora)

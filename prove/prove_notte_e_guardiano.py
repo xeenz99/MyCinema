@@ -260,7 +260,7 @@ class Guardiano(Cartella):
         self.applica(patch.object(pc, "sveglia_alle"))
         ora = self.applica(patch.object(compiti.time, "localtime", return_value=SimpleNamespace(tm_hour=23, tm_min=0, tm_year=2026, tm_mon=12, tm_mday=28)))
         self.minuti(12)
-        self.s.tieni_sveglio.assert_not_called()   # by day the timer of Windows stays free
+        self.s.tieni_sveglio.assert_called_once_with(True)
         ora.return_value.tm_hour = 3
         self.s.secondi_inattivo.return_value = 20 * 60
         self.minuti(2)
@@ -270,7 +270,23 @@ class Guardiano(Cartella):
         self.minuti()
         spegni.assert_called_once()
         self.s.sospendi.assert_not_called()
-        ora.return_value.tm_hour = 9
+
+    def test_dalla_tv_al_telefono_il_pc_non_si_addormenta(self):
+        """Owner, 29 Dec: closed on the TV, resumed at once on the iPhone: «the PC does not answer». Nobody had touched the PC for 15 minutes."""
+        impostazioni.imposta("riposo_min", "15 min")
+        self.applica(patch.object(compiti.time, "localtime", return_value=SimpleNamespace(tm_hour=19, tm_min=30, tm_year=2026, tm_mon=12, tm_mday=29)))
+        self.s.secondi_inattivo.return_value = 99999
+        self.guarda.return_value = True
+        self.minuti(12)
+        self.guarda.return_value = False   # closed on the TV; the phone uses MyCinema
+        self.app.ui = SimpleNamespace(telefono_attivo=lambda s: True, dati=None)
+        self.minuti(10)
+        self.s.tieni_sveglio.assert_called_once_with(True)   # never let go to Windows
+        self.s.sospendi.assert_not_called()
+        self.app.ui = None   # nobody any more: MyCinema puts it to sleep
+        self.minuti()
+        self.s.sospendi.assert_called_once_with()
+        impostazioni.imposta("sospendi_da_solo", False)   # no rule of MyCinema: Windows does as it likes
         self.minuti()
         self.s.tieni_sveglio.assert_called_with(False)
 
@@ -291,7 +307,7 @@ class Guardiano(Cartella):
         self.assertNotIn(True, [c.args[0] is not None for c in sveglia.call_args_list])
         ora.return_value.tm_hour = 9
         self.minuti(2)
-        self.s.tieni_sveglio.assert_called_with(False)
+        self.s.tieni_sveglio.assert_called_once_with(True)   # by day MyCinema decides too
         self.s.sospendi.assert_called_once_with()
         impostazioni.imposta("sospendi_da_solo", False)   # and the other way round: only at night
         impostazioni.imposta("notte", "Sospendi")
@@ -371,6 +387,8 @@ class Guardiano(Cartella):
         self.s.sospendi.assert_not_called()
 
     def test_lavori_pesanti_fermi_mentre_guardi_o_giochi(self):
+        impostazioni.imposta("sospendi_da_solo", False)   # no rest decided by MyCinema: only what is being watched holds the PC
+        impostazioni.imposta("notte", "Come di giorno")
         self.minuti()
         self.guarda.return_value = True
         self.minuti()

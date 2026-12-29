@@ -128,7 +128,7 @@ class GestorePlayer:
         return {"sessione": sid, "modalita": "conversione", "motore": "mycinema", "flusso": "/api/video/flusso.m3u8?sid=" + sid + access_suffix,
                 "flusso_completo": risorsa + "m" + access_suffix,
                 "titolo": os.path.basename(percorso)[:250], "versione": "", "durata_secondi": round(lavoro.durata, 1), "durata_ticks": int(lavoro.durata * 1e7),
-                "posizione_secondi": posizione, "posizione_ticks": int(posizione * 1e7), "misure": list(lavoro.misure),
+                "posizione_secondi": posizione, "posizione_ticks": int(posizione * 1e7), "misure": list(lavoro.misure), "misure_nel_tempo": lavoro.misure_nel_tempo(),
                 "audio": [dict(traccia(a, n), attiva=a["indice"] == scelta) for a, n in zip(info["audio"], nomi["audio"])], "audio_selezionato": scelta,
                 "sottotitoli": [dict(traccia(s, n), url=risorsa + f"s{s['indice']}" + access_suffix) for s, n in zip(info["sottotitoli"], nomi["sottotitoli"]) if not n["immagine"]],
                 "voci": bool(lavoro.piano.get("voci")), "da_disegnare": [traccia(s, n) for s, n in zip(info["sottotitoli"], nomi["sottotitoli"]) if n["immagine"]], "disegnato": lavoro.piano.get("incidi"),

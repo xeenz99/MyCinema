@@ -99,7 +99,7 @@ const Player = {
     const formato = Memoria.leggi("formato") || "originale";
     if (formato === "originale") return "";
     const b = await this.leggiBande();
-    return Regole.taglio(formato, b.bande, b.larghezza, b.altezza);
+    return Regole.taglio(formato, b.bande, b.larghezza, b.altezza, b.cambia === true);
   },
   /** Le bande nere dentro il file: le cerca il PC, la prima volta ci mette qualche secondo. */
   async leggiBande() {
@@ -126,6 +126,8 @@ const Player = {
     return attesa.promessa;
   },
   misure() {
+    const nelTempo = (this.video && this.video.misure_nel_tempo) || [];
+    if (nelTempo.length) return Regole.misureA(nelTempo, this.pos);
     if (this.video && this.video.misure) return this.video.misure;
     const v = (this.video && this.video.tracce && this.video.tracce.video) || {};
     if (v.larghezza && v.altezza) return [v.larghezza, v.altezza];
@@ -147,7 +149,12 @@ const Player = {
         return this.riapri(Boolean(taglio) || this.voci);
       }
     }
-    const r = Regole.riquadro(Memoria.leggi("formato") || "originale", ...this.misure());
+    this.collocaVideo();
+  },
+  /** Mette il video al suo posto sullo schermo, per le misure che ha adesso. */
+  collocaVideo() {
+    const misure = this.misure(), r = Regole.riquadro(Memoria.leggi("formato") || "originale", ...misure);
+    this.misureDi = misure.join();
     this.av("setDisplayMethod", r.modo);
     this.av("setDisplayRect", ...r.rect);
   },
@@ -225,6 +232,7 @@ const Player = {
   tempo(s) {
     this.pos = s;
     if (this.finito && !this.pos) this.pos = this.durata();
+    if (((this.video && this.video.misure_nel_tempo) || []).length && this.misure().join() !== this.misureDi) this.collocaVideo();
     const segmenti = (this.video && this.video.segmenti) || [], p = this.haProssimo();
     this.salta = Regole.daSaltare(segmenti, s, !p);
     if (this.salta && this.salta.tipo !== "coda" && this.scelte().salta_sigle && !this.saltate.includes(this.salta.inizio)) { const x = this.salta; this.saltate.push(x.inizio); this.salta = null; return this.vai(x.fine); }

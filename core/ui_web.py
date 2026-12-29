@@ -1927,14 +1927,17 @@ class Server:
 
             def _bande(self, q, arg):
                 """Le bande nere dentro il video: [ai lati, sopra e sotto], in punti."""
-                from core import conversione, diretto
+                from core import conversione, diretto, proporzioni
                 if set(q) - {"film", "serie", "st", "ep", "t", "_remoto"}:
                     return self._manda(400, {"errore": "parametri non validi"})
                 p = server.dati.percorso({k: arg(k) for k in ("film", "serie", "st", "ep")})
                 info = diretto.tracce(p) if p and os.path.isfile(p) else None
                 if info is None:
                     return self._manda(404, {"errore": "non trovato"})
-                return self._manda(200, {"bande": list(conversione.bande(p, info)[:2]), "larghezza": info["video"]["larghezza"], "altezza": info["video"]["altezza"]})
+                proporzioni.chiedi(p)
+                tratti = proporzioni.noti(p) or []
+                nere = [min(t[n] for t in tratti) for n in (1, 2)] if tratti else list(conversione.bande(p, info)[:2])
+                return self._manda(200, {"bande": nere, "cambia": len(tratti) > 1, "larghezza": info["video"]["larghezza"], "altezza": info["video"]["altezza"]})
 
             def _scarica_stato(self, arg):
                 """A che punto è il PC con un video per il telefono, e ciò che servirà per guardarlo senza rete.

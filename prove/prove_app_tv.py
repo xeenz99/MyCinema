@@ -1,4 +1,5 @@
 """Samsung TV app: pairing and access rules of the PC, same texts in both languages, package."""
+import os
 import subprocess
 import shutil
 import hashlib
@@ -221,6 +222,23 @@ class Accesso(unittest.TestCase):
         self.assertEqual(self.chiedi("GET", "/api/biglietto", Authorization="Bearer " + sessione)[0], 200)
         self.assertNotIn(sessione, json.dumps(self.stato), "only the fingerprint is stored")
         self.assertIn(hashlib.sha256(sessione.encode()).hexdigest(), self.stato["web_sessioni"])
+
+    def test_bande_di_un_video_che_cambia_proporzioni(self):
+        """The TV is told that the proportions change; a video never examined goes first in the background."""
+        from core import conversione, diretto, proporzioni
+        file = os.path.join(self.dir.name, "Film.mkv")
+        with open(file, "wb") as f:
+            f.write(b"x")
+        self.addCleanup(proporzioni._prima.clear)
+        _, testa = self.entra()
+        info = {"video": {"larghezza": 1920, "altezza": 1080}}
+        with (patch("core.android.cartella_dati", lambda: self.dir.name), patch.object(type(self.srv.dati), "percorso", lambda *_a: file),
+              patch.object(diretto, "tracce", return_value=info), patch.object(conversione, "bande", return_value=(0, 0, 0, 0))):
+            self.assertEqual(self.chiedi("GET", "/api/bande?film=Film", **testa)[1], {"bande": [0, 0], "cambia": False, "larghezza": 1920, "altezza": 1080})
+            self.assertEqual(proporzioni.da_fare([]), [file])
+            proporzioni.ricorda(file, [[0.0, 0, 138], [60.0, 0, 20]])
+            self.assertEqual(self.chiedi("GET", "/api/bande?film=Film", **testa)[1], {"bande": [0, 20], "cambia": True, "larghezza": 1920, "altezza": 1080})
+            self.assertEqual(proporzioni.da_fare([]), [])
 
     def test_corpo_rovinato(self):
         for corpo in ([1], "x", None):
@@ -813,6 +831,25 @@ const dati = {bande:[0,140],larghezza:1920,altezza:1080};
   const e=p.leggiBande(); risposte[3].ok(dati);
   assert.deepEqual((await e).bande,[0,140]);
   assert.equal(p.bandeDi.chiave,"film=c");
+})().catch(e=>{console.error(e);process.exitCode=1;});
+""")
+
+    def test_formato_tv_segue_le_proporzioni(self):
+        """Same choice, different picture: the TV moves the video only when the proportions change."""
+        self.prova(r"""
+let formato="meta";
+globalThis.Memoria={leggi:()=>formato,scrivi:(k,v)=>{formato=v;}};
+const p=player(0), posti=[];
+webapis.avplay.setDisplayMethod=()=>{}; webapis.avplay.setDisplayRect=(...r)=>posti.push(r.join());
+p.scelte=()=>({}); p.saltate=[];
+p.video.misure=[1440,1080];
+p.video.misure_nel_tempo=[[0,1440,1080],[100,1920,804],[200,1920,1080]];
+(async()=>{
+  await p.formato();
+  for (const s of [1,50,99,100,150,199,200,300,120]) p.tempo(s);
+  assert.deepEqual(posti,["156,0,1608,1080","0,90,1920,900","0,0,1920,1080","0,90,1920,900"]);
+  delete p.video.misure_nel_tempo; posti.length=0;
+  p.tempo(10); assert.deepEqual(posti,[]);
 })().catch(e=>{console.error(e);process.exitCode=1;});
 """)
 

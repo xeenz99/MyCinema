@@ -69,12 +69,15 @@ const Regole = {
   durataSottotitolo: (durata, testo, extra) => extra > 0 ? Math.round(Math.min(Math.max(durata + extra * 1000, testo.length / 15 * 1000), durata + 4000)) : durata,
   FORMATI: ["originale", "meta", "allunga", "riempi"],
   /** Cosa deve togliere il PC prima di mandare il video: niente, le bande nere che ha dentro, o anche i bordi. */
-  taglio(formato, bande, larghezza, altezza) {
+  taglio(formato, bande, larghezza, altezza, cambia) {
     if (formato === "originale" || !(larghezza > 0 && altezza > 0)) return "";
+    if (cambia) return formato === "riempi" ? "riempi" : "bande";   // le proporzioni cambiano strada facendo: il PC le segue tratto per tratto
     const [lato, sopra] = bande || [0, 0];
     if (formato === "riempi") return this.haBande(larghezza - 2 * lato, altezza - 2 * sopra) ? "riempi" : lato || sopra ? "bande" : "";
     return lato || sopra ? "bande" : "";
   },
+  /** Le misure dell'immagine in quel momento, da [[da, larghezza, altezza]] in ordine. */
+  misureA: (tratti, pos) => tratti.reduce((m, t) => t[0] <= pos + .02 ? t : m, tratti[0]).slice(1),
   /** Dove la TV disegna il video (schermo da 1920×1080). Può solo adattare o allungare: tagliare i bordi non è permesso alle app. */
   riquadro(formato, larghezza, altezza) {
     if (!(larghezza > 0 && altezza > 0) || !this.FORMATI.includes(formato)) formato = "originale";

@@ -524,7 +524,7 @@ def ancora_da_vedere(app):
 
 def avvia_sigle(app, primo=6 * 60_000, ogni=10 * 60_000):
     """Sigle e code con priorità al player e budget tra estrazioni."""
-    from core import coordinatore, segmenti
+    from core import coordinatore, proporzioni, segmenti
     cache = segmenti.Impronte()
     prima_film = False
 
@@ -545,9 +545,10 @@ def avvia_sigle(app, primo=6 * 60_000, ogni=10 * 60_000):
             if a.in_corso or not aggiorna() or (not ritmo.guardando and sta_per_riposare()):
                 return
             serie = a.analisi or []
-            if not segmenti.da_fare(serie) and not segmenti.film_da_fare(a.film) and not segmenti.da_migliorare(serie):
-                return
             da_vedere = ancora_da_vedere(app)
+            formati = proporzioni.da_fare(sorted(da_vedere))
+            if not segmenti.da_fare(serie) and not segmenti.film_da_fare(a.film) and not segmenti.da_migliorare(serie) and not formati:
+                return
 
             def sorveglia():
                 while not fermo.wait(1):
@@ -581,6 +582,8 @@ def avvia_sigle(app, primo=6 * 60_000, ogni=10 * 60_000):
                 for lavoro in lavori:
                     if avanti():
                         lavoro()
+                if avanti():   # per ultimo: serve solo a chi sceglie un formato immagine
+                    proporzioni.lavora(formati, fermo, lambda nome: attivita.dettaglio(lav, nome), massimo=20, ritmo=ritmo, avanti=avanti)
                 if not fermo.is_set():
                     segmenti.togli_persi()
         except (coordinatore.Occupato, InterruptedError):

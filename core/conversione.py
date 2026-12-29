@@ -133,13 +133,15 @@ def fotogrammi_chiave(percorso):
     return tempi
 
 
-def tagli(durata, chiave=None):
-    """Dove comincia ogni pezzo, più la fine del film."""
+def tagli(durata, chiave=None, cambi=()):
+    """Dove comincia ogni pezzo, più la fine del film. Un pezzo nuovo comincia anche dove cambiano le bande nere ([cambi])."""
     if not chiave:
         return [n * PEZZO for n in range(max(1, math.ceil(round(durata / PEZZO, 3))))] + [durata]
     fuori = [0.0]
+    # L'indice può saltare qualche fotogramma chiave: allora il cambio sta tutto in un pezzo, tra quello prima e quello dopo.
+    cambi = {t for c in cambi for t in (max((k for k in chiave if k <= c + .02), default=None), min((k for k in chiave if k >= c - .02), default=None))}
     for t in chiave:
-        if t - fuori[-1] >= PEZZO - .5 and durata - t > .5:
+        if (t - fuori[-1] >= PEZZO - .5 or t in cambi and t > fuori[-1]) and durata - t > .5:
             fuori.append(t)
     return fuori + [durata]
 
@@ -188,6 +190,25 @@ def piano(info, dispositivo=None, audio=None, larghezza=None):
 _bande = {}
 
 
+def momenti(percorso, info, ritmo=None):
+    """L'immagine senza bande in venti momenti: [(sinistra, sopra, destra, sotto)], le scene troppo buie no; e se tutti sono riusciti."""
+    v = info["video"]
+    largo, alto, durata = v["larghezza"], v["altezza"], float(info["durata"]) * 60
+    ffmpeg = controllo_file._strumento("ffmpeg")
+
+    def guarda(parte):
+        try:
+            c = [ffmpeg, "-hide_banner", "-nostdin", "-ss", f"{durata * parte:.2f}", "-i", percorso, "-an", "-sn", "-frames:v", "2",
+                 "-vf", "cropdetect=limit=0.094:round=2:reset=0:skip=0", "-f", "null", "-"]
+            r = subprocess.run(c, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=40, creationflags=controllo_file.NO_WINDOW)
+            return [tuple(map(int, m)) for m in re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", r.stderr)][-1:]
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+    with ThreadPoolExecutor(1 if ritmo is not None else 3) as gruppo:
+        giri = list(gruppo.map(guarda, [.04 + .9 * n / 19 for n in range(20)]))
+    return [(x, y, x + w, y + h) for voci in giri for w, h, x, y in voci or [] if w >= largo * .5 and h >= alto * .5], None not in giri
+
+
 def bande(percorso, info):
     """Quanti punti neri ci sono (sinistra, sopra, destra, sotto). Si guardano più momenti e vale l'immagine più grande trovata:
     una scena buia o un film che cambia formato non fanno tagliare immagine vera."""
@@ -201,18 +222,7 @@ def bande(percorso, info):
     if chiave in _bande:
         return _bande[chiave]
 
-    def guarda(parte):
-        try:
-            r = subprocess.run([ffmpeg, "-hide_banner", "-nostdin", "-ss", f"{durata * parte:.2f}", "-i", percorso, "-an", "-sn", "-frames:v", "2",
-                                "-vf", "cropdetect=limit=0.094:round=2:reset=0:skip=0", "-f", "null", "-"], capture_output=True, text=True,
-                               encoding="utf-8", errors="replace", timeout=40, creationflags=controllo_file.NO_WINDOW)
-            return [tuple(map(int, m)) for m in re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", r.stderr)][-1:]
-        except (OSError, subprocess.TimeoutExpired):
-            return None
-    with ThreadPoolExecutor(3) as gruppo:
-        giri = list(gruppo.map(guarda, [.04 + .9 * n / 19 for n in range(20)]))
-    viste = [c for voci in giri for c in voci or []]
-    viste = [(x, y, x + w, y + h) for w, h, x, y in viste if w >= largo * .5 and h >= alto * .5]
+    viste, riuscito = momenti(percorso, info)
     esito = 0, 0, 0, 0
     if len(viste) >= 8:   # troppe scene buie: meglio lasciare le bande che tagliare immagine
         x1, y1, x2, y2 = (f(c[n] for c in viste) for n, f in enumerate((min, min, max, max)))
@@ -221,7 +231,7 @@ def bande(percorso, info):
         esito = (lato if lato > largo * .01 else 0, sopra if sopra > alto * .01 else 0) * 2
     if len(_bande) > 300:
         _bande.clear()
-    if None not in giri:   # non riuscito adesso (disco lento, PC occupato): la prossima volta si riprova
+    if riuscito:   # non riuscito adesso (disco lento, PC occupato): la prossima volta si riprova
         _bande[chiave] = esito
     return esito
 
@@ -329,7 +339,11 @@ def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella, pezzi=None):
         if p.get("ritaglio"):
             # Il video resta com'è: cambia solo la nota che dice al lettore quale parte mostrare.
             (lato, sopra), (w, h), (cw, ch) = p["ritaglio"], (p["larghezza_video"], p["altezza_video"]), p["codificata"]
-            c += ["-bsf:v", f"{p['codec']}_metadata=crop_left={lato}:crop_right={cw - w + lato}:crop_top={sopra}:crop_bottom={ch - h + sopra}"]
+            c += ["-bsf:v", f"{p['codec']}_metadata=crop_left={lato}:crop_right={cw - w + lato}:crop_top={sopra}:crop_bottom={ch - h + sopra}"
+                  # Fotogrammi che si appoggiano a quelli del giro prima: da soli non si possono leggere.
+                  + (f",noise=drop='lt(pts*tb,{da - .001:.3f})'" if da else "")
+                  # Fermandosi qui, FFmpeg metterebbe in fondo anche i primi fotogrammi del giro dopo, e si vedrebbero fuori posto.
+                  + (f",noise=drop='st(0,max(ld(0),key*gte(pts*tb,{tempi[-1] - .001:.3f})))'" if p.get("cambia_dopo") else "")]
     else:
         largo, filtri = p["larghezza"], filtri_video(p, modo)
         if incidi is None:
@@ -345,6 +359,8 @@ def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella, pezzi=None):
     if p["audio"]:
         if p["copia_audio"] and modo == "copia":   # ricodificando il video, l'audio copiato comincerebbe prima
             c += ["-c:a", "copy"]
+            if da and p.get("ritaglio"):   # i giri qui si susseguono mentre si guarda: l'audio già dato dal precedente non si ripete
+                c += ["-bsf:a", f"noise=drop='lt(pts*tb,{da - .001:.3f})'"]
         else:
             c += ["-c:a", p["codec_audio"], "-ac", str(p["canali"]), "-b:a", "192k" if p["canali"] <= 2 else "640k",
                   # Rimette a tempo l'audio che nel file ha piccoli buchi.
@@ -453,23 +469,34 @@ class Conversione:
         if self.piano["copia_video"] and not chiave:
             self.piano["copia_video"] = False   # senza un indice i pezzi non combacerebbero
         v = info["video"]
-        self.misure = v.get("larghezza") or 0, v.get("altezza") or 0
+        self.misure, self.tratti = (v.get("larghezza") or 0, v.get("altezza") or 0), []
         if taglio:
             codificata = v.get("codificata") or (0, 0)
             if v["codec"] == "h264":   # FFmpeg qui dà le misure già tagliate: nel video sono sempre multiple di 16
                 codificata = tuple(-(-(m or 0) // 16) * 16 for m in self.misure)
             if not self.piano["copia_video"] or v["codec"] not in ("h264", "hevc") or not all(codificata):
                 raise ErroreConversione("Formato non disponibile per questo video")
-            lato, sopra = ritaglio(info, bande(percorso, info), taglio == "riempi")
-            self.piano.update(ritaglio=(lato, sopra), codificata=codificata, codec=v["codec"])
-            self.misure = self.misure[0] - 2 * lato, self.misure[1] - 2 * sopra
+            from core import proporzioni
+            tratti = proporzioni.noti(percorso) or [[0.0, *bande(percorso, info)[:2]]]
+            if self.piano["mp4"]:   # qui le misure stanno nell'inizio comune a tutti i pezzi: non possono cambiare
+                tratti = [[0.0, min(t[1] for t in tratti), min(t[2] for t in tratti)]]
+            self.tratti = tratti
+            self.piano.update(codificata=codificata, codec=v["codec"])
         self.piano["sottotitoli"] = [s["indice"] for s in info.get("sottotitoli") or [] if s["codec"] not in controllo_file.SUB_GRAFICI][:30]
         cap = capacita(self.ffmpeg)
         self.piano["colori"] = {"zscale", "tonemap"} <= cap["filtri"]
         self.modi = modi(self.piano, cap)
         if not self.modi:
             raise ErroreConversione("FFmpeg non sa preparare questo video")
-        self.tagli = tagli(self.durata, chiave)
+        self.tagli = tagli(self.durata, chiave, [t[0] for t in self.tratti[1:]])
+        self.ritagli = []
+        if self.tratti:
+            fine = [t[0] for t in self.tratti[1:]] + [self.durata + 1]
+            for da, a in zip(self.tagli, self.tagli[1:]):   # le bande che ci sono per tutto il pezzo: mai tagliare un'immagine vera
+                nere = [t[1:] for t, dopo in zip(self.tratti, fine) if t[0] < a - .02 and dopo > da + .02]
+                self.ritagli.append(ritaglio(info, (min(x[0] for x in nere), min(x[1] for x in nere)), taglio == "riempi"))
+            self.piano["ritaglio"] = self.ritagli[0]
+            self.misure = self._misure(self.ritagli[0])
         self.mp4 = bool(self.piano["mp4"] and self.piano["copia_video"])   # l'iPhone apre l'HEVC solo in pezzi MP4
         self.testa, self.partenza = None, 0
         from core import impostazioni
@@ -487,6 +514,15 @@ class Conversione:
         self.turni, self.attese, self.servito = itertools.count(1), set(), 0   # chi aspetta un pezzo, in ordine di arrivo
         self.fermo = self.chiusa = False
         self.registro = None
+
+    def _misure(self, tolti):
+        v = self.info["video"]
+        return (v.get("larghezza") or 0) - 2 * tolti[0], (v.get("altezza") or 0) - 2 * tolti[1]
+
+    def misure_nel_tempo(self):
+        """[[da, larghezza, altezza]] se l'immagine cambia misure strada facendo; [] altrimenti."""
+        fuori = [[t, *self._misure(r)] for n, (t, r) in enumerate(zip(self.tagli, self.ritagli)) if not n or r != self.ritagli[n - 1]]
+        return fuori if len(fuori) > 1 else []
 
     @property
     def pezzi(self):
@@ -525,6 +561,10 @@ class Conversione:
             self._togli(vecchio)
         self.giro += 1
         self.primo, self.ultimo = n, min(n + GIRO, self.pezzi) - 1
+        if self.ritagli:   # FFmpeg scrive un ritaglio solo: dove cambia finisce il giro
+            self.piano["ritaglio"] = self.ritagli[n]
+            self.ultimo = next((k - 1 for k in range(n + 1, self.ultimo + 1) if self.ritagli[k] != self.ritagli[n]), self.ultimo)
+            self.piano["cambia_dopo"] = self.ultimo + 1 < self.pezzi
         self.pezzi_giro = os.path.join(self.cartella, f"g{self.giro}")
         os.makedirs(self.pezzi_giro)
         c = comando(self.ffmpeg, self.percorso, self.piano, self.modi[0], self.tagli[n], self.tagli[n + 1:self.ultimo + 2], n, self.cartella, self.pezzi_giro)

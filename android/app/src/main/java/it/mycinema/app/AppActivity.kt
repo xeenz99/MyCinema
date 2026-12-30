@@ -359,7 +359,7 @@ class AppActivity : ComponentActivity() {
         ambito.launch {
             val io = JSONObject().put("app", "MyCinema per Android").put("versione", versioneApp()).put("sistema", "Android " + android.os.Build.VERSION.RELEASE).put("modello", android.os.Build.MODEL).put("registro", JSONArray(Registro.tutto()))
             val r = runCatching { pc?.fai("segnala", JSONObject().put("cosa", "").put("dispositivo", io)) }.getOrNull()
-            val nome = r?.testo("nome").orEmpty().ifEmpty { "MyCinema-segnalazione.txt" }.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val nome = r?.testo("nome").orEmpty().ifEmpty { "CineFresh-segnalazione.txt" }.replace(Regex("[^A-Za-z0-9._-]"), "_")
             val testo = r?.testo("contenuto").orEmpty().ifEmpty { io.keys().asSequence().filter { it != "registro" }.joinToString("\n") { it + ": " + io.testo(it) } + "\n\n" + Registro.tutto().joinToString("\n") }
             try {
                 val file = withContext(Dispatchers.IO) { java.io.File(cacheDir, "segnalazioni").run { deleteRecursively(); mkdirs(); resolve(nome).also { it.writeText(testo) } } }
@@ -888,7 +888,7 @@ class AppActivity : ComponentActivity() {
                 prefs.edit().putString("lingua_interfaccia", l).remove("lingua_detta").apply()   // il PC lo sa alla prossima lettura: vale per questo telefono soltanto
                 recreate()
             },
-            arresto = { arresto = Arresto(it) }, segnala = ::segnala, aggiorna = appNuova?.let { it.versione to ::aggiornaApp },
+            arresto = { arresto = Arresto(it) }, segnala = ::segnala, caffe = { apriUrl("https://ko-fi.com/cinefresh") }, aggiorna = appNuova?.let { it.versione to ::aggiornaApp },
             avvisi = { si ->
                 Avvisi.accendi(this, si); preferenze++
                 if (si) { prefs.edit().putBoolean("avvisi_chiesto", false).apply(); permessoAvvisi() }

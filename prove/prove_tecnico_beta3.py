@@ -43,8 +43,8 @@ class ProveMessaggioInstaller(unittest.TestCase):
         radice = Path(__file__).resolve().parent.parent
         testo = (radice / "installer" / "MyCinema.iss").read_text(encoding="utf-8")
         self.assertIn("Result := CustomMessage('CloseMyCinema');", testo)
-        self.assertIn("italian.CloseMyCinema=Chiudi MyCinema dall'icona vicino all'orologio (tasto destro > Esci) e riprova.", testo)
-        self.assertIn("english.CloseMyCinema=Close MyCinema from the system tray icon (right-click > Exit) and try again.", testo)
+        self.assertIn("italian.CloseMyCinema=Chiudi CineFresh dall'icona vicino all'orologio (tasto destro > Esci) e riprova.", testo)
+        self.assertIn("english.CloseMyCinema=Close CineFresh from the system tray icon (right-click > Exit) and try again.", testo)
         self.assertNotIn("Attendi e riprova", testo)
 
 

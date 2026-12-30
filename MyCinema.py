@@ -22,7 +22,7 @@ from core import (aggiornamenti, android, archivio_db, ciclo_vita, coordinatore,
 from core.compiti import avvia_controllo_uscite, avvia_guardiano_streaming, avvia_pesi, avvia_raccolta_automatica, avvia_sigle
 from core.versione import VERSIONE
 
-APP = "MyCinema"
+APP = "CineFresh"
 DATI = android.cartella_dati()
 diagnostica.configura_log(os.path.join(DATI, "mycinema.log"))
 
@@ -36,7 +36,7 @@ except Exception as errore_recupero:
     logging.exception("recupero ripristino interrotto")
     messagebox.showerror(
         "Recupero dati necessario",
-        "MyCinema ha trovato un ripristino interrotto e non è riuscito a completare "
+        "CineFresh ha trovato un ripristino interrotto e non è riuscito a completare "
         "il recupero automatico. I file temporanei sono stati conservati. "
         "Non eliminare le cartelle di backup o di recupero.\n\n"
         + str(errore_recupero)
@@ -189,7 +189,7 @@ class App(tk.Tk):
             prossimo = ritardo
             try:
                 from core import attivita
-                with coordinatore.lavoro("Backup di MyCinema", self, self._chiusura) as i:
+                with coordinatore.lavoro("Backup di CineFresh", self, self._chiusura) as i:
                     # Recheck after admission: a manual backup may have just finished.
                     if backup.da_fare():
                         backup.fai(logging.info, stop=self._chiusura, scadenza=backup.SCADENZA_AUTO,
@@ -251,7 +251,7 @@ class App(tk.Tk):
                     self._blocco_da = ora - fermo
                     try:   # avviso sul telefono, con la causa già scritta
                         from core import notifiche_tel
-                        notifiche_tel.invia("MyCinema bloccato", f"Non risponde da {fermo:.0f} s. Causa: {causa}", stop=self._chiusura, app=self)
+                        notifiche_tel.invia("CineFresh bloccato", f"Non risponde da {fermo:.0f} s. Causa: {causa}", stop=self._chiusura, app=self)
                     except Exception:
                         pass
                 elif fermo < 5 and scritto:
@@ -259,7 +259,7 @@ class App(tk.Tk):
                     logging.warning("la finestra ha ripreso a rispondere dopo %.0f s", durata)
                     try:
                         from core import notifiche_tel
-                        notifiche_tel.invia("MyCinema ha ripreso", f"Bloccato per {durata:.0f} s, ora risponde.", stop=self._chiusura, app=self)
+                        notifiche_tel.invia("CineFresh ha ripreso", f"Bloccato per {durata:.0f} s, ora risponde.", stop=self._chiusura, app=self)
                     except Exception:
                         pass
                     scritto = False
@@ -292,7 +292,7 @@ class App(tk.Tk):
     def mostra(self, pagina=""):
         """Apre la finestra di MyCinema o la porta davanti; se non parte, la stessa grafica nel browser."""
         if self.ui is None:
-            messagebox.showerror(APP, "MyCinema non è riuscito ad avviarsi del tutto. Chiudilo dall'icona vicino "
+            messagebox.showerror(APP, "CineFresh non è riuscito ad avviarsi del tutto. Chiudilo dall'icona vicino "
                                       "all'orologio e riaprilo.")
         elif not self.ui.apri_finestra(pagina):
             import webbrowser
@@ -411,7 +411,7 @@ class App(tk.Tk):
 
     def esci(self):
         if not self._ferma_lavori():
-            messagebox.showerror(APP, "Non posso chiudere MyCinema in sicurezza: alcuni lavori o salvataggi non sono terminati.\n"
+            messagebox.showerror(APP, "Non posso chiudere CineFresh in sicurezza: alcuni lavori o salvataggi non sono terminati.\n"
                                       "Attendi qualche secondo e riprova.")
             return False
         if self.icona:
@@ -421,7 +421,7 @@ class App(tk.Tk):
     def _chiudi_per_installer(self):
         """Arresta MyCinema come prima di un aggiornamento, poi chiude la finestra."""
         if not self.prima_di_aggiornare():
-            messagebox.showerror(APP, "Non posso chiudere MyCinema in sicurezza. L'installazione verrà annullata.")
+            messagebox.showerror(APP, "Non posso chiudere CineFresh in sicurezza. L'installazione verrà annullata.")
             return
         self.esci()
 
@@ -496,7 +496,7 @@ class App(tk.Tk):
         def avvisa():
             try:
                 messagebox.showwarning(APP, "Non sono riuscito a fermare tutti i lavori per aggiornare.\n"
-                                            "Chiudi MyCinema dall'icona vicino all'orologio e riaprilo: "
+                                            "Chiudi CineFresh dall'icona vicino all'orologio e riaprilo: "
                                             "l'aggiornamento ripartirà da solo.")
             except Exception:
                 pass
@@ -577,7 +577,7 @@ if __name__ == "__main__":
         from core import giro_di_prova
         sentinella = giro_di_prova.Sentinella().avvia()
     app = App()
-    logging.info("MyCinema %s aperto%s", VERSIONE, " con Windows" if sfondo.avviato_in_sfondo() else "")
+    logging.info("CineFresh %s aperto%s", VERSIONE, " con Windows" if sfondo.avviato_in_sfondo() else "")
     # L'avviatore versionato considera riuscito l'avvio solo dopo che la UI ha
     # completato la fase iniziale; in caso contrario può tornare alla versione precedente.
     def _segnala_avvio_launcher():

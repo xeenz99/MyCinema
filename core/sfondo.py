@@ -117,12 +117,12 @@ class Icona:
             return
         try:
             img = Image.open(percorso_icona) if percorso_icona and os.path.exists(percorso_icona) else \
-                Image.new("RGB", (64, 64), "#ff7a45")
+                Image.new("RGB", (64, 64), "#2fe0a6")
             menu = pystray.Menu(
-                pystray.MenuItem("Apri MyCinema", lambda: esegui(apri), default=True),
+                pystray.MenuItem("Apri CineFresh", lambda: esegui(apri), default=True),
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem("Esci", lambda: esegui(esci)))
-            self.icona = pystray.Icon("MyCinema", img, "MyCinema", menu)
+            self.icona = pystray.Icon("MyCinema", img, "CineFresh", menu)
             self._ascolta_clic()
             self.icona.run_detached()
         except Exception:

@@ -417,7 +417,7 @@ def controlla_pulizia(app):
         return
     peso = pulizia_visti.gb(sum(v["dimensione"] for v in voci))
     app.after(0, lambda: app.notifica("Già visti", f"{len(voci)} file che hai già visto occupano {peso}: "
-                                                   "apri MyCinema per scegliere se cancellarli."))   # la scelta è nell'avviso in cima alla Home
+                                                   "apri CineFresh per scegliere se cancellarli."))   # la scelta è nell'avviso in cima alla Home
 
 
 def _riassunto(fatti):
@@ -1002,7 +1002,7 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
         try:
             ui = getattr(app, "ui", None)
             if ui is not None and ui.telefono_attivo(max(minuti, 10) * 60):
-                return resta("un telefono o una TV sta usando MyCinema")
+                return resta("un telefono o una TV sta usando CineFresh")
         except Exception:
             logging.debug("telefono/player per il riposo", exc_info=True)
         if pc.schermo_intero_attivo():

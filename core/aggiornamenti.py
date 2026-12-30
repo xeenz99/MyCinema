@@ -28,7 +28,7 @@ import urllib.request
 import zipfile
 
 from . import android, lingua, recupero_aggiornamento, rete_sicura
-from .versione import REPO, VERSIONE
+from .versione import REPO, REPO_PRIMA, VERSIONE
 
 UA = {"User-Agent": "MyCinema-updater", "Accept": "application/vnd.github+json"}
 NON_TOCCARE = {"config.json", "mycinema.log"}
@@ -43,7 +43,7 @@ def repo():
     try:
         with open(os.path.join(android.cartella_dati(), "aggiornamenti.json"), encoding="utf-8") as f:
             nome = json.load(f).get("repo")
-            return nome if _repo_valido(nome) else REPO
+            return nome if _repo_valido(nome) and nome.casefold() != REPO_PRIMA.casefold() else REPO
     except Exception:
         return REPO
 
@@ -93,7 +93,7 @@ def versione_windows(valore):
     """Converte una versione MyCinema in quattro componenti numeriche per VersionInfoVersion."""
     chiave = _chiave_versione(valore)
     if chiave is None:
-        raise ValueError("Versione MyCinema non valida per Windows")
+        raise ValueError("Versione CineFresh non valida per Windows")
     principale, secondaria, correzione, fase, indice = chiave
     revisione = {BETA: indice, RC: ULTIMA_BETA + indice, STABILE: 65535}[fase]
     return f"{principale}.{secondaria}.{correzione}.{revisione}"
@@ -415,7 +415,7 @@ def installa(info, avanzamento=None, log=print):
             raise RuntimeError(lingua.t("updates.installer_digest_missing"))
         if not _url_pacchetto_valido(info["installer"], info["versione"], True):
             raise RuntimeError(lingua.t("updates.invalid_package_origin"))
-        log(f"Scarico MyCinema {info['versione']}…")
+        log(f"Scarico CineFresh {info['versione']}…")
         dati = _scarica(info["installer"], avanzamento)
         if "sha256:" + hashlib.sha256(dati).hexdigest() != digest:
             raise RuntimeError(lingua.t("updates.installer_digest_mismatch"))
@@ -427,7 +427,7 @@ def installa(info, avanzamento=None, log=print):
     # versione da sorgente: sostituisco i file del programma
     if not _url_pacchetto_valido(info.get("codice"), info["versione"], False):
         raise RuntimeError(lingua.t("updates.invalid_package_origin"))
-    log(f"Scarico il codice di MyCinema {info['versione']}…")
+    log(f"Scarico il codice di CineFresh {info['versione']}…")
     dati = _scarica(info["codice"], avanzamento)
     cartella = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     _aggiorna_sorgenti(dati, cartella)

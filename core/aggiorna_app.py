@@ -18,11 +18,12 @@ MASSIMO = 100 * 1024 * 1024
 _blocco = threading.Lock()
 
 
-TIPI = {"Android": "apk", "TV": "zip"}
+TIPI = {"Android": "apk", "TV_Samsung_Tizen": "zip"}
+TV = "TV_Samsung_Tizen"
 
 
 def _nome(versione, tipo="Android"):
-    return f"MyCinema_{tipo}_{versione}.{TIPI[tipo]}"
+    return f"CineFresh_{tipo}_{versione}.{TIPI[tipo]}"
 
 
 def _cartella():
@@ -94,7 +95,7 @@ def pacchetto(tipo="Android"):
                 logging.warning("app %s: il pacchetto scaricato non è quello pubblicato, lo butto", tipo)
                 return None
             for vecchio in os.listdir(cartella):   # ne serve uno solo
-                if vecchio.startswith(f"MyCinema_{tipo}_"):
+                if vecchio.startswith((f"CineFresh_{tipo}_", "MyCinema_")):
                     os.remove(os.path.join(cartella, vecchio))
             os.replace(parte, finale)
             return finale

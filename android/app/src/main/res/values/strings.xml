@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="address_help">Scrivi l’indirizzo che vedi sul PC in MyCinema › Impostazioni › Telefono e TV.\nPer esempio: http://192.168.…:47672.</string>
-    <string name="address_title">Indirizzo di MyCinema</string>
+    <string name="address_help">Scrivi l’indirizzo che vedi sul PC in CineFresh › Impostazioni › Telefono e TV.\nPer esempio: http://192.168.…:47672.</string>
+    <string name="address_title">Indirizzo di CineFresh</string>
     <string name="connect">Collegati</string>
     <string name="cancel">Annulla</string>
-    <string name="offline_title">MyCinema non risponde</string>
-    <string name="offline_help">Controlla che il PC sia acceso con MyCinema aperto e che il telefono sia sulla stessa rete. Se il PC è a riposo, «Sveglia il PC» lo accende dalla rete di casa.</string>
+    <string name="offline_title">CineFresh non risponde</string>
+    <string name="offline_help">Controlla che il PC sia acceso con CineFresh aperto e che il telefono sia sulla stessa rete. Se il PC è a riposo, «Sveglia il PC» lo accende dalla rete di casa.</string>
     <string name="retry">Riprova</string>
     <string name="change_address">Cambia indirizzo</string>
     <string name="wake">Sveglia il PC</string>
-    <string name="waking">Sveglio il PC… riapro MyCinema appena risponde</string>
+    <string name="waking">Sveglio il PC… riapro CineFresh appena risponde</string>
     <string name="skip_recap">Salta riassunto</string>
     <string name="skip_intro">Salta sigla</string>
     <string name="back_n">Indietro di %1$d secondi</string>
@@ -17,10 +17,10 @@
     <string name="resume">Riprendi</string>
     <string name="next_episode">Prossimo episodio</string>
     <string name="pin_title">Collega il telefono</string>
-    <string name="pin_help">Scrivi il PIN che vedi sul PC in MyCinema › Impostazioni › Telefono e TV.</string>
+    <string name="pin_help">Scrivi il PIN che vedi sul PC in CineFresh › Impostazioni › Telefono e TV.</string>
     <string name="pin">PIN</string>
     <string name="enter">Entra</string>
-    <string name="pc_error">Il PC ha risposto in modo inatteso. Riprova; se succede ancora, aggiorna MyCinema sul PC.</string>
+    <string name="pc_error">Il PC ha risposto in modo inatteso. Riprova; se succede ancora, aggiorna CineFresh sul PC.</string>
     <string name="home">Home</string>
     <string name="series">Serie TV</string>
     <string name="anime">Anime</string>
@@ -69,7 +69,7 @@
     <string name="saga_of">%1$d di %2$d sul PC</string>
     <string name="library_reading">Leggo la libreria…</string>
     <string name="library_setup">Configurazione da finire sul PC</string>
-    <string name="library_setup_help">Apri MyCinema sul PC e scegli la cartella dei film.</string>
+    <string name="library_setup_help">Apri CineFresh sul PC e scegli la cartella dei film.</string>
     <string name="library_empty">La libreria è vuota</string>
     <string name="stale">Dati di prima: il PC non risponde.</string>
     <string name="rating">Voto %1$s</string>
@@ -147,7 +147,7 @@
     <string name="seasons_missing">Stagioni %1$s</string>
     <string name="list_empty">La lista è vuota. Aggiungi titoli dalla ricerca o dalle schede.</string>
     <string name="remove_from_list">Togli %1$s dalla lista</string>
-    <string name="computing">MyCinema sta calcolando: fra poco compare qui.</string>
+    <string name="computing">CineFresh sta calcolando: fra poco compare qui.</string>
     <string name="not_interested">%1$s non mi interessa</string>
     <string name="downloads">Scaricati</string>
     <string name="space">Occupati %1$s · liberi %2$s</string>
@@ -172,7 +172,7 @@
     <string name="stat_per_month">Per mese</string>
     <string name="stat_space_titles">Spazio per titolo</string>
     <string name="collection_check_requested">Controllo richiesto: partirà appena possibile.</string>
-    <string name="collection_running">MyCinema sta controllando i file.</string>
+    <string name="collection_running">CineFresh sta controllando i file.</string>
     <string name="collection_auto">I file nuovi vengono sistemati da soli.</string>
     <string name="collection_manual">I file nuovi si sistemano solo quando lo chiedi.</string>
     <string name="check_now">Controlla ora</string>
@@ -205,7 +205,7 @@
     <string name="sources_text" formatted="false">This product uses the TMDB API but is not endorsed or certified by TMDB.\nTrame, locandine e voti vengono da TMDB, che non approva né certifica questa app. Uscite ed episodi delle serie: TVmaze, licenza CC BY-SA.</string>
     <string name="versions">App %1$s · PC %2$s</string>
     <string name="watch_on">Guarda su un altro dispositivo</string>
-    <string name="no_devices">Nessun dispositivo pronto. Apri MyCinema sull’altro dispositivo e riprova.</string>
+    <string name="no_devices">Nessun dispositivo pronto. Apri CineFresh sull’altro dispositivo e riprova.</string>
     <string name="sent_to">Avviato su %1$s</string>
     <string name="download">Scarica</string>
     <string name="on_phone">Sul telefono</string>
@@ -314,7 +314,7 @@
     <string name="story_until">Fino a %1$s. Niente su quello che viene dopo.</string>
     <string name="story_none">Per gli episodi che hai visto non ci sono trame.</string>
     <string name="remote">Telecomando</string>
-    <string name="remote_none">Apri MyCinema sulla TV, sul PC o su un altro telefono: compare qui.</string>
+    <string name="remote_none">Apri CineFresh sulla TV, sul PC o su un altro telefono: compare qui.</string>
     <string name="remote_nothing">Non sta riproducendo niente.</string>
     <string name="previous_episode">Episodio precedente</string>
     <string name="stop_video">Ferma il video</string>
@@ -337,7 +337,9 @@
     <string name="anyway">Fallo lo stesso</string>
     <string name="pc_off_undone">Annullato: il PC resta acceso</string>
     <string name="also_download">Scarica anche su</string>
-    <string name="also_download_done">Lo scaricherà anche %1$s, appena apre MyCinema</string>
+    <string name="also_download_done">Lo scaricherà anche %1$s, appena apre CineFresh</string>
+    <string name="coffee">Offrimi un caffè</string>
+    <string name="coffee_help">CineFresh è gratis: se ti piace puoi dare una mano.</string>
     <string name="report">Segnala un problema</string>
     <string name="report_help">Un file da mandare a chi ti aiuta. Non parte da solo e non contiene PIN o indirizzi.</string>
     <string name="close">Chiudi</string>
@@ -347,7 +349,7 @@
     <string name="forced_help">Mostra da solo quei sottotitoli, se il film li ha.</string>
     <string name="app_update">Aggiorna l\'app</string>
     <string name="app_update_help">C\'è la versione %1$s. La scarica dal PC, poi Android ti chiede conferma. Accesso e video scaricati restano.</string>
-    <string name="app_update_ready">È pronta la nuova app MyCinema</string>
+    <string name="app_update_ready">È pronta la nuova app CineFresh</string>
     <string name="app_update_action">Aggiorna</string>
     <string name="app_update_loading">Scarico l\'app nuova dal PC…</string>
     <string name="app_update_busy">Prima chiudi il video e lascia finire gli scaricamenti in corso.</string>

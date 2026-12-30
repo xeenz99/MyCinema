@@ -1,6 +1,7 @@
-"""Versione di MyCinema e repository GitHub da cui arrivano gli aggiornamenti."""
+"""Versione di CineFresh (prima MyCinema) e repository GitHub da cui arrivano gli aggiornamenti."""
 
-# Beta: dati protetti da un ritorno indietro di Windows, TV Samsung accesa dal PC, impostazioni più semplici.
-VERSIONE = "1.8.0-beta.38"
+# Beta: il programma si chiama CineFresh; scaricamenti più chiari.
+VERSIONE = "2.0.0-beta.1"
 # repository GitHub "proprietario/nome": si può cambiare anche da %LOCALAPPDATA%\MyCinema\aggiornamenti.json
-REPO = "xeenz99/MyCinema"
+REPO = "xeenz99/CineFresh"
+REPO_PRIMA = "xeenz99/MyCinema"   # la pagina di prima: chi l'aveva scritta a mano passa a quella nuova

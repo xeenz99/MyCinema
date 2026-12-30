@@ -291,7 +291,7 @@ def _valida_volume_backup_beta(base, dati):
         logging.warning("backup pre-beta sullo stesso disco: il PC ne ha uno solo")
         return
     if not volume_backup or not volume_dati or volume_backup == volume_dati:
-        raise RuntimeError("Per una beta scegli un disco diverso da quello dei dati di MyCinema.")
+        raise RuntimeError("Per una beta scegli un disco diverso da quello dei dati di CineFresh.")
 
 
 def _errore_lettura(exc):
@@ -518,7 +518,7 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
     if not base:
         raise RuntimeError("scegli prima dove salvare il backup")
     if stop is not None and stop.is_set():
-        raise InterruptedError("Backup interrotto perché MyCinema si sta chiudendo")
+        raise InterruptedError("Backup interrotto perché CineFresh si sta chiudendo")
     dati_myc = android.cartella_dati()
     stima_byte = None
     if metadati:
@@ -556,7 +556,7 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
                 if isinstance(stop, _StopConScadenza) and stop.scaduto():
                     raise TimeoutError(f"Backup interrotto: dopo {int(scadenza // 60)} minuti non era ancora finito "
                                        "(riprovo più tardi; i backup precedenti sono intatti)")
-                raise InterruptedError("Backup interrotto perché MyCinema si sta chiudendo")
+                raise InterruptedError("Backup interrotto perché CineFresh si sta chiudendo")
 
         av = None
         if avanzamento is not None:
@@ -569,7 +569,7 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
         n = _copia_cartella(dati_myc, os.path.join(tmp, "MyCinema"),
                             SALTA_MYCINEMA, errori=errori, stop=stop, copiato=copiato, ritmo=ritmo)
         verifica_stop()
-        log(f"Backup di MyCinema: {n} file")
+        log(f"Backup di CineFresh: {n} file")
 
         # Non pubblicare e non registrare come riuscita una copia che ha saltato anche un solo file.
         # I backup precedenti restano intatti; la cartella temporanea viene eliminata.
@@ -583,8 +583,8 @@ def _fai(log=print, stop=None, *, prefisso=None, metadati=None, richiedi_volume_
 
         verifica_stop()
         with open(os.path.join(tmp, "LEGGIMI.txt"), "w", encoding="utf-8") as f:
-            f.write("Backup di MyCinema del " + nome + ".\n\n"
-                    "MyCinema: si ripristina da MyCinema › Impostazioni › Backup › Ripristina.\n")
+            f.write("Backup di CineFresh del " + nome + ".\n\n"
+                    "CineFresh: si ripristina da CineFresh › Impostazioni › Backup › Ripristina.\n")
         if metadati:
             try:
                 with open(os.path.join(tmp, "manifest-beta.json"), "w", encoding="utf-8") as f:
@@ -725,7 +725,7 @@ def elenco():
 def _verifica_cartella_ripristino(cartella):
     """Rifiuta backup vuoti, collegamenti simbolici e database SQLite non integri."""
     if not os.path.isdir(cartella):
-        raise RuntimeError("cartella MyCinema del backup mancante")
+        raise RuntimeError("cartella CineFresh del backup mancante")
     _verifica_albero_sicuro(cartella)
     file_trovati = 0
     for radice, dirs, nomi in os.walk(cartella, followlinks=False, onerror=_errore_lettura):
@@ -826,7 +826,7 @@ def _percorsi_sovrapposti(primo, secondo):
 def ripristina_mycinema(nome):
     """Ripristino verificato e reversibile; crea una copia di sicurezza prima di toccare i dati."""
     iniziato = time.perf_counter()
-    logging.info("ripristino MyCinema: avvio")
+    logging.info("ripristino CineFresh: avvio")
     base_configurata = destinazione()
     if not base_configurata:
         raise RuntimeError("cartella dei backup non configurata")
@@ -846,7 +846,7 @@ def ripristina_mycinema(nome):
     # La destinazione dei backup non deve sovrapporsi ai dati attivi: altrimenti
     # la pulizia dei file obsoleti potrebbe coinvolgere anche il backup scelto.
     if _percorsi_sovrapposti(base, attiva):
-        raise RuntimeError("La cartella dei backup non può coincidere con o trovarsi dentro la cartella dati di MyCinema")
+        raise RuntimeError("La cartella dei backup non può coincidere con o trovarsi dentro la cartella dati di CineFresh")
     parent = os.path.dirname(attiva)
     os.makedirs(parent, exist_ok=True)
     # Staging sullo stesso disco della cartella attiva; la copia di sicurezza è
@@ -898,11 +898,11 @@ def ripristina_mycinema(nome):
             raise RuntimeError(
                 f"Ripristino non applicato: {errore_applicazione}. I dati precedenti sono stati ripristinati."
             ) from errore_applicazione
-        logging.info("ripristino MyCinema: completato (nome=%s, file=%d, durata=%.1f s)",
+        logging.info("ripristino CineFresh: completato (nome=%s, file=%d, durata=%.1f s)",
                      os.path.basename(cart_backup), file_ripristinati, time.perf_counter() - iniziato)
         return True
     except Exception as exc:
-        logging.error("ripristino MyCinema: errore dopo %.1f s (%s)", time.perf_counter() - iniziato, type(exc).__name__)
+        logging.error("ripristino CineFresh: errore dopo %.1f s (%s)", time.perf_counter() - iniziato, type(exc).__name__)
         raise
     finally:
         if not mantieni_staging:
@@ -988,7 +988,7 @@ def recupera_ripristini_mycinema_interrotti(radice_dati=None):
             shutil.rmtree(staging_root)
         except Exception as exc:
             raise RuntimeError(
-                f"È stato trovato un ripristino MyCinema interrotto in {staging_root}, "
+                f"È stato trovato un ripristino CineFresh interrotto in {staging_root}, "
                 f"ma il recupero automatico non è riuscito: {exc}. "
                 "La copia di sicurezza e i file temporanei sono stati conservati."
             ) from exc
@@ -1132,7 +1132,7 @@ def ripristina_profilo(nome, profilo_id):
     registro_attivo = profili.carica()
     voce_attiva = next((v for v in registro_attivo["profili"] if v["id"] == profilo_id), None)
     if voce_attiva is None:
-        raise RuntimeError("Il profilo da ripristinare non esiste in MyCinema.")
+        raise RuntimeError("Il profilo da ripristinare non esiste in CineFresh.")
     if profilo_id == "principale" and not voce_attiva.get("dati_migrati", False):
         raise RuntimeError("Prima completa la migrazione protetta del profilo principale.")
 

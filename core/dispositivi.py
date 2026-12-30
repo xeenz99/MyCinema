@@ -88,6 +88,11 @@ def _adesso(d):
     return dict(v, pos=min(pos, v["durata"]) if v["durata"] else pos)
 
 
+def nome_app(app):
+    """Il nome da mostrare: tra loro i dispositivi si presentano ancora con quello di prima, che riconoscono anche le versioni vecchie."""
+    return str(app or "").replace("MyCinema", "CineFresh")
+
+
 def elenco():
     with _cambio:
         return [{"id": k, "nome": d["nome"], "app": d["app"], "video": _adesso(d), "sveglio": d.get("sveglio")} for k, d in _vivi().items()]
@@ -97,7 +102,7 @@ def ordina(ident, ordine):
     with _cambio:
         d = _vivi().get(ident)
         if d is None:
-            raise RuntimeError("Il dispositivo non è più collegato: apri MyCinema lì e riprova.")
+            raise RuntimeError("Il dispositivo non è più collegato: apri CineFresh lì e riprova.")
         d["coda"].append(ordine)
         _cambio.notify_all()
 

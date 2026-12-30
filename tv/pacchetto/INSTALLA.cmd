@@ -1,6 +1,6 @@
 @echo off
 setlocal enabledelayedexpansion
-title MyCinema per TV Samsung
+title CineFresh per TV Samsung
 cd /d "%~dp0"
 set "TIZEN="
 for %%D in ("%TIZEN_STUDIO%" "C:\tizen-studio" "%USERPROFILE%\tizen-studio" "D:\tizen-studio") do if not defined TIZEN if exist "%%~D\tools\ide\bin\tizen.bat" set "TIZEN=%%~D"
@@ -13,8 +13,8 @@ if not exist "MyCinema.wgt" (
   goto fine
 )
 set /p IP=Indirizzo IP della TV (esempio 192.168.1.50): 
-set "PROFILO=MyCinema"
-set /p PROFILO=Nome del profilo del certificato [MyCinema]: 
+set "PROFILO=CineFresh"
+set /p PROFILO=Nome del profilo del certificato [CineFresh]: 
 echo.
 echo 1 di 3 - Mi collego alla TV
 "%TIZEN%\tools\sdb.exe" connect %IP%:26101
@@ -36,7 +36,7 @@ echo.
 echo 3 di 3 - Installo sulla TV
 call "%TIZEN%\tools\ide\bin\tizen.bat" install -n MyCinema.wgt -s %IP%:26101 -- "%CD%\firmata"
 echo.
-echo Se qui sopra leggi "successfully installed", MyCinema e tra le app della TV.
+echo Se qui sopra leggi "successfully installed", CineFresh e tra le app della TV.
 :fine
 echo.
 pause

@@ -1,4 +1,5 @@
 """«Watch on» a Samsung TV with MyCinema closed, against a pretend TV that sleeps, wakes with the packet and opens the app."""
+import base64
 import http.server
 import json
 import os
@@ -61,6 +62,7 @@ class TastiFinti:
     """The remote of the TV over the network: TLS with its own certificate, permission, keys."""
     def __init__(self, tv, cartella, consente=True):
         self.tv, self.consente, self.permesso, self.tasti = tv, consente, "12345678", []
+        self.chi = []   # the name each request came with
         c, k = os.path.join(cartella, "c.pem"), os.path.join(cartella, "k.pem")
         subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", k, "-out", c, "-days", "2", "-subj", "/CN=tv"], check=True, capture_output=True)
         self.contesto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -92,6 +94,7 @@ class TastiFinti:
         s.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
         self.dice(s, b"x", 9)   # a ping in the middle
         self.dice(s, {"event": "ed.edenTV.update", "data": "y" * 300})
+        self.chi.append(base64.b64decode(re.search(rb"name=([^& ]+)", testa)[1]).decode())
         m = re.search(rb"token=(\d+)", testa)
         if m and m[1].decode() != self.permesso or not m and not self.consente:
             return self.dice(s, {"event": "ms.channel.unauthorized"})
@@ -152,6 +155,23 @@ class Permesso(unittest.TestCase):
         self.assertEqual(self.r.tasti, ["KEY_POWER"])
         accendi_tv.dimentica("tv-salotto")
         self.assertFalse(accendi_tv.elenco()[0]["consentita"])
+
+    def test_permesso_dato_con_il_nome_di_prima(self):
+        """The TV ties the permission to the name that asked for it: one given to MyCinema goes on with that name."""
+        accendi_tv.consenti("tv-salotto")
+        self.t.stato = "riposo"
+        self.assertEqual(accendi_tv.apri("tv-salotto"), "")
+        self.assertEqual(self.r.chi, ["CineFresh", "CineFresh"])
+        with open(accendi_tv._file(), encoding="utf-8") as f:
+            note = json.load(f)
+        for v in note.values():
+            self.assertEqual(v.pop("telecomando"), "CineFresh")   # as beta.38 wrote it
+        with open(accendi_tv._file(), "w", encoding="utf-8") as f:
+            json.dump(note, f)
+        dispositivi._aperti.clear()
+        self.t.stato = "riposo"
+        self.assertEqual(accendi_tv.apri("tv-salotto"), "")
+        self.assertEqual(self.r.chi[2:], ["MyCinema"])
 
     def test_app_aperta_a_schermo_spento(self):
         accendi_tv.consenti("tv-salotto")
@@ -230,7 +250,7 @@ class AccendiTv(unittest.TestCase):
             if accendi_tv.chiuse():
                 break
             time.sleep(.05)
-        self.assertEqual([(d["sessione"], d["app"]) for d in accendi_tv.chiuse()], [("tv:tv-salotto", accendi_tv.APP)])
+        self.assertEqual([(d["sessione"], d["app"]) for d in accendi_tv.chiuse()], [("tv:tv-salotto", "CineFresh per TV")])
         self.assertEqual(accendi_tv.chiuse({"tv-salotto"}), [])   # open now: it is among the others already
         self.assertEqual(t.fatti, [])   # reading neither wakes nor opens
         for ident, app, ip in (("tv-salotto2", "MyCinema per iPhone", "127.0.0.1"), ("x", accendi_tv.APP, "127.0.0.1"), ("tv-salotto2", accendi_tv.APP, "8.8.8.8")):

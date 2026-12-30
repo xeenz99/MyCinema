@@ -125,6 +125,9 @@ final class DatiProve: XCTestCase {
         let p = Sveglia.pacchetto("AA:BB:CC:00:11:22")!
         XCTAssertEqual(p.count, 102); XCTAssertEqual(Array(p[6..<12]), [0xAA, 0xBB, 0xCC, 0, 0x11, 0x22]); XCTAssertEqual(Array(p.suffix(6)), Array(p[6..<12]))
         XCTAssertNil(Sveglia.pacchetto("AA:BB")); XCTAssertNil(Sveglia.pacchetto(""))
+        XCTAssertEqual(Sveglia.indirizzi("https://pc.example.ts.net", "192.168.1.9"), ["192.168.1.9", "pc.example.ts.net"])
+        XCTAssertEqual(Sveglia.indirizzi("http://192.168.1.9:47672", "192.168.1.9"), ["192.168.1.9"])
+        XCTAssertEqual(Sveglia.indirizzi("http://192.168.1.9:47672", nil), ["192.168.1.9"])
         var f = Esempi.di("film").d; f["giudizio"] = -1; f["in_coda"] = true
         let s = try SchedaFilm(J(f)); XCTAssertEqual(s.giudizio, -1); XCTAssertTrue(s.inCoda)
     }

@@ -415,7 +415,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         battito()
     }
 
-    private fun dati() = MediaMetadata.Builder().setTitle(nome).setArtist("MyCinema").build()
+    private fun dati() = MediaMetadata.Builder().setTitle(nome).setArtist("CineFresh").build()
     private fun durata(): Double = (video?.durata ?: 0.0).takeIf { it > 0 } ?: (player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L) / 1000.0
     private fun posizione(): Double = scarto + player.currentPosition / 1000.0
     private fun segmenti() = video?.segmenti ?: locale?.segmenti ?: emptyList()

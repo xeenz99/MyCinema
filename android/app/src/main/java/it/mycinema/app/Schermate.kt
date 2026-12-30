@@ -526,7 +526,7 @@ fun AncheSu(telefoni: List<Pair<String, String>>, scelti: Set<String>, cambia: (
 }
 
 @Composable
-fun ScegliTaglia(x: SceltaTaglia, altri: @Composable () -> Unit = {}, scegli: (Taglia) -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), Arrangement.spacedBy(12.dp)) {
+fun ScegliTaglia(x: SceltaTaglia, altri: @Composable () -> Unit = {}, scegli: (Taglia) -> Unit) = Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp), Arrangement.spacedBy(12.dp)) {
     Text(listOf(x.titolo, x.sotto).filter { it.isNotEmpty() }.joinToString(" "), Modifier.semantics { heading() }, color = Colori.testo, fontSize = 19.sp, fontWeight = FontWeight.Bold)
     x.taglie.forEachIndexed { n, t ->
         val nome = stringResource(when (t.qualita) { Qualita.ADATTA -> R.string.size_fit; Qualita.MASSIMA -> R.string.size_max; Qualita.ORIGINALE -> R.string.size_original })
@@ -551,7 +551,7 @@ fun QualitaStagione(attuale: Qualita, taglie: List<Taglia>?, quanti: Int, cambia
 
 @Composable
 fun ScegliScarico(x: SceltaScarico, mancano: Int, pronti: Int, uno: (Episodio) -> Unit, stagione: () -> Unit, segui: (Int) -> Unit, scaricati: () -> Unit, daQui: List<Episodio> = emptyList(), altri: @Composable () -> Unit = {}, qualita: @Composable () -> Unit = {}, resto: () -> Unit = {}) =
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp), Arrangement.spacedBy(12.dp)) {
         Text(x.serie.base.titolo, Modifier.semantics { heading() }, color = Colori.testo, fontSize = 19.sp, fontWeight = FontWeight.Bold)
         x.episodio?.let { e -> Pulsante(stringResource(R.string.only_this, sigla(x.stagione.n, e.n)), R.drawable.ic_scarica, principale = true, modifier = Modifier.fillMaxWidth()) { uno(e) } }
         if (daQui.isNotEmpty() && daQui.size < mancano) Pulsante(stringResource(R.string.rest_of_season, sigla(x.stagione.n, daQui.first().n), daQui.size), R.drawable.ic_scarica, modifier = Modifier.fillMaxWidth(), premi = resto)
@@ -725,11 +725,9 @@ fun SchermataModulo(titolo: String, testo: String, campo: String, pulsante: Stri
     var valore by rememberSaveable { mutableStateOf(iniziale) }
     val invia = { if (!inCorso && valore.isNotBlank()) conferma(valore.trim()) }
     LaunchedEffect(inCorso) { if (pin && !inCorso && errore.isNotEmpty()) valore = "" }   // PIN sbagliato: si riscrive senza cancellare
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0xFF3A1A14), .5f to Colori.fondo)).imePadding().navigationBarsPadding()
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0xFF0B3430), .5f to Colori.fondo)).imePadding().navigationBarsPadding()
         .verticalScroll(rememberScrollState()).padding(28.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        Box(Modifier.size(84.dp).clip(RoundedCornerShape(22.dp)).background(Colori.sfumatura), Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_play), null, Modifier.size(44.dp), tint = Color.White)
-        }
+        androidx.compose.foundation.Image(painterResource(R.drawable.logo), null, Modifier.size(84.dp))
         Text(titolo, Modifier.semantics { heading() }, color = Colori.testo, fontSize = 27.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Text(testo, color = Colori.tenue, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
         OutlinedTextField(
@@ -753,7 +751,7 @@ fun BarraAlta(stato: LazyListState, notifiche: Int, vai: (String) -> Unit) {
     val scorsa by remember(stato) { derivedStateOf { stato.firstVisibleItemIndex > 0 || stato.firstVisibleItemScrollOffset > 300 } }
     val fondo by animateColorAsState(Colori.fondo.copy(alpha = if (scorsa) .97f else 0f), label = "barra")
     Row(Modifier.fillMaxWidth().background(fondo).statusBarsPadding().padding(start = bordoPagina, end = 8.dp, top = 4.dp, bottom = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Text("MyCinema", Modifier.weight(1f), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+        Text("CineFresh", Modifier.weight(1f), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
         PulsanteIcona(R.drawable.ic_cerca, stringResource(R.string.search)) { vai("cerca") }
         Box {
             PulsanteIcona(R.drawable.ic_campana, stringResource(R.string.notifications) + if (notifiche > 0) ", $notifiche" else "") { vai("notifiche") }

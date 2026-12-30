@@ -1,5 +1,5 @@
 @echo off
-title Creazione installer MyCinema
+title Creazione installer CineFresh
 cd /d "%~dp0"
 echo.
 echo  [1/3] Installo i componenti (solo la prima volta)...
@@ -25,7 +25,7 @@ if not exist %ISCC% (
 %ISCC% installer\MyCinema.iss || goto errore
 
 echo.
-echo  FATTO: l'installer e' in  dist\MyCinema_Setup_*.exe
+echo  FATTO: l'installer e' in  dist\CineFresh_Setup_*.exe
 explorer dist
 pause
 exit /b 0

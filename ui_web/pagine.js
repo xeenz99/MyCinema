@@ -384,7 +384,7 @@ async function spostaSu(sessione, titolo) {
   const altri = v ? v.altri : [];
   apriModale(tr("page.sposta_su", "Move to…"), `<p class="nota">${tr("page.sposta_stesso_punto", "{title}: playback resumes from the same position.").replace("{title}", esc(titolo))}</p>` + (altri.length ? altri.map((d) => `
     <button type="button" class="dispositivo" data-a="${esc(d.sessione)}"><span class="ic">${ICONE.tv}</span><span><b>${esc(d.nome)}</b></span></button>`).join("")
-    : `<div class="vuoto" style="padding:20px 0">${tr("page.open_app_device", "Open MyCinema on the other device (TV or phone) and try again.")}</div>`));
+    : `<div class="vuoto" style="padding:20px 0">${tr("page.open_app_device", "Open CineFresh on the other device (TV or phone) and try again.")}</div>`));
   $$("#modale-corpo [data-a]").forEach((b) => b.onclick = async () => {
     chiudiModale();
     const r = await fai("sposta", { da: sessione, a: b.dataset.a });
@@ -875,7 +875,7 @@ function disegnaUscite(d, ex, silenziosa) {
 }
 function paginaSenzaCartella(titolo) {
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(titolo, "")}
-    <div class="vuoto"><h2>${tr("web.choose_media_folder_title", "Choose your movies and TV folder")}</h2>${tr("web.choose_media_folder_description", "MyCinema recognises shows, seasons and episodes even when filenames are messy.")}<br><br>
+    <div class="vuoto"><h2>${tr("web.choose_media_folder_title", "Choose your movies and TV folder")}</h2>${tr("web.choose_media_folder_description", "CineFresh recognises shows, seasons and episodes even when filenames are messy.")}<br><br>
     ${bp(IC.cartella + tr("web.choose_folder", "Choose folder…"), 'id="b-cart"', "primario")}</div></div>`;
   $("#b-cart").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) { HOME = null; avviso(tr("web.folder_selected_reading", "Folder selected: reading the library")); vai(); } };
 }
@@ -1040,7 +1040,7 @@ P.statistiche = () => apri(async () => {
       </div>
       <div style="margin-top:18px"><b>${tr("stats.daily", "Daily activity · last 30 days")}</b><div style="margin-top:12px">${barre(d.per_giorno)}</div></div>
     </section>` : `<section class="riquadro"><div class="r-testa"><h3>${tr("stats.detailed", "Detailed statistics")}</h3>${etic(tr("stats.unavailable", "unavailable"), "warn")}</div>
-      <p class="nota">${tr("stats.plugin_needed", "They fill up by themselves while you watch with MyCinema.")}</p></section>`}
+      <p class="nota">${tr("stats.plugin_needed", "They fill up by themselves while you watch with CineFresh.")}</p></section>`}
     ${d.cronologia && d.cronologia.length ? `<section class="riquadro"><div class="r-testa"><h3>${tr("stats.last_playbacks", "Recent playback")}</h3>${etic(tr("stats.registered", "{count} recorded").replace("{count}", d.cronologia.length), "info")}</div>
       <div class="righe" style="margin-top:12px">${d.cronologia.map((x) => `<div class="riga"><span class="riga-copertina">${immagine(x.poster, (x.titolo || "").split(" - ")[0])}</span>
         <div class="corpo"><div class="t">${esc(x.titolo)}</div><div class="s">${esc(x.tipo)} · ${esc(x.data)} · ${esc(x.dispositivo)}</div></div><div class="fine">${esc(x.durata)}</div></div>`).join("")}</div>
@@ -1147,7 +1147,7 @@ P.raccolta = () => apri(async () => {
     const r = await fai("raccolta_destinazione");
     if (!r.ok) { if (r.errore) avviso(r.errore, "errore"); return; }
     avviso(tr("raccolta.destination_changed", "Destination changed"));
-    if (r.chiede_libreria && await conferma(tr("raccolta.use_library_confirm", "Should the library also use this folder? MyCinema will read only the new one."), tr("raccolta.use_library_yes", "Yes, use it for the library"))) {
+    if (r.chiede_libreria && await conferma(tr("raccolta.use_library_confirm", "Should the library also use this folder? CineFresh will read only the new one."), tr("raccolta.use_library_yes", "Yes, use it for the library"))) {
       const x = await fai("raccolta_libreria_segue");
       if (x.ok) { HOME = null; avviso(tr("raccolta.library_updated", "Library updated")); } else if (x.errore) avviso(x.errore, "errore");
     }
@@ -1207,7 +1207,7 @@ P.controllo = () => apri(async () => {
   if (!d.cartella) return paginaSenzaCartella(tr("files.title", "File check"));
   const az = `${bp(tr("files.subtitle_account", "Subtitle account…"), 'id="b-acc"', "fantasma")}${bp(tr("files.sync_subtitles", "Sync subtitles"), 'id="b-sinc"')}${bp(IC.scudo + tr("files.scan_library", "Scan library"), 'id="b-contr"', "primario")}`;
   let corpo;
-  if (!d.disponibile) corpo = `<div class="vuoto"><h2>${tr("files.need_ffmpeg_title", "The tools that read the file tracks are missing")}</h2>${tr("files.need_ffmpeg_body", "They come with MyCinema (ffprobe and ffmpeg): install it again.")}</div>`;
+  if (!d.disponibile) corpo = `<div class="vuoto"><h2>${tr("files.need_ffmpeg_title", "The tools that read the file tracks are missing")}</h2>${tr("files.need_ffmpeg_body", "They come with CineFresh (ffprobe and ffmpeg): install it again.")}</div>`;
   else if (!d.risultati && !d.gruppi) corpo = `<div class="vuoto"><h2>${tr("files.scan_prompt_title", "Select “Scan library”")}</h2>${tr("files.scan_prompt_body", "I’ll read the audio, video and subtitle tracks of every file. The first scan takes a few minutes; afterwards, only new files are checked.")}</div>`;
   else {
     corpo = `<div class="kpi-fila"><div class="kpi"><b>${d.totale}</b><span>${tr("files.checked", "files checked")}</span></div><div class="kpi"><b>${d.perfetti}</b><span>${tr("files.perfect", "perfect")}</span></div>
@@ -1266,7 +1266,7 @@ function esitoBackup(d) {
     interrotto: tr("activity.backup_interrupted", "interrotto") };
   const quando = new Date(d.backup_tentativo);
   if (!isNaN(quando)) d = Object.assign({}, d, { backup_tentativo: quando.toLocaleString(LINGUA_WEB === "en" ? "en-US" : "it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) });
-  const colore = d.backup_esito === "riuscito" ? "var(--ok, #43d29a)" : "var(--avviso, #f5a524)";
+  const colore = d.backup_esito === "riuscito" ? "var(--ok, #b5ea4e)" : "var(--avviso, #f5a524)";
   return `<br><span style="color:${colore}">${tr("activity.last_backup_attempt", "Ultimo tentativo")}: ${esc(d.backup_tentativo)} · ${esc(nomi[d.backup_esito] || d.backup_esito)}</span>`
     + (d.backup_errore && d.backup_esito !== "riuscito" ? `<br><span class="mono" style="font-size:12px">${esc(d.backup_errore)}</span>` : "");
 }
@@ -1293,7 +1293,7 @@ P.attivita = () => apri(async () => {
       <section class="riquadro"><div class="r-testa"><h3>${tr("activity.in_progress", "In progress")}</h3>${d.in_corso.length ? etic(String(d.in_corso.length), "info") : etic(tr("activity.idle", "Idle"), "ok")}</div>
         <div class="righe" style="margin-top:12px">${d.in_corso.length ? d.in_corso.map((v) => `<div class="riga"><span class="rotella" style="width:20px;height:20px;margin:0 6px;border-width:2px"></span>
           <div class="corpo"><div class="t">${esc(v.testo)}</div><div class="s">${esc(v.origine || tr("activity.origin", "Activity")) } · ${tr("activity.since", "since {time}").replace("{time}", esc(v.da))}${v.dettaglio ? " · " + esc(v.dettaglio) : ""}</div>${v.frazione != null ? `<div class="barra-av"><i style="width:${Math.max(0, Math.min(100, Math.round(v.frazione * 100)))}%"></i></div>` : ""}</div></div>`).join("")
-          : `<div class="riga"><span class="ic-riga" style="background:rgba(67,210,154,.14);color:var(--ok)">${TICK}</span><div class="corpo"><div class="t">${tr("activity.nothing_idle", "Nothing: MyCinema is idle")}</div></div></div>`}</div></section>
+          : `<div class="riga"><span class="ic-riga" style="background:rgba(181,234,78,.14);color:var(--ok)">${TICK}</span><div class="corpo"><div class="t">${tr("activity.nothing_idle", "Nothing: CineFresh is idle")}</div></div></div>`}</div></section>
       <section class="riquadro"><h3>${tr("activity.waiting", "Waiting")}</h3>
         <div class="righe" style="margin-top:12px">${d.guardando ? `<div class="riga"><span class="ic-riga">${ICONE.play}</span><div class="corpo"><div class="t">${tr("activity.watching", "You are watching something")}</div><div class="s">${d.basso_regime ? tr("activity.low_power", "Background tasks and phone copying are slowed down so they don’t interrupt playback") : tr("activity.wait_finish", "Collection and phone copying are waiting until playback ends")}</div></div></div>` : ""}
           ${gruppiAttese(d.attese).map(([sezione, voci]) => `<div class="riga riga-gruppo"><span class="ic-riga" style="background:var(--vetro);color:var(--tenue)">${ICONE_SEZIONE[sezione] || IC.orologio}</span>
@@ -1301,12 +1301,12 @@ P.attivita = () => apri(async () => {
       </div><div class="colonne affiancate">
       <section class="riquadro"><h3>${tr("activity.recently_finished", "Recently finished")}</h3>
         <div class="righe" style="margin-top:12px">${d.finiti.length ? d.finiti.map((v) => `<div class="riga"><span class="etic ${v.ok ? "ok" : "bad"}">${esc(v.ora)}</span>
-          <div class="corpo"><div class="t">${esc(v.testo)}</div><div class="s ${v.ok ? "" : "warn"}">${esc(v.durata)} · ${esc(v.origine || tr("activity.origin", "Activity"))}${v.ok ? "" : " · " + esc(v.esito)}</div></div></div>`).join("") : `<div class="mini-vuoto">${tr("activity.no_recent", "Nothing since you opened MyCinema.")}</div>`}</div></section>
+          <div class="corpo"><div class="t">${esc(v.testo)}</div><div class="s ${v.ok ? "" : "warn"}">${esc(v.durata)} · ${esc(v.origine || tr("activity.origin", "Activity"))}${v.ok ? "" : " · " + esc(v.esito)}</div></div></div>`).join("") : `<div class="mini-vuoto">${tr("activity.no_recent", "Nothing since you opened CineFresh.")}</div>`}</div></section>
       <section class="riquadro"><div class="r-testa"><h3>${tr("activity.disk_users", "Current disk activity")}</h3><div class="azioni">${bp(d.disco_in_corso ? tr("activity.checking", "Checking…") : IC.disco + tr("activity.check", "Check"), `id="b-disco" ${d.disco_in_corso ? "disabled" : ""}`, "piccolo")}</div></div>
         <div style="margin-top:14px">${d.disco ? (d.disco.length ? barre(d.disco.map((x) => ({ nome: x.nome, valore: x.mb, testo: x.mb + " MB/s" }))) : `<div class="mini-vuoto">${tr("activity.disk_read_failed", "Could not read disk activity.")}</div>`)
           : `<div class="mini-vuoto">${tr("activity.disk_prompt", "Select “Check” to see which programs are reading or writing most to disk and over the network.")}</div>`}</div></section>
     </div>`;
-  if (primo) contenuto.innerHTML = `<div class="pagina pagina-std" id="att-pagina" data-lingua="${LINGUA_WEB}">${testa(tr("activity.title", "What MyCinema is doing"), tr("activity.description", "What MyCinema is doing right now."), "", tr("menu.strumenti", "Tools"))}<div id="att-corpo">${html}</div></div>`;
+  if (primo) contenuto.innerHTML = `<div class="pagina pagina-std" id="att-pagina" data-lingua="${LINGUA_WEB}">${testa(tr("activity.title", "What CineFresh is doing"), tr("activity.description", "What CineFresh is doing right now."), "", tr("menu.strumenti", "Tools"))}<div id="att-corpo">${html}</div></div>`;
   else if ($("#att-corpo").innerHTML !== html) $("#att-corpo").innerHTML = html;
   $("#b-disco").onclick = () => fai("disco").then(() => P.attivita());
   clearTimeout(window.timerPagina);
@@ -1499,7 +1499,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     + interr("consigli_altro", d.consigli_altro, tr("settings.other_recs"), tr("settings.other_recs_desc"))
     + (TELEFONO ? "" : interr("riquadro_visione", d.riquadro_visione, tr("settings.now_card", "Card of what is playing"), tr("settings.now_card_desc"))));
   const generaleRare = TELEFONO ? "" : voce(tr("start.settings", "First setup"), tr("start.settings_desc"), `<a class="bp piccolo" href="#/inizio">${tr("start.open", "Open")}</a>`)
-    + voce(tr("settings.restart_app", "Restart MyCinema"), tr("settings.restart_app_desc"), bp(IC.aggiorna + tr("settings.restart_app", "Restart MyCinema"), 'id="b-riavvia-mycinema"', "piccolo"));
+    + voce(tr("settings.restart_app", "Restart CineFresh"), tr("settings.restart_app_desc"), bp(IC.aggiorna + tr("settings.restart_app", "Restart CineFresh"), 'id="b-riavvia-mycinema"', "piccolo"));
   const comandi = sez(tr("settings.controls", "Controls and next episode"), `<p class="spiega">${tr("settings.controls_desc")}</p>`
     + numeri(tr("settings.jump", "Back and forward keys"), tr("settings.jump_desc"), "salto_s", [5, 10, 15, 30], secondi)
     + numeri(tr("settings.next_after", "Next episode"), tr("settings.next_after_desc"), "prossimo_dopo", [0, 5, 10, 15, 30], (n) => n ? tr("settings.next_in", "Starts after {n} seconds").replace("{n}", n) : tr("settings.next_manual", "Only when I choose it"))
@@ -1531,15 +1531,15 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
       + (d.icona ? "" : ` <span style="color:var(--attenzione)">${tr("settings.icona_non_disponibile","L&#39;icona vicino all&#39;orologio non è disponibile in questa installazione.")}</span>`)));
   // MyCinema does the alerts by itself. ntfy is somebody else's app: off, apart, and never contacted until chosen.
   const notificheTelefono = sez(tr("settings.notifiche_telefono","Sul telefono"),
-    `<p class="s">${tr("settings.avvisi_app","Li mostra l'app Android di MyCinema, senza altri programmi. Si spengono dalle Impostazioni dell'app.")}</p>`
+    `<p class="s">${tr("settings.avvisi_app","Li mostra l'app Android di CineFresh, senza altri programmi. Si spengono dalle Impostazioni dell'app.")}</p>`
     + interr("riepilogo_settimana", d.riepilogo_settimana, tr("settings.riepilogo","Riepilogo della domenica sera"), tr("settings.riepilogo_desc","Cosa hai visto, cosa è arrivato, cosa esce nei prossimi giorni.")))
-    + rare(interr("ntfy_attivo", d.ntfy_attivo, tr("settings.ntfy_usa","Usa anche ntfy"), tr("settings.ntfy_cose","È un'app gratuita di terzi, non fa parte di MyCinema: gli avvisi passano dai suoi server. Utile fuori casa o su iPhone; finché è spento MyCinema non lo contatta."))
-    + (d.ntfy_attivo ? `<p class="s">${tr("settings.ntfy_istruzioni","Installa l'app «ntfy» (Play Store o App Store), premi + e iscriviti a questo nome: ")} ${d.ntfy_nome ? `<b class="mono" style="color:var(--testo)">${esc(d.ntfy_nome)}</b>` : `<b>${tr("settings.ntfy_find_name", "You can find it in MyCinema on your PC")}</b>`}. ${tr("settings.ntfy_privacy_note", "Keep it private: anyone who knows it can read the notifications.")}</p>`
+    + rare(interr("ntfy_attivo", d.ntfy_attivo, tr("settings.ntfy_usa","Usa anche ntfy"), tr("settings.ntfy_cose","È un'app gratuita di terzi, non fa parte di CineFresh: gli avvisi passano dai suoi server. Utile fuori casa o su iPhone; finché è spento CineFresh non lo contatta."))
+    + (d.ntfy_attivo ? `<p class="s">${tr("settings.ntfy_istruzioni","Installa l'app «ntfy» (Play Store o App Store), premi + e iscriviti a questo nome: ")} ${d.ntfy_nome ? `<b class="mono" style="color:var(--testo)">${esc(d.ntfy_nome)}</b>` : `<b>${tr("settings.ntfy_find_name", "You can find it in CineFresh on your PC")}</b>`}. ${tr("settings.ntfy_privacy_note", "Keep it private: anyone who knows it can read the notifications.")}</p>`
     + `<div class="azioni" style="gap:8px;margin:6px 0 10px">${d.ntfy_nome ? bp(IC.copia + tr("settings.ntfy_copia","Copia il nome"), 'id="b-ntfy-copia"', "piccolo") : ""}${bp(IC.campana + tr("settings.ntfy_test","Invia una prova"), 'id="b-ntfy-prova"', "piccolo")}</div>` : ""), d.ntfy_attivo);
-  const telefono = `<section class="riquadro" id="sez-telefono-web"><h3>${tr("settings.telefono","MyCinema sul telefono")}</h3><div id="tw-corpo" style="margin-top:8px">${attendi("…")}</div></section>`;
+  const telefono = `<section class="riquadro" id="sez-telefono-web"><h3>${tr("settings.telefono","CineFresh sul telefono")}</h3><div id="tw-corpo" style="margin-top:8px">${attendi("…")}</div></section>`;
   const profili = sezProfili(d.profili, sez);
   const backup = sez(tr("settings.backup","Backup"),
-    interr("backup_auto", d.backup_auto, tr("settings.backup_auto","Backup automatico ogni giorno"), `${tr("settings.backup_desc","Impostazioni, visti, coda e dati di MyCinema. Pochi MB, tiene gli ultimi 7.")}<br>${tr("settings.folder", "Folder")}: <span class="mono">${esc(d.backup_cartella)}</span><br><span id="bk-esito">${testoEsitoBackup(d)}</span>${TELEFONO ? "" : `<br><span id="bk-disco">${tr("settings.backup_disk_checking", "Checking the backup disk…")}</span>`}`)
+    interr("backup_auto", d.backup_auto, tr("settings.backup_auto","Backup automatico ogni giorno"), `${tr("settings.backup_desc","Impostazioni, visti, coda e dati di CineFresh. Pochi MB, tiene gli ultimi 7.")}<br>${tr("settings.folder", "Folder")}: <span class="mono">${esc(d.backup_cartella)}</span><br><span id="bk-esito">${testoEsitoBackup(d)}</span>${TELEFONO ? "" : `<br><span id="bk-disco">${tr("settings.backup_disk_checking", "Checking the backup disk…")}</span>`}`)
     + `<div class="azioni" style="gap:8px;margin-top:8px">${bp(tr("settings.fai_ora","Fai ora"), 'id="b-bk-ora"', "primario piccolo")}${bp(IC.cartella + tr("settings.scegli_cartella","Scegli cartella…"), 'id="b-bk-cart"', "piccolo")}${bp(tr("settings.apri","Apri"), `data-apri-cartella="${esc(d.backup_cartella)}"`, "piccolo")}${bp(IC.annulla + tr("settings.ripristina","Ripristina…"), 'id="b-bk-ripr"', "piccolo")}</div>`);
   const testoDisco = (x) => x === true ? tr("settings.backup_disk_distinct", "Separate disk detected") : x === false ? tr("settings.backup_disk_same", "Same disk: not independent") : tr("settings.backup_disk_unknown", "Disk independence not verified");
   const verificaStorico = !TELEFONO && d.verifica_storico ? sez(tr("settings.history_review","Verifica storico"), voce(tr("settings.history_state"), tr(d.verifica_storico.errore ? "settings.history_review_error" : d.verifica_storico.conflitto ? "settings.history_review_conflict" : "settings.history_review_clear"), d.verifica_storico.conflitto ? bp(tr("settings.history_check"), 'id="b-verifica-storico"', "piccolo") : "") + (!d.verifica_storico.errore && !d.verifica_storico.conflitto && d.verifica_storico.revisione > 0 ? voce(tr("settings.history_recovery"), tr("settings.history_recovery_desc"), bp(esc(tr("settings.history_recovery")), 'id="b-recupero-storico"', "piccolo")) : "")) : "";
@@ -1548,12 +1548,13 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     + interr("aggiorna_da_solo", d.aggiorna_da_solo, tr("settings.installa_update","Installa da solo gli aggiornamenti"), tr("settings.installa_update_desc","Quando c'è una versione nuova la installa mentre non usi il PC (da 10 minuti) e non c'è niente in corso, poi si riapre. Se qualcosa va storto non riprova per un giorno."))
     + (d.ritorno && d.ritorno.disponibile ? voce(`Torna alla versione ${esc(d.ritorno.precedente)}`, `${tr("settings.ritorno_desc","Se questa versione ti dà problemi.")} ${d.ritorno.backup ? tr("settings.ritorno_backup","Puoi anche rimettere i dati com'erano prima di installarla.") : tr("settings.ritorno_dati","I tuoi visti e le liste restano.")}`, bp(IC.annulla + tr("settings.ritorno","Torna indietro…"), 'id="b-ritorno"', "piccolo")) : ""));
   const dati = sez(tr("settings.dati","Dati"),
-    voce(tr("settings.cartella_dati","Cartella dei dati di MyCinema"), `<span class="mono">${esc(d.cartella_dati)}</span><br>${tr("settings.cartella_dati_desc","Impostazioni, visti, lista, registro, ADB e cache delle locandine.")}`, bp(IC.cartella + tr("settings.apri","Apri"), `data-apri-cartella="${esc(d.cartella_dati)}"`, "piccolo"))
-    + voce(tr("settings.github","Progetto su GitHub"), tr("settings.github_desc","Codice, novità e segnalazioni."), bp(IC.github + tr("settings.apri_pagina","Apri pagina"), `data-url="https://github.com/${esc(d.repo)}"`, "piccolo")));
+    voce(tr("settings.cartella_dati","Cartella dei dati di CineFresh"), `<span class="mono">${esc(d.cartella_dati)}</span><br>${tr("settings.cartella_dati_desc","Impostazioni, visti, lista, registro, ADB e cache delle locandine.")}`, bp(IC.cartella + tr("settings.apri","Apri"), `data-apri-cartella="${esc(d.cartella_dati)}"`, "piccolo"))
+    + voce(tr("settings.github","Progetto su GitHub"), tr("settings.github_desc","Guide, novità e segnalazioni."), bp(IC.github + tr("settings.apri_pagina","Apri pagina"), `data-url="https://github.com/${esc(d.repo)}"`, "piccolo")));
   const fonti = sez(tr("settings.sources", "Data sources"), `<img class="logo-tmdb" src="vendor/tmdb.svg" alt="TMDB"><p class="spiega">${tr("settings.sources_tmdb", "This product uses the TMDB API but is not endorsed or certified by TMDB.")}</p>`
     + `<p class="spiega">${tr("settings.sources_tvmaze", "TV schedules and episodes: TVmaze, CC BY-SA license.")}</p>`
     + `<div class="azioni" style="gap:8px;margin-top:8px">${bp("TMDB", 'data-url="https://www.themoviedb.org"', "piccolo")}${bp("TVmaze", 'data-url="https://www.tvmaze.com"', "piccolo")}</div>`);
   const segnala = sez(tr("report.title", "Report a problem"), voce(tr("report.make", "Prepare the file"), tr("report.short"), bp(tr("report.make", "Prepare the file"), 'onclick="segnalaProblema()"', "piccolo")));
+  const caffe = sez(tr("coffee.title", "Buy me a coffee"), voce(tr("coffee.free", "CineFresh is free"), tr("coffee.help", "If you like it, you can help."), bp(tr("coffee.title", "Buy me a coffee"), 'data-url="https://ko-fi.com/cinefresh"', "piccolo")));
   const htmlSezioni = [
     sezione("generale", libreria + sez(tr("settings.lingua","Lingua"), linguaScelta, "", soloQui) + casa + avvio + rare(generaleRare)),
     sezione("visione", comandi + sottotitoli + audioTv),
@@ -1563,9 +1564,9 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     sezione("telefono", telefono),
     sezione("profili", profili),
     sezione("backup", backup + aggiornamenti + verificaStorico),
-    sezione("avanzate", segnala + dati + fonti)
+    sezione("avanzate", segnala + caffe + dati + fonti)
   ].join("");
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("impostazioni.titolo","Impostazioni"), `MyCinema ${esc(d.versione)}`, "", tr("settings.sistema","Sistema"))}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("impostazioni.titolo","Impostazioni"), `CineFresh ${esc(d.versione)}`, "", tr("settings.sistema","Sistema"))}
     <div class="impostazioni-strumenti">
       <label class="impostazioni-cerca"><span aria-hidden="true">⌕</span><input id="cerca-impostazione" type="search" placeholder="${tr("impostazioni.cerca","Cerca un'impostazione")}" aria-label="${tr("impostazioni.cerca","Cerca un'impostazione")}"></label>
       <nav class="impostazioni-menu" aria-label="${tr("settings.sezioni","Sezioni impostazioni")}">${gruppi.map(([id,nome])=>`<button type="button" class="impostazioni-tab" data-sezione="${id}">${ICONE_GRUPPI[id]}<span>${nome}</span></button>`).join("")}</nav>
@@ -1682,7 +1683,7 @@ const accesa = (chiave) => { const c = $(`.impostazioni-contenuto [data-imposta=
       : tr("settings.cleanup_recent", "{count} files ({size}) recently opened in the PC player: you may have finished watching them.").replace("{count}", p.n).replace("{size}", p.peso);
     b.disabled=false; b.onclick=()=>finestraPulizia(p);
   });
-  $("[data-avvio]").addEventListener("change", e => fai("avvio",{valore:e.target.checked}).then(r=>{if(r.ok)avviso(e.target.checked?tr("settings.start_with_windows", "MyCinema will start with Windows"):tr("settings.no_start_windows", "MyCinema will no longer start with Windows"));}));
+  $("[data-avvio]").addEventListener("change", e => fai("avvio",{valore:e.target.checked}).then(r=>{if(r.ok)avviso(e.target.checked?tr("settings.start_with_windows", "CineFresh will start with Windows"):tr("settings.no_start_windows", "CineFresh will no longer start with Windows"));}));
   if ($("#b-ntfy-copia")) $("#b-ntfy-copia").onclick = async () => { try { await navigator.clipboard.writeText(d.ntfy_nome); avviso(tr("settings.ntfy_copiato","Nome copiato: incollalo nell'app ntfy")); } catch (e) { avviso(d.ntfy_nome); } };
   if ($("#b-ntfy-prova")) $("#b-ntfy-prova").onclick = () => fai("prova_ntfy");
   $("#b-bk-ora").onclick = () => fai("backup_ora");
@@ -1700,7 +1701,7 @@ const accesa = (chiave) => { const c = $(`.impostazioni-contenuto [data-imposta=
   if ($("#b-quarantena")) $("#b-quarantena").onclick = finestraQuarantena;
   const riavvia = $("#b-riavvia-mycinema");
   if (riavvia) riavvia.onclick = async () => {
-    if (!(await conferma(tr("settings.restart_app_confirm", "Restart MyCinema now?")))) return;
+    if (!(await conferma(tr("settings.restart_app_confirm", "Restart CineFresh now?")))) return;
     riavvia.disabled = true;
     const r = await fai("riavvia_mycinema");
     if (!r.ok) riavvia.disabled = false;
@@ -1746,9 +1747,9 @@ function collegaProfili(p) {
     if (r.ok) setTimeout(P.impostazioni, 300);
   };
   $$("[data-prof-attiva]").forEach((b) => b.onclick = async () => {
-    if (!(await conferma(tr("web.switch_profile_confirm", "Switch to profile “{name}”? MyCinema safely stops background jobs and restarts.").replace("{name}", b.dataset.profNome), tr("web.switch_profile_title", "Switch profile")))) return;
+    if (!(await conferma(tr("web.switch_profile_confirm", "Switch to profile “{name}”? CineFresh safely stops background jobs and restarts.").replace("{name}", b.dataset.profNome), tr("web.switch_profile_title", "Switch profile")))) return;
     const r = await fai("profilo_attiva", { id: b.dataset.profAttiva });
-    if (r.ok) avviso(tr("web.switching_profile_restart", "Switching profile: MyCinema will restart"));
+    if (r.ok) avviso(tr("web.switching_profile_restart", "Switching profile: CineFresh will restart"));
   });
   $$("[data-prof-elimina]").forEach((b) => b.onclick = async () => {
     if (!(await conferma(tr("web.delete_profile_confirm", "Delete the profile “{name}”? Its watched items, resume points, list and notifications are removed and are not added to any other profile. Movies and series are not touched.").replace("{name}", b.dataset.profNome), tr("web.delete_profile_title", "Delete profile")))) return;
@@ -1758,14 +1759,14 @@ function collegaProfili(p) {
   const mig = $("#b-prof-migra");
   if (mig) mig.onclick = async () => {
     if (!p.backup_pronto) return avviso(tr("web.choose_backup_folder_first", "Choose where to save backups first"), "errore");
-    if (!(await conferma(tr("web.separate_profile_confirm", "First I make and verify a full backup, then copy watched items, lists and phone data to the main profile. Originals stay where they are. MyCinema restarts automatically."), tr("web.separate_profile_title", "Separate profile data")))) return;
+    if (!(await conferma(tr("web.separate_profile_confirm", "First I make and verify a full backup, then copy watched items, lists and phone data to the main profile. Originals stay where they are. CineFresh restarts automatically."), tr("web.separate_profile_title", "Separate profile data")))) return;
     const r = await fai("profilo_migra");
-    if (r.ok) avviso(tr("web.backup_separate_restart", "Backing up and separating data: MyCinema will restart"));
+    if (r.ok) avviso(tr("web.backup_separate_restart", "Backing up and separating data: CineFresh will restart"));
   };
 }
 function finestraRitorno(r) {
   const bk = r.backup;
-  apriModale(tr("web.back_to_version", "Back to version {version}").replace("{version}", esc(r.precedente)), `<p class="nota">${tr("web.rollback_explanation", "MyCinema closes and reopens with version {previous}. Version {current} stays installed: if you reinstall it, it becomes active again.").replace("{previous}", esc(r.precedente)).replace("{current}", esc(r.versione))}</p>
+  apriModale(tr("web.back_to_version", "Back to version {version}").replace("{version}", esc(r.precedente)), `<p class="nota">${tr("web.rollback_explanation", "CineFresh closes and reopens with version {previous}. Version {current} stays installed: if you reinstall it, it becomes active again.").replace("{previous}", esc(r.precedente)).replace("{current}", esc(r.versione))}</p>
     <div class="righe">
       <label class="opzione"><input type="radio" name="rit" value="0" checked><span class="testo-op"><b>${tr("web.program_only", "Program only")}</b><small>${tr("web.program_only_desc", "Watched status, lists and phone stay as they are. Recommended.")}</small></span></label>
       ${bk ? `<label class="opzione"><input type="radio" name="rit" value="1"><span class="testo-op"><b>${tr("web.program_and_data", "Program and previous data")}</b><small>${tr("web.previous_data_desc", "Restores the data as it was on {date}, before installing version {version}. Anything done since then is lost, but I first save a safety copy in the backup folder.").replace("{date}", esc(String(bk.creato || bk.nome).slice(0, 16).replace("T", " "))).replace("{version}", esc(r.versione))}</small></span></label>` : ""}
@@ -1776,13 +1777,13 @@ function finestraRitorno(r) {
     if (conDati && !(await conferma(tr("backup.rollback_data_confirm", "Restore the data from before the update? A safety copy of the current data will be made first."), tr("backup.restore_data", "Restore data")))) return;
     chiudiModale();
     const r2 = await fai("torna_indietro", { con_dati: conDati });
-    if (r2.ok) avviso(tr("backup.rollback_preparing", "Preparing rollback: MyCinema will restart automatically"));
+    if (r2.ok) avviso(tr("backup.rollback_preparing", "Preparing rollback: CineFresh will restart automatically"));
   };
 }
 
 function ripristina(elenco, profili) {
   if (!elenco.length) return avviso(tr("backup.none_found", "No backups found in the selected folder"), "errore");
-  apriModale(tr("backup.restore_title", "Restore from backup"), `<p class="nota">${tr("backup.restore_description", "Restores MyCinema settings, watched status and data as they were on the selected date. MyCinema then closes; reopen it.")}</p>
+  apriModale(tr("backup.restore_title", "Restore from backup"), `<p class="nota">${tr("backup.restore_description", "Restores CineFresh settings, watched status and data as they were on the selected date. CineFresh then closes; reopen it.")}</p>
     <div class="righe">${elenco.map((n) => `<button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-bk="${esc(n)}"><span class="ic-riga">${IC.orologio}</span><span class="corpo"><span class="t">${esc(n)}</span></span></button>`).join("")}</div>`, true);
   $$("[data-bk]").forEach((b) => b.onclick = async () => {
     const n = b.dataset.bk;
@@ -1790,7 +1791,7 @@ function ripristina(elenco, profili) {
     const altri = (profili && profili.elenco) || [];
     if (altri.length > 1) {
       apriModale(tr("backup.what_to_restore", "What should be restored?"), `<p class="nota">${tr("backup.backup_date", "Backup from {date}.").replace("{date}", esc(n))}</p><div class="righe">
-        <button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-tutto><span class="corpo"><span class="t">${tr("backup.all_myczinema", "All MyCinema")}</span><span class="s">${tr("backup.all_profiles", "Settings and data for all profiles")}</span></span></button>
+        <button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-tutto><span class="corpo"><span class="t">${tr("backup.all_myczinema", "All CineFresh")}</span><span class="s">${tr("backup.all_profiles", "Settings and data for all profiles")}</span></span></button>
         ${altri.map((v) => `<button type="button" class="riga" style="border:0;cursor:pointer;text-align:left" data-solo="${esc(v.id)}"><span class="corpo"><span class="t">${tr("backup.only_profile", "Only {profile}").replace("{profile}", esc(v.nome))}</span><span class="s">${tr("backup.other_profiles_unchanged", "Other profiles stay as they are")}</span></span></button>`).join("")}</div>`);
       const scelta = await new Promise((ok) => {
         $("[data-tutto]").onclick = () => ok("");
@@ -1798,15 +1799,15 @@ function ripristina(elenco, profili) {
       });
       chiudiModale();
       if (scelta) {
-        if (!(await conferma(tr("backup.restore_profile_confirm", "Restore only this profile? Its current data will be replaced after a safety copy. MyCinema will restart automatically."), tr("backup.restore", "Restore")))) return;
+        if (!(await conferma(tr("backup.restore_profile_confirm", "Restore only this profile? Its current data will be replaced after a safety copy. CineFresh will restart automatically."), tr("backup.restore", "Restore")))) return;
         const r = await fai("backup_ripristina_profilo", { nome: n, profilo: scelta });
-        if (r.ok) avviso(tr("backup.restoring_profile", "Restoring profile: MyCinema will restart"));
+        if (r.ok) avviso(tr("backup.restoring_profile", "Restoring profile: CineFresh will restart"));
         return;
       }
     }
-    if (!(await conferma(tr("backup.restore_date_confirm", "Restore MyCinema data from {date}? Current data will be replaced. MyCinema will close; reopen it.").replace("{date}", n), tr("backup.restore", "Restore")))) return;
+    if (!(await conferma(tr("backup.restore_date_confirm", "Restore CineFresh data from {date}? Current data will be replaced. CineFresh will close; reopen it.").replace("{date}", n), tr("backup.restore", "Restore")))) return;
     const r = await fai("backup_ripristina", { nome: n });
-    if (r.ok) avviso(tr("backup.restore_done", "Done: MyCinema is closing. Reopen it."));
+    if (r.ok) avviso(tr("backup.restore_done", "Done: CineFresh is closing. Reopen it."));
   });
 }
 
@@ -1839,7 +1840,7 @@ function avvisoAggiornamentoTelefono(versione) {
   el.id = "avviso-agg-tel";
   el.className = "banner-agg";
   el.setAttribute("role", "status");
-  el.innerHTML = `<span class="punto"></span><div><b>MyCinema ${esc(versione)} è disponibile</b>
+  el.innerHTML = `<span class="punto"></span><div><b>CineFresh ${esc(versione)} è disponibile</b>
     <span>Aggiornalo dal PC: in alto c'è «Aggiorna alla ${esc(versione)}». L'app del telefono si aggiorna da sola insieme al PC.</span></div>
     <button type="button" class="b b-vetro" data-agg-ok>Ok</button>`;
   document.body.appendChild(el);
@@ -1865,12 +1866,12 @@ window.controllaAvvisoAggiornamento = (versione) => {
   }
 };
 function finestraAggiornamento(a, attuale) {
-  apriModale(tr("settings.update_available_title", "MyCinema {version} is available").replace("{version}", a.versione), `<p class="nota">${tr("settings.update_available_body", "You have version {current}{size}. The update installs automatically and MyCinema restarts; your settings, watched status and library stay as they are.").replace("{current}", esc(attuale || "")).replace("{size}", a.dimensione ? " · download " + esc(a.dimensione) : "")}</p>
+  apriModale(tr("settings.update_available_title", "CineFresh {version} is available").replace("{version}", a.versione), `<p class="nota">${tr("settings.update_available_body", "You have version {current}{size}. The update installs automatically and CineFresh restarts; your settings, watched status and library stay as they are.").replace("{current}", esc(attuale || "")).replace("{size}", a.dimensione ? " · download " + esc(a.dimensione) : "")}</p>
     <div class="novita">${testoNovita(a.novita)}</div>
     <div class="piede">${bp(tr("settings.update_later", "Later"), "data-chiudi", "fantasma")}${bp("⬆ " + tr("settings.update_now", "Update now"), 'id="b-agg-ora"', "primario")}</div>`, true);
   $("#b-agg-ora").onclick = async () => {
     const r = await fai("installa_aggiornamento");
-    if (r.ok) { chiudiModale(); avviso(tr("settings.downloading_update", "Downloading the update: MyCinema will restart automatically")); }
+    if (r.ok) { chiudiModale(); avviso(tr("settings.downloading_update", "Downloading the update: CineFresh will restart automatically")); }
   };
 }
 
@@ -2050,21 +2051,21 @@ async function telefonoWeb() {
   let d;
   try { d = await pagina("telefono_web"); } catch (e) { return; }
   const giro = el.dataset.giro = String(Math.random());
-  el.innerHTML = interr("telefono_web", d.attivo, tr("telefono.attiva","Usa MyCinema anche dal telefono"),
+  el.innerHTML = interr("telefono_web", d.attivo, tr("telefono.attiva","Usa CineFresh anche dal telefono"),
       tr("telefono.descrizione","Sul telefono, con il browser: la libreria, le uscite, la lista, «visto» con un tocco e «Guarda su…» la TV. Sulla rete di casa. Entra solo chi conosce il PIN."), "data-tw")
     + (d.attivo ? `
       ${interr("telefono_cavo", d.cavo.attivo, tr("telefono.cavo", "Use the cable when the phone is connected"), tr("telefono.cavo_desc"), "data-tw-cavo")}
       ${d.cavo.attivo ? `<p class="spiega" id="tw-cavo" role="status">${statoCavo(d.cavo)}</p>` : ""}
       ${d.tv.map((x) => `<div class="opzione" role="status" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(tr("telefono.tv_chiede", "{name} wants to connect").replace("{name}", x.nome))}</b><small>${tr("telefono.tv_codice", "Allow it only if you see this code on the TV.")}</small></span>
         <span style="font-size:26px;font-weight:800;letter-spacing:.2em;font-family:var(--font-titoli)">${esc(x.codice)}</span>${bp(tr("telefono.tv_consenti", "Allow"), `data-tv="${esc(x.codice)}"`, "primario piccolo")}${bp(tr("telefono.tv_rifiuta", "Refuse"), `data-tv-no="${esc(x.codice)}"`, "fantasma piccolo")}</div>`).join("")}
-      ${d.app_tv.map((x) => `<div class="opzione" role="status" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(tr("tv_app.riga", "Update the app on {name}").replace("{name}", x.nome))}</b><small>${esc(tr("tv_app.riga_desc", "Leave the TV on with MyCinema open. Use the PC where you installed it the first time.").replace("{version}", x.versione))}</small></span>${bp(IC.aggiorna + tr("tv_app.aggiorna", "Update"), `data-app-tv="${esc(x.id)}"`, "primario piccolo")}</div>`).join("")}
+      ${d.app_tv.map((x) => `<div class="opzione" role="status" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(tr("tv_app.riga", "Update the app on {name}").replace("{name}", x.nome))}</b><small>${esc(tr("tv_app.riga_desc", "Leave the TV on with CineFresh open. Use the PC where you installed it the first time.").replace("{version}", x.versione))}</small></span>${bp(IC.aggiorna + tr("tv_app.aggiorna", "Update"), `data-app-tv="${esc(x.id)}"`, "primario piccolo")}</div>`).join("")}
       ${d.accendi_tv.map((x) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(tr("tv_accendi.riga", "Turn on {name} from here").replace("{name}", x.nome))}</b><small>${esc(x.consentita ? tr("tv_accendi.riga_si", "Choose it in «Watch on…», even when it is off.") : tr("tv_accendi.riga_no", "With the TV on, press Allow here and then on the TV. Only once."))}</small></span>${x.consentita ? bp(tr("tv_accendi.togli", "Turn off"), `data-tv-spegni="${esc(x.id)}"`, "fantasma piccolo") : bp(tr("telefono.tv_consenti", "Allow"), `data-tv-accendi="${esc(x.id)}"`, "primario piccolo")}</div>`).join("")}
       <div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${tr("telefono.pin","PIN")}</b><small>${tr("telefono.pin_una_volta","Lo chiede una volta sola per ogni telefono.")}</small></span>
         <span style="font-size:26px;font-weight:800;letter-spacing:.2em;font-family:var(--font-titoli)">${esc(d.pin)}</span>${bp(tr("telefono.nuovo_pin","Nuovo PIN"), 'id="tw-pin"', "fantasma piccolo")}</div>
       ${d.indirizzi.map((x) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(x.dove)}</b><small class="mono">${esc(x.url)}</small></span>
         ${bp(IC.copia + tr("telefono.copia","Copia"), `data-copia="${esc(x.url)}"`, "piccolo")}</div>`).join("")}
       <div class="azioni" style="gap:8px;margin:10px 0 6px">${bp(IC.campana + tr("telefono.manda_link","Manda il link al telefono"), 'id="tw-link"', "primario piccolo")}</div>
-      <p class="spiega" style="margin:10px 0 4px">${tr("telefono.apri_link","Sul telefono apri il link (o tocca la notifica), scrivi il PIN e poi:")} <b>Android</b> › ${tr("telefono.android_home","menu del browser › «Aggiungi a schermata Home»")}; <b>iPhone</b> › ${tr("telefono.iphone_home","Condividi › «Aggiungi alla schermata Home»")}. ${tr("telefono.icona_app","Avrai l'icona di MyCinema come un'app.")}</p>
+      <p class="spiega" style="margin:10px 0 4px">${tr("telefono.apri_link","Sul telefono apri il link (o tocca la notifica), scrivi il PIN e poi:")} <b>Android</b> › ${tr("telefono.android_home","menu del browser › «Aggiungi a schermata Home»")}; <b>iPhone</b> › ${tr("telefono.iphone_home","Condividi › «Aggiungi alla schermata Home»")}. ${tr("telefono.icona_app","Avrai l'icona di CineFresh come un'app.")}</p>
       ${d.dispositivi.length ? `<div class="gruppo-titolo">${tr("telefono.collegati","Telefoni collegati")}</div><div class="righe">${d.dispositivi.map((x) => `<div class="riga"><span class="ic-riga">${x.tv ? ICONE.tv : ICONE.tel}</span>
         <div class="corpo"><div class="t">${esc(x.nome || tr("telefono.dispositivo","Dispositivo"))}</div><div class="s">${tr("telefono.dal","dal")} ${esc(x.creato)}</div></div>
         <div class="fine">${bp(tr("telefono.scollega","Scollega"), `data-tw-togli="${esc(x.id)}"`, "fantasma piccolo pericolo")}</div></div>`).join("")}</div>` : ""}` : "");
@@ -2106,7 +2107,7 @@ window.copieFilm = async function (id) {
   if (!qui()) return;
   if (d.n < 2) { box.innerHTML = ""; return; }
   const quanti = tr("copies.count", "{count} files of this movie").replace("{count}", d.n);
-  if (d.remoto) { box.innerHTML = `<section class="riquadro"><h3>${esc(quanti)}</h3><p class="spiega">${tr("copies.from_pc", "Open MyCinema on the PC to compare them and choose which one to keep.")}</p></section>`; return; }
+  if (d.remoto) { box.innerHTML = `<section class="riquadro"><h3>${esc(quanti)}</h3><p class="spiega">${tr("copies.from_pc", "Open CineFresh on the PC to compare them and choose which one to keep.")}</p></section>`; return; }
   const pari = new Set(d.copie.map((c) => c.byte)).size === 1;
   const esito = d.identici ? tr("copies.identical", "These files are identical: you can keep just one.")
     : d.confrontato ? tr("copies.different", "The files are different: choose which one to keep, or keep both.")
@@ -2182,7 +2183,7 @@ const guidaIniziale = (arg) => apri(async () => {
   const backupScelto = Boolean(imp.backup_cartella && imp.backup_cartella !== "non scelta");
   const fatto = (si, testo) => `<li class="${si ? "si" : ""}">${si ? TICK : IC.x}<span>${testo}</span></li>`;
   const passi = {
-    guida: { titolo: tr("start.title", "Welcome to MyCinema"), testo: tr("guide.welcome"),
+    guida: { titolo: tr("start.title", "Welcome to CineFresh"), testo: tr("guide.welcome"),
       corpo: scelta("lingua", [["it", "Italiano"], ["en", "English"]], LINGUA_WEB, tr("lingua.titolo", "Lingua dell'app")) },
     cartella: { titolo: tr("guide.folder"), testo: tr("guide.folder_desc"), avanti: Boolean(d.cartella_ok),
       corpo: `${d.cartella ? `<p class="guida-esito ${d.cartella_ok ? "" : "warn"}" role="status"><span class="mono">${esc(d.cartella)}</span><br>${esc(!d.cartella_ok ? tr("raccolta.folder_missing", "Folder not found") : d.libreria.errore ? d.libreria.errore : pronta ? tr("start.library_ready", "Library read: {series} shows and {movies} movies.").replace("{series}", d.libreria.serie).replace("{movies}", d.libreria.film) : tr("start.library_reading"))}</p>` : ""}
@@ -2244,7 +2245,7 @@ P.inizio = (arg) => arg ? guidaIniziale(arg) : apri(async () => {
   if (!ancoraQui("inizio")) return;
   clearTimeout(window.timerPagina);
   if (d.remoto) {
-    contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("start.title", "Welcome to MyCinema"), "")}<div class="vuoto"><h2>${tr("start.on_pc", "Finish the setup on the PC")}</h2>${tr("start.on_pc_desc", "Open MyCinema on your PC and choose the movies folder: then your library appears here too.")}</div></div>`;
+    contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("start.title", "Welcome to CineFresh"), "")}<div class="vuoto"><h2>${tr("start.on_pc", "Finish the setup on the PC")}</h2>${tr("start.on_pc_desc", "Open CineFresh on your PC and choose the movies folder: then your library appears here too.")}</div></div>`;
     return;
   }
   const pronta = d.cartella_ok && d.libreria.pronta;
@@ -2259,17 +2260,17 @@ P.inizio = (arg) => arg ? guidaIniziale(arg) : apri(async () => {
       testo: tr("start.tmdb_desc", "Needs a free TMDB key. Without it, shows still work with the basic data."),
       azione: d.tmdb ? "" : bp(IC.chiave + tr("settings.attiva", "Turn on…"), 'data-passo="tmdb"', "piccolo") },
     { id: "dispositivi", fatto: d.telefono, titolo: tr("start.devices", "Watch on the TV and other devices"),
-      testo: tr("start.devices_desc", "The MyCinema apps for the TV and the phone connect directly to this PC."),
+      testo: tr("start.devices_desc", "The CineFresh apps for the TV and the phone connect directly to this PC."),
       azione: `<a class="bp piccolo" href="#/streaming">${tr("start.open", "Open")}</a>` },
     { id: "impianto", fatto: Boolean(d.impianto), titolo: tr("settings.sound_tv", "What you hear the TV with"), testo: tr("settings.sound_tv_desc"),
       azione: `<select class="campo" data-sel-inizio="impianto" aria-label="${esc(tr("settings.sound_tv", "What you hear the TV with"))}">${scelteImpianto().map(([v, t]) => `<option value="${v}"${v === d.impianto ? " selected" : ""}>${t}</option>`).join("")}</select>` },
     { id: "raccolta", fatto: d.raccolta > 0, titolo: tr("raccolta.title", "Collection"),
       testo: tr("start.collection_desc", "Optional: choose the download folder and new videos are filed into the library by themselves."),
       azione: `<a class="bp piccolo" href="#/raccolta">${tr("start.open", "Open")}</a>` },
-    { id: "telefono", fatto: d.telefono, titolo: tr("start.phone", "MyCinema on the phone"),
+    { id: "telefono", fatto: d.telefono, titolo: tr("start.phone", "CineFresh on the phone"),
       testo: tr("start.phone_desc", "Optional: turn it on, then open the address on the phone and enter the PIN."),
       azione: `<a class="bp piccolo" href="#/impostazioni/telefono">${tr("start.open", "Open")}</a>` }];
-  const html = `<div class="pagina pagina-std pagina-inizio">${testa(tr("start.title", "Welcome to MyCinema"), tr("start.desc", "Only the folder is needed to begin. You can do the rest later, from Settings."))}
+  const html = `<div class="pagina pagina-std pagina-inizio">${testa(tr("start.title", "Welcome to CineFresh"), tr("start.desc", "Only the folder is needed to begin. You can do the rest later, from Settings."))}
     <div class="azioni" style="margin-bottom:18px"><a class="b b-primario" href="#/inizio/guida">${tr("guide.start", "Guide me one step at a time")}</a></div>
     <ol class="passi-inizio">${passi.map((p, i) => `<li class="riquadro ${p.fatto ? "fatto" : ""}" data-passo-inizio="${p.id}"><span class="passo-n" aria-hidden="true">${p.fatto ? ICONE.spunta : i + 1}</span>
       <div class="corpo"><h2>${esc(p.titolo)} ${p.fatto ? etic(tr("start.done", "done"), "ok") : p.obbligo ? etic(tr("start.required", "required"), "warn") : ""}</h2><p class="spiega"${p.id === "cartella" ? ' role="status"' : ""}>${p.testo}</p></div><div class="fine">${p.azione}</div></li>`).join("")}</ol>

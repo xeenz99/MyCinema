@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="address_help">Enter the address shown on your PC in MyCinema › Settings › Phone and TV.\nFor example: http://192.168.…:47672.</string>
-    <string name="address_title">MyCinema address</string>
+    <string name="address_help">Enter the address shown on your PC in CineFresh › Settings › Phone and TV.\nFor example: http://192.168.…:47672.</string>
+    <string name="address_title">CineFresh address</string>
     <string name="connect">Connect</string>
     <string name="cancel">Cancel</string>
-    <string name="offline_title">MyCinema is not responding</string>
-    <string name="offline_help">Check that MyCinema is running on your PC and that your phone is on the same network. If the PC is asleep, Wake PC can start it from your home network.</string>
+    <string name="offline_title">CineFresh is not responding</string>
+    <string name="offline_help">Check that CineFresh is running on your PC and that your phone is on the same network. If the PC is asleep, Wake PC can start it from your home network.</string>
     <string name="retry">Retry</string>
     <string name="change_address">Change address</string>
     <string name="wake">Wake PC</string>
-    <string name="waking">Waking the PC… MyCinema will reopen when it responds</string>
+    <string name="waking">Waking the PC… CineFresh will reopen when it responds</string>
     <string name="skip_recap">Skip recap</string>
     <string name="skip_intro">Skip intro</string>
     <string name="back_n">Back %1$d seconds</string>
@@ -17,10 +17,10 @@
     <string name="resume">Resume</string>
     <string name="next_episode">Next episode</string>
     <string name="pin_title">Connect your phone</string>
-    <string name="pin_help">Enter the PIN shown on your PC in MyCinema › Settings › Phone and TV.</string>
+    <string name="pin_help">Enter the PIN shown on your PC in CineFresh › Settings › Phone and TV.</string>
     <string name="pin">PIN</string>
     <string name="enter">Sign in</string>
-    <string name="pc_error">The PC gave an unexpected answer. Try again; if it happens again, update MyCinema on the PC.</string>
+    <string name="pc_error">The PC gave an unexpected answer. Try again; if it happens again, update CineFresh on the PC.</string>
     <string name="home">Home</string>
     <string name="series">TV Shows</string>
     <string name="anime">Anime</string>
@@ -69,7 +69,7 @@
     <string name="saga_of">%1$d of %2$d on your PC</string>
     <string name="library_reading">Reading the library…</string>
     <string name="library_setup">Finish the setup on your PC</string>
-    <string name="library_setup_help">Open MyCinema on the PC and choose the movies folder.</string>
+    <string name="library_setup_help">Open CineFresh on the PC and choose the movies folder.</string>
     <string name="library_empty">The library is empty</string>
     <string name="stale">Earlier data: the PC is not responding.</string>
     <string name="rating">Rating %1$s</string>
@@ -147,7 +147,7 @@
     <string name="seasons_missing">Seasons %1$s</string>
     <string name="list_empty">The list is empty. Add titles from search or from their page.</string>
     <string name="remove_from_list">Remove %1$s from the list</string>
-    <string name="computing">MyCinema is working on it: it will appear here shortly.</string>
+    <string name="computing">CineFresh is working on it: it will appear here shortly.</string>
     <string name="not_interested">Not interested in %1$s</string>
     <string name="downloads">Downloads</string>
     <string name="space">Used %1$s · free %2$s</string>
@@ -172,7 +172,7 @@
     <string name="stat_per_month">By month</string>
     <string name="stat_space_titles">Space by title</string>
     <string name="collection_check_requested">Check requested: it will start as soon as possible.</string>
-    <string name="collection_running">MyCinema is checking the files.</string>
+    <string name="collection_running">CineFresh is checking the files.</string>
     <string name="collection_auto">New files are filed automatically.</string>
     <string name="collection_manual">New files are filed only when you ask.</string>
     <string name="check_now">Check now</string>
@@ -205,7 +205,7 @@
     <string name="sources_text" formatted="false">This product uses the TMDB API but is not endorsed or certified by TMDB.\nIt provides plots, posters and ratings. TV schedules and episodes: TVmaze, CC BY-SA license.</string>
     <string name="versions">App %1$s · PC %2$s</string>
     <string name="watch_on">Watch on another device</string>
-    <string name="no_devices">No device ready. Open MyCinema on the other device and try again.</string>
+    <string name="no_devices">No device ready. Open CineFresh on the other device and try again.</string>
     <string name="sent_to">Started on %1$s</string>
     <string name="download">Download</string>
     <string name="on_phone">On this phone</string>
@@ -314,7 +314,7 @@
     <string name="story_until">Up to %1$s. Nothing about what comes next.</string>
     <string name="story_none">No plot is available for the episodes you have watched.</string>
     <string name="remote">Remote control</string>
-    <string name="remote_none">Open MyCinema on the TV, on the PC or on another phone: it appears here.</string>
+    <string name="remote_none">Open CineFresh on the TV, on the PC or on another phone: it appears here.</string>
     <string name="remote_nothing">Nothing is playing.</string>
     <string name="previous_episode">Previous episode</string>
     <string name="stop_video">Stop the video</string>
@@ -337,7 +337,9 @@
     <string name="anyway">Do it anyway</string>
     <string name="pc_off_undone">Cancelled: the PC stays on</string>
     <string name="also_download">Download on these too</string>
-    <string name="also_download_done">%1$s will download it too, as soon as MyCinema is open there</string>
+    <string name="also_download_done">%1$s will download it too, as soon as CineFresh is open there</string>
+    <string name="coffee">Buy me a coffee</string>
+    <string name="coffee_help">CineFresh is free: if you like it, you can help.</string>
     <string name="report">Report a problem</string>
     <string name="report_help">One file to send to whoever helps you. It is not sent by itself and has no PINs or addresses.</string>
     <string name="close">Close</string>
@@ -347,7 +349,7 @@
     <string name="forced_help">Shows those subtitles by itself, if the movie has them.</string>
     <string name="app_update">Update the app</string>
     <string name="app_update_help">Version %1$s is available. It comes from the PC, then Android asks you to confirm. Sign-in and downloaded videos stay.</string>
-    <string name="app_update_ready">The new MyCinema app is ready</string>
+    <string name="app_update_ready">The new CineFresh app is ready</string>
     <string name="app_update_action">Update</string>
     <string name="app_update_loading">Getting the new app from the PC…</string>
     <string name="app_update_busy">First close the video and let the current downloads finish.</string>

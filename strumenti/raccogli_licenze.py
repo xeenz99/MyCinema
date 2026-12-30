@@ -72,8 +72,8 @@ def python():
 def componi():
     requisiti = [r for r in (RADICE / "requisiti.txt").read_text(encoding="utf-8").splitlines() if r.strip() and r[0] != "#"]
     riga = "=" * 78
-    parti = ["MyCinema usa i componenti elencati qui sotto, ognuno con la propria licenza.\n"
-             "MyCinema uses the components listed below, each under its own license.\n",
+    parti = ["CineFresh usa i componenti elencati qui sotto, ognuno con la propria licenza.\n"
+             "CineFresh uses the components listed below, each under its own license.\n",
              f"{riga}\nPython {sys.version.split()[0]}\n{riga}\n{python()}\n"]
     mancanti = []
     for d in pacchetti(requisiti):

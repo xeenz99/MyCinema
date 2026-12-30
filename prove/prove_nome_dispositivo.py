@@ -20,10 +20,10 @@ class ProveNomeDispositivo(unittest.TestCase):
         self.assertEqual(len(nomi), 4)
 
     def test_app_mycinema(self):
-        self.assertEqual(descrivi_dispositivo(APP), "App MyCinema · Android 14 · Galaxy S24 Ultra")
+        self.assertEqual(descrivi_dispositivo(APP), "App CineFresh · Android 14 · Galaxy S24 Ultra")
 
     def test_vecchie_sessioni_tagliate_a_80_caratteri(self):
-        self.assertTrue(descrivi_dispositivo(APP[:80]).startswith("App MyCinema"))
+        self.assertTrue(descrivi_dispositivo(APP[:80]).startswith("App CineFresh"))
         self.assertTrue(descrivi_dispositivo(CHROME[:80]).startswith("Chrome"))
 
     def test_chrome_non_mostra_la_versione_finta(self):

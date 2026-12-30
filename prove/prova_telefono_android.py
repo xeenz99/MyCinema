@@ -480,6 +480,11 @@ class Prova:
         t.attendi(TESTI["on_phone"], secondi=150, esatto=True)
         t.foto("episodio-scaricato")
         t.tocca(riga)
+        for _ in range(4):   # on a short screen the sheet scrolls
+            if t.trova(TESTI["go_downloads"], esatto=True):
+                break
+            adb("shell", "input", "swipe", "500", "1500", "500", "900", "400")
+            time.sleep(1)
         t.tocca(TESTI["go_downloads"], esatto=True)
         t.tocca(TESTI["delete_download"].split("%")[0] + "Dark")
         t.attendi("Thor")

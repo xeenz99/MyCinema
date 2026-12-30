@@ -22,6 +22,7 @@ import time
 from core import android, dispositivi, lingua, registri
 
 APP = "MyCinema per TV"
+TELECOMANDO, TELECOMANDO_PRIMA = "CineFresh", "MyCinema"   # la TV lega il permesso al nome di chi lo chiede: quelli già dati restano con il vecchio
 PROGRAMMA = "MyCinemaTV.MyCinema"   # lo stesso di tv/config.xml
 PORTA = 8001
 PORTA_TASTI = 8002
@@ -111,7 +112,7 @@ def _note():
 def chiuse(aperte=None):
     """Le TV conosciute dove MyCinema adesso non è aperto."""
     aperte = {d["id"] for d in dispositivi.elenco()} if aperte is None else aperte
-    return [{"sessione": "tv:" + k, "nome": lingua.t("tv_accendi.chiusa", name=v["nome"]), "app": APP, "sta_guardando": None}
+    return [{"sessione": "tv:" + k, "nome": lingua.t("tv_accendi.chiusa", name=v["nome"]), "app": dispositivi.nome_app(APP), "sta_guardando": None}
             for k, v in _note().items() if k not in aperte]
 
 
@@ -172,7 +173,7 @@ def _manda(s, dati, tipo=1):
     s.sendall(bytes([128 | tipo]) + lungo + maschera + bytes(x ^ maschera[i % 4] for i, x in enumerate(dati)))
 
 
-def _telecomando(ip, permesso="", certificato="", tasto="", attesa=10, spedito=None):
+def _telecomando(ip, permesso="", certificato="", tasto="", attesa=10, spedito=None, chi=TELECOMANDO):
     """(permesso, certificato) quando la TV accetta il PC, dopo aver premuto [tasto] se c'è.
 
     Il certificato della TV se lo fa lei: non si può verificare la prima volta, ma dopo deve restare lo stesso."""
@@ -184,7 +185,7 @@ def _telecomando(ip, permesso="", certificato="", tasto="", attesa=10, spedito=N
         impronta = hashlib.sha256(s.getpeercert(binary_form=True) or b"").hexdigest()
         if certificato and impronta != certificato:
             raise Rifiutato("certificato diverso")
-        nome = base64.b64encode(b"MyCinema").decode()
+        nome = base64.b64encode(chi.encode()).decode()
         s.sendall((f"GET /api/v2/channels/samsung.remote.control?name={nome}{'&token=' + permesso if permesso else ''} HTTP/1.1\r\nHost: {ip}:{PORTA_TASTI}\r\n"
                    f"Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
         testa = b""
@@ -222,7 +223,7 @@ def _scrivi_permesso(mac, valori):
         note = registri.per_modificare(_file(), dict)
         for v in note.values():
             if isinstance(v, dict) and v.get("mac") == mac:
-                for k in ("permesso", "certificato"):
+                for k in ("permesso", "certificato", "telecomando"):
                     v.pop(k, None)
                 v.update(valori)
         registri.scrivi(_file(), note)
@@ -263,7 +264,7 @@ def consenti(ident, log=lambda *_a: None):
     except (OSError, ValueError) as exc:
         logging.info("TV: permesso non dato (%s)", exc)
         raise RuntimeError(lingua.t("tv_accendi.rifiutata", name=v["nome"])) from exc
-    _scrivi_permesso(v["mac"], {"permesso": base64.b64encode(_cifra(permesso.encode())).decode(), "certificato": certificato})
+    _scrivi_permesso(v["mac"], {"permesso": base64.b64encode(_cifra(permesso.encode())).decode(), "certificato": certificato, "telecomando": TELECOMANDO})
     return lingua.t("tv_accendi.fatto", name=v["nome"])
 
 
@@ -308,7 +309,7 @@ def apri(ident, stop=None):
         if tv and permesso:
             if not premuto:   # una volta sola: due volte la rispegnerebbe
                 try:
-                    _telecomando(v["ip"], permesso, v.get("certificato") or "", "KEY_POWER", spedito=premuto)
+                    _telecomando(v["ip"], permesso, v.get("certificato") or "", "KEY_POWER", spedito=premuto, chi=v.get("telecomando") or TELECOMANDO_PRIMA)
                 except (OSError, ValueError) as exc:
                     logging.info("TV: tasto di accensione non accettato (%s)", exc)
                     return "negata" if isinstance(exc, Rifiutato) else None
@@ -325,9 +326,9 @@ def apri(ident, stop=None):
     for _ in range(3):   # appena accesa può non essere ancora pronta ad aprire le app
         try:
             stato, _dati = _chiedi(v["ip"], "/api/v2/applications/" + PROGRAMMA, "POST", 8)
-            logging.info("TV: apro MyCinema, risposta %d", stato)
+            logging.info("TV: apro CineFresh, risposta %d", stato)
         except (OSError, http.client.HTTPException) as exc:
-            logging.info("TV: MyCinema non aperto (%s)", exc)
+            logging.info("TV: CineFresh non aperto (%s)", exc)
         if _aspetta(lambda: _aperta(ident), APERTURA / 3, stop, .5):
             return ""
         if stop is not None and stop.is_set():

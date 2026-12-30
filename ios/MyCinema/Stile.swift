@@ -14,7 +14,7 @@ func tr(_ it: String, _ en: String) -> String { Lingua.codice == "it" ? it : en 
 enum Colori {
     static func c(_ x: UInt32) -> Color { Color(.sRGB, red: Double(x >> 16 & 255) / 255, green: Double(x >> 8 & 255) / 255, blue: Double(x & 255) / 255) }
     static let fondo = c(0x07070B), pannello = c(0x15151E), testo = c(0xF4F1EE), tenue = c(0xCDC8D6), debole = c(0xA7A2B5)
-    static let accento = c(0xFF7A3D), accento2 = c(0xFF4D6D), ok = c(0x43D29A), stella = c(0xFFB547)
+    static let accento = c(0x2FE0A6), accento2 = c(0xC9F24B), ok = c(0xB5EA4E), errore = c(0xFF8AA0), stella = c(0xFFB547)
     static let vetro = Color.white.opacity(0.1), bordo = Color.white.opacity(0.14)
 }
 

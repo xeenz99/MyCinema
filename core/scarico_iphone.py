@@ -207,7 +207,7 @@ class Scarichi:
             raise ErroreScarico("Questo video si scarica già com'è")
         with self.blocco:
             if self.chiuso:
-                raise ErroreScarico("MyCinema si sta chiudendo")
+                raise ErroreScarico("CineFresh si sta chiudendo")
             self._pulisci()
             l = self.lavori.get(k)
             if l is None or l.stato == "errore" or l.stato == "pronto" and not os.path.isfile(l.file):

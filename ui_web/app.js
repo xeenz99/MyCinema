@@ -22,7 +22,7 @@ async function caricaLinguaWeb() {
     const salta = $("#salta-menu");
     if (salta) salta.textContent = tr("web.skip_to_content", "Skip to content");
     const logo = $("#barra .logo");
-    if (logo) logo.setAttribute("aria-label", "MyCinema, " + tr("menu.home", "Home"));
+    if (logo) logo.setAttribute("aria-label", "CineFresh, " + tr("menu.home", "Home"));
     const chiudiModale = $("#modale .b-chiudi");
     if (chiudiModale) chiudiModale.setAttribute("aria-label", tr("web.chiudi", "Close"));
     const mappa = {"Home":"menu.home","Serie TV":"menu.serie_tv","Anime":"menu.anime","Film":"menu.film",
@@ -1475,7 +1475,7 @@ function disegnaEpisodi(silenziosa = false) {
     const prossimo = pr && pr.st === st.n && pr.ep === e.n;
     const cls = ["ep", e.visto ? "visto" : "", !e.hai ? "manca" : "", prossimo ? "prossimo" : ""].join(" ");
     const stato = e.arrivo ? `<span class="stato-ep arrivo">${tr("web.in_arrivo", "Upcoming")}</span>` : (!e.hai ? `<span class="stato-ep">${s.ex && e.visto ? tr("web.visto", "Watched") : tr("web.non_sul_pc", "Not on your PC")}</span>`
-      : (prossimo ? `<span class="stato-ep" style="background:linear-gradient(135deg,var(--accento),var(--accento-2))">${pr.a_meta ? tr("web.resume_episode", "Resume") : tr("web.prossimo", "Next")}</span>` : ""));
+      : (prossimo ? `<span class="stato-ep" style="background:linear-gradient(135deg,var(--accento),var(--accento-2));color:var(--su-accento)">${pr.a_meta ? tr("web.resume_episode", "Resume") : tr("web.prossimo", "Next")}</span>` : ""));
     const pct = tr("web.progress_percent", "Watched {percent}%").replace("{percent}", e.pct);
     const resto = e.resto ? ", " + tr("web.remaining_minutes", "{count} minutes left").replace("{count}", e.resto) : "";
     const avanz = e.pct > 0 ? `<span class="ep-avanz" role="progressbar" aria-label="${esc(pct + resto)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${e.pct}"><i style="width:${e.pct}%"></i></span>` : "";
@@ -2425,7 +2425,7 @@ function collegaFormato(root, video) {
     const densita = window.devicePixelRatio || 1, l = video.clientWidth, a = video.clientHeight;
     const s = Math.min(l / w, a / h), bande = scelta.value === "originale";   // le bande nere non sono immagine
     const testo = `${w}×${h} → ${Math.round((bande ? w * s : l) * densita)}×${Math.round((bande ? h * s : a) * densita)} · `
-      + (motore ? tr("player.engine_mycinema", "drawn by MyCinema on the graphics card") : tr("player.engine_browser", "standard drawing"));
+      + (motore ? tr("player.engine_mycinema", "drawn by CineFresh on the graphics card") : tr("player.engine_browser", "standard drawing"));
     if (stato.textContent !== testo) stato.textContent = testo;
   };
   const nonRegge = () => {
@@ -2696,7 +2696,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   root.setAttribute("aria-label", tr("player.title", "Video player"));
   root.innerHTML = `
     <button type="button" class="player-chiudi" aria-label="${tr("player.close", "Close player")}" title="${tr("player.close_short", "Close")}">${PIC.chiudi}</button>
-    <button type="button" class="player-riduci" data-azione="mini" aria-label="${tr("player.minimize_detail", "Minimize video and keep using MyCinema")}" title="${tr("player.minimize", "Minimize")}">${PIC.riduci}</button>
+    <button type="button" class="player-riduci" data-azione="mini" aria-label="${tr("player.minimize_detail", "Minimize video and keep using CineFresh")}" title="${tr("player.minimize", "Minimize")}">${PIC.riduci}</button>
     <div class="player-titolo">${esc(nome || tr("player.playback", "Playback"))}</div>
     <div class="player-palco"><video class="player-video" playsinline controlslist="nodownload" poster="data:image/gif;base64,R0lGODdhAQABAIEAAAAAAAAAAAAAAAAAACwAAAAAAQABAAAIBAABBAQAOw=="></video>
       <div class="player-centro">
@@ -2829,14 +2829,14 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   // Titolo, episodio, copertina e prossimo episodio per la notifica dell'app e la schermata di blocco del browser.
   function aggiornaInfoMedia() {
     if (stato.chiuso) return;
-    const [titolo, episodio = ""] = String(stato.nome || "MyCinema").split(/ · (?=S\d+E\d+$)/);
+    const [titolo, episodio = ""] = String(stato.nome || "CineFresh").split(/ · (?=S\d+E\d+$)/);
     const copertina = stato.info?.copertina || "";
     const info = JSON.stringify({ t: titolo.slice(0, 200), s: episodio, i: copertina, n: !!stato.prossimo });
     if (info === infoMedia) return;
     infoMedia = info;
     android("mediaInfo", info);
     if ("mediaSession" in navigator) {
-      try { navigator.mediaSession.metadata = new MediaMetadata({ title: titolo, artist: episodio || "MyCinema",
+      try { navigator.mediaSession.metadata = new MediaMetadata({ title: titolo, artist: episodio || "CineFresh",
         artwork: copertina ? [{ src: conChiave(copertina), sizes: "342x513", type: "image/jpeg" }] : [] }); } catch (e) { /* niente */ }
     }
   }
@@ -4172,7 +4172,7 @@ async function guardaSu(dati, nome) {
   $("#modale-corpo").innerHTML = `<p class="nota">${esc(nome)}</p>` + (disp.length ? disp.map((d, i) => `
       <button type="button" class="dispositivo" data-i="${i}"><span class="ic">${icona(d.nome + " " + (d.app || ""))}</span>
         <span><b>${esc(d.nome)}</b><small>${esc(d.app || "")}${d.sta_guardando ? " · " + tr("web.watching", "watching") : ""}</small></span></button>`).join("")
-    : `<div class="vuoto" style="padding:20px 0">${tr("web.no_device_ready", "No other device is ready.")}<br><small>${tr("web.open_app_tv_phone", "Open MyCinema on your TV or phone and try again.")}</small></div>`);
+    : `<div class="vuoto" style="padding:20px 0">${tr("web.no_device_ready", "No other device is ready.")}<br><small>${tr("web.open_app_tv_phone", "Open CineFresh on your TV or phone and try again.")}</small></div>`);
   $$("#modale-corpo .dispositivo").forEach((b) => b.addEventListener("click", async () => {
     const d = disp[+b.dataset.i];
     chiudiModale();

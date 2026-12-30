@@ -61,7 +61,7 @@ class _RegistroLimitato(RotatingFileHandler):
         if logging.raiseExceptions:
             try:
                 if sys.stderr is not None:
-                    sys.stderr.write("MyCinema: impossibile scrivere il registro diagnostico.\n")
+                    sys.stderr.write("CineFresh: impossibile scrivere il registro diagnostico.\n")
             except Exception:
                 pass
 
@@ -133,7 +133,7 @@ def errori_recenti(percorso=None, limite=8):
             suggerimento = "Controlla che il PC sia connesso alla rete."
         elif any(x in testo for x in ("sqlite", "database", "integrity", "locked", "disk i/o")):
             descrizione = "Problema durante la lettura o il salvataggio dell'archivio."
-            suggerimento = "Verifica lo spazio libero e l'integrità del backup; evita di chiudere MyCinema durante il salvataggio."
+            suggerimento = "Verifica lo spazio libero e l'integrità del backup; evita di chiudere CineFresh durante il salvataggio."
         elif any(x in testo for x in ("permission", "access denied", "winerror 5", "autorizz")):
             descrizione = "Windows ha impedito l'accesso a un file o a una risorsa."
             suggerimento = "Controlla i permessi della cartella e che il file non sia bloccato da un altro programma."
@@ -144,7 +144,7 @@ def errori_recenti(percorso=None, limite=8):
             descrizione = "Non è stato possibile recuperare un'immagine o una locandina."
             suggerimento = "Controlla la connessione Internet; puoi riprovare più tardi."
         else:
-            descrizione = "MyCinema ha registrato un'operazione non riuscita."
+            descrizione = "CineFresh ha registrato un'operazione non riuscita."
             suggerimento = "Riprova l'operazione. Se il problema continua, conserva il registro per l'assistenza."
         try:
             quando = dt.datetime.strptime(data, "%Y-%m-%d %H:%M:%S")

@@ -188,7 +188,7 @@ def confronta(nuovo, vecchio):
     return MIGLIORE, [f"{descrivi(nuovo)} al posto di {descrivi(vecchio)}"]
 
 
-DECODE_STRUMENTI = "manca ffmpeg o ffprobe: reinstalla MyCinema"
+DECODE_STRUMENTI = "manca ffmpeg o ffprobe: reinstalla CineFresh"
 DECODE_DURATA = "durata o traccia video non leggibile"
 DECODE_ERRORE = "il video non si riproduce fino in fondo: può essere incompleto o rovinato"
 DECODE_TEMPO = "la prova di riproduzione non è finita"

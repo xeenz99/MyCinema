@@ -1,6 +1,6 @@
 {
-  "name": "MyCinema",
-  "short_name": "MyCinema",
+  "name": "CineFresh",
+  "short_name": "CineFresh",
   "description": "La tua libreria di film, serie e anime",
   "start_url": "/",
   "scope": "/",

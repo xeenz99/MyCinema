@@ -194,7 +194,7 @@ def _descrivi_dispositivo(ua, modo=""):
 def _traduci_messaggi_ui(risposta):
     """Traduce messaggi applicativi noti senza modificare titoli o dati della libreria."""
     from core.lingua import t as _t
-    traduzioni = {"pagina sconosciuta":"server.page_unknown","Questa si fa dal PC.":"server.action_pc_only","La pagina è vecchia (MyCinema sul PC è stato riavviato): aggiornala e riprova.":"server.page_outdated","azione sconosciuta":"server.action_unknown","Ci sto già lavorando":"server.already_working","impostazione sconosciuta":"server.setting_unknown","Non c'è più":"server.no_longer_available","Non sta più guardando":"server.no_longer_playing","La Raccolta sta già lavorando":"server.collection_busy","La lista è cambiata: riprova":"server.list_changed","Manca ffmpeg: reinstalla MyCinema.":"server.ffmpeg_required","Sul telefono non ci sono video da segnare: risultano già tutti visti.":"server.no_phone_videos","Sto già copiando":"server.copy_busy","La nuova grafica non è attiva.":"server.new_ui_inactive","MyCinema sul telefono è acceso.":"server.phone_running","Nuovo PIN creato (i telefoni già collegati restano collegati).":"server.new_pin_created","Non c'è niente da spostare.":"server.nothing_to_move","Fatto: riprendi da ":"server.resume_from_prefix",", i ":"server.resume_from_middle"," episodi andati avanti non sono più visti.":"server.resume_from_suffix","Torno dov'eri":"server.sleep_job_title","Cancello i file già visti":"server.cleanup_title","Titolo non valido":"server.invalid_title","Titolo non trovato su TMDB":"server.title_not_found_tmdb","Genere non valido":"server.invalid_genre","La libreria non è ancora pronta.":"server.library_not_ready","Serve la chiave TMDB (Impostazioni)":"server.tmdb_key_required","Data non valida":"server.invalid_date","File non trovato":"server.file_not_found","titolo sconosciuto":"server.unknown_title","Scrivi un numero di minuti tra 1 e 720 (12 ore).":"server.minutes_between","Non ci sono sottotitoli italiani esterni (.it.srt) nella libreria.":"server.no_external_italian_subtitles","Rete di casa: privata":"server.home_network_private","Fatto":"server.done"}
+    traduzioni = {"pagina sconosciuta":"server.page_unknown","Questa si fa dal PC.":"server.action_pc_only","La pagina è vecchia (CineFresh sul PC è stato riavviato): aggiornala e riprova.":"server.page_outdated","azione sconosciuta":"server.action_unknown","Ci sto già lavorando":"server.already_working","impostazione sconosciuta":"server.setting_unknown","Non c'è più":"server.no_longer_available","Non sta più guardando":"server.no_longer_playing","La Raccolta sta già lavorando":"server.collection_busy","La lista è cambiata: riprova":"server.list_changed","Manca ffmpeg: reinstalla CineFresh.":"server.ffmpeg_required","Sul telefono non ci sono video da segnare: risultano già tutti visti.":"server.no_phone_videos","Sto già copiando":"server.copy_busy","La nuova grafica non è attiva.":"server.new_ui_inactive","CineFresh sul telefono è acceso.":"server.phone_running","Nuovo PIN creato (i telefoni già collegati restano collegati).":"server.new_pin_created","Non c'è niente da spostare.":"server.nothing_to_move","Fatto: riprendi da ":"server.resume_from_prefix",", i ":"server.resume_from_middle"," episodi andati avanti non sono più visti.":"server.resume_from_suffix","Torno dov'eri":"server.sleep_job_title","Cancello i file già visti":"server.cleanup_title","Titolo non valido":"server.invalid_title","Titolo non trovato su TMDB":"server.title_not_found_tmdb","Genere non valido":"server.invalid_genre","La libreria non è ancora pronta.":"server.library_not_ready","Serve la chiave TMDB (Impostazioni)":"server.tmdb_key_required","Data non valida":"server.invalid_date","File non trovato":"server.file_not_found","titolo sconosciuto":"server.unknown_title","Scrivi un numero di minuti tra 1 e 720 (12 ore).":"server.minutes_between","Non ci sono sottotitoli italiani esterni (.it.srt) nella libreria.":"server.no_external_italian_subtitles","Rete di casa: privata":"server.home_network_private","Fatto":"server.done"}
     campi = {"errore", "messaggio", "testo", "dettaglio", "suggerimento", "titolo_lavoro"}
     def traduci(testo):
         if not isinstance(testo, str):
@@ -1642,7 +1642,7 @@ class Pagine:
             return out
         gruppi = [
             ("tv", "La TV non li legge direttamente", "bad", lambda p: p["tipo"] in ("tv_audio", "tv_video") and p["grave"],
-             "MyCinema li converte a ogni visione (con la scheda video è fluido). Per l'audio DTS/TrueHD puoi "
+             "CineFresh li converte a ogni visione (con la scheda video è fluido). Per l'audio DTS/TrueHD puoi "
              "sistemarli una volta per tutte: converto solo l'audio, il video resta identico."),
             ("ita", "Senza audio italiano", "warn", lambda p: p["tipo"] == "no_ita", ""),
             ("sub", "Senza sottotitoli italiani", "warn", lambda p: p["tipo"] == "no_sub_ita",
@@ -1694,7 +1694,7 @@ class Pagine:
         ] + [
             {"testo": v["titolo"], "da": attivita.durata(v["da"]),
              "dettaglio": v["testo"] if v["testo"] != v["titolo"] else "",
-             "origine": "Operazione MyCinema",
+             "origine": "Operazione CineFresh",
              "frazione": v.get("frazione"), "id": v["id"]}
             for v in lavori_attivi
         ]
@@ -1710,7 +1710,7 @@ class Pagine:
                 "attese": attese, "guardando": guardando, "basso_regime": coordinatore_basso(),
                 "finiti": [{"ora": dt.datetime.fromtimestamp(v["fine"]).strftime("%H:%M"), "testo": v["testo"],
                             "durata": attivita.durata(v["fine"] - v["inizio"]), "ok": v["esito"] == "ok",
-                            "esito": v["esito"], "origine": v.get("origine", "Operazione MyCinema")} 
+                            "esito": v["esito"], "origine": v.get("origine", "Operazione CineFresh")} 
                            for v in finiti_uniti[:15]],
                 "disco": [{"nome": n, "mb": round(val / 1024 ** 2, 1), "alto": val > 20 * 1024 ** 2}
                           for n, val in self.disco] if self.disco is not None else None,
@@ -1780,7 +1780,10 @@ class Pagine:
         problema = "Configurazione" if pubblica else None
         if pubblica:
             pezzi.append((t("streaming.sum.public_network"), "bad"))
-        risveglio = bool(sc and (sc.get("sveglia_attiva") or sc.get("wol_magic") == "Enabled" or imp.get("risveglio_confermato")))
+        # Windows può togliere il risveglio dopo un aggiornamento: se dice chiaramente di no, vale più di un «funziona già» detto mesi fa.
+        attiva = sc.get("sveglia_attiva") if sc else None
+        risveglio = bool(sc and (attiva if attiva is not None else sc.get("wol_magic") == "Enabled" or imp.get("risveglio_confermato")))
+        da_spento = bool(risveglio and str(sc.get("da_spento")) == "1")
         if sc:
             pezzi.append((t("streaming.sum.wake"), "ok") if risveglio else (t("streaming.sum.wake_enable"), "warn"))
             if not risveglio:
@@ -1801,9 +1804,11 @@ class Pagine:
                 testo.append(t("streaming.body.wol_usb").strip())
             if "S0" in (st.get("riposo") or []) and "S3" not in (st.get("riposo") or []):
                 testo.append(t("streaming.body.modern_standby").strip())
+            if da_spento:
+                testo.insert(0, t("streaming.body.from_off"))
             conf.append(passo(3, "streaming.conf.wake_title", "streaming.state.active" if risveglio else "streaming.state.enable", "ok" if risveglio else "warn", "\n".join(testo),
-                              *([("streaming.conf.wake_question", "sblocca_sospensione")] if risveglio else
-                                [("streaming.conf.enable_wake", "risveglio", True), ("streaming.conf.already_works", "risveglio_ok")]), compatto=risveglio))
+                              *([*([("streaming.conf.only_sleep", "risveglio", True)] if da_spento else []), ("streaming.conf.wake_question", "sblocca_sospensione")] if risveglio else
+                                [("streaming.conf.enable_wake", "risveglio", True), ("streaming.conf.already_works", "risveglio_ok")]), compatto=risveglio and not da_spento))
         # ---- Comodità
         esiti = imp.get("prova_motore") or []
         righe = [t("senza.prova_spiega")]
@@ -2157,7 +2162,7 @@ class Pagine:
             return _traduci_messaggi_ui({"ok": False, "errore": "Questa si fa dal PC."})
         remoto = corpo.get("_remoto")
         if remoto and _segnaposto_non_valido(corpo):
-            return _traduci_messaggi_ui({"ok": False, "errore": "La pagina è vecchia (MyCinema sul PC è stato riavviato): aggiornala e riprova."})
+            return _traduci_messaggi_ui({"ok": False, "errore": "La pagina è vecchia (CineFresh sul PC è stato riavviato): aggiornala e riprova."})
         fn = getattr(self, "a_" + nome, None)
         if not fn:
             return _traduci_messaggi_ui({"ok": False, "errore": "azione sconosciuta"})
@@ -2802,7 +2807,7 @@ class Pagine:
         from core import controllo_file, sincronia_sub
         ffmpeg = controllo_file._strumento("ffmpeg")
         if not ffmpeg:
-            return {"ok": False, "errore": "Manca ffmpeg: reinstalla MyCinema."}
+            return {"ok": False, "errore": "Manca ffmpeg: reinstalla CineFresh."}
         coppie = []
         for radice, _, nomi in os.walk(cartella_media()):
             for n in nomi:
@@ -3007,7 +3012,7 @@ class Pagine:
         imp = impostazioni.carica()
         attivo = bool(imp.get("web_telefono")) and bool(getattr(self.app, "ui", None) and self.app.ui.httpd_tel)
         if q.get("_remoto"):
-            return {"attivo": attivo, "mac": self._mac_pc()}
+            return {"attivo": attivo, "mac": self._mac_pc(), "ip": getattr(self, "_ip_cavo", "")}
         ui = getattr(self.app, "ui", None)
         return {"attivo": attivo, "pin": imp.get("web_pin") or "", "indirizzi": self._indirizzi_telefono() if attivo else [],
                 "cavo": dict(cavo.stato(), attivo=cavo.attivo()),
@@ -3029,7 +3034,7 @@ class Pagine:
     def a_scarica_su(self, c):
         from core import altri_telefoni
         nomi = altri_telefoni.chiedi(c.get("telefoni"), c.get("voci"))
-        return {"ok": bool(nomi), "nomi": nomi, **({} if nomi else {"errore": "Telefono non trovato: apri MyCinema su quel telefono e riprova."})}
+        return {"ok": bool(nomi), "nomi": nomi, **({} if nomi else {"errore": "Telefono non trovato: apri CineFresh su quel telefono e riprova."})}
 
     def a_scarichi_presi(self, c):
         from core import altri_telefoni
@@ -3108,7 +3113,7 @@ class Pagine:
         if not c.get("valore"):
             impostazioni.imposta("web_telefono", False)
             ui.ferma_telefono()
-            return {"ok": True, "testo": "MyCinema sul telefono spento."}
+            return {"ok": True, "testo": "CineFresh sul telefono spento."}
         if not impostazioni.carica().get("web_pin"):
             impostazioni.imposta("web_pin", f"{random.SystemRandom().randint(0, 999999):06d}")
 
@@ -3128,8 +3133,8 @@ class Pagine:
             if not ui.avvia_telefono():
                 raise RuntimeError("la porta 47672 è occupata da un altro programma")
             impostazioni.imposta("web_telefono", True)
-            return "MyCinema sul telefono è acceso."
-        return self._job("telefono_web", "Accendo MyCinema sul telefono", fn)
+            return "CineFresh sul telefono è acceso."
+        return self._job("telefono_web", "Accendo CineFresh sul telefono", fn)
 
     def a_telefono_pin(self, c):
         import random
@@ -3158,8 +3163,10 @@ class Pagine:
                 try:
                     from core import pc
                     sc = pc.scheda_di_rete() or {}
+                    logging.info("risveglio dalla rete: dalla sospensione %s, da spento %s", {True: "attivo", False: "NON attivo"}.get(sc.get("sveglia_attiva"), "non so"), {"1": "attivo", "0": "no"}.get(str(sc.get("da_spento")), "non so"))
                     m = re.sub(r"[^0-9A-Fa-f]", "", str(sc.get("mac") or ""))
                     mac = ":".join(m[i:i + 2] for i in range(0, 12, 2)).upper() if len(m) == 12 else ""
+                    self._ip_cavo = str(sc.get("ip") or "")   # l'iPhone può chiamare solo un indirizzo preciso: quello del cavo, non del Wi-Fi o di Tailscale
                 except Exception:
                     logging.debug("MAC per il risveglio", exc_info=True)
                 self._mac_cache = (mac, time.time())
@@ -3171,11 +3178,11 @@ class Pagine:
         from core import notifiche_tel
         ind = self._indirizzi_telefono()
         if not ind:
-            return {"ok": False, "errore": "Accendi prima MyCinema sul telefono."}
+            return {"ok": False, "errore": "Accendi prima CineFresh sul telefono."}
         if not notifiche_tel.attive():
             return {"ok": False, "errore": "Servono le notifiche sul telefono (ntfy) accese."}
         # niente PIN nella notifica: i canali ntfy li può leggere chiunque ne conosca il nome
-        ok = notifiche_tel.invia("Apri MyCinema sul telefono", "Tocca qui per aprirlo. Il PIN lo trovi sul PC "
+        ok = notifiche_tel.invia("Apri CineFresh sul telefono", "Tocca qui per aprirlo. Il PIN lo trovi sul PC "
                                  "in Impostazioni › Telefono e TV.\n" +
                                  "\n".join(f"{x['dove']}: {x['url']}" for x in ind), click=ind[0]["url"], attendi=True)
         return {"ok": bool(ok), "testo": "Link mandato: tocca la notifica sul telefono." if ok else "Invio non riuscito."}
@@ -3238,7 +3245,7 @@ class Pagine:
     def a_prova_ntfy(self, c):
         from core import notifiche_tel
         try:
-            ok = notifiche_tel.invia("MyCinema", "Prova: le notifiche arrivano anche qui 🎬", sempre=True, attendi=True)
+            ok = notifiche_tel.invia("CineFresh", "Prova: le notifiche arrivano anche qui 🎬", sempre=True, attendi=True)
         except Exception as exc:
             return {"ok": False, "errore": f"Invio non riuscito: {exc}"}
         return {"ok": bool(ok), "testo": "Notifica di prova inviata: controlla il telefono." if ok else
@@ -3286,7 +3293,7 @@ class Pagine:
         def fn(log):
             cmd = aggiornamenti.installa(info, lambda f: log(f"Scarico la versione {info['versione']}… {f:.0%}", f),
                                          log=log)
-            log("Installo e riavvio MyCinema…")
+            log("Installo e riavvio CineFresh…")
             # Dopo prima_di_aggiornare() il programma è «in chiusura» e app.after ignora i nuovi comandi:
             # _avvia_aggiornamento usa il vero after di Tk (altrimenti MyCinema si chiudeva senza installare).
             avvia = getattr(self.app, "_avvia_aggiornamento", None)
@@ -3295,7 +3302,7 @@ class Pagine:
             else:
                 self.app.after(0, lambda: aggiornamenti.programma_avvio(
                     self.app, cmd, self.app.prima_di_aggiornare, lambda ms, f: self.app.after(ms, f)))
-            return "Installo e riavvio MyCinema…"
+            return "Installo e riavvio CineFresh…"
         return self._job("aggiornamento", f"Aggiorno alla {info['versione']}", fn)
 
     # ------------------------------------------------------------------ profili
@@ -3315,8 +3322,8 @@ class Pagine:
             self._riavvio_richiesto = True
         def annullato():
             self._riavvio_richiesto = False
-            self.app.notifica("MyCinema", errore)
-        self._riavvia_dopo(lambda: None, "riavvio MyCinema",
+            self.app.notifica("CineFresh", errore)
+        self._riavvia_dopo(lambda: None, "riavvio CineFresh",
                            consenti=self._riavvio_compatibile, annullato=annullato)
         return {"ok": True, "testo": lingua.t("settings.restart_requested")}
 
@@ -3434,7 +3441,7 @@ class Pagine:
         def fn(log):
             log("Fermo i lavori in corso e torno alla versione precedente…")
             self.app.after(500, esegui)
-            return f"Torno alla versione {st['precedente']}: MyCinema si riapre da solo"
+            return f"Torno alla versione {st['precedente']}: CineFresh si riapre da solo"
         return self._job("ritorno", f"Torno alla versione {st['precedente']}", fn)
 
     def a_verifica_storico(self, c):
@@ -3607,7 +3614,7 @@ class Pagine:
 
         def fn(log):
             stop = getattr(self.app, "_chiusura", None)
-            with coordinatore.lavoro("Backup di MyCinema", self.app, stop, manuale=True) as i:
+            with coordinatore.lavoro("Backup di CineFresh", self.app, stop, manuale=True) as i:
                 def progresso(f, testo):
                     if coordinatore.limite_backup(self.app):
                         testo += " · piano, per non disturbare la visione"

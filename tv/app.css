@@ -1,4 +1,4 @@
-:root { --fondo: #07070c; --pannello: #15151f; --testo: #f5f5fa; --tenue: #b9b9c8; --debole: #8d8da0; --accento: #ff7a3d; --accento2: #ff3d71; --ok: #3ad29f; }
+:root { --fondo: #07070c; --pannello: #15151f; --testo: #f5f5fa; --tenue: #b9b9c8; --debole: #8d8da0; --accento: #2fe0a6; --accento2: #c9f24b; --ok: #b5ea4e; }
 * { box-sizing: border-box; margin: 0; }
 html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--fondo); color: var(--testo); font: 28px/1.35 "SamsungOne", "Samsung One", "Roboto", sans-serif; }
 body.in-video { background: transparent; }
@@ -64,7 +64,7 @@ em.visto { font-style: normal; font-size: 19px; font-weight: 700; padding: 3px 1
 .griglia { display: grid; grid-template-columns: repeat(6, 232px); gap: 40px 48px; padding: 14px 14px 160px; }
 .stagioni { position: relative; display: flex; gap: 16px; padding: 28px 14px 10px; overflow: hidden; }
 .gettone { flex: none; height: 62px; padding: 0 28px; border-radius: 31px; background: rgba(255, 255, 255, .1); }
-.gettone.si { background: rgba(255, 122, 61, .25); color: #ffb08a; }
+.gettone.si { background: rgba(47, 224, 166, .25); color: #7feccb; }
 .gettone:focus { background: #fff; color: #111; }
 .episodi { padding: 20px 14px 200px; }
 .episodio { position: relative; display: flex; gap: 32px; width: 1640px; padding: 14px; border-radius: 22px; }

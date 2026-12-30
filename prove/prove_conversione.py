@@ -287,7 +287,7 @@ class Motore(unittest.TestCase):
     def test_voci_piu_chiare(self):
         """7.1 with a quiet voice in the centre and a loud blast around: the voice comes nearer to the blast, the video is copied."""
         film = str(self.dir / "surround.mkv")
-        esp = "|".join(".05*sin(2*PI*1000*t)" if n == 2 else ".8*sin(2*PI*150*t)*between(t,8,16)" for n in range(8))
+        esp = "|".join(".05*sin(2*PI*1000*t)" if n == 2 else ".8*sin(2*PI*150*t)*between(t,8.5,16)" for n in range(8))
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=24:d=24", "-f", "lavfi", "-i", f"aevalsrc='{esp}':c=7.1:s=48000:d=24", "-c:v", "libx264", "-preset", "ultrafast", "-g", "24",
                         "-pix_fmt", "yuv420p", "-c:a", "flac", film], check=True)
         info = controllo_file.leggi(film)

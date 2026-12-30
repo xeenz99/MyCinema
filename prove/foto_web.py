@@ -2347,7 +2347,7 @@ def prova_finestra():
             u.GetWindowThreadProcessId(hw, ctypes.byref(proprietario))
             titolo = ctypes.create_unicode_buffer(256)
             u.GetWindowTextW(hw, titolo, 256)
-            if proprietario.value == pid and titolo.value == "MyCinema" and u.IsWindowVisible(hw):
+            if proprietario.value == pid and titolo.value == "CineFresh" and u.IsWindowVisible(hw):
                 trovate.append(hw)
             return True
 

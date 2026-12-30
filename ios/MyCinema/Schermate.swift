@@ -11,15 +11,15 @@ struct Collegamento: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("MyCinema").font(.system(size: 34, weight: .heavy)).padding(.top, 40).accessibilityAddTraits(.isHeader)
+                Text("CineFresh").font(.system(size: 34, weight: .heavy)).padding(.top, 40).accessibilityAddTraits(.isHeader)
                 if chiediPin {
                     Text(tr("Scrivi il PIN che vedi sul PC, in Impostazioni › Telefono e TV.", "Type the PIN shown on the PC, in Settings › Phone and TV.")).foregroundColor(Colori.tenue)
                     campo(SecureField("PIN", text: $pin).keyboardType(.numberPad).textContentType(.oneTimeCode))
                 } else {
-                    Text(tr("Sul PC apri MyCinema, Impostazioni › Telefono e TV, e copia qui l'indirizzo.", "On the PC open MyCinema, Settings › Phone and TV, and copy the address here.")).foregroundColor(Colori.tenue)
+                    Text(tr("Sul PC apri CineFresh, Impostazioni › Telefono e TV, e copia qui l'indirizzo.", "On the PC open CineFresh, Settings › Phone and TV, and copy the address here.")).foregroundColor(Colori.tenue)
                     campo(TextField("192.168.1.10", text: $indirizzo).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled())
                 }
-                if let e = errore { Text(e).foregroundColor(Colori.accento2) }
+                if let e = errore { Text(e).foregroundColor(Colori.errore) }
                 Button(chiediPin ? tr("Entra", "Sign in") : tr("Collega", "Connect"), action: vai).buttonStyle(Pieno()).disabled(attende || (chiediPin ? pin : indirizzo).isEmpty)
                 if chiediPin { Button(tr("Cambia indirizzo", "Change address")) { stato.collega(nil) }.frame(minHeight: 44) }
                 Text(tr("Versione ", "Version ") + Pc.versione).font(.footnote).foregroundColor(Colori.debole)
@@ -53,7 +53,7 @@ struct Attesa<C: View>: View {
         case .inLettura(let m): VStack(spacing: 14) { ProgressView(); Text(m).foregroundColor(Colori.tenue) }.frame(maxWidth: .infinity, maxHeight: .infinity)
         case .daConfigurare: messaggio(tr("Finisci la prima configurazione sul PC.", "Finish the first setup on the PC."))
         case .guasto(let m): messaggio(m)
-        case .assente: messaggio(tr("Il PC non risponde. Controlla che sia acceso e che MyCinema sia aperto.", "The PC does not answer. Check that it is on and MyCinema is open."))
+        case .assente: messaggio(tr("Il PC non risponde. Controlla che sia acceso e che CineFresh sia aperto.", "The PC does not answer. Check that it is on and CineFresh is open."))
         case .niente, .pin: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -132,7 +132,7 @@ struct PaginaHome: View {
                 }.padding(.bottom, 30)
             }.refreshable { stato.rileggi() }
         }
-        .navigationTitle("MyCinema").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("CineFresh").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             NavigationLink(value: Pagina.cerca) { Image(systemName: "magnifyingglass").accessibilityLabel(tr("Cerca", "Search")) }
             NavigationLink(value: Pagina.notifiche) { Image(systemName: stato.notificheNuove > 0 ? "bell.badge.fill" : "bell").accessibilityLabel(tr("Notifiche", "Notifications") + (stato.notificheNuove > 0 ? ", \(stato.notificheNuove)" : "")) }
@@ -571,6 +571,7 @@ struct Impostazioni: View {
             }.listRowBackground(Colori.pannello)
             Section(tr("Aiuto e informazioni", "Help and information")) {
                 Button { segnala() } label: { spiegata(tr("Segnala un problema", "Report a problem"), tr("Un file da mandare a chi ti aiuta. Non parte da solo e non contiene PIN o indirizzi.", "One file to send to whoever helps you. It is not sent by itself and has no PINs or addresses.")) }
+                Link(destination: URL(string: "https://ko-fi.com/cinefresh")!) { spiegata(tr("Offrimi un caffè", "Buy me a coffee"), tr("CineFresh è gratis: se ti piace puoi dare una mano.", "CineFresh is free: if you like it, you can help.")) }
                 Image("Tmdb").accessibilityLabel("TMDB")
                 Text("This product uses the TMDB API but is not endorsed or certified by TMDB.").font(.footnote)
                 Text(tr("Trame, locandine e voti vengono da TMDB, che non approva né certifica questa app. Uscite ed episodi delle serie: TVmaze, licenza CC BY-SA.", "TMDB provides plots, posters and ratings. TV schedules and episodes: TVmaze, CC BY-SA license.")).font(.footnote).foregroundColor(Colori.debole)
@@ -616,8 +617,8 @@ struct Impostazioni: View {
         Task {
             let io: [String: Any] = ["app": "MyCinema per iPhone", "versione": Pc.versione, "sistema": "iOS " + UIDevice.current.systemVersion, "modello": UIDevice.current.model, "registro": Registro.tutto]
             let r = try? await stato.pc?.fai("segnala", ["cosa": "", "dispositivo": io])
-            let testo = r?.opz("contenuto") ?? "MyCinema per iPhone \(Pc.versione), iOS \(UIDevice.current.systemVersion)\n\n" + Registro.tutto.joined(separator: "\n")
-            let nome = (r?.opz("nome") ?? "MyCinema-segnalazione.txt").replacingOccurrences(of: "/", with: "_")
+            let testo = r?.opz("contenuto") ?? "CineFresh per iPhone \(Pc.versione), iOS \(UIDevice.current.systemVersion)\n\n" + Registro.tutto.joined(separator: "\n")
+            let nome = (r?.opz("nome") ?? "CineFresh-segnalazione.txt").replacingOccurrences(of: "/", with: "_")
             let u = FileManager.default.temporaryDirectory.appendingPathComponent(nome)
             do { try testo.write(to: u, atomically: true, encoding: .utf8); file = FilePronto(url: u) } catch { stato.di(tr("Non riesco a scrivere il file.", "I cannot write the file.")) }
         }

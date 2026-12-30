@@ -1,4 +1,50 @@
-# Novità della versione 1.8.0-beta.38
+# Novità della versione 2.0.0-beta.1
+
+Il programma adesso si chiama **CineFresh**: nome, logo e colori nuovi su PC, Android, iPhone e TV Samsung. Film, visti, profili e impostazioni restano al loro posto.
+
+## Miglioramenti e correzioni
+
+- **Aggiornamenti:** da questa versione arrivano dalla pagina di CineFresh su GitHub.
+- **Scaricamenti sui telefoni:** si vede quanti titoli ci sono prima del tuo nella fila, e l'avanzamento non torna più indietro. Scaricando una stagione scegli la qualità e vedi quanto pesa.
+- **Android, schermi piccoli:** la finestra «Che cosa scaricare» ora scorre fino in fondo.
+- **Audio su iPhone:** corretta la preparazione dei video con audio AAC e cambiato il modo in cui i pezzi arrivano al telefono, per togliere i singhiozzi regolari. Da confermare su un iPhone vero.
+- **Sveglia il PC da iPhone:** il segnale va anche all'indirizzo del cavo di rete, e si ripete finché il PC risponde.
+- **PC spento che si accende da solo:** se la scheda di rete lo permette, in Impostazioni › Telefono e TV compare «Solo dalla sospensione».
+- **Risveglio disattivato da Windows:** le Impostazioni ora lo dicono e lo riattivano con un pulsante.
+- **Raccolta:** un file che non si può ancora spostare non viene più ricontrollato ogni 5 secondi.
+- **Impostazioni:** la sezione «Telefono» si chiama «Telefono e TV».
+- **Offrimi un caffè:** un pulsante in Aiuto e informazioni, senza finestre che interrompono. Tutto resta gratis.
+
+## COSA PROVARE
+
+- **PC** — Dopo l'aggiornamento controlla nome, icona, colori, visti e copertine. Metti il PC in sospensione e sveglialo dal telefono.
+- **Telefono** — Su iPhone riguarda Loki per qualche minuto e ascolta se l'audio singhiozza ancora; se succede, manda subito la segnalazione. Su Android scarica una stagione e controlla la fila.
+- **TV** — Aggiorna l'app dal PC, controlla nome e icona, poi accendi la TV da «Guarda su…». Potrebbe chiedere di nuovo il consenso.
+
+## Problemi noti
+
+- Le prove automatiche non sostituiscono quelle sui dispositivi reali.
+- L'app iPhone è ancora una versione di prova. Può svegliare il PC solo sulla rete di casa e solo se è in sospensione.
+- L'app per la TV Samsung non può ancora svegliare il PC.
+- Sul PC, tornando indietro da una scheda, la Home può raramente non ritrovare il punto.
+- L'accensione dal PC funziona con TV Samsung in standby collegate alla rete, non se staccate dalla corrente.
+- Lo spegnimento con il PC già in sospensione richiede che Windows permetta i timer di riattivazione.
+- Le immagini sulla barra compaiono un po' alla volta: il PC le prepara quando è libero.
+- L'episodio o il film chiesto su un altro telefono si scarica quando quel telefono apre CineFresh.
+- Sull'iPhone, nei video scaricati, i sottotitoli delle scene straniere non aspettano il cambio di inquadratura.
+- Fuori casa CineFresh non si raggiunge: si guardano i video scaricati sul telefono.
+- Nel player dell'app mancano "Allunga solo i bordi" e la nitidezza.
+- Sul telefono i sottotitoli dei Blu-ray si vedono solo quando il file viene letto direttamente.
+- Le sigle si trovano solo nelle stagioni con almeno due episodi. Con una libreria grande la prima ricerca dura ore, un po' alla volta.
+- Gli scaricamenti sul telefono partono solo se la rete ha anche Internet: è una regola di Android. Con il Wi-Fi di casa senza linea restano allo 0%.
+- Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
+- Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
+- Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
+- Torrent lenti durante lo streaming: causa non ancora trovata.
+- La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
+- Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
+
+## Novità della versione 1.8.0-beta.38
 
 Questa versione è dedicata soprattutto a stabilità, sicurezza e protezione dei dati.
 

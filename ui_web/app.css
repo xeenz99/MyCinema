@@ -2540,7 +2540,7 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
 .guida-elenco { margin: 0; padding-left: 22px; line-height: 1.7; color: var(--tenue); }
 .guida-elenco b { color: var(--testo); }
 .guida-come summary { cursor: pointer; font-weight: 650; padding: 10px 0; }
-.guida-figure { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
+.guida-figure { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 14px; }
 .guida-figure li { display: grid; gap: 10px; align-content: start; justify-items: start; padding: 12px 12px 14px; border-radius: 16px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); }
 .guida-figure p { margin: 0; line-height: 1.5; color: var(--tenue); }
 .guida-figure b { color: var(--testo); }
@@ -2562,7 +2562,14 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
 .guida-figura text { font-size: 14px; font-weight: 700; fill: #fff; }
 .guida-figura .f-su-tasto { fill: var(--su-accento); text-anchor: middle; font-size: 13px; }
 .guida-figura .f-centro { text-anchor: middle; font-size: 16px; }
+.guida-figura .f-pomo { fill: var(--su-accento); }
+.guida-figura .f-no { fill: var(--errore); }
+.guida-figura .f-segno-no { stroke: #fff; }
+.guida-figura .f-crepa { fill: none; stroke: var(--errore); stroke-width: 3; stroke-linejoin: round; }
+.guida-figura .f-numero { font-size: 26px; font-weight: 800; letter-spacing: 3px; }
 .guida-figura .f-codice { font-size: 11px; font-weight: 600; fill: rgba(255,255,255,.75); }
+.guida-figura .f-stretto { font-size: 10px; }
+.guida-figura .f-numero-tel { font-size: 15px; letter-spacing: 3px; }
 .guida-chiave { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; align-items: center; }
 .guida-chiave label { grid-column: 1 / -1; margin: 0; }
 .guida-esito { margin: 0; padding: 12px 14px; border-radius: 12px; background: rgba(181,234,78,.12); line-height: 1.5; overflow-wrap: anywhere; }

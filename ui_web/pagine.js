@@ -2186,8 +2186,38 @@ const passiTmdb = () => {
       + `<path class="f-freccia" d="M160 82v18m-8-8 8 9 8-9"/><rect class="f-finestra" x="8" y="108" width="304" height="62" rx="12"/><text class="f-testo" x="24" y="131">CineFresh</text><rect class="f-campo f-pieno" x="24" y="138" width="272" height="22" rx="6"/><text class="f-codice" x="34" y="153">3f9a••••••••••••••••7c21</text>`)],
   ];
 };
-const comeTmdb = (aperto) => `<details class="guida-come" ${aperto ? "open" : ""}><summary>${esc(tr("guide.show_me"))}</summary><ol class="guida-figure">${passiTmdb().map(([testo, disegno, url, nome], i) =>
-  `<li>${disegno}<p><b>${i + 1}.</b> ${testo}</p>${url ? bp(ICONE.apri + esc(nome), `data-url="${url}"`, "piccolo") : ""}</li>`).join("")}</ol></details>`;
+const comeFare = (titolo, passi, aperto) => `<details class="guida-come" ${aperto ? "open" : ""}><summary>${esc(titolo)}</summary><ol class="guida-figure">${passi.map(([testo, disegno, url, nome], i) =>
+  `<li>${disegno}<p>${passi.length > 1 ? `<b>${i + 1}.</b> ` : ""}${testo}</p>${url ? bp(ICONE.apri + esc(nome), `data-url="${url}"`, "piccolo") : ""}</li>`).join("")}</ol></details>`;
+const comeTmdb = (aperto) => comeFare(tr("guide.show_me"), passiTmdb(), aperto);
+
+const GUIDE_APP = "https://github.com/xeenz99/CineFresh/blob/main/guide/";
+Object.assign(FIG, {
+  testo: (x, y, t, classe = "f-testo") => `<text class="${classe}" x="${x}" y="${y}">${esc(t)}</text>`,
+  pc: `<rect class="f-finestra" x="10" y="28" width="156" height="102" rx="10"/><path class="f-linea" d="M88 130v16M58 148h60"/>`,
+  tel: `<rect class="f-finestra" x="204" y="12" width="106" height="190" rx="18"/><rect class="f-riga" x="242" y="20" width="30" height="5" rx="2.5"/>`,
+  freccia: `<path class="f-freccia" d="M173 80h20m-7-8 8 8-8 8"/>`,
+  spunta: (x, y) => `<circle class="f-tasto" cx="${x}" cy="${y}" r="11"/><path class="f-segno" d="m${x - 5} ${y} 4 4 7-8"/>`,
+  no: (x, y) => `<circle class="f-no" cx="${x}" cy="${y}" r="11"/><path class="f-segno f-segno-no" d="m${x - 4} ${y - 4} 8 8m0-8-8 8"/>`,
+  disco: (x, y, w, lettere) => `<rect class="f-finestra" x="${x}" y="${y}" width="${w}" height="62" rx="10"/><circle class="f-tasto" cx="${x + w - 12}" cy="${y + 50}" r="3.5"/>${lettere.map((l, i) => `<rect class="f-lato" x="${x + 9 + i * (w - 18) / lettere.length}" y="${y + 9}" width="${(w - 18) / lettere.length - 4}" height="30" rx="6"/>${FIG.testo(x + 7 + (i + .5) * (w - 18) / lettere.length, y + 29, l, "f-testo f-centro")}`).join("")}`,
+});
+const figAccesso = () => figura(`<rect class="f-finestra" x="8" y="14" width="164" height="58" rx="12"/>${FIG.testo(22, 48, "CineFresh")}<rect class="f-tasto" x="118" y="32" width="38" height="22" rx="11"/><circle class="f-pomo" cx="145" cy="43" r="8"/>${FIG.cerchio(112, 26, 50, 34)}
+  <path class="f-freccia" d="M66 80v44h46m-7-8 8 8-8 8"/><rect class="f-finestra" x="124" y="82" width="186" height="90" rx="12"/>${FIG.testo(138, 104, "Windows")}${FIG.riga(138, 113, 130)}${FIG.tasto(138, 132, 72, tr("guide.yes"))}<rect class="f-campo" x="222" y="132" width="74" height="28" rx="14"/>${FIG.cerchio(133, 127, 82, 38)}`);
+const figIndirizzo = () => figura(FIG.pc + FIG.testo(22, 56, tr("guide.address")) + `<rect class="f-campo f-pieno" x="18" y="68" width="140" height="24" rx="6"/>` + FIG.testo(24, 84, "http://192.168.1.10:47672", "f-codice f-stretto") + FIG.freccia + FIG.tel
+  + FIG.testo(214, 56, "CineFresh") + `<rect class="f-campo f-pieno" x="212" y="68" width="90" height="24" rx="6"/>` + FIG.testo(217, 84, "http://192.168…", "f-codice f-stretto") + FIG.tasto(212, 108, 90, tr("guide.connect")) + FIG.cerchio(207, 103, 100, 38));
+const figPin = () => figura(FIG.pc + FIG.testo(22, 56, "PIN") + FIG.testo(88, 100, "482915", "f-testo f-centro f-numero") + FIG.freccia + FIG.tel + FIG.testo(214, 56, "PIN") + `<rect class="f-campo f-pieno" x="212" y="68" width="90" height="24" rx="6"/>` + FIG.testo(222, 85, "••••••", "f-codice f-numero-tel") + FIG.cerchio(207, 62, 100, 36));
+const figRete = () => figura(`<rect class="f-finestra" x="96" y="8" width="128" height="200" rx="20"/><rect class="f-lato" x="108" y="42" width="104" height="104" rx="14"/>` + FIG.testo(160, 66, "CineFresh", "f-testo f-centro") + FIG.riga(122, 78, 76) + FIG.riga(130, 91, 60) + FIG.tasto(118, 110, 84, tr("guide.allow")) + FIG.cerchio(113, 105, 94, 38));
+const figTv = () => figura(`<rect class="f-finestra" x="8" y="34" width="138" height="92" rx="8"/><path class="f-linea" d="M44 138h66"/>` + FIG.testo(77, 60, "TV", "f-testo f-centro") + FIG.testo(78, 101, "4829", "f-testo f-centro f-numero") + FIG.cerchio(30, 74, 94, 38)
+  + `<path class="f-freccia" d="M153 80h18m-7-8 8 8-8 8"/><rect class="f-finestra" x="180" y="34" width="132" height="112" rx="12"/>` + FIG.testo(246, 60, "PC", "f-testo f-centro") + FIG.testo(247, 91, "4829", "f-testo f-centro f-numero") + FIG.tasto(196, 106, 100, tr("telefono.tv_consenti", "Allow")) + FIG.cerchio(191, 101, 110, 38));
+const comeDispositivi = (accesso) => {
+  const collega = [[tr("guide.phone_address"), figIndirizzo()], [tr("guide.phone_pin"), figPin()]], installa = (chi) => [GUIDE_APP + chi + ".md", tr("guide.install_app")];
+  return `${accesso ? "" : comeFare(tr("guide.show_me"), [[tr("guide.access"), figAccesso()]], true)}
+    ${comeFare("TV Samsung", [[tr("guide.tv"), figTv(), ...installa("TV_SAMSUNG")]])}
+    ${comeFare("Android", [[...collega[0], ...installa("ANDROID")], collega[1]])}
+    ${comeFare("iPhone", [[tr("guide.iphone"), figRete(), ...installa("IPHONE")], ...collega])}`;
+};
+const comeCopia = () => comeFare(tr("guide.show_me"), [
+  [tr("guide.backup_yes"), figura(FIG.disco(22, 58, 112, ["C:"]) + `<path class="f-freccia" d="M146 89h26m-8-8 9 8-9 8"/>` + FIG.disco(186, 58, 112, ["E:"]) + FIG.spunta(294, 58))],
+  [tr("guide.backup_no"), figura(FIG.disco(62, 58, 196, ["C:", "D:"]) + `<path class="f-crepa" d="m158 52 8 20-12 12 10 14-6 26"/>` + FIG.no(254, 58))]], true).replace(/<b>[12]\.<\/b> /g, "");
 
 // Only the library folder is required; optional steps preserve the current settings.
 const PASSI_GUIDA = ["guida", "cartella", "tmdb", "dispositivi", "audio", "raccolta", "copia", "riposo", "fine"];
@@ -2215,13 +2245,13 @@ const guidaIniziale = (arg) => apri(async () => {
     tmdb: { titolo: tr("guide.tmdb"), testo: tr("guide.tmdb_desc"),
       corpo: d.tmdb ? `<p class="guida-esito" role="status">${tr("guide.tmdb_ok")}</p>` : `${comeTmdb(true)}<form id="g-tmdb" class="guida-chiave"><label class="etichetta-campo" for="g-tmdb-k">${tr("guide.tmdb_paste")}</label><input class="campo" id="g-tmdb-k" placeholder="${tr("web.paste_key_here", "paste your key here")}" autocomplete="off" spellcheck="false"><button class="bp primario" type="submit">${tr("web.save", "Save")}</button></form>` },
     dispositivi: { titolo: tr("guide.devices"), testo: tr("guide.devices_desc"),
-      corpo: `<div id="tw-corpo"></div><ul class="guida-elenco"><li><b>TV Samsung</b> ${tr("guide.tv")}</li><li><b>Android</b> ${tr("guide.android")}</li><li><b>iPhone</b> ${tr("guide.iphone")}</li></ul>` },
+      corpo: `<div id="tw-corpo"></div>${comeDispositivi(d.telefono)}` },
     audio: { titolo: tr("settings.sound_tv", "What you hear the TV with"), testo: tr("guide.sound_desc"),
       corpo: scelta("impianto", scelteImpianto().filter(([v]) => v), d.impianto, tr("settings.sound_tv", "What you hear the TV with")) },
     raccolta: { titolo: tr("guide.collection"), testo: tr("guide.collection_desc"),
       corpo: rac ? `${rac.cartelle.map((c) => `<p class="guida-esito" role="status"><span class="mono">${esc(c.percorso)}</span></p>`).join("")}<div class="azioni" style="gap:8px">${rac.suggerite.map((p) => bp(IC.piu + esc(p), `data-g-raccolta="${esc(p)}"`)).join("")}${bp(IC.cartella + tr("raccolta.add_folder", "Add folder…"), 'data-g-raccolta=""')}</div>` : "" },
     copia: { titolo: tr("guide.backup"), testo: tr("guide.backup_desc"),
-      corpo: `${imp.backup_cartella && imp.backup_cartella !== "non scelta" ? `<p class="guida-esito" role="status"><span class="mono">${esc(imp.backup_cartella)}</span></p>` : ""}${bp(IC.cartella + tr("settings.scegli_cartella", "Scegli cartella…"), 'id="g-copia"')}` },
+      corpo: `${imp.backup_cartella && imp.backup_cartella !== "non scelta" ? `<p class="guida-esito" role="status"><span class="mono">${esc(imp.backup_cartella)}</span></p>` : ""}${bp(IC.cartella + tr("settings.scegli_cartella", "Scegli cartella…"), 'id="g-copia"')}${comeCopia()}` },
     riposo: { titolo: tr("guide.rest"), testo: tr("guide.rest_desc"),
       corpo: `${interr("avvio", imp.avvio, tr("settings.avvio", "Avvia con Windows"), tr("guide.autostart_desc"), "data-g-avvio")}<h3 class="guida-sotto">${esc(notte.testo)}</h3>${scelta("notte", notte.valori.map((v, i) => [v, notte.nomi[i]]), notte.valore, notte.testo)}` },
     fine: { titolo: tr(d.cartella_ok ? "guide.done" : "guide.incomplete"), testo: tr(d.cartella_ok ? "guide.done_desc" : "guide.folder_first"),

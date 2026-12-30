@@ -1003,7 +1003,7 @@ function dettaglioConsiglio(c, metti, scarta) {
 }
 async function finestraTmdb() {
   const imp = await pagina("impostazioni");
-  apriModale(tr("web.tmdb_setup_title", "Everything in Italian with TMDB"), `<p class="nota">${tr("web.tmdb_setup_instructions", "1. Create a free account at themoviedb.org.<br>2. Settings › API: request a “Developer” key for personal use.<br>3. Copy the “API Key” (32 characters) or the “Read Access Token” and paste it here.")}</p>
+  apriModale(tr("web.tmdb_setup_title", "Everything in Italian with TMDB"), `<p class="nota">${tr("web.tmdb_setup_instructions", "1. Create a free account at themoviedb.org.<br>2. Settings › API: request a “Developer” key for personal use.<br>3. Copy the “API Key” (32 characters) or the “Read Access Token” and paste it here.")}</p>${comeTmdb(false)}
     ${bp(ICONE.apri + tr("web.open_tmdb", "Open themoviedb.org"), 'data-url="https://www.themoviedb.org/settings/api"', "piccolo")}
     <label class="etichetta-campo" for="tmdb-k">${tr("web.tmdb_key", "TMDB key")}</label><input class="campo" id="tmdb-k" value="${esc(imp.tmdb_chiave)}" placeholder="${tr("web.paste_key_here", "paste your key here")}" autocomplete="off">
     <label class="opzione" style="margin-top:8px"><span class="interr"><input type="checkbox" id="tmdb-it" ${imp.nomi_italiani ? "checked" : ""}><i></i></span>
@@ -2165,6 +2165,30 @@ window.segnalaProblema = () => {
 };
 
 // ================================================================== configurazione guidata
+// Figures of the hard steps: own simplified drawings, not copies of other sites. A ring marks where to press.
+const figura = (dentro) => `<svg class="guida-figura" viewBox="0 0 320 180" aria-hidden="true">${dentro}</svg>`;
+const FIG = {
+  finestra: `<rect class="f-finestra" x="8" y="8" width="304" height="164" rx="14"/><circle class="f-pallino" cx="26" cy="24" r="4"/><circle class="f-pallino" cx="40" cy="24" r="4"/><circle class="f-pallino" cx="54" cy="24" r="4"/><path class="f-filo" d="M8 40H312"/>`,
+  riga: (x, y, w, forte) => `<rect class="${forte ? "f-forte" : "f-riga"}" x="${x}" y="${y}" width="${w}" height="8" rx="4"/>`,
+  campo: (x, y, w) => `<rect class="f-campo" x="${x}" y="${y}" width="${w}" height="24" rx="7"/>`,
+  tasto: (x, y, w, testo) => `<rect class="f-tasto" x="${x}" y="${y}" width="${w}" height="28" rx="14"/><text class="f-su-tasto" x="${x + w / 2}" y="${y + 18.5}">${testo}</text>`,
+  cerchio: (x, y, w, h) => `<rect class="f-cerchio" x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}"/>`,
+};
+const passiTmdb = () => {
+  const { finestra, riga, campo, tasto, cerchio } = FIG, spunta = (x, y) => `<circle class="f-tasto" cx="${x}" cy="${y}" r="11"/><path class="f-segno" d="m${x - 5} ${y} 4 4 7-8"/>`;
+  return [
+    [tr("guide.tmdb_1"), figura(finestra + riga(32, 56, 74, 1) + campo(32, 74, 130) + campo(32, 104, 130) + tasto(32, 136, 130, "OK") + cerchio(26, 131, 142, 38)
+      + `<rect class="f-carta" x="196" y="74" width="92" height="62" rx="9"/><path class="f-linea" d="m199 79 43 33 43-33"/>` + spunta(286, 134)), "https://www.themoviedb.org/signup", tr("guide.tmdb_open_signup")],
+    [tr("guide.tmdb_2"), figura(finestra + `<rect class="f-lato" x="20" y="52" width="104" height="108" rx="10"/>` + riga(34, 66, 66) + riga(34, 84, 52) + riga(34, 102, 70) + `<text class="f-testo" x="34" y="137">API</text>` + cerchio(24, 116, 92, 32)
+      + riga(146, 62, 92, 1) + riga(146, 82, 140) + riga(146, 98, 118) + riga(146, 114, 130)), "https://www.themoviedb.org/settings/api", tr("guide.tmdb_open_api")],
+    [tr("guide.tmdb_3"), figura(finestra + `<rect class="f-lato" x="28" y="60" width="124" height="92" rx="12"/><rect class="f-lato f-spento" x="168" y="60" width="124" height="92" rx="12"/><text class="f-testo f-centro" x="90" y="98">Developer</text>` + riga(56, 116, 68) + `<g opacity=".4">${riga(192, 92, 76)}${riga(200, 116, 60)}</g>` + cerchio(22, 54, 136, 104).replace(/rx="\d+"/, 'rx="18"') + spunta(150, 62))],
+    [tr("guide.tmdb_4"), figura(`<rect class="f-finestra" x="8" y="12" width="304" height="62" rx="12"/><text class="f-testo" x="24" y="36">API Key</text><rect class="f-campo" x="24" y="44" width="200" height="20" rx="6"/><text class="f-codice" x="34" y="58">3f9a••••••••••••••••7c21</text><rect class="f-tasto" x="236" y="42" width="60" height="24" rx="12"/><path class="f-segno" d="M261 49h9v11h-9zM265 46h9v11"/>` + cerchio(231, 37, 70, 34)
+      + `<path class="f-freccia" d="M160 82v18m-8-8 8 9 8-9"/><rect class="f-finestra" x="8" y="108" width="304" height="62" rx="12"/><text class="f-testo" x="24" y="131">CineFresh</text><rect class="f-campo f-pieno" x="24" y="138" width="272" height="22" rx="6"/><text class="f-codice" x="34" y="153">3f9a••••••••••••••••7c21</text>`)],
+  ];
+};
+const comeTmdb = (aperto) => `<details class="guida-come" ${aperto ? "open" : ""}><summary>${esc(tr("guide.show_me"))}</summary><ol class="guida-figure">${passiTmdb().map(([testo, disegno, url, nome], i) =>
+  `<li>${disegno}<p><b>${i + 1}.</b> ${testo}</p>${url ? bp(ICONE.apri + esc(nome), `data-url="${url}"`, "piccolo") : ""}</li>`).join("")}</ol></details>`;
+
 // Only the library folder is required; optional steps preserve the current settings.
 const PASSI_GUIDA = ["guida", "cartella", "tmdb", "dispositivi", "audio", "raccolta", "copia", "riposo", "fine"];
 const guidaIniziale = (arg) => apri(async () => {
@@ -2189,7 +2213,7 @@ const guidaIniziale = (arg) => apri(async () => {
       corpo: `${d.cartella ? `<p class="guida-esito ${d.cartella_ok ? "" : "warn"}" role="status"><span class="mono">${esc(d.cartella)}</span><br>${esc(!d.cartella_ok ? tr("raccolta.folder_missing", "Folder not found") : d.libreria.errore ? d.libreria.errore : pronta ? tr("start.library_ready", "Library read: {series} shows and {movies} movies.").replace("{series}", d.libreria.serie).replace("{movies}", d.libreria.film) : tr("start.library_reading"))}</p>` : ""}
         ${bp(IC.cartella + (d.cartella ? tr("settings.cambia", "Change…") : tr("start.choose", "Choose…")), 'id="g-cartella"', d.cartella_ok ? "" : "primario")}` },
     tmdb: { titolo: tr("guide.tmdb"), testo: tr("guide.tmdb_desc"),
-      corpo: d.tmdb ? `<p class="guida-esito" role="status">${tr("guide.tmdb_ok")}</p>` : `<ol class="guida-elenco"><li>${tr("guide.tmdb_1")}</li><li>${tr("guide.tmdb_2")}</li><li>${tr("guide.tmdb_3")}</li></ol>${bp(IC.chiave + tr("settings.attiva", "Turn on…"), 'id="g-tmdb"', "primario")}` },
+      corpo: d.tmdb ? `<p class="guida-esito" role="status">${tr("guide.tmdb_ok")}</p>` : `${comeTmdb(true)}<form id="g-tmdb" class="guida-chiave"><label class="etichetta-campo" for="g-tmdb-k">${tr("guide.tmdb_paste")}</label><input class="campo" id="g-tmdb-k" placeholder="${tr("web.paste_key_here", "paste your key here")}" autocomplete="off" spellcheck="false"><button class="bp primario" type="submit">${tr("web.save", "Save")}</button></form>` },
     dispositivi: { titolo: tr("guide.devices"), testo: tr("guide.devices_desc"),
       corpo: `<div id="tw-corpo"></div><ul class="guida-elenco"><li><b>TV Samsung</b> ${tr("guide.tv")}</li><li><b>Android</b> ${tr("guide.android")}</li><li><b>iPhone</b> ${tr("guide.iphone")}</li></ul>` },
     audio: { titolo: tr("settings.sound_tv", "What you hear the TV with"), testo: tr("guide.sound_desc"),
@@ -2230,7 +2254,14 @@ const guidaIniziale = (arg) => apri(async () => {
     rifai();
   });
   if ($("#g-cartella")) $("#g-cartella").onclick = (ev) => azioneCartella(ev.currentTarget, async () => { const r = await fai("cartella_media"); if (r.ok) HOME = null; });
-  if ($("#g-tmdb")) $("#g-tmdb").onclick = finestraTmdb;
+  if ($("#g-tmdb")) $("#g-tmdb").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const chiave = $("#g-tmdb-k").value.trim(), b = $("#g-tmdb button");
+    if (!chiave) { $("#g-tmdb-k").focus(); return; }
+    b.disabled = true; b.textContent = tr("web.testing_key", "Testing key…");
+    const r = await fai("tmdb", { chiave, italiano: Boolean(imp.nomi_italiani) });
+    if (r.ok) { HOME = null; rifai(); } else { b.disabled = false; b.textContent = tr("web.save", "Save"); }
+  };
   $$("[data-g-raccolta]").forEach((b) => b.onclick = () => azioneCartella(b, () => fai("raccolta_aggiungi", b.dataset.gRaccolta ? { percorso: b.dataset.gRaccolta } : {})));
   if ($("#g-copia")) $("#g-copia").onclick = (ev) => azioneCartella(ev.currentTarget, () => fai("backup_cartella"));
   $$("[data-g-avvio]").forEach((x) => x.onchange = () => fai("avvio", { valore: x.checked }));

@@ -218,7 +218,7 @@ class ProveFirmaAPK(unittest.TestCase):
         publication = SCRIPT.read_text(encoding="utf-8").split("\n  pubblica:\n", 1)[1]
         verify = 'python prove/verifica_apk.py $apk'
         guard = 'if ($LASTEXITCODE -ne 0) { throw "Verifica obbligatoria apksigner fallita" }'
-        self.assertIn('$apk = "pacchetti/MyCinema_Android_$v.apk"', publication)
+        self.assertIn('$apk = "pacchetti/CineFresh_Android_$v.apk"', publication)
         self.assertLess(publication.index(verify), publication.index(guard))
         self.assertLess(publication.index(guard), publication.index("gh release create"))
         self.assertIn("gh release create $env:GITHUB_REF_NAME $exe $apk", publication)

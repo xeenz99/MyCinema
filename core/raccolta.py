@@ -27,6 +27,7 @@ IN_CORSO = (".part", ".!qb", ".crdownload", ".tmp", ".download", ".!ut", ".parti
 ATTESA_S = 180            # un file deve essere fermo da almeno 3 minuti (finito di scaricare)
 ATTESA_CHIUSO_S = 30      # ma ne basta mezzo se nessun programma lo tiene più aperto
 ATTESA_FINITO_S = 5       # e niente se ha appena perso il nome provvisorio (.!qB, .crdownload…)
+_bloccati = {}            # {percorso: (quando riprovare, attesa)}: finiti da un pezzo, ma un programma non li lascia aprire
 _provvisori = set()       # come si chiameranno, da finiti, i file visti in scaricamento
 MIN_SCONOSCIUTI = 100 * 1024 * 1024   # i video non riconosciuti li mostro solo se sono grandi (no clip e anteprime)
 _blocco = threading.RLock()
@@ -227,11 +228,26 @@ def _manca(percorso, st, adesso=None):
     return ATTESA_S - fermo
 
 
+def _riprova_bloccato(percorso, ora=None):
+    """Fra quanto riguardare un file che non si apre: 15 secondi, poi sempre più di rado, fino a mezz'ora."""
+    ora = time.monotonic() if ora is None else ora
+    quando, attesa = _bloccati.get(percorso, (0, 7.5))
+    if ora >= quando:
+        attesa = min(attesa * 2, 1800)
+        _bloccati[percorso] = quando, attesa = ora + attesa, attesa
+    return quando - ora
+
+
+def _campione(percorso):
+    """Il «sample» di pochi secondi che c'è in molti download."""
+    return re.search(r"(?:^|[\W_])sample(?:[\W_]|$)", os.path.basename(percorso.lower())) is not None
+
+
 def _pronto(percorso, adesso=None):
     """Il file ha finito di scaricarsi? (niente estensioni temporanee, non cambia da qualche minuto)."""
     nome = percorso.lower()
-    if nome.endswith(IN_CORSO) or re.search(r"(?:^|[\W_])sample(?:[\W_]|$)", os.path.basename(nome)):
-        return False   # ancora in scaricamento, oppure il «sample» di pochi secondi che c'è in molti download
+    if nome.endswith(IN_CORSO) or _campione(nome):
+        return False
     try:
         st = os.stat(percorso)
     except OSError:
@@ -284,12 +300,17 @@ def nuovi(destinazione, s=None, adesso=None, attese=None):
                 if fatto and fatto.get("dimensione") == dim:
                     continue
                 if not _pronto(p, adesso):
-                    if attese is not None:
+                    if attese is not None and not _campione(p):
                         try:
-                            attese.append(max(_manca(p, os.stat(p), adesso), 5))
+                            manca = _manca(p, os.stat(p), adesso)
                         except OSError:
-                            pass
+                            continue
+                        if manca > 0:
+                            attese.append(max(manca, 5))
+                        elif dim:   # un file vuoto non si aspetta: se si riempie, Windows avvisa
+                            attese.append(_riprova_bloccato(p))
                     continue
+                _bloccati.pop(p, None)
                 trovati[os.path.relpath(p, sorg).replace(os.sep, "/")] = (dim, p)
         if trovati:
             out[sorg] = trovati

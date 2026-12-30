@@ -1297,7 +1297,7 @@ P.attivita = () => apri(async () => {
       <section class="riquadro"><h3>${tr("activity.waiting", "Waiting")}</h3>
         <div class="righe" style="margin-top:12px">${d.guardando ? `<div class="riga"><span class="ic-riga">${ICONE.play}</span><div class="corpo"><div class="t">${tr("activity.watching", "You are watching something")}</div><div class="s">${d.basso_regime ? tr("activity.low_power", "Background tasks and phone copying are slowed down so they don’t interrupt playback") : tr("activity.wait_finish", "Collection and phone copying are waiting until playback ends")}</div></div></div>` : ""}
           ${gruppiAttese(d.attese).map(([sezione, voci]) => `<div class="riga riga-gruppo"><span class="ic-riga" style="background:var(--vetro);color:var(--tenue)">${ICONE_SEZIONE[sezione] || IC.orologio}</span>
-            <div class="corpo">${sezione ? `<div class="t">${esc(({Raccolta:tr("raccolta.title","Collection"),Telefono:tr("impostazioni.telefono","Phone")})[sezione] || sezione)}</div>` : ""}${voci.map((t) => `<div class="s gruppo-voce">${esc(t)}</div>`).join("")}</div></div>`).join("")}</div></section>
+            <div class="corpo">${sezione ? `<div class="t">${esc(({Raccolta:tr("raccolta.title","Collection"),Telefono:tr("impostazioni.telefono","Phone and TV")})[sezione] || sezione)}</div>` : ""}${voci.map((t) => `<div class="s gruppo-voce">${esc(t)}</div>`).join("")}</div></div>`).join("")}</div></section>
       </div><div class="colonne affiancate">
       <section class="riquadro"><h3>${tr("activity.recently_finished", "Recently finished")}</h3>
         <div class="righe" style="margin-top:12px">${d.finiti.length ? d.finiti.map((v) => `<div class="riga"><span class="etic ${v.ok ? "ok" : "bad"}">${esc(v.ora)}</span>
@@ -1485,7 +1485,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const ICONE_GRUPPI = { generale: IC.cursori, visione: IC.guarda, riposo: IC.luna, pulizia: IC.scopa, notifiche: IC.campana, telefono: IC.telefono, profili: IC.persona, backup: IC.scudo, avanzate: IC.chiave };
   const gruppi = [
     ["generale",tr("impostazioni.generale","Generale")],["visione",tr("impostazioni.visione","Visione")],["riposo",tr("impostazioni.riposo","Riposo del PC")],["pulizia",tr("impostazioni.pulizia","Spazio sul disco")],
-    ["notifiche",tr("impostazioni.notifiche","Notifiche")],["telefono",tr("impostazioni.telefono","Telefono")],["profili",tr("impostazioni.profili","Profili")],["backup",tr("impostazioni.backup","Backup e aggiornamenti")],["avanzate",tr("impostazioni.avanzate","Avanzate")]
+    ["notifiche",tr("impostazioni.notifiche","Notifiche")],["telefono",tr("impostazioni.telefono","Telefono e TV")],["profili",tr("impostazioni.profili","Profili")],["backup",tr("impostazioni.backup","Backup e aggiornamenti")],["avanzate",tr("impostazioni.avanzate","Avanzate")]
   ];
   const sezione = (id, contenutoSezione) => `<section class="impostazioni-pannello" id="impostazioni-${id}" data-sezione-pannello="${id}" hidden><h2 class="impostazioni-titolo">${gruppi.find((g) => g[0] === id)[1]}</h2><p class="impostazioni-scopo">${tr(`impostazioni.${id}_desc`)}</p>${contenutoSezione}</section>`;
   const linguaScelta = selettore(tr("lingua.titolo", "Lingua dell'app"), tr("lingua.descrizione", "Applica subito. «Come Windows» segue la lingua del PC."), "lingua", d.lingua || "it",

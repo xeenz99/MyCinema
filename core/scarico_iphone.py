@@ -124,6 +124,18 @@ def _iso(lingua):
     return tre.get(l, l if re.fullmatch("[a-z]{3}", l) else "und")
 
 
+def _fotogrammi(ffmpeg, percorso):
+    """Fotogrammi al secondo del video, 0 se non si sa."""
+    try:
+        r = subprocess.run([controllo_file._strumento("ffprobe") or os.path.join(os.path.dirname(ffmpeg), "ffprobe"), "-v", "error", "-select_streams", "v:0",
+                            "-show_entries", "stream=avg_frame_rate", "-of", "default=nw=1:nk=1", percorso],
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30, creationflags=controllo_file.NO_WINDOW)
+        a, b = r.stdout.split()[0].split("/")
+        return int(a) / int(b)
+    except (OSError, ValueError, IndexError, ZeroDivisionError, subprocess.SubprocessError):
+        return 0
+
+
 def _togli(cartella):
     for _ in range(20):   # Windows tiene occupato per un attimo il file che FFmpeg stava scrivendo
         shutil.rmtree(cartella, ignore_errors=True)
@@ -155,7 +167,8 @@ class Scarichi:
     def __init__(self, occupato=lambda: False, vivo=lambda: None):
         """[vivo]: chiamato mentre si prepara, anche se nessuno sta aspettando: il PC non deve addormentarsi a metà."""
         self.occupato, self.vivo = occupato, vivo
-        self.blocco, self.turno = threading.RLock(), threading.Lock()
+        self.blocco = threading.RLock()
+        self.cambio, self.fila = threading.Condition(self.blocco), []   # chi è primo in fila lavora, gli altri aspettano in ordine
         self.lavori, self.chiuso = {}, False
 
     @staticmethod
@@ -167,7 +180,8 @@ class Scarichi:
         with self.blocco:
             self._pulisci()
             l = self.lavori.get(self._chiave(percorso, largo))
-            return {"stato": l.stato, "frazione": round(l.frazione, 3), "errore": l.errore} if l else {"stato": "nuovo", "frazione": 0, "errore": ""}
+            prima = self.fila.index(l) if l in self.fila else 0   # quanti ne vengono prima
+            return {"stato": l.stato, "frazione": round(l.frazione, 3), "errore": l.errore, "prima": prima} if l else {"stato": "nuovo", "frazione": 0, "errore": "", "prima": 0}
 
     def file(self, percorso, info, vivo=lambda: None, largo=0):
         """Il file pronto; aspetta quanto serve. [vivo] viene chiamato mentre si aspetta. [largo]: copia adatta a uno schermo di tanti punti."""
@@ -198,6 +212,7 @@ class Scarichi:
             l = self.lavori.get(k)
             if l is None or l.stato == "errore" or l.stato == "pronto" and not os.path.isfile(l.file):
                 l = self.lavori[k] = Lavoro(percorso, info, adatto)
+                self.fila.append(l)
                 threading.Thread(target=self._prepara, args=(l,), daemon=True, name="scarico-iphone").start()
             l.richiedenti.add(impostazioni.dispositivo.get())
             return l
@@ -252,6 +267,7 @@ class Scarichi:
             for l in miei:
                 l.annullato = True
                 self._uccidi(l)
+            self.cambio.notify_all()
         for l in miei:
             if l.finito.is_set() and l.cartella:
                 _togli(l.cartella)
@@ -272,22 +288,27 @@ class Scarichi:
                     threading.Thread(target=_togli, args=(l.cartella,), daemon=True).start()
 
     def _prepara(self, l):
-        with self.turno:
-            try:
-                if not (l.annullato or self.chiuso):
-                    l.stato = "preparo"
-                    self._crea(l)
-                    l.stato = "pronto"
-            except Exception as exc:
-                l.stato, l.errore = "errore", str(exc) if isinstance(exc, ErroreScarico) else "Il PC non riesce a preparare questo video"
-                if not (l.annullato or self.chiuso):
-                    logging.warning("scarico iPhone: %s", exc, exc_info=not isinstance(exc, ErroreScarico))
-            finally:
-                if l.annullato or self.chiuso:
-                    l.stato, l.errore = "errore", l.errore or "Annullato"
-                if l.stato == "errore" and l.cartella:
-                    _togli(l.cartella)
-                l.finito.set()
+        with self.cambio:
+            while self.fila[0] is not l and not (l.annullato or self.chiuso):
+                self.cambio.wait()
+        try:
+            if not (l.annullato or self.chiuso):
+                l.stato = "preparo"
+                self._crea(l)
+                l.stato = "pronto"
+        except Exception as exc:
+            l.stato, l.errore = "errore", str(exc) if isinstance(exc, ErroreScarico) else "Il PC non riesce a preparare questo video"
+            if not (l.annullato or self.chiuso):
+                logging.warning("scarico iPhone: %s", exc, exc_info=not isinstance(exc, ErroreScarico))
+        finally:
+            if l.annullato or self.chiuso:
+                l.stato, l.errore = "errore", l.errore or "Annullato"
+            if l.stato == "errore" and l.cartella:
+                _togli(l.cartella)
+            with self.cambio:
+                self.fila.remove(l)
+                self.cambio.notify_all()
+            l.finito.set()
 
     def _cartella(self, percorso, byte=None):
         serve = (byte or os.path.getsize(percorso)) * 1.05 + RISERVA
@@ -331,14 +352,19 @@ class Scarichi:
 
     def _ffmpeg(self, l, comando):
         durata = float(l.info.get("durata") or 0) * 60
+        al_secondo = _fotogrammi(comando[0], l.percorso) if durata else 0
         with tempfile.TemporaryFile() as registro:
             l.processo = subprocess.Popen(comando, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=registro, text=True,
                                           creationflags=controllo_file.NO_WINDOW | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
 
             def leggi():
                 for riga in l.processo.stdout:
-                    if durata and (m := re.match(r"out_time_us=(\d+)", riga)):
-                        l.frazione = min(.999, int(m[1]) / 1e6 / durata)
+                    # Il tempo dichiarato è quello della traccia più indietro: con pochi sottotitoli resta fermo all'ultima
+                    # scritta mentre il video va avanti. Contano i fotogrammi, e non si torna mai indietro.
+                    m = re.match(r"(out_time_us|frame)=\s*(\d+)", riga) if durata else None
+                    if m and (m[1] != "frame" or al_secondo):
+                        fatti = int(m[2]) / 1e6 if m[1] != "frame" else int(m[2]) / al_secondo
+                        l.frazione = max(l.frazione, min(.999, fatti / durata))
             lettore = threading.Thread(target=leggi, daemon=True)
             lettore.start()
             while l.processo.poll() is None:
@@ -369,6 +395,7 @@ class Scarichi:
     def chiudi(self):
         with self.blocco:
             self.chiuso = True
+            self.cambio.notify_all()
             tutti = list(self.lavori.values())
             for l in tutti:
                 self._uccidi(l)

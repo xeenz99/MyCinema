@@ -512,11 +512,14 @@ struct PaginaScaricati: View {
         }
     }
     static func stato(_ x: Scaricato) -> String {
+        fase(x) + (x.comera == true && !x.visto && x.fase != .fallito ? "\n" + tr("Originale: di questo non c'è una copia più leggera", "Original: there is no lighter copy of this one") : "")
+    }
+    private static func fase(_ x: Scaricato) -> String {
         switch x.fase {
         case .pronto: return x.visto ? tr("Visto", "Watched") : x.posizione >= 10 ? tr("Riprendi ", "Resume ") + orologio(x.posizione) : peso(x.totale)
         case .corso: return tr("Scarico: \(x.pct)% di \(peso(x.totale))", "Downloading: \(x.pct)% of \(peso(x.totale))")
         case .preparo: return tr("Il PC lo prepara: \(x.pct)%", "The PC is preparing it: \(x.pct)%")
-        case .coda: return tr("In attesa", "Waiting")
+        case .coda: return tr("In coda", "In the queue")
         case .fallito: return x.errore.isEmpty ? tr("Interrotto: tocca per riprendere", "Stopped: tap to resume") : x.errore + tr(" · Tocca per riprovare", " · Tap to retry")
         }
     }
@@ -571,6 +574,7 @@ struct ScegliScarico: View {
     let serie: SchedaSerie
     let stagione: Stagione
     var episodio: Episodio?
+    @State private var pesi: Pesi?
     private func cosa(_ e: Episodio) -> Cosa { .episodio(serie: serie.base.id, st: e.st, ep: e.ep) }
     private func inFila(_ quali: [Episodio]) {
         chiudi()
@@ -593,6 +597,16 @@ struct ScegliScarico: View {
                 if !mancano.isEmpty {
                     Button(tr("Tutta la stagione (\(mancano.count) episodi)", "The whole season (\(mancano.count) episodes)")) { inFila(mancano) }.buttonStyle(Pieno(principale: false))
                 }
+                if !mancano.isEmpty {
+                    Text(tr("Qualità per più episodi", "Quality for several episodes")).font(.subheadline.weight(.semibold)).padding(.top, 6)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack {
+                            Pastiglia(testo: tr("Adatto a questo iPhone", "Fit for this iPhone"), attiva: !s.originale) { s.originale = false }
+                            Pastiglia(testo: tr("Originale", "Original"), attiva: s.originale) { s.originale = true }
+                        }
+                    }
+                    if let p = pesi { Text(ScegliScarico.quanto(p, originale: s.originale, mancano.count)).font(.footnote).foregroundColor(Colori.debole) }
+                }
                 AncheSu()
                 if serie.daVedere != nil {
                     Text(tr("Tieni pronti i prossimi episodi", "Keep the next episodes ready")).font(.subheadline.weight(.semibold)).padding(.top, 6)
@@ -603,5 +617,15 @@ struct ScegliScarico: View {
                 }
             }.padding(24)
         }.foregroundColor(Colori.testo).background(Colori.pannello.ignoresSafeArea()).presentationDetents([.medium, .large]).task { await stato.cercaAltri() }
+            .task {   // il primo che manca dice quanto pesano gli altri, più o meno
+                guard let primo = mancano.first, let o = try? await stato.pc?.statoScarico(cosa(primo), largo: Scarichi.schermo) else { return }
+                pesi = Pesi(adatta: Int64(o.ogg("adatto")?.num("byte") ?? 0), originale: Int64(o.num("byte")))
+            }
+    }
+    struct Pesi { let adatta, originale: Int64 }
+    static func quanto(_ p: Pesi, originale: Bool, _ quanti: Int) -> String {
+        let manca = !originale && p.adatta <= 0, uno = originale || manca ? p.originale : p.adatta
+        return (manca ? tr("Per questi episodi non c'è una copia più leggera. ", "There is no lighter copy of these episodes. ") : "")
+            + tr("Circa \(peso(uno)) a episodio, \(peso(uno * Int64(quanti))) per tutta la stagione.", "About \(peso(uno)) per episode, \(peso(uno * Int64(quanti))) for the whole season.")
     }
 }

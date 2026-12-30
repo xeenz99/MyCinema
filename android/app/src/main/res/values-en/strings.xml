@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="address_help">Enter the address shown on your PC in MyCinema › Settings › Phone.\nFor example: http://192.168.…:47672.</string>
+    <string name="address_help">Enter the address shown on your PC in MyCinema › Settings › Phone and TV.\nFor example: http://192.168.…:47672.</string>
     <string name="address_title">MyCinema address</string>
     <string name="connect">Connect</string>
     <string name="cancel">Cancel</string>
@@ -17,7 +17,7 @@
     <string name="resume">Resume</string>
     <string name="next_episode">Next episode</string>
     <string name="pin_title">Connect your phone</string>
-    <string name="pin_help">Enter the PIN shown on your PC in MyCinema › Settings › Phone.</string>
+    <string name="pin_help">Enter the PIN shown on your PC in MyCinema › Settings › Phone and TV.</string>
     <string name="pin">PIN</string>
     <string name="enter">Sign in</string>
     <string name="pc_error">The PC gave an unexpected answer. Try again; if it happens again, update MyCinema on the PC.</string>
@@ -352,4 +352,10 @@
     <string name="app_update_loading">Getting the new app from the PC…</string>
     <string name="app_update_busy">First close the video and let the current downloads finish.</string>
     <string name="app_update_failed">Update failed: the app has not changed. Try again later.</string>
+    <string name="season_quality">Quality for several episodes</string>
+    <string name="season_weight">About %1$s per episode, %2$s for the whole season.</string>
+    <string name="no_lighter">There is no lighter copy of these episodes.</string>
+    <string name="in_queue">In the queue, %1$d before this one</string>
+    <string name="next_in_queue">In the queue, next one</string>
+    <string name="as_it_is">Original: there is no lighter copy of this one</string>
 </resources>

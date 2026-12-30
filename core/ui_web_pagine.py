@@ -3176,7 +3176,7 @@ class Pagine:
             return {"ok": False, "errore": "Servono le notifiche sul telefono (ntfy) accese."}
         # niente PIN nella notifica: i canali ntfy li può leggere chiunque ne conosca il nome
         ok = notifiche_tel.invia("Apri MyCinema sul telefono", "Tocca qui per aprirlo. Il PIN lo trovi sul PC "
-                                 "in Impostazioni › Telefono.\n" +
+                                 "in Impostazioni › Telefono e TV.\n" +
                                  "\n".join(f"{x['dove']}: {x['url']}" for x in ind), click=ind[0]["url"], attendi=True)
         return {"ok": bool(ok), "testo": "Link mandato: tocca la notifica sul telefono." if ok else "Invio non riuscito."}
 

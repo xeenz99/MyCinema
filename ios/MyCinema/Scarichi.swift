@@ -20,6 +20,8 @@ struct Scaricato: Codable, Identifiable, Equatable {
     var largo: Int?
     /// The scope in which it was downloaded (see Ambiti): what is watched offline belongs there. Optional: the lists of earlier versions are still read.
     var ambito: String?
+    /// Si voleva la copia leggera, ma per questo video il PC non la fa.
+    var comera: Bool?
     var id: Cosa { cosa }
     /// Ancora da finire: si può annullare.
     var aperto: Bool { fase != .pronto && fase != .fallito }
@@ -148,6 +150,7 @@ enum RegoleScarichi {
         rifiutati.remove(cosa)
         var s = Scaricato(cosa: cosa, titolo: titolo, sotto: sotto, poster: poster, file: Scarichi.nome(cosa))
         s.largo = adatto == nil ? nil : voluto
+        s.comera = vecchio != nil ? vecchio?.comera : adatto == nil && !originale ? true : nil
         s.ambito = ambito
         s.automatico = automatico; s.durata = o.num("durata"); s.totale = peso; s.segmenti = Video.segmenti(o)
         s.audio = o.ogg("tracce")?.lista("audio").map(Video.traccia) ?? []; s.sottotitoli = o.ogg("tracce")?.lista("sottotitoli").map(Video.traccia) ?? []

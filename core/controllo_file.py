@@ -353,13 +353,16 @@ def _converti_audio(percorso, log, avanzamento, info, da_convertire, base, est, 
     _annota(os.path.dirname(tmp), {"percorso": os.path.abspath(percorso), "vecchio": os.path.abspath(vecchio_tmp),
                                    "nuovo": os.path.abspath(nuovo), "identita": list(prima[:4])})
     log(f"Sistemo l'audio di {os.path.basename(percorso)}…")
-    durata = (info.get("durata") or 0) * 60
+    durata, fatto = (info.get("durata") or 0) * 60, 0
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
                          errors="replace", creationflags=NO_WINDOW)
     for riga in p.stdout:
-        if riga.startswith("out_time_ms=") and durata and avanzamento:
+        # Il tempo è quello della traccia più indietro: con pochi sottotitoli resta fermo. Il peso scritto va sempre avanti.
+        if riga.startswith(("out_time_ms=", "total_size=")) and durata and avanzamento:
             try:
-                avanzamento(min(int(riga.split("=")[1]) / 1e6 / durata, 1))
+                n = int(riga.split("=")[1])
+                fatto = max(fatto, min(n / 1e6 / durata if riga[0] == "o" else n / os.path.getsize(percorso), .99))
+                avanzamento(fatto)
             except ValueError:
                 pass
     errori = p.stderr.read()

@@ -9,7 +9,7 @@ L'app non è sull'App Store: la firmi tu con il tuo Apple ID, gratis. È una reg
 3. Trascina il file `.ipa` in Sideloadly, scrivi il tuo Apple ID, lascia acceso il **rinnovo automatico** e premi Start.
 4. Sull'iPhone: Impostazioni › Generali › VPN e gestione dispositivi › il tuo Apple ID › Autorizza.
 5. Impostazioni › Privacy e sicurezza › **Modalità sviluppatore**: accendila, l'iPhone si riavvia.
-6. Apri MyCinema, consenti la rete locale e le notifiche, scrivi l'indirizzo e il PIN che vedi sul PC in Impostazioni › Telefono.
+6. Apri MyCinema, consenti la rete locale e le notifiche, scrivi l'indirizzo e il PIN che vedi sul PC in Impostazioni › Telefono e TV.
 
 Per i rinnovi basta che il PC sia acceso e veda l'iPhone (cavo, o Wi-Fi con la sincronizzazione accesa in iTunes) almeno una volta ogni 7 giorni.
 

@@ -13,10 +13,10 @@ struct Collegamento: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text("MyCinema").font(.system(size: 34, weight: .heavy)).padding(.top, 40).accessibilityAddTraits(.isHeader)
                 if chiediPin {
-                    Text(tr("Scrivi il PIN che vedi sul PC, in Impostazioni › Telefono.", "Type the PIN shown on the PC, in Settings › Phone.")).foregroundColor(Colori.tenue)
+                    Text(tr("Scrivi il PIN che vedi sul PC, in Impostazioni › Telefono e TV.", "Type the PIN shown on the PC, in Settings › Phone and TV.")).foregroundColor(Colori.tenue)
                     campo(SecureField("PIN", text: $pin).keyboardType(.numberPad).textContentType(.oneTimeCode))
                 } else {
-                    Text(tr("Sul PC apri MyCinema, Impostazioni › Telefono, e copia qui l'indirizzo.", "On the PC open MyCinema, Settings › Phone, and copy the address here.")).foregroundColor(Colori.tenue)
+                    Text(tr("Sul PC apri MyCinema, Impostazioni › Telefono e TV, e copia qui l'indirizzo.", "On the PC open MyCinema, Settings › Phone and TV, and copy the address here.")).foregroundColor(Colori.tenue)
                     campo(TextField("192.168.1.10", text: $indirizzo).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled())
                 }
                 if let e = errore { Text(e).foregroundColor(Colori.accento2) }

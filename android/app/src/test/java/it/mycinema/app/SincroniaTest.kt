@@ -193,6 +193,8 @@ class SincroniaTest {
         pc("""{"stato":"preparo","frazione":0.4}"""); assertEquals(120L, scarichi.avanzaPreparati(pc))
         assertTrue(server.takeRequest().path!!.contains("adatto=2340"))
         assertEquals(40, scarichi.di(film)!!.percentuale)
+        pc("""{"stato":"coda","frazione":0,"prima":2}"""); scarichi.avanzaPreparati(pc); server.takeRequest()
+        assertEquals("aspetta il suo turno", 2, scarichi.di(film)!!.prima)
         val dopo = Scarichi.nuovoPerProve(contesto)   // app chiusa e riaperta
         assertEquals(Scaricato.Stato.PREPARO to 2340, dopo.di(film)!!.let { it.stato to it.largo })
         assertEquals("PC spento: resta in attesa", 300L, dopo.avanzaPreparati(Pc("http://127.0.0.1:9", "1", sessione)))

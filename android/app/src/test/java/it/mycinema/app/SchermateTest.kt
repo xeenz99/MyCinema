@@ -339,6 +339,31 @@ class SchermateTest {
         assertEquals(listOf("tutti", "guarda serie/nebbia/1/5", "togli film/orbita", "elimina TUTTI", "limite 20"), fatti)
     }
 
+    @Test fun scaricatiInCoda() {
+        val c = Scaricato.Stato.PREPARO
+        val voci = listOf(scaricato(c, "serie/nebbia/1/4", sotto = "S01E04").copy(frazione = .05), scaricato(c, sotto = "S01E05").copy(prima = 1), scaricato(c, "serie/nebbia/1/6", sotto = "S01E06").copy(prima = 2),
+            scaricato(Scaricato.Stato.PRONTO, "film/orbita", "Orbita zero", "2024").copy(posizione = 0.0, comera = true))
+        mostra { SchermataScaricati(voci, 120_000_000_000, emptyMap(), emptyMap(), gesti.indietro, {}, {}, {}) }
+        foto("11b-scaricati-in-coda")
+        for (t in listOf("S01E04\nIl PC lo prepara: 5%", "S01E05\nIn coda, è il prossimo", "S01E06\nIn coda, 2 prima di questo", "2024\n${peso(3_200_000_000)}\nOriginale: di questo non c’è una copia più leggera")) pagina.onNodeWithText(t).assertExists()
+    }
+
+    @Test fun qualitaDellaStagione() {
+        val scelta = androidx.compose.runtime.mutableStateOf(Qualita.ADATTA)
+        val taglie = androidx.compose.runtime.mutableStateOf<List<Taglia>?>(null)
+        mostra { Column { QualitaStagione(scelta.value, taglie.value, 3) { fatti += "qualita $it"; scelta.value = it } } }
+        pagina.onNodeWithText("Massima dello schermo").assertDoesNotExist()
+        taglie.value = listOf(Taglia(Qualita.ADATTA, 2340, 2_000_000_000), Taglia(Qualita.ORIGINALE, 0, 5_000_000_000))
+        pagina.onNodeWithText("Circa ${peso(2_000_000_000)} a episodio, ${peso(6_000_000_000)} per tutta la stagione.").assertIsDisplayed()
+        pagina.onNodeWithText("Originale").performClick()
+        pagina.onNodeWithText("Circa ${peso(5_000_000_000)} a episodio, ${peso(15_000_000_000)} per tutta la stagione.").assertIsDisplayed()
+        foto("16b-qualita-stagione")
+        pagina.onNodeWithText("Adatto a questo telefono").performClick()
+        taglie.value = listOf(Taglia(Qualita.ORIGINALE, 0, 5_000_000_000))   // the PC has no lighter copy
+        pagina.onNodeWithText("Per questi episodi non c’è una copia più leggera. Circa ${peso(5_000_000_000)} a episodio, ${peso(15_000_000_000)} per tutta la stagione.").assertIsDisplayed()
+        assertEquals(listOf("qualita ORIGINALE", "qualita ADATTA"), fatti)
+    }
+
     @Test fun strumenti() {
         val o = JSONObject("""{"in_corso":false,"auto":true,"storico":[{"nuovo":"Film\\\\Orbita zero (2024).mkv","quando":"23/12 12:00"}],"dubbi":[
             {"sorgente":"a","revisione":"1","rel":"a.mkv","nuovo":"Rotaie/S01E01.mkv","serie":"Rotaie","stagione":1,"episodio":true,"confermabile":true,"sostituisce":null},

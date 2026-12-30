@@ -133,6 +133,13 @@ final class DatiProve: XCTestCase {
         XCTAssertEqual(normalizzaIndirizzo("https://pc.esempio.net/x"), "https://pc.esempio.net")
         for x in ["", "ftp://a", "http://u:p@a", "http://a:99999"] { XCTAssertNil(normalizzaIndirizzo(x), x) }
     }
+    func testQualitaDellaStagione() {
+        let p = ScegliScarico.Pesi(adatta: 2_000_000_000, originale: 5_000_000_000), solo = ScegliScarico.Pesi(adatta: 0, originale: 5_000_000_000)
+        XCTAssertTrue(ScegliScarico.quanto(p, originale: false, 3).contains(peso(6_000_000_000)))
+        XCTAssertTrue(ScegliScarico.quanto(p, originale: true, 3).contains(peso(15_000_000_000)))
+        XCTAssertTrue(ScegliScarico.quanto(solo, originale: false, 3).contains(peso(15_000_000_000)))   // no lighter copy: it says so, with the real weight
+        XCTAssertNotEqual(ScegliScarico.quanto(solo, originale: false, 3), ScegliScarico.quanto(solo, originale: true, 3))
+    }
     func testQuandoEFinito() {
         let film = 8475.0, coda = [Segmento(tipo: "coda", inizio: 8100, fine: 8400)]   // left a quarter of an hour before the end: not watched
         XCTAssertFalse(Regole.finito(film * 0.905, film)); XCTAssertTrue(Regole.finito(film - 590, film)); XCTAssertTrue(Regole.finito(1300, 1440))

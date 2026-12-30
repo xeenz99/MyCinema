@@ -46,7 +46,7 @@ def leggi(percorso):
     """Tracce del file: {"video": {...}|None, "audio": [...], "sottotitoli": [...], "durata": minuti}."""
     ffprobe = _strumento("ffprobe")
     if not ffprobe:
-        raise RuntimeError("ffprobe non trovato: reinstalla MyCinema")
+        raise RuntimeError("ffprobe non trovato: reinstalla CineFresh")
     r = subprocess.run([ffprobe, "-v", "error", "-print_format", "json", "-show_streams", "-show_format", percorso],
                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
                        creationflags=NO_WINDOW)
@@ -114,10 +114,10 @@ def valuta(info, esterni=()):
     if audio and all(a["codec"] in AUDIO_NO_TV for a in audio):
         nomi = ", ".join(sorted({a["codec"].upper() for a in audio}))
         problemi.append({"tipo": "tv_audio", "grave": True,
-                         "testo": f"audio {nomi}: la TV non lo legge, MyCinema deve convertirlo ogni volta"})
+                         "testo": f"audio {nomi}: la TV non lo legge, CineFresh deve convertirlo ogni volta"})
     elif any(a["codec"] in AUDIO_NO_TV for a in audio):
         problemi.append({"tipo": "tv_audio", "grave": False,
-                         "testo": "una delle tracce audio è DTS/TrueHD: se scegli quella, MyCinema la converte"})
+                         "testo": "una delle tracce audio è DTS/TrueHD: se scegli quella, CineFresh la converte"})
     if v.get("dolby_vision") and v.get("dv_profilo") == 5:
         problemi.append({"tipo": "tv_video", "grave": True,
                          "testo": "Dolby Vision profilo 5: la TV non lo legge, serve la conversione al volo"})
@@ -127,7 +127,7 @@ def valuta(info, esterni=()):
     grafici = [s for s in info.get("sottotitoli") or [] if s["codec"] in SUB_GRAFICI | SUB_PESANTI]
     if grafici:
         problemi.append({"tipo": "sub_grafici", "grave": False,
-                         "testo": "sottotitoli grafici/ASS: se li attivi MyCinema deve disegnarli sul video"})
+                         "testo": "sottotitoli grafici/ASS: se li attivi CineFresh deve disegnarli sul video"})
     lingue_audio = [a["lingua"] for a in audio]
     ha_ita_audio = any(x in LINGUA_ITA for x in lingue_audio)
     if audio and not ha_ita_audio:
@@ -310,7 +310,7 @@ def sistema_audio(percorso, log=print, avanzamento=None):
     e sottotitoli così come sono (veloce, nessuna perdita di qualità). L'originale va nel Cestino."""
     ffmpeg = _strumento("ffmpeg")
     if not ffmpeg:
-        raise RuntimeError("ffmpeg non trovato: reinstalla MyCinema")
+        raise RuntimeError("ffmpeg non trovato: reinstalla CineFresh")
     info = leggi(percorso)
     da_convertire = [i for i, a in enumerate(info["audio"]) if a["codec"] in AUDIO_NO_TV]
     if not da_convertire:
@@ -353,13 +353,16 @@ def _converti_audio(percorso, log, avanzamento, info, da_convertire, base, est, 
     _annota(os.path.dirname(tmp), {"percorso": os.path.abspath(percorso), "vecchio": os.path.abspath(vecchio_tmp),
                                    "nuovo": os.path.abspath(nuovo), "identita": list(prima[:4])})
     log(f"Sistemo l'audio di {os.path.basename(percorso)}…")
-    durata = (info.get("durata") or 0) * 60
+    durata, fatto = (info.get("durata") or 0) * 60, 0
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
                          errors="replace", creationflags=NO_WINDOW)
     for riga in p.stdout:
-        if riga.startswith("out_time_ms=") and durata and avanzamento:
+        # Il tempo è quello della traccia più indietro: con pochi sottotitoli resta fermo. Il peso scritto va sempre avanti.
+        if riga.startswith(("out_time_ms=", "total_size=")) and durata and avanzamento:
             try:
-                avanzamento(min(int(riga.split("=")[1]) / 1e6 / durata, 1))
+                n = int(riga.split("=")[1])
+                fatto = max(fatto, min(n / 1e6 / durata if riga[0] == "o" else n / os.path.getsize(percorso), .99))
+                avanzamento(fatto)
             except ValueError:
                 pass
     errori = p.stderr.read()

@@ -1,4 +1,4 @@
-"""Builds the Samsung TV package: MyCinema_TV_<version>.zip with the unsigned .wgt, the installer script and the guide.
+"""Builds the Samsung TV package: CineFresh_TV_Samsung_Tizen_<version>.zip with the unsigned .wgt, the installer script and the guide.
 
 The signature is tied to one TV and to its owner's Samsung account, so it is added on the owner's PC by INSTALLA.cmd.
 Usage: python strumenti/pacchetto_tv.py [output folder]"""
@@ -44,7 +44,7 @@ def principale(uscita):
     cartella = Path(uscita)
     cartella.mkdir(parents=True, exist_ok=True)
     extra = ((p.name, p.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\n", "\r\n").encode()) for p in sorted((ROOT / "tv" / "pacchetto").iterdir()))
-    file = cartella / f"MyCinema_TV_{versione}.zip"
+    file = cartella / f"CineFresh_TV_Samsung_Tizen_{versione}.zip"
     file.write_bytes(archivio([("MyCinema.wgt", wgt(versione)), *extra]))
     print(file)
 

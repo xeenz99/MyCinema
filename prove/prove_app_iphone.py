@@ -73,6 +73,31 @@ class PerIPhone(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
 class HevcIntatto(unittest.TestCase):
+
+    def test_l_audio_non_ha_buchi_fra_un_pezzo_e_l_altro(self):
+        """Audio of every kind, copied or converted, also where one FFmpeg run follows another."""
+        with tempfile.TemporaryDirectory() as dove:
+            file = os.path.join(dove, "a.mkv")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=24:d=24", "-f", "lavfi", "-i", "sine=440:r=48000:d=24", "-map", "0:v", "-map", "1:a", "-map", "1:a", "-map", "1:a",
+                            "-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "keyint=48:log-level=none", "-c:a:0", "eac3", "-c:a:1", "aac", "-c:a:2", "dca", "-strict", "-2", file], check=True)
+            info = controllo_file.leggi(file)
+            for voce in info["audio"]:
+                with self.subTest(voce["codec"]), patch.object(conversione, "GIRO", 3):
+                    lavoro = conversione.Conversione(file, info, leggi_dispositivo(DICHIARA), audio=voce["indice"])
+                    try:
+                        self.assertTrue(lavoro.mp4)
+                        prima = None
+                        for n in range(lavoro.pezzi):
+                            unito = lavoro.pezzo_mp4(n)   # AAC once failed here
+                            self.assertEqual(unito.count(b"moof"), 1, "one block for each piece")
+                            r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "packet=pts,duration", "-of", "json", lavoro.pezzo(n)], capture_output=True, text=True, check=True)
+                            p = [(int(x["pts"]), int(x.get("duration") or 1920)) for x in json.loads(r.stdout)["packets"]]
+                            if prima is not None and p:
+                                self.assertLess(abs(p[0][0] - prima), 90 * 22, f"piece {n}")   # at most one frame
+                            prima = p[-1][0] + p[-1][1] if p else prima
+                    finally:
+                        lavoro.chiudi()
+
     def test_pezzi_mp4_uniti_uguali_al_file(self):
         """The pieces, joined as a player does, hold every picture of the file at its own time; jumping ahead gives the same clock."""
         dove = tempfile.mkdtemp()

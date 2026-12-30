@@ -46,7 +46,7 @@ def _sostituito(v, tutti):
 def elenco(escluso=""):
     limite = (dt.date.today() - dt.timedelta(days=GIORNI)).isoformat()
     tutti = _leggi()
-    return [{"id": k, "nome": v.get("nome") or "Telefono", "app": v.get("app") or "", "in_attesa": len(v.get("attesa") or [])}
+    return [{"id": k, "nome": v.get("nome") or "Telefono", "app": dispositivi.nome_app(v.get("app")), "in_attesa": len(v.get("attesa") or [])}
             for k, v in sorted(tutti.items(), key=lambda x: x[1].get("visto") or "", reverse=True)
             if k != escluso and (v.get("visto") or "") >= limite and not _sostituito(v, tutti.values())]
 

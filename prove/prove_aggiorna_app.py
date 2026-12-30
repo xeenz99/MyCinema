@@ -17,7 +17,7 @@ from prove import prove_app_tv  # noqa: E402
 
 V = "1.8.0-beta.38"
 DATI = bytes(range(256)) * 3000
-NOME = f"MyCinema_Android_{V}.apk"
+NOME = f"CineFresh_Android_{V}.apk"
 URL = f"https://github.com/{REPO}/releases/download/v{V}/{NOME}"
 
 
@@ -96,10 +96,10 @@ class Pacchetto(Base):
 class PacchettoTV(Base):
     def test_stessa_strada_e_file_separati(self):
         apk = aggiorna_app.pacchetto()
-        nome = f"MyCinema_TV_{V}.zip"
-        self.assertIsNone(aggiorna_app.pacchetto("TV"))   # not published
+        nome = f"CineFresh_TV_Samsung_Tizen_{V}.zip"
+        self.assertIsNone(aggiorna_app.pacchetto(aggiorna_app.TV))   # not published
         self.rel = rilascio(name=nome, browser_download_url=URL.replace(NOME, nome))
-        self.assertEqual(Path(aggiorna_app.pacchetto("TV")).read_bytes(), DATI)
+        self.assertEqual(Path(aggiorna_app.pacchetto(aggiorna_app.TV)).read_bytes(), DATI)
         self.assertEqual(self.file(), [NOME, nome])
         self.assertTrue(os.path.isfile(apk))
 

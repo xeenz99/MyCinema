@@ -1,5 +1,5 @@
 ; Installer di MyCinema (Inno Setup 6)
-#define AppName "MyCinema"
+#define AppName "CineFresh"
 #ifndef AppVersion
   #define AppVersion "1.0.0"
 #endif
@@ -20,7 +20,7 @@ DefaultGroupName={#AppName}
 UninstallDisplayIcon={app}\MyCinemaLauncher.exe
 SetupIconFile=..\mycinema.ico
 OutputDir=..\dist
-OutputBaseFilename=MyCinema_Setup_{#AppVersion}
+OutputBaseFilename=CineFresh_Setup_{#AppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -38,12 +38,12 @@ italian.IconsGroup=Icone:
 english.IconsGroup=Icons:
 italian.UninstallShortcut=Disinstalla {#AppName}
 english.UninstallShortcut=Uninstall {#AppName}
-italian.PowerShellMissing=Non trovo PowerShell: non posso chiedere a MyCinema di chiudersi in sicurezza.
-english.PowerShellMissing=PowerShell was not found: MyCinema cannot be asked to shut down safely.
-italian.SafeShutdownStartFailed=Non riesco ad avviare la chiusura sicura di MyCinema. Chiudi il programma e riprova.
-english.SafeShutdownStartFailed=Could not start the safe shutdown of MyCinema. Close the app and try again.
-italian.CloseMyCinema=Chiudi MyCinema dall'icona vicino all'orologio (tasto destro > Esci) e riprova.
-english.CloseMyCinema=Close MyCinema from the system tray icon (right-click > Exit) and try again.
+italian.PowerShellMissing=Non trovo PowerShell: non posso chiedere a CineFresh di chiudersi in sicurezza.
+english.PowerShellMissing=PowerShell was not found: CineFresh cannot be asked to shut down safely.
+italian.SafeShutdownStartFailed=Non riesco ad avviare la chiusura sicura di CineFresh. Chiudi il programma e riprova.
+english.SafeShutdownStartFailed=Could not start the safe shutdown of CineFresh. Close the app and try again.
+italian.CloseMyCinema=Chiudi CineFresh dall'icona vicino all'orologio (tasto destro > Esci) e riprova.
+english.CloseMyCinema=Close CineFresh from the system tray icon (right-click > Exit) and try again.
 italian.ActiveVersionWriteFailed=Non riesco a preparare il registro della versione attiva.
 english.ActiveVersionWriteFailed=Could not prepare the active-version record.
 italian.ActiveVersionMoveFailed=Non riesco ad attivare la nuova versione in modo sicuro.
@@ -60,6 +60,13 @@ Source: "..\dist\MyCinema\*"; DestDir: "{app}\versions\{#AppVersion}"; Flags: ig
 ; Uno solo per tutte le versioni: cambia di rado e pesa più del programma.
 Source: "..\dist\ffmpeg\*"; DestDir: "{app}\ffmpeg"; Flags: ignoreversion
 Source: "..\dist\MyCinemaLauncher\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[InstallDelete]
+; i collegamenti con il nome di prima
+Type: files; Name: "{group}\MyCinema.lnk"
+Type: files; Name: "{group}\Disinstalla MyCinema.lnk"
+Type: files; Name: "{group}\Uninstall MyCinema.lnk"
+Type: files; Name: "{autodesktop}\MyCinema.lnk"
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\MyCinemaLauncher.exe"

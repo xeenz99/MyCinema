@@ -40,6 +40,11 @@ def prova_passi():
     assert male["problema"] == "Configurazione"
     assert azioni(male, "Configurazione") == ["rete_privata", "risveglio", "risveglio_ok"]
     assert passi(imp={"risveglio_confermato": True}, scheda=scheda)["problema"] is None
+    # Windows says the card cannot wake the PC: an old «it already works» does not hide it.
+    assert azioni(passi(imp={"risveglio_confermato": True}, scheda=dict(scheda, sveglia_attiva=False, wol_magic="Enabled")), "Configurazione") == ["risveglio", "risveglio_ok"]
+    # It also turns on from fully off: one button leaves only the wake from sleep.
+    spento = passi(scheda=dict(scheda, sveglia_attiva=True, da_spento="1"))
+    assert azioni(spento, "Configurazione") == ["risveglio", "sblocca_sospensione"] and spento["problema"] is None
     assert azioni(passi(scheda=None), "Configurazione") == []   # no cable: nothing to press
     prova = passi(imp={"prova_motore": [{"caso": "4K HDR", "titolo": "Dune", "ok": True, "velocita": 5.5}, {"caso": "HEVC", "titolo": "Thor", "ok": False, "errore": "troppo lento"}]})
     testo = prova["schede"]["Comodità"][0]["testo"]
@@ -55,6 +60,7 @@ def prova_passi():
 def prova_script_risveglio():
     s = pc.script_risveglio("Ethernet d'ufficio")
     assert "$n = 'Ethernet d''ufficio'" in s and "-WakeOnMagicPacket Enabled -WakeOnPattern Disabled" in s and s.endswith("-FilePath $ESITO -Encoding utf8")
+    assert "S5WakeOnLan" in s and "-RegistryKeyword $_.RegistryKeyword -RegistryValue 0" in s
 
 
 def prova_registro_lavori():

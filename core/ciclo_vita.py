@@ -207,7 +207,7 @@ def arresto_thread_completo(app, timeout=0.25):
 def esci_entro(secondi):
     """Da chiamare a salvataggi finiti: se qualche lavoro impedisce al processo di finire, lo chiude dopo l'attesa."""
     def chiudi():
-        logging.warning("MyCinema era ancora in memoria dopo la chiusura: lo termino.")
+        logging.warning("CineFresh era ancora in memoria dopo la chiusura: lo termino.")
         logging.shutdown()
         os._exit(0)
     timer = threading.Timer(secondi, chiudi)

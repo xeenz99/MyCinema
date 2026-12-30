@@ -1329,7 +1329,7 @@ def verifica_impostazioni_dom():
         # This is not a substitute for switching the real translation catalog.
         bilingue = cdp_eval(ws, 83, """(() => {
           const labels={generale:'General',visione:'Playback',pulizia:'Cleanup and space',
-            notifiche:'Notifications',telefono:'Phone',profili:'Profiles',backup:'Backup and versions',
+            notifiche:'Notifications',telefono:'Phone and TV',profili:'Profiles',backup:'Backup and versions',
             riposo:'Sleep and night',avanzate:'Advanced'};
           const tabs=[...document.querySelectorAll('.impostazioni-menu [data-sezione]')];
           const results=[];
@@ -2347,7 +2347,7 @@ def prova_finestra():
             u.GetWindowThreadProcessId(hw, ctypes.byref(proprietario))
             titolo = ctypes.create_unicode_buffer(256)
             u.GetWindowTextW(hw, titolo, 256)
-            if proprietario.value == pid and titolo.value == "MyCinema" and u.IsWindowVisible(hw):
+            if proprietario.value == pid and titolo.value == "CineFresh" and u.IsWindowVisible(hw):
                 trovate.append(hw)
             return True
 

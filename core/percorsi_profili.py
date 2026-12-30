@@ -128,7 +128,7 @@ def migra_principale(log=print, stop=None):
     if not base_backup:
         raise RuntimeError("Prima della migrazione scegli una cartella di backup.")
     if backup._percorsi_sovrapposti(os.path.abspath(base_backup), radice):
-        raise RuntimeError("La cartella di backup deve essere esterna alla cartella dati di MyCinema.")
+        raise RuntimeError("La cartella di backup deve essere esterna alla cartella dati di CineFresh.")
     cart_backup = backup.fai(log=log, stop=stop)
     backup_mycinema = os.path.join(cart_backup, "MyCinema")
     backup._verifica_cartella_ripristino(backup_mycinema)

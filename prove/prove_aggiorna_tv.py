@@ -79,7 +79,7 @@ class Aggiornamento(Base):
         self.zip = self.dir / "tv.zip"
         self.scrivi_zip()
         for t in (patch.object(aggiorna_tv, "programmi", lambda: ("tizen.bat", "sdb.exe", str(self.dir))), patch.object(aggiorna_tv, "profilo", lambda _c: "MyCinema"),
-                  patch.object(aggiorna_app, "pacchetto", lambda tipo: str(self.zip) if tipo == "TV" and self.zip else None),
+                  patch.object(aggiorna_app, "pacchetto", lambda tipo: str(self.zip) if tipo == aggiorna_app.TV and self.zip else None),
                   patch.object(aggiorna_tv, "_sdb_acceso", lambda: False), patch.object(aggiorna_tv, "_esegui", self.esegui)):
             t.start()
             self.addCleanup(t.stop)
@@ -170,7 +170,8 @@ class Programmi(Base):
         (self.dir / "sdk.info").write_text(f"TIZEN_SDK_INSTALLED_PATH=x\nTIZEN_SDK_DATA_PATH={dati}\n", encoding="utf-8")
         for testo, atteso in (('<profiles active="Altro"><profile name="Altro"/><profile name="MyCinema"/></profiles>', "MyCinema"),
                               ('<profiles active="Casa mia"><profile name="Casa mia"/></profiles>', "Casa mia"),
-                              ('<profiles active="a&amp;b"><profile name="a&amp;b"/></profiles>', "MyCinema"), ("rotto", "MyCinema")):
+                              ('<profiles active="a&amp;b"><profile name="a&amp;b"/></profiles>', "CineFresh"), ("rotto", "CineFresh"),
+                              ('<profiles active="Altro"><profile name="CineFresh"/><profile name="Altro"/></profiles>', "CineFresh")):
             (dati / "profile" / "profiles.xml").write_text(testo, encoding="utf-8")
             with patch("os.path.expanduser", lambda _p: str(self.dir / "nessuno")):
                 self.assertEqual(aggiorna_tv.profilo(str(self.dir)), atteso)

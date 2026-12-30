@@ -331,7 +331,7 @@ def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella, pezzi=None):
         c += ["-hwaccel", "auto"]
     if da:
         # Copiando si parte dal fotogramma chiave: FFmpeg cerca un po' prima del punto chiesto e finirebbe su quello precedente.
-        c += ["-ss", f"{da + (.2 if modo == 'copia' else 0):.3f}"]
+        c += ["-ss", f"{da + (.2 if modo == 'copia' else 0):.3f}", *(["-noaccurate_seek"] if modo == "copia" else [])]
     incidi = p.get("incidi")
     c += ["-copyts", "-i", percorso, "-map", "0:v:0" if incidi is None else "[pronto]"]
     if p["audio"]:
@@ -360,14 +360,14 @@ def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella, pezzi=None):
                   "[v][s]overlay=x=(W-w)/2:y=H-h:eof_action=pass,format=yuv420p[pronto]"]
         c += codifica(p, modo)
     if p["audio"]:
+        # Un giro che ne segue un altro: l'audio già dato dal precedente non si ripete, e non resta un buco.
+        dopo = ["-bsf:a", f"noise=drop='lt(pts*tb,{da - .001:.3f})'"] if da else []
         if p["copia_audio"] and modo == "copia":   # ricodificando il video, l'audio copiato comincerebbe prima
-            c += ["-c:a", "copy"]
-            if da and p.get("ritaglio"):   # i giri qui si susseguono mentre si guarda: l'audio già dato dal precedente non si ripete
-                c += ["-bsf:a", f"noise=drop='lt(pts*tb,{da - .001:.3f})'"]
+            c += ["-c:a", "copy", *dopo]
         else:
-            c += ["-c:a", p["codec_audio"], "-ac", str(p["canali"]), "-b:a", "192k" if p["canali"] <= 2 else "640k",
+            c += ["-c:a", p["codec_audio"], *dopo, "-ac", str(p["canali"]), "-b:a", "192k" if p["canali"] <= 2 else "640k",
                   # Rimette a tempo l'audio che nel file ha piccoli buchi.
-                  "-af", ("aresample=async=1:first_pts=0" if not da else "aresample=async=1") + (VOCI_CHIARE if p.get("voci") else "")]
+                  "-af", ("aresample=async=1:first_pts=0" if not da else f"atrim=start={da:.3f},aresample=async=1") + (VOCI_CHIARE if p.get("voci") else "")]
     # I tempi dei pezzi sono contati dall'inizio del giro.
     fine = [] if len(tempi) < 2 else ["-segment_times", ",".join(f"{t - da:.3f}" for t in tempi[:-1])]
     sottotitoli = []
@@ -553,6 +553,7 @@ class Conversione:
         durate = [b - a for a, b in zip(self.tagli, self.tagli[1:])]
         righe = ["#EXTM3U", f"#EXT-X-VERSION:{7 if testa else 3}", f"#EXT-X-TARGETDURATION:{math.ceil(max(durate))}", "#EXT-X-MEDIA-SEQUENCE:0", "#EXT-X-PLAYLIST-TYPE:VOD"]
         if testa:
+            righe.append("#EXT-X-INDEPENDENT-SEGMENTS")   # ogni pezzo comincia da un fotogramma intero
             righe.append(f'#EXT-X-MAP:URI="{testa}"')
         for n, d in enumerate(durate):
             righe += [f"#EXTINF:{d:.3f},", indirizzo(n)]
@@ -712,8 +713,11 @@ class Conversione:
         pronto = self.pezzo(self.partenza if n is None else n, lasciato)
         if not self.mp4:   # la copia non è riuscita prima di cominciare: da qui in poi i pezzi sono quelli di tutti
             return b""
+        aac = bool(self.piano["audio"]) and (self.piano["audio"]["codec"] if self.piano["copia_audio"] else self.piano["codec_audio"]) == "aac"
         r = subprocess.run([self.ffmpeg, "-v", "error", "-nostdin", "-copyts", "-i", pronto, "-map", "0", "-c", "copy", "-tag:v", "hvc1",
-                            "-movflags", "+frag_keyframe+empty_moov+default_base_moof+frag_discont+delay_moov", "-use_editlist", "0", "-avoid_negative_ts", "disabled", "-f", "mp4", "pipe:1"],
+                            *(["-bsf:a", "aac_adtstoasc"] if aac else []),   # nei pezzi l'AAC porta un'intestazione che qui non è ammessa
+                            # Un blocco solo per pezzo: divisi a ogni fotogramma chiave, l'audio si spezzava allo stesso passo dei singhiozzi sentiti sull'iPhone.
+                            "-movflags", "+frag_custom+empty_moov+default_base_moof+frag_discont+delay_moov+skip_sidx+skip_trailer", "-use_editlist", "0", "-avoid_negative_ts", "disabled", "-f", "mp4", "pipe:1"],
                            stdin=subprocess.DEVNULL, capture_output=True, timeout=ATTESA, creationflags=controllo_file.NO_WINDOW)
         dati, i = r.stdout, 0
         while i + 8 <= len(dati) and dati[i + 4:i + 8] != b"moof":

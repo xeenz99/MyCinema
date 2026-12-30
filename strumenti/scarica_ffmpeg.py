@@ -15,8 +15,8 @@ NOME = f"jellyfin-ffmpeg_{VERSIONE}_portable_win64-clang-gpl.zip"
 SORGENTI = f"https://github.com/jellyfin/jellyfin-ffmpeg/tree/v{VERSIONE}"
 INDIRIZZO = f"https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/v{VERSIONE}/{NOME}"
 NOTA = f"""FFmpeg {VERSIONE}, https://ffmpeg.org
-MyCinema lo usa come programma separato per leggere e preparare i video. Licenza GNU GPL versione 3.
-MyCinema uses it as a separate program to read and prepare videos. GNU GPL version 3 license.
+CineFresh lo usa come programma separato per leggere e preparare i video. Licenza GNU GPL versione 3.
+CineFresh uses it as a separate program to read and prepare videos. GNU GPL version 3 license.
 Codice sorgente / Source code: {SORGENTI}
 """
 

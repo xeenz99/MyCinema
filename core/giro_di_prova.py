@@ -148,11 +148,11 @@ def avvia(app, cartella, sentinella):
             processo = app.ui.finestra
             if processo is not None and processo.poll() is not None:
                 raise RuntimeError(f"la finestra si è chiusa da sola ({processo.returncode})")
-            if processo is not None and any(t == "MyCinema" and la > 300 for t, la, _ in finestre_visibili(processo.pid)):
+            if processo is not None and any(t == "CineFresh" and la > 300 for t, la, _ in finestre_visibili(processo.pid)):
                 break
             time.sleep(0.5)
         else:
-            raise RuntimeError("la finestra di MyCinema non è comparsa")
+            raise RuntimeError("la finestra di CineFresh non è comparsa")
         time.sleep(8)
         from PIL import ImageGrab
         ImageGrab.grab(all_screens=True).save(os.path.join(cartella, "finestra.png"))

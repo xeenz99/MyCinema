@@ -79,7 +79,7 @@ def _():
     imp["backup_cartella"] = os.path.join(base, "backup-prova")
     impostazioni.salva(imp)
     assert visti.episodi_visti(visti.carica(), "X") == {(1, 1)}
-    assert aggiornamenti.repo() == "xeenz99/MyCinema", aggiornamenti.repo()   # gli aggiornamenti restano di MyCinema
+    assert aggiornamenti.repo() == "xeenz99/CineFresh", aggiornamenti.repo()
     assert migrazione.da_devicedesk() == [], "la seconda volta non deve rifare niente"
     return fatti
 

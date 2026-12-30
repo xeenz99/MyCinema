@@ -125,6 +125,9 @@ final class DatiProve: XCTestCase {
         let p = Sveglia.pacchetto("AA:BB:CC:00:11:22")!
         XCTAssertEqual(p.count, 102); XCTAssertEqual(Array(p[6..<12]), [0xAA, 0xBB, 0xCC, 0, 0x11, 0x22]); XCTAssertEqual(Array(p.suffix(6)), Array(p[6..<12]))
         XCTAssertNil(Sveglia.pacchetto("AA:BB")); XCTAssertNil(Sveglia.pacchetto(""))
+        XCTAssertEqual(Sveglia.indirizzi("https://pc.example.ts.net", "192.168.1.9"), ["192.168.1.9", "pc.example.ts.net"])
+        XCTAssertEqual(Sveglia.indirizzi("http://192.168.1.9:47672", "192.168.1.9"), ["192.168.1.9"])
+        XCTAssertEqual(Sveglia.indirizzi("http://192.168.1.9:47672", nil), ["192.168.1.9"])
         var f = Esempi.di("film").d; f["giudizio"] = -1; f["in_coda"] = true
         let s = try SchedaFilm(J(f)); XCTAssertEqual(s.giudizio, -1); XCTAssertTrue(s.inCoda)
     }
@@ -132,6 +135,13 @@ final class DatiProve: XCTestCase {
         XCTAssertEqual(normalizzaIndirizzo(" 192.168.1.10 "), "http://192.168.1.10:47672")
         XCTAssertEqual(normalizzaIndirizzo("https://pc.esempio.net/x"), "https://pc.esempio.net")
         for x in ["", "ftp://a", "http://u:p@a", "http://a:99999"] { XCTAssertNil(normalizzaIndirizzo(x), x) }
+    }
+    func testQualitaDellaStagione() {
+        let p = ScegliScarico.Pesi(adatta: 2_000_000_000, originale: 5_000_000_000), solo = ScegliScarico.Pesi(adatta: 0, originale: 5_000_000_000)
+        XCTAssertTrue(ScegliScarico.quanto(p, originale: false, 3).contains(peso(6_000_000_000)))
+        XCTAssertTrue(ScegliScarico.quanto(p, originale: true, 3).contains(peso(15_000_000_000)))
+        XCTAssertTrue(ScegliScarico.quanto(solo, originale: false, 3).contains(peso(15_000_000_000)))   // no lighter copy: it says so, with the real weight
+        XCTAssertNotEqual(ScegliScarico.quanto(solo, originale: false, 3), ScegliScarico.quanto(solo, originale: true, 3))
     }
     func testQuandoEFinito() {
         let film = 8475.0, coda = [Segmento(tipo: "coda", inizio: 8100, fine: 8400)]   // left a quarter of an hour before the end: not watched

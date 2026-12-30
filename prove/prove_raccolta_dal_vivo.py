@@ -229,6 +229,29 @@ class ProveDaSola(Dal):
         os.utime(f, (time.time() - 6,) * 2)
         self.assertEqual(raccolta.da_fare(raccolta.destinazione()), (True, None))
 
+    def test_un_file_mai_pronto_non_si_ricontrolla_ogni_cinque_secondi(self):
+        """30 December: a file that never became ready made the Collection look again every five seconds, for ever."""
+        dove, vecchio = raccolta.destinazione(), (time.time() - 3600,) * 2
+        campione, vuoto = self.arriva("Dark.S01E01.sample.mkv"), self.arriva("Dark.S01E02.mkv")
+        open(vuoto, "wb").close()
+        for f in (campione, vuoto):
+            os.utime(f, vecchio)
+        self.assertEqual(raccolta.da_fare(dove), (False, None))
+        bloccato = self.arriva("Dark.S01E03.mkv")
+        os.utime(bloccato, vecchio)
+        with patch.object(raccolta, "_pronto", return_value=False), patch.object(raccolta.time, "monotonic", return_value=1000.0) as ora:
+            self.assertEqual(raccolta.da_fare(dove), (False, 16))
+            ora.return_value = 1005.0   # another file woke it up earlier: the wait does not grow
+            self.assertEqual(raccolta.da_fare(dove), (False, 11))
+            attese = []
+            for _ in range(9):
+                fra = raccolta.da_fare(dove)[1]
+                attese.append(round(fra - 1))
+                ora.return_value += fra
+        self.assertEqual(attese, [10, 30, 60, 120, 240, 480, 960, 1800, 1800])
+        self.assertTrue(raccolta.da_fare(dove)[0])   # free again: it goes
+        self.assertEqual(raccolta._bloccati, {})
+
     def test_nessuno_lo_tiene_aperto(self):
         f = self.arriva("Dark.S01E01.mkv")
         os.utime(f, (time.time() - 40,) * 2)

@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -358,7 +359,7 @@ class AppActivity : ComponentActivity() {
         ambito.launch {
             val io = JSONObject().put("app", "MyCinema per Android").put("versione", versioneApp()).put("sistema", "Android " + android.os.Build.VERSION.RELEASE).put("modello", android.os.Build.MODEL).put("registro", JSONArray(Registro.tutto()))
             val r = runCatching { pc?.fai("segnala", JSONObject().put("cosa", "").put("dispositivo", io)) }.getOrNull()
-            val nome = r?.testo("nome").orEmpty().ifEmpty { "MyCinema-segnalazione.txt" }.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val nome = r?.testo("nome").orEmpty().ifEmpty { "CineFresh-segnalazione.txt" }.replace(Regex("[^A-Za-z0-9._-]"), "_")
             val testo = r?.testo("contenuto").orEmpty().ifEmpty { io.keys().asSequence().filter { it != "registro" }.joinToString("\n") { it + ": " + io.testo(it) } + "\n\n" + Registro.tutto().joinToString("\n") }
             try {
                 val file = withContext(Dispatchers.IO) { java.io.File(cacheDir, "segnalazioni").run { deleteRecursively(); mkdirs(); resolve(nome).also { it.writeText(testo) } } }
@@ -509,7 +510,8 @@ class AppActivity : ComponentActivity() {
 
     private suspend fun prendi(p: Pc, cosa: Cosa, titolo: String, sotto: String, poster: String?, t: Taglia, automatico: Boolean = false) {
         val origine = Ambiti.scopri(p)   // asked before downloading: offline there is nobody to ask
-        if (t.largo > 0) scarichi.prepara(p, cosa, titolo, sotto, poster, t.largo, t.byte, automatico, origine) else scarichi.scarica(p, cosa, titolo, sotto, poster, automatico, cavo, ambito = origine)
+        if (t.largo > 0) scarichi.prepara(p, cosa, titolo, sotto, poster, t.largo, t.byte, automatico, origine) else scarichi.scarica(p, cosa, titolo, sotto, poster, automatico, cavo, ambito = origine,
+            comera = t.qualita == Qualita.ORIGINALE && scarichi.qualita != Qualita.ORIGINALE)
         if (automatico) return
         visioni.sincronizza(p)   // la copia parte dal punto di adesso, anche se poi il PC si spegne
         avviso(if (t.largo > 0) getString(R.string.download_preparing, "$titolo $sotto".trim()) else if (scarichi.aspettaWifi) getString(R.string.download_waits, titolo) else getString(R.string.download_started, "$titolo $sotto".trim()))
@@ -669,9 +671,13 @@ class AppActivity : ComponentActivity() {
                         } }
                         Unit
                     }
+                    var qualita by remember { mutableStateOf(scarichi.qualita) }
+                    val pesi by produceState<List<Taglia>?>(null, x) {   // il primo che manca dice quanto pesano gli altri, più o meno
+                        value = mancano.firstOrNull()?.let { e -> p?.let { try { taglie(it, Cosa.Episodio(id, e.st, e.ep)) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } } }
+                    }
                     ScegliScarico(x, mancano.size, scarichi.seguite[id] ?: 0, { sceltaScarico = null; scaricaEpisodio(it) }, { inFilaTutti(mancano) },
                         { n -> gesti.segui(id, n); sceltaScarico = null; avviso(if (n > 0) getString(R.string.keep_ready_on, n) else getString(R.string.keep_ready_off)) }, { sceltaScarico = null; vai("scaricati") },
-                        daQui, { AncheSu(altri, ancheSu) { ancheSu = it } }) { inFilaTutti(daQui) }
+                        daQui, { AncheSu(altri, ancheSu) { ancheSu = it } }, { QualitaStagione(qualita, pesi, mancano.size) { qualita = it; scarichi.qualita = it } }) { inFilaTutti(daQui) }
                 }
             }
             daFermare?.let { x ->
@@ -882,7 +888,7 @@ class AppActivity : ComponentActivity() {
                 prefs.edit().putString("lingua_interfaccia", l).remove("lingua_detta").apply()   // il PC lo sa alla prossima lettura: vale per questo telefono soltanto
                 recreate()
             },
-            arresto = { arresto = Arresto(it) }, segnala = ::segnala, aggiorna = appNuova?.let { it.versione to ::aggiornaApp },
+            arresto = { arresto = Arresto(it) }, segnala = ::segnala, caffe = { apriUrl("https://ko-fi.com/cinefresh") }, aggiorna = appNuova?.let { it.versione to ::aggiornaApp },
             avvisi = { si ->
                 Avvisi.accendi(this, si); preferenze++
                 if (si) { prefs.edit().putBoolean("avvisi_chiesto", false).apply(); permessoAvvisi() }

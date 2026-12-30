@@ -25,7 +25,7 @@ from core import generi as _generi
 TV = "MyCinema per TV"
 TASTI_TV = ("su", "giu", "sinistra", "destra", "ok", "indietro")
 
-TITOLO_FINESTRA = "MyCinema"
+TITOLO_FINESTRA = "CineFresh"
 
 
 def cartella_web():
@@ -1537,11 +1537,11 @@ def descrivi_dispositivo(ua, modo=""):
     Così due accessi dallo stesso telefono con app diverse si distinguono nell'elenco."""
     ua = str(ua or "")
     if modo == "tv":
-        return "App MyCinema · " + ua[:40]
+        return "App CineFresh · " + ua[:40]
     if not ua.strip() or ua.strip() == "Telefono":
         return "Dispositivo"
     if "MyCinemaAndroid" in ua or "MyCinemaiOS" in ua or "; wv)" in ua:
-        app = "App MyCinema"
+        app = "App CineFresh"
     elif "SamsungBrowser" in ua:
         app = "Samsung Internet"
     elif "EdgA/" in ua or "EdgiOS/" in ua or "Edg/" in ua:
@@ -1556,7 +1556,7 @@ def descrivi_dispositivo(ua, modo=""):
         app = "Safari"
     else:
         app = "Browser"
-    if modo == "schermata" and app != "App MyCinema":
+    if modo == "schermata" and app != "App CineFresh":
         app = f"Icona sulla Home ({app})"
     if "iPhone" in ua:
         sistema = "iPhone"
@@ -1788,7 +1788,7 @@ class Server:
         try:
             self.httpd_tel = ThreadingHTTPServer(("0.0.0.0", self.PORTA_TELEFONO), self._gestore)
         except OSError:
-            logging.warning("MyCinema sul telefono: porta %d occupata", self.PORTA_TELEFONO, exc_info=True)
+            logging.warning("CineFresh sul telefono: porta %d occupata", self.PORTA_TELEFONO, exc_info=True)
             self.httpd_tel = None
             return False
         self.httpd_tel.daemon_threads = True
@@ -2486,7 +2486,7 @@ class Server:
             if self.httpd is not httpd or getattr(self, "httpd_tel", None) or not impostazioni.carica().get("web_telefono"):
                 return False
             if self.avvia_telefono():
-                logging.info("MyCinema sul telefono: porta di nuovo libera")
+                logging.info("CineFresh sul telefono: porta di nuovo libera")
                 return True
         return False
 
@@ -2537,7 +2537,7 @@ class Server:
             return self._azione(percorso, corpo)
         with ciclo_vita.lavoro_corrente(self.app, stop) as ammesso:
             if not ammesso:
-                return {"ok": False, "errore": "MyCinema si sta chiudendo."}
+                return {"ok": False, "errore": "CineFresh si sta chiudendo."}
             return self._azione(percorso, corpo)
 
     def _segmenti(self, corpo):
@@ -2551,7 +2551,7 @@ class Server:
         """Dove si può guardare: le app MyCinema aperte e, se [chiuse], le TV che il PC sa accendere."""
         from core import accendi_tv, dispositivi
         spente = accendi_tv.chiuse() if chiuse else []
-        return {"dispositivi": [{"sessione": "mc:" + d["id"], "nome": d["nome"], "app": d["app"], "sta_guardando": self.titolo_video(d["video"])}
+        return {"dispositivi": [{"sessione": "mc:" + d["id"], "nome": d["nome"], "app": dispositivi.nome_app(d["app"]), "sta_guardando": self.titolo_video(d["video"])}
                                 for d in dispositivi.elenco() if d["id"] != escluso] + spente}
 
     def titolo_video(self, video):
@@ -2612,7 +2612,7 @@ class Server:
             if d["id"] == escluso:
                 continue
             v = d["video"]
-            voce = {"sessione": "mc:" + d["id"], "nome": d["nome"], "app": d["app"], "tasti": d["app"] == TV, "volume": bool(v) and d["app"] == "MyCinema"}
+            voce = {"sessione": "mc:" + d["id"], "nome": d["nome"], "app": dispositivi.nome_app(d["app"]), "tasti": d["app"] == TV, "volume": bool(v) and d["app"] == "MyCinema"}
             if v:
                 prima, dopo = self.dati.vicini(v)
                 voce["video"] = {"titolo": self.titolo_video(v), "pos": round(v["pos"], 1), "durata": v["durata"], "pausa": v["pausa"], "prima": bool(prima), "dopo": bool(dopo),
@@ -2627,7 +2627,7 @@ class Server:
             if corpo.get("chiuso") is not True:
                 accendi_tv.annota(corpo.get("dispositivo"), corpo.get("app"), corpo.get("nome"), ip)
             if corpo.get("chiuso") is not True and aggiorna_tv.ricorda(corpo.get("dispositivo"), corpo.get("app"), corpo.get("versione"), ip):
-                self.app.notifica("MyCinema", lingua.t("tv_app.avviso"))
+                self.app.notifica("CineFresh", lingua.t("tv_app.avviso"))
         except Exception:   # noqa: BLE001 - un avviso mancato non deve togliere gli ordini alla TV
             logging.debug("versione della TV non annotata", exc_info=True)
 
@@ -2729,7 +2729,7 @@ class Server:
             dove = str(corpo.get("sessione") or "")
             try:
                 if dove.startswith("tv:") or accendi_tv.addormentata(dove[3:]):
-                    accendi_tv.guarda(dove[3:], corpo, self.nome_video(corpo), getattr(self.app, "_chiusura", None), lambda testo: self.app.notifica("MyCinema", testo))
+                    accendi_tv.guarda(dove[3:], corpo, self.nome_video(corpo), getattr(self.app, "_chiusura", None), lambda testo: self.app.notifica("CineFresh", testo))
                 else:
                     dispositivi.guarda(dove.removeprefix("mc:"), corpo, nome=self.nome_video(corpo))
             except (RuntimeError, ValueError) as exc:

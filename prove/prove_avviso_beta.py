@@ -32,9 +32,9 @@ class ProveAvvisoBeta(unittest.TestCase):
         self.assertEqual(self.rete.call_args.kwargs, {"consenti_redirect": False})
         richiesta = self.rete.call_args.args[0]
         messaggio = json.loads(richiesta.data)
-        link = "https://github.com/xeenz99/MyCinema/releases/tag/v1.8.0-beta.99"
+        link = "https://github.com/xeenz99/CineFresh/releases/tag/v1.8.0-beta.99"
         self.assertEqual(messaggio["topic"], "canale-di-prova")
-        self.assertEqual(messaggio["title"], "Nuova beta MyCinema 1.8.0-beta.99")
+        self.assertEqual(messaggio["title"], "Nuova beta CineFresh 1.8.0-beta.99")
         self.assertEqual(messaggio["priority"], 4)
         self.assertEqual(messaggio["message"], "Prova del player\n" + link)
         self.assertEqual(messaggio["click"], link)

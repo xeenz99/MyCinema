@@ -17,14 +17,20 @@ enum Sveglia {
         guard b.count == 6 else { return nil }
         return Data(repeating: 0xFF, count: 6) + (0..<16).reduce(into: Data()) { d, _ in d.append(contentsOf: b) }
     }
-    static func manda(_ mac: String, _ origine: String) {
-        guard let p = pacchetto(mac), let casa = URL(string: origine)?.host else { return }
-        for porta in [9, 7] as [NWEndpoint.Port] {
+    /// L'indirizzo con cui si apre il PC può essere del Wi-Fi o di Tailscale, che quando dorme non sentono: si chiama anche quello del cavo.
+    static func indirizzi(_ origine: String, _ cavo: String?) -> [String] {
+        var fuori: [String] = []
+        for a in [cavo, URL(string: origine)?.host] { if let a, !a.isEmpty, !fuori.contains(a) { fuori.append(a) } }
+        return fuori
+    }
+    static func manda(_ mac: String, _ indirizzi: [String]) {
+        guard let p = pacchetto(mac) else { return }
+        for casa in indirizzi { for porta in [9, 7] as [NWEndpoint.Port] {
             let c = NWConnection(host: NWEndpoint.Host(casa), port: porta, using: .udp)
             c.stateUpdateHandler = { s in if case .ready = s { for _ in 0..<3 { c.send(content: p, completion: .idempotent) }; DispatchQueue.main.asyncAfter(deadline: .now() + 1) { c.cancel() } } }
             c.start(queue: .main)
             DispatchQueue.main.asyncAfter(deadline: .now() + 10) { c.cancel() }
-        }
+        } }
     }
 }
 
@@ -150,7 +156,7 @@ struct ContenutoTelecomando: View {
                         }
                     }
                     if d.si("tasti") { tasti(d) }
-                } else { Vuoto(tr("Apri MyCinema sulla TV, sul PC o su un altro telefono: compare qui.", "Open MyCinema on the TV, on the PC or on another phone: it appears here.")) }
+                } else { Vuoto(tr("Apri CineFresh sulla TV, sul PC o su un altro telefono: compare qui.", "Open CineFresh on the TV, on the PC or on another phone: it appears here.")) }
             }.padding(18)
         }.navigationTitle(tr("Telecomando", "Remote control"))
     }

@@ -60,9 +60,9 @@ object Colori {
     val testo = Color(0xFFF4F1EE)
     val tenue = Color(0xFFCDC8D6)
     val debole = Color(0xFFA7A2B5)
-    val accento = Color(0xFFFF7A3D)
-    val accento2 = Color(0xFFFF4D6D)
-    val ok = Color(0xFF43D29A)
+    val accento = Color(0xFF2FE0A6)
+    val accento2 = Color(0xFFC9F24B)
+    val ok = Color(0xFFB5EA4E)
     val stella = Color(0xFFFFB547)
     val sfumatura = Brush.linearGradient(listOf(accento, accento2))
 }

@@ -5,7 +5,7 @@
     <content src="index.html"/>
     <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
     <icon src="icona.png"/>
-    <name>MyCinema</name>
+    <name>CineFresh</name>
     <tizen:profile name="tv-samsung"/>
     <!-- Il PC di casa ha un indirizzo diverso in ogni rete -->
     <access origin="*" subdomains="true"/>

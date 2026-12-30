@@ -121,7 +121,7 @@ def stato():
     radice = radice_installazione()
     if not radice:
         return {"disponibile": False, "versione": VERSIONE,
-                "motivo": "Questa copia di MyCinema non è stata installata con l'avviatore delle versioni."}
+                "motivo": "Questa copia di CineFresh non è stata installata con l'avviatore delle versioni."}
     attiva, precedente = _leggi_manifest(radice)
     # se la versione in uso è la «precedente» del manifest (ripiego), si torna all'altra
     altra = precedente if attiva in ("", VERSIONE) else attiva

@@ -333,7 +333,7 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             self.assertEqual(len(workers), 2)
             workers.pop(0)()
             fai.assert_called_once()
-            self.assertEqual(proprietari, ["Backup di MyCinema"])
+            self.assertEqual(proprietari, ["Backup di CineFresh"])
             self.assertEqual([c.args[2] for c in programma.call_args_list],
                              [20 * 60 * 1000, 3 * 3600 * 1000])
             self.assertEqual(coordinatore.occupato(app), "")
@@ -375,8 +375,8 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
 
     def test_backup_non_gira_in_modalita_sfondo(self):
         from core import attivita
-        self.assertFalse("Backup di MyCinema".startswith(attivita.IN_SFONDO))
-        self.assertTrue("Backup di MyCinema".startswith(attivita.PESANTI))
+        self.assertFalse("Backup di CineFresh".startswith(attivita.IN_SFONDO))
+        self.assertTrue("Backup di CineFresh".startswith(attivita.PESANTI))
 
     def test_backup_incompleto_viene_interrotto_e_non_pubblicato(self):
         with tempfile.TemporaryDirectory() as base:
@@ -582,7 +582,7 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
         self.assertFalse(info["beta"])
 
     def test_aggiornamento_beta_si_blocca_se_backup_fallisce(self):
-        info = {"beta": True, "versione": "1.8.0-beta.1", "installer": "https://github.com/xeenz99/MyCinema/releases/download/v1.8.0-beta.1/setup.exe"}
+        info = {"beta": True, "versione": "1.8.0-beta.1", "installer": "https://github.com/xeenz99/CineFresh/releases/download/v1.8.0-beta.1/setup.exe"}
         with mock.patch.object(backup, "fai_pre_beta", side_effect=RuntimeError("disco non disponibile")) as fai, \
              mock.patch.object(aggiornamenti, "_scarica") as scarica:
             with self.assertRaisesRegex(RuntimeError, "disco non disponibile"):
@@ -596,7 +596,7 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
             os.makedirs(backup_beta)
             with open(os.path.join(backup_beta, "manifest-beta.json"), "w", encoding="utf-8") as f:
                 f.write("{}")
-            info = {"beta": True, "versione": "1.8.0-beta.1", "installer": "https://github.com/xeenz99/MyCinema/releases/download/v1.8.0-beta.1/setup.exe"}
+            info = {"beta": True, "versione": "1.8.0-beta.1", "installer": "https://github.com/xeenz99/CineFresh/releases/download/v1.8.0-beta.1/setup.exe"}
             info["digest_installer"] = "sha256:" + __import__("hashlib").sha256(b"installer").hexdigest()
             with mock.patch.object(backup, "fai_pre_beta", return_value=backup_beta) as fai, \
                  mock.patch.object(aggiornamenti, "installato", return_value=True), \
@@ -1158,7 +1158,7 @@ const pagina = async () => ({backup_ultimo:"18/12/2026 14:34:49"});
                  mock.patch.object(backup, "_scrivi_journal_ripristino"):
                 with self.assertLogs(level="INFO") as registri:
                     self.assertTrue(backup.ripristina_mycinema("backup-nominato"))
-            finale = next(r for r in registri.output if "ripristino MyCinema: completato" in r)
+            finale = next(r for r in registri.output if "ripristino CineFresh: completato" in r)
             self.assertIn("nome=backup-nominato", finale)
             self.assertIn("file=2", finale)
             self.assertNotIn(base, "\n".join(registri.output))

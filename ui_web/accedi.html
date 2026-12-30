@@ -6,32 +6,32 @@
 <meta name="theme-color" content="#07070b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="MyCinema">
+<meta name="apple-mobile-web-app-title" content="CineFresh">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icona-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<title>MyCinema</title>
+<title>CineFresh</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
   body {
     margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; color: #f4f1ee;
     font-family: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, -apple-system, Roboto, sans-serif;
-    background: radial-gradient(120% 80% at 50% 0%, rgba(255, 110, 70, .28), rgba(7, 7, 11, 0) 60%), #07070b;
+    background: radial-gradient(120% 80% at 50% 0%, rgba(47, 224, 166, .2), rgba(7, 7, 11, 0) 60%), #07070b;
   }
   .box { width: min(380px, 100%); text-align: center; }
-  img { width: 88px; height: 88px; border-radius: 22px; box-shadow: 0 18px 50px -14px rgba(255, 80, 80, .8); }
+  img { width: 88px; height: 88px; border-radius: 22px; box-shadow: 0 18px 50px -14px rgba(47, 224, 166, .6); }
   h1 { font-size: 34px; margin: 22px 0 6px; letter-spacing: -.02em; }
-  h1 span { font-weight: 500; color: #cdc8d6; }
+  h1 span { color: #c9f24b; }
   p { color: #cdc8d6; margin: 0 0 26px; line-height: 1.5; font-size: 15.5px; }
   input {
     width: 100%; height: 64px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06);
     color: #fff; font-size: 30px; letter-spacing: .5em; text-align: center; outline: 0; padding-left: .5em;
   }
-  input:focus { border-color: #ff7a3d; box-shadow: 0 0 0 4px rgba(255, 122, 61, .18); }
+  input:focus { border-color: #2fe0a6; box-shadow: 0 0 0 4px rgba(47, 224, 166, .18); }
   button {
-    width: 100%; height: 56px; margin-top: 14px; border: 0; border-radius: 18px; font-size: 17px; font-weight: 700; color: #fff;
-    background: linear-gradient(135deg, #ff7a3d, #ff4d6d); box-shadow: 0 14px 40px -12px rgba(255, 90, 70, .8);
+    width: 100%; height: 56px; margin-top: 14px; border: 0; border-radius: 18px; font-size: 17px; font-weight: 700; color: #06231a;
+    background: linear-gradient(135deg, #2fe0a6, #c9f24b); box-shadow: 0 14px 40px -12px rgba(47, 224, 166, .6);
   }
   .errore { color: #ff8aa0; min-height: 22px; margin-top: 14px; font-weight: 600; }
   small { display: block; color: #a7a2b5; margin-top: 26px; line-height: 1.5; }
@@ -40,8 +40,8 @@
 <body>
 <form class="box" id="f">
   <img src="/icona-192.png" alt="">
-  <h1><span>My</span>Cinema</h1>
-  <p id="istruzioni">Scrivi il PIN che trovi sul PC in<br>Impostazioni › MyCinema sul telefono.</p>
+  <h1>Cine<span>Fresh</span></h1>
+  <p id="istruzioni">Scrivi il PIN che trovi sul PC in<br>Impostazioni › CineFresh sul telefono.</p>
   <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="PIN" autofocus>
   <button id="entra" type="submit">Entra</button>
   <div class="errore" id="e" role="alert"></div>
@@ -56,8 +56,8 @@ async function caricaLingua() {
     if (!risposta.ok) return;
     TESTI = await risposta.json();
     document.documentElement.lang = TESTI.__lingua__ === "en" ? "en" : "it";
-    document.title = "MyCinema";
-    document.getElementById("istruzioni").textContent = t("login.prompt", "Scrivi il PIN che trovi sul PC in Impostazioni › MyCinema sul telefono.");
+    document.title = "CineFresh";
+    document.getElementById("istruzioni").textContent = t("login.prompt", "Scrivi il PIN che trovi sul PC in Impostazioni › CineFresh sul telefono.");
     document.getElementById("entra").textContent = t("login.enter", "Entra");
     document.getElementById("una-volta").textContent = t("login.once", "Lo chiede una volta sola su questo telefono.");
     document.getElementById("pin").setAttribute("aria-label", t("login.pin", "PIN"));

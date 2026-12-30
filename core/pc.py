@@ -68,15 +68,21 @@ def esegui_come_amministratore(script_ps, timeout=900):
             logging.exception("pulizia cartella temporanea operazione amministratore non riuscita")
 
 
+# L'accensione da PC spento è un interruttore del driver, diverso dal risveglio dalla sospensione: ogni marca lo chiama a modo suo.
+DA_SPENTO = "$_.RegistryKeyword -in 'S5WakeOnLan','WakeFromS5' -or $_.DisplayName -match 'Shutdown Wake|power off state'"
+
+
 def scheda_di_rete():
-    """La scheda di rete via cavo collegata: {nome, descrizione, mac, velocita, bus, wol_magic, wol_pattern}."""
+    """La scheda di rete via cavo collegata: {nome, descrizione, mac, ip, velocita, bus, wol_magic, wol_pattern, da_spento}."""
     script = ("$a = Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' -and $_.MediaType -eq '802.3' } | "
               "Sort-Object -Property LinkSpeed -Descending | Select-Object -First 1; if ($a) { "
               "$p = Get-NetAdapterPowerManagement -Name $a.Name -ErrorAction SilentlyContinue; "
               "$h = Get-NetAdapterHardwareInfo -Name $a.Name -ErrorAction SilentlyContinue; "
-              "[pscustomobject]@{nome=$a.Name; descrizione=$a.InterfaceDescription; mac=$a.MacAddress; "
+              "$i = Get-NetIPAddress -InterfaceIndex $a.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Select-Object -First 1; "
+              "$s = Get-NetAdapterAdvancedProperty -Name $a.Name -ErrorAction SilentlyContinue | Where-Object { " + DA_SPENTO + " } | Select-Object -First 1; "
+              "[pscustomobject]@{nome=$a.Name; descrizione=$a.InterfaceDescription; mac=$a.MacAddress; ip=\"$($i.IPAddress)\"; "
               "velocita=$a.LinkSpeed; bus=$(if ($h) { $h.BusNumber } else { $null }); "
-              "pnp=$a.PnPDeviceID; wol_magic=\"$($p.WakeOnMagicPacket)\"; wol_pattern=\"$($p.WakeOnPattern)\"} "
+              "pnp=$a.PnPDeviceID; wol_magic=\"$($p.WakeOnMagicPacket)\"; wol_pattern=\"$($p.WakeOnPattern)\"; da_spento=\"$($s.RegistryValue)\"} "
               "| ConvertTo-Json }")
     try:
         out = _ps(script)
@@ -106,6 +112,9 @@ def script_risveglio(scheda):
         "try { Set-NetAdapterPowerManagement -Name $n -WakeOnMagicPacket Enabled -WakeOnPattern Disabled -ErrorAction Stop; $out += 'pm=ok' } catch { $out += 'pm=' + $_.Exception.Message }",
         'try { Set-NetAdapterAdvancedProperty -Name $n -RegistryKeyword "*WakeOnMagicPacket" -RegistryValue 1 -ErrorAction Stop } catch {}',
         'try { Set-NetAdapterAdvancedProperty -Name $n -RegistryKeyword "*WakeOnPattern" -RegistryValue 0 -ErrorAction Stop } catch {}',
+        # Un PC spento apposta resta spento: niente accensione quando la TV o un altro apparecchio manda il segnale.
+        "Get-NetAdapterAdvancedProperty -Name $n -ErrorAction SilentlyContinue | Where-Object { " + DA_SPENTO + " } | ForEach-Object { "
+        "try { Set-NetAdapterAdvancedProperty -Name $n -RegistryKeyword $_.RegistryKeyword -RegistryValue 0 -ErrorAction Stop; $out += 'spento=ok' } catch { $out += 'spento=' + $_.Exception.Message } }",
         "$d = (Get-NetAdapter -Name $n).InterfaceDescription",
         'powercfg /deviceenablewake "$d" | Out-Null',
         "$out += 'wake=' + ((powercfg /devicequery wake_armed) -contains $d)",

@@ -26,6 +26,8 @@ jobs:
               .match(/^VERSIONE = "(\d+\.\d+\.\d+-(?:beta\.\d+|rc\.[1-9]))"\r?$/m)?.[1]
             if (!versione || context.ref !== 'refs/tags/v' + versione)
               throw Error('Il tag non corrisponde alla versione compilata')
+            if (versione.startsWith('2.') && !['2.0.0-beta.1'].includes(versione))
+              throw Error('Versione non ancora autorizzata')
             if (versione.startsWith('1.8.0-') && !['1.8.0-beta.12', '1.8.0-beta.13', '1.8.0-beta.14', '1.8.0-beta.15', '1.8.0-beta.16', '1.8.0-beta.17', '1.8.0-beta.18', '1.8.0-beta.19', '1.8.0-beta.20', '1.8.0-beta.21', '1.8.0-beta.22', '1.8.0-beta.23', '1.8.0-beta.24', '1.8.0-beta.25', '1.8.0-beta.26', '1.8.0-beta.27', '1.8.0-beta.28', '1.8.0-beta.29', '1.8.0-beta.30', '1.8.0-beta.31', '1.8.0-beta.32', '1.8.0-beta.33', '1.8.0-beta.34', '1.8.0-beta.35', '1.8.0-beta.36', '1.8.0-beta.37', '1.8.0-beta.38'].includes(versione)) {
               if (!/^1\.8\.0-rc\.[1-9]$/.test(versione))
                 throw Error('Dopo la beta.16 usare rc.1 fino a rc.9')
@@ -155,9 +157,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $v = $env:GITHUB_REF_NAME.Substring(1)
-          $exe = "pacchetti/MyCinema_Setup_$v.exe"
-          $apk = "pacchetti/MyCinema_Android_$v.apk"
-          $ipa = "pacchetti/MyCinema_iPhone_$v.ipa"   # unsigned: each owner signs it with their own Apple ID
+          $exe = "pacchetti/CineFresh_Setup_$v.exe"
+          $apk = "pacchetti/CineFresh_Android_$v.apk"
+          $ipa = "pacchetti/CineFresh_iPhone_$v.ipa"   # unsigned: each owner signs it with their own Apple ID
           foreach ($file in $exe, $apk, $ipa) {
             if ((Get-Item -LiteralPath $file).Length -le 0) { throw "Pacchetto mancante o vuoto" }
           }
@@ -166,8 +168,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Verifica obbligatoria apksigner fallita" }
           # The TV package is only files of this commit: it is put together here, without a compiled artifact to check.
           python strumenti/pacchetto_tv.py pacchetti
-          $tv = "pacchetti/MyCinema_TV_$v.zip"
+          $tv = "pacchetti/CineFresh_TV_Samsung_Tizen_$v.zip"
           if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $tv).Length -le 0) { throw "Pacchetto TV mancante" }
           $note = (Get-Content NOVITA.md -Raw -Encoding utf8) -split '(?m)^## Novità della ', 2
           $note[0].Trim() | Set-Content note-beta.md -Encoding utf8
-          gh release create $env:GITHUB_REF_NAME $exe $apk $tv $ipa --verify-tag --prerelease --title "MyCinema $v" --notes-file note-beta.md
+          gh release create $env:GITHUB_REF_NAME $exe $apk $tv $ipa --verify-tag --prerelease --title "CineFresh $v" --notes-file note-beta.md

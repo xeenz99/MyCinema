@@ -243,6 +243,7 @@ import SwiftUI
             conto += 1
             if conto > v.prossimoDopo { return prossimo() }
         }
+        if n % 60 == 0 { diario() }
         guard n % 10 == 0 else { return }
         salva(aperto: true); tendina()
         if !v.sessione.isEmpty {
@@ -250,6 +251,13 @@ import SwiftUI
             let q = sequenza, p = pos, f = inPausa
             Task { if (try? await pc.battito(v.sessione, p, pausa: f, q)) == false, video?.sessione == v.sessione { if inPausa { scaduta = p } else { apri(p, audio) } } }
         }
+    }
+    /// Una riga al minuto nel registro: se l'audio o l'immagine fanno scatti, dice se è la rete, il video o il telefono.
+    private func diario() {
+        guard let i = player.currentItem, !inPausa else { return }
+        let e = i.accessLog()?.events ?? [], uscita = AVAudioSession.sharedInstance().currentRoute.outputs.first?.portType.rawValue ?? "?"
+        let avanti = i.loadedTimeRanges.map(\.timeRangeValue).map { $0.end.seconds }.max().map { Int($0 - pos) } ?? 0
+        Registro.scrivi("video: a \(Int(pos)) s, pronti \(avanti) s, soste \(e.map { max(0, $0.numberOfStalls) }.reduce(0, +)), immagini perse \(e.map { max(0, $0.numberOfDroppedVideoFrames) }.reduce(0, +)), errori \(i.errorLog()?.events.count ?? 0), audio su \(uscita)")
     }
     func salvaOra() { salva(aperto: true) }
     private func salva(aperto: Bool, fino: Double? = nil) {

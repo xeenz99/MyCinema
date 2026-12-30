@@ -44,7 +44,7 @@ jobs:
             versioni.delete('1.7.3')
             for (const v of versioni) {
               const release = pubblicate.find(r => r.tag_name === 'v' + v)
-              if (!release?.assets.some(a => a.name === 'MyCinema_Setup_' + v + '.exe' && a.size > 0))
+              if (!release?.assets.some(a => ['MyCinema', 'CineFresh'].some(n => a.name === n + '_Setup_' + v + '.exe') && a.size > 0))
                 throw Error('Installer assente per ' + v)
             }
             core.info('Ultima stabile ' + stabile.tag_name + ', ultima beta ' + beta.tag_name)
@@ -137,7 +137,7 @@ jobs:
                 if (owner == (uint)pid && IsWindowVisible(h)) {
                   StringBuilder title = new StringBuilder(256);
                   GetWindowText(h, title, title.Capacity);
-                  if (title.ToString().Contains("MyCinema")) { found = h; return false; }
+                  if (title.ToString().Contains("CineFresh")) { found = h; return false; }
                 }
                 return true;
               }, IntPtr.Zero);
@@ -233,7 +233,7 @@ jobs:
           Start-Sleep -Seconds 8
           Get-Process MyCinema -ErrorAction SilentlyContinue | Stop-Process -Force
           if (-not (Test-Path "$dir\MyCinema.exe")) { throw "la 1.7.3 non è installata come previsto" }
-          $p = Start-Process "dist\MyCinema_Setup_$env:VERSIONE.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru
+          $p = Start-Process "dist\CineFresh_Setup_$env:VERSIONE.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru
           if (-not $p.WaitForExit(300000)) { throw "aggiornamento bloccato" }
           if ($p.ExitCode -ne 0) { throw "aggiornamento fallito: $($p.ExitCode)" }
           $righe = @(Get-Content "$dir\active.txt")
@@ -260,7 +260,7 @@ jobs:
           # aggiornamento successivo: la 1.7.3 non serve più come precedente e va eliminata
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=$env:VERSIONE-dopo" "/DVersionInfoVersion=1.0.0.1" "/O$env:RUNNER_TEMP\extra" installer\MyCinema.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC (versione successiva) fallito" }
-          $p = Start-Process "$env:RUNNER_TEMP\extra\MyCinema_Setup_$env:VERSIONE-dopo.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru
+          $p = Start-Process "$env:RUNNER_TEMP\extra\CineFresh_Setup_$env:VERSIONE-dopo.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru
           if (-not $p.WaitForExit(300000)) { throw "aggiornamento successivo bloccato" }
           Start-Sleep -Seconds 8
           Get-Process MyCinema, MyCinemaLauncher -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -274,7 +274,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: MyCinema-Installer
-          path: dist/MyCinema_Setup_*.exe
+          path: dist/CineFresh_Setup_*.exe
           if-no-files-found: error
       - uses: actions/upload-artifact@v6
         if: always()
@@ -304,13 +304,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download "v$env:PRECEDENTE" --repo $env:GITHUB_REPOSITORY --pattern "MyCinema_Setup_$env:PRECEDENTE.exe" --dir pacchetti
+          gh release download "v$env:PRECEDENTE" --repo $env:GITHUB_REPOSITORY --pattern "MyCinema_Setup_$env:PRECEDENTE.exe" --pattern "CineFresh_Setup_$env:PRECEDENTE.exe" --dir pacchetti
       - name: Installa, aggiorna e controlla la versione di ritorno
         run: |
           $ErrorActionPreference = 'Stop'
           $dir = Join-Path $env:RUNNER_TEMP 'collaudo'
           function Installa-Versione([string]$versione) {
-            $file = "pacchetti\MyCinema_Setup_$versione.exe"
+            # Fino alla 1.8 il pacchetto si chiamava MyCinema.
+            $file = "CineFresh", "MyCinema" | ForEach-Object { "pacchetti\${_}_Setup_$versione.exe" } | Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $file) { throw "Pacchetto $versione mancante" }
             $processo = Start-Process $file -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$dir","/TASKS=" -PassThru
             if (-not $processo.WaitForExit(240000)) { throw "Installazione $versione bloccata" }
             if ($processo.ExitCode -ne 0) { throw "Installazione $versione fallita" }

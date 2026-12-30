@@ -381,10 +381,10 @@ fun SchermataScaricati(voci: List<Scaricato>, libero: Long, seguite: Map<String,
                 Scaricato.Stato.PRONTO -> if (s.visto) stringResource(R.string.watched) else if (s.posizione >= 10) stringResource(R.string.resume_at, orologio(s.posizione.toInt())) else peso(s.totale)
                 Scaricato.Stato.IN_CORSO -> stringResource(R.string.downloading, s.percentuale, peso(s.totale)) + if (s.cavo) " · " + stringResource(R.string.by_cable) else ""
                 Scaricato.Stato.IN_ATTESA_WIFI -> stringResource(R.string.waiting_wifi)
-                Scaricato.Stato.PREPARO -> stringResource(R.string.preparing, s.percentuale)
+                Scaricato.Stato.PREPARO -> if (s.prima > 1) stringResource(R.string.in_queue, s.prima) else if (s.prima == 1) stringResource(R.string.next_in_queue) else stringResource(R.string.preparing, s.percentuale)
                 Scaricato.Stato.IN_CODA -> stringResource(R.string.queued)
                 Scaricato.Stato.FALLITO -> stringResource(R.string.download_failed)
-            }
+            } + if (s.comera && !s.visto && s.stato != Scaricato.Stato.FALLITO) "\n" + stringResource(R.string.as_it_is) else ""
             val barra = if (!pronto) s.percentuale else if (!s.visto && s.durata > 0) (s.posizione * 100 / s.durata).toInt() else 0
             RigaTitolo(s.poster, s.titolo, listOf(s.sotto, stato).filter { it.isNotEmpty() }.joinToString("\n"), if (pronto || s.stato == Scaricato.Stato.FALLITO) ({ guarda(s) }) else null, barra = barra) {
                 val nome = stringResource(if (pronto) R.string.delete_download else R.string.stop_download, s.titolo + " " + s.sotto)
@@ -506,7 +506,7 @@ fun SchermataNotifiche(o: JSONObject, indietro: () -> Unit, cancella: (Long?) ->
     }
 }
 
-class GestiImpostazioni(val avvisi: (Boolean) -> Unit = {}, val lingua: (String) -> Unit = {}, val soloWifi: (Boolean) -> Unit = {}, val saltaSigle: (Boolean) -> Unit = {}, val indirizzo: () -> Unit = {}, val sveglia: (() -> Unit)? = null, val esci: () -> Unit = {}, /** «spegni» o «sospendi» il PC. */ val arresto: (String) -> Unit = {}, val segnala: () -> Unit = {}, /** La versione nuova dell'app e come prenderla; null se è già a posto. */ val aggiorna: Pair<String, () -> Unit>? = null, val pc: (String, Any) -> Unit = { _, _ -> })
+class GestiImpostazioni(val caffe: () -> Unit = {}, val avvisi: (Boolean) -> Unit = {}, val lingua: (String) -> Unit = {}, val soloWifi: (Boolean) -> Unit = {}, val saltaSigle: (Boolean) -> Unit = {}, val indirizzo: () -> Unit = {}, val sveglia: (() -> Unit)? = null, val esci: () -> Unit = {}, /** «spegni» o «sospendi» il PC. */ val arresto: (String) -> Unit = {}, val segnala: () -> Unit = {}, /** La versione nuova dell'app e come prenderla; null se è già a posto. */ val aggiorna: Pair<String, () -> Unit>? = null, val pc: (String, Any) -> Unit = { _, _ -> })
 
 @Composable
 fun SchermataImpostazioni(app: String, indirizzo: String, avvisi: Boolean, soloWifi: Boolean, saltaSigle: Boolean, lingua: String, pc: JSONObject?, indietro: () -> Unit, g: GestiImpostazioni) = PaginaElenco(stringResource(R.string.settings), indietro) {
@@ -548,6 +548,7 @@ fun SchermataImpostazioni(app: String, indirizzo: String, avvisi: Boolean, soloW
     if (pc != null) item { Text(stringResource(R.string.on_pc_only), Modifier.padding(horizontal = lato, vertical = 12.dp), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp) }
     sezione(R.string.help_info)
     item { RigaAzione(stringResource(R.string.report), stringResource(R.string.report_help), premi = g.segnala) }
+    item { RigaAzione(stringResource(R.string.coffee), stringResource(R.string.coffee_help), premi = g.caffe) }
     item { androidx.compose.foundation.Image(painterResource(R.drawable.ic_tmdb), "TMDB", Modifier.padding(horizontal = lato, vertical = 8.dp)) }
     item { Text(stringResource(R.string.sources_text), Modifier.padding(horizontal = lato), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp) }
     item { Text(stringResource(R.string.versions, app, pc?.testo("versione")?.ifEmpty { null } ?: "—"), Modifier.padding(lato), color = Colori.debole, fontSize = 13.sp) }

@@ -453,7 +453,7 @@ def prova_percorsi_dal_telefono_e_ritorno():
         non_valido = "…\\x #0000000000"
         prima = len(ricevuto)
         r = Pagine.fai(p, {"azione": "finta", "dettagli": {"sorgente": ["percorso: " + non_valido]}, "_remoto": True})
-        assert r == {"ok": False, "errore": "La pagina è vecchia (MyCinema sul PC è stato riavviato): aggiornala e riprova."}, r
+        assert r == {"ok": False, "errore": "La pagina è vecchia (CineFresh sul PC è stato riavviato): aggiornala e riprova."}, r
         assert len(ricevuto) == prima, ricevuto                 # l'azione non deve partire
 
         # il caso reale più comune: la Raccolta rimanda il segnaposto da solo, ma il PC è stato riavviato

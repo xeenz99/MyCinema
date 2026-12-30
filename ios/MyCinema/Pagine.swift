@@ -328,7 +328,7 @@ struct ContenutoConsigliati: View {
                         }
                     }
                 }
-            } else { Vuoto(o.d["tmdb"] == nil || o.si("tmdb") ? tr("MyCinema sta calcolando: fra poco compare qui.", "MyCinema is working on it: it will appear here shortly.") : tr("Per i consigli serve la chiave TMDB nelle impostazioni del PC.", "Suggestions need the TMDB key in the PC settings.")) }
+            } else { Vuoto(o.d["tmdb"] == nil || o.si("tmdb") ? tr("CineFresh sta calcolando: fra poco compare qui.", "CineFresh is working on it: it will appear here shortly.") : tr("Per i consigli serve la chiave TMDB nelle impostazioni del PC.", "Suggestions need the TMDB key in the PC settings.")) }
         }
     }
     static func perche(_ v: Voce) -> String {
@@ -345,7 +345,7 @@ struct ContenutoStatistiche: View {
     let o: J
     var body: some View {
         Pagina1(titolo: tr("Statistiche", "Statistics")) {
-            if !o.si("pronta") { Vuoto(tr("MyCinema sta calcolando: fra poco compare qui.", "MyCinema is working on it: it will appear here shortly.")) } else {
+            if !o.si("pronta") { Vuoto(tr("CineFresh sta calcolando: fra poco compare qui.", "CineFresh is working on it: it will appear here shortly.")) } else {
                 let numeri = [("ore", tr("in tutto", "in total")), ("ore_oggi", tr("oggi", "today")), ("ore_7", tr("ultimi 7 giorni", "last 7 days")), ("ore_30", tr("ultimi 30 giorni", "last 30 days")), ("episodi_visti", tr("episodi visti", "episodes watched")), ("film_visti", tr("film visti", "movies watched")), ("spazio_tot", tr("sul disco", "on disk"))].filter { !o.testo($0.0).isEmpty }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
                     ForEach(numeri, id: \.0) { k, nome in
@@ -385,7 +385,7 @@ struct ContenutoRaccolta: View {
         let dubbi = ContenutoRaccolta.gruppi(o.lista("dubbi")), storico = Array(o.lista("storico").prefix(20))
         Pagina1(titolo: tr("Raccolta", "Collection")) {
             Riquadro {
-                Text(o.si("in_corso") ? tr("MyCinema sta controllando i file.", "MyCinema is checking the files.") : o.si("auto") ? tr("I file nuovi vengono sistemati da soli.", "New files are filed automatically.") : tr("I file nuovi si sistemano solo quando lo chiedi.", "New files are filed only when you ask.")).font(.subheadline)
+                Text(o.si("in_corso") ? tr("CineFresh sta controllando i file.", "CineFresh is checking the files.") : o.si("auto") ? tr("I file nuovi vengono sistemati da soli.", "New files are filed automatically.") : tr("I file nuovi si sistemano solo quando lo chiedi.", "New files are filed only when you ask.")).font(.subheadline)
                 if !o.si("in_corso") { Button(tr("Controlla ora", "Check now")) { stato.fai("raccogli") }.buttonStyle(Pieno(principale: false)) }
             }.padding(.top, 8)
             Sezione(tr("Da controllare", "To check"))
@@ -512,11 +512,14 @@ struct PaginaScaricati: View {
         }
     }
     static func stato(_ x: Scaricato) -> String {
+        fase(x) + (x.comera == true && !x.visto && x.fase != .fallito ? "\n" + tr("Originale: di questo non c'è una copia più leggera", "Original: there is no lighter copy of this one") : "")
+    }
+    private static func fase(_ x: Scaricato) -> String {
         switch x.fase {
         case .pronto: return x.visto ? tr("Visto", "Watched") : x.posizione >= 10 ? tr("Riprendi ", "Resume ") + orologio(x.posizione) : peso(x.totale)
         case .corso: return tr("Scarico: \(x.pct)% di \(peso(x.totale))", "Downloading: \(x.pct)% of \(peso(x.totale))")
         case .preparo: return tr("Il PC lo prepara: \(x.pct)%", "The PC is preparing it: \(x.pct)%")
-        case .coda: return tr("In attesa", "Waiting")
+        case .coda: return tr("In coda", "In the queue")
         case .fallito: return x.errore.isEmpty ? tr("Interrotto: tocca per riprendere", "Stopped: tap to resume") : x.errore + tr(" · Tocca per riprovare", " · Tap to retry")
         }
     }
@@ -537,7 +540,7 @@ struct GuardaSu: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(tr("Guarda su un altro dispositivo", "Watch on another device")).font(.title3.weight(.bold)).padding(.horizontal, 20).padding(.top, 24).accessibilityAddTraits(.isHeader)
                 if let t = trovati {
-                    if t.isEmpty { Vuoto(tr("Nessun dispositivo pronto. Apri MyCinema sull'altro dispositivo e riprova.", "No device ready. Open MyCinema on the other device and try again.")) }
+                    if t.isEmpty { Vuoto(tr("Nessun dispositivo pronto. Apri CineFresh sull'altro dispositivo e riprova.", "No device ready. Open CineFresh on the other device and try again.")) }
                     ForEach(Array(t.enumerated()), id: \.offset) { _, d in
                         Button { manda(d) } label: {
                             HStack(spacing: 14) { Image(systemName: GuardaSu.icona(d.testo("nome") + " " + d.testo("app"))).frame(width: 28).foregroundColor(Colori.accento); VStack(alignment: .leading) { Text(d.testo("nome")); Text([d.testo("app"), d.testo("sta_guardando")].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundColor(Colori.debole) } }
@@ -571,6 +574,7 @@ struct ScegliScarico: View {
     let serie: SchedaSerie
     let stagione: Stagione
     var episodio: Episodio?
+    @State private var pesi: Pesi?
     private func cosa(_ e: Episodio) -> Cosa { .episodio(serie: serie.base.id, st: e.st, ep: e.ep) }
     private func inFila(_ quali: [Episodio]) {
         chiudi()
@@ -593,6 +597,16 @@ struct ScegliScarico: View {
                 if !mancano.isEmpty {
                     Button(tr("Tutta la stagione (\(mancano.count) episodi)", "The whole season (\(mancano.count) episodes)")) { inFila(mancano) }.buttonStyle(Pieno(principale: false))
                 }
+                if !mancano.isEmpty {
+                    Text(tr("Qualità per più episodi", "Quality for several episodes")).font(.subheadline.weight(.semibold)).padding(.top, 6)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack {
+                            Pastiglia(testo: tr("Adatto a questo iPhone", "Fit for this iPhone"), attiva: !s.originale) { s.originale = false }
+                            Pastiglia(testo: tr("Originale", "Original"), attiva: s.originale) { s.originale = true }
+                        }
+                    }
+                    if let p = pesi { Text(ScegliScarico.quanto(p, originale: s.originale, mancano.count)).font(.footnote).foregroundColor(Colori.debole) }
+                }
                 AncheSu()
                 if serie.daVedere != nil {
                     Text(tr("Tieni pronti i prossimi episodi", "Keep the next episodes ready")).font(.subheadline.weight(.semibold)).padding(.top, 6)
@@ -603,5 +617,15 @@ struct ScegliScarico: View {
                 }
             }.padding(24)
         }.foregroundColor(Colori.testo).background(Colori.pannello.ignoresSafeArea()).presentationDetents([.medium, .large]).task { await stato.cercaAltri() }
+            .task {   // il primo che manca dice quanto pesano gli altri, più o meno
+                guard let primo = mancano.first, let o = try? await stato.pc?.statoScarico(cosa(primo), largo: Scarichi.schermo) else { return }
+                pesi = Pesi(adatta: Int64(o.ogg("adatto")?.num("byte") ?? 0), originale: Int64(o.num("byte")))
+            }
+    }
+    struct Pesi { let adatta, originale: Int64 }
+    static func quanto(_ p: Pesi, originale: Bool, _ quanti: Int) -> String {
+        let manca = !originale && p.adatta <= 0, uno = originale || manca ? p.originale : p.adatta
+        return (manca ? tr("Per questi episodi non c'è una copia più leggera. ", "There is no lighter copy of these episodes. ") : "")
+            + tr("Circa \(peso(uno)) a episodio, \(peso(uno * Int64(quanti))) per tutta la stagione.", "About \(peso(uno)) per episode, \(peso(uno * Int64(quanti))) for the whole season.")
     }
 }

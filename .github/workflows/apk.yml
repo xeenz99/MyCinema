@@ -74,11 +74,11 @@ jobs:
       - name: Prepara il file
         run: |
           mkdir -p uscita
-          cp android/app/build/outputs/apk/release/app-release.apk "uscita/MyCinema_Android_${VERSIONE}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "uscita/CineFresh_Android_${VERSIONE}.apk"
           ls -l uscita
       - name: Regressione apksigner sul pacchetto compilato (valido, alterato, firma diversa)
         run: |
-          MYCINEMA_TEST_APK="uscita/MyCinema_Android_${VERSIONE}.apk" python prove/prove_gate_pubblicazione.py ProveFirmaAPK.test_apk_reale
+          MYCINEMA_TEST_APK="uscita/CineFresh_Android_${VERSIONE}.apk" python prove/prove_gate_pubblicazione.py ProveFirmaAPK.test_apk_reale
       - uses: actions/upload-artifact@v6
         with:
           name: MyCinema-Android

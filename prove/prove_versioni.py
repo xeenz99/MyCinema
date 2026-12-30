@@ -216,7 +216,7 @@ class ProveInstallazione(unittest.TestCase):
         digest = "sha256:" + hashlib.sha256(b"installer originale").hexdigest()
         info = aggiornamenti._info_release({
             "tag_name": "v1.8.0",
-            "assets": [{"name": "setup.exe", "browser_download_url": "https://github.com/xeenz99/MyCinema/releases/download/v1.8.0/setup.exe",
+            "assets": [{"name": "setup.exe", "browser_download_url": "https://github.com/xeenz99/CineFresh/releases/download/v1.8.0/setup.exe",
                         "digest": digest}],
         })
         self.assertEqual(info["digest_installer"], digest)
@@ -236,15 +236,24 @@ class ProveInstallazione(unittest.TestCase):
                 scarica.assert_not_called()
                 temporaneo.assert_not_called()
 
+    def test_la_pagina_di_prima_diventa_quella_nuova(self):
+        """The address of the old page written by hand would never find CineFresh; any other one stays."""
+        with tempfile.TemporaryDirectory() as d, patch.object(aggiornamenti.android, "cartella_dati", return_value=d):
+            self.assertEqual(aggiornamenti.repo(), "xeenz99/CineFresh")
+            for scritto, atteso in (("xeenz99/MyCinema", "xeenz99/CineFresh"), ("altri/Prova", "altri/Prova"), ("../x", "xeenz99/CineFresh")):
+                Path(d, "aggiornamenti.json").write_text(json.dumps({"repo": scritto}), encoding="utf-8")
+                self.assertEqual(aggiornamenti.repo(), atteso)
+        self.assertTrue(aggiornamenti._piu_nuova(aggiornamenti.VERSIONE, "1.8.0-beta.38"))   # MyCinema finds it by itself
+
     def test_origine_pacchetto_vincolata_a_repository_e_tag(self):
-        with patch.object(aggiornamenti, "repo", return_value="xeenz99/MyCinema"):
+        with patch.object(aggiornamenti, "repo", return_value="xeenz99/CineFresh"):
             self.assertTrue(aggiornamenti._url_pacchetto_valido(
-                "https://github.com/xeenz99/MyCinema/releases/download/v1.8.0/setup.exe", "1.8.0", True))
+                "https://github.com/xeenz99/CineFresh/releases/download/v1.8.0/setup.exe", "1.8.0", True))
             self.assertTrue(aggiornamenti._url_pacchetto_valido(
-                "https://api.github.com/repos/xeenz99/MyCinema/zipball/v1.8.0", "1.8.0", False))
-            for url in ("http://github.com/xeenz99/MyCinema/releases/download/v1.8.0/setup.exe",
+                "https://api.github.com/repos/xeenz99/CineFresh/zipball/v1.8.0", "1.8.0", False))
+            for url in ("http://github.com/xeenz99/CineFresh/releases/download/v1.8.0/setup.exe",
                         "https://github.com/altro/MyCinema/releases/download/v1.8.0/setup.exe",
-                        "https://github.com/xeenz99/MyCinema/releases/download/v1.7.9/setup.exe",
+                        "https://github.com/xeenz99/CineFresh/releases/download/v1.7.9/setup.exe",
                         "https://github.com@esempio.invalid/xeenz99/MyCinema/releases/download/v1.8.0/setup.exe"):
                 self.assertFalse(aggiornamenti._url_pacchetto_valido(url, "1.8.0", True))
 
@@ -257,10 +266,10 @@ class ProveInstallazione(unittest.TestCase):
         # A regression to urlopen must fail without making a real network request.
         self.enterContext(patch.object(aggiornamenti.urllib.request, "urlopen",
                                        side_effect=AssertionError("unexpected unguarded download")))
-        installer = "https://github.com/xeenz99/MyCinema/releases/download/v1.8.0/setup.exe"
+        installer = "https://github.com/xeenz99/CineFresh/releases/download/v1.8.0/setup.exe"
         asset = "https://release-assets.githubusercontent.com/asset?token=fixture"
-        sorgente = "https://api.github.com/repos/xeenz99/MyCinema/zipball/v1.8.0"
-        zip_url = "https://codeload.github.com/xeenz99/MyCinema/legacy.zip/refs/tags/v1.8.0"
+        sorgente = "https://api.github.com/repos/xeenz99/CineFresh/zipball/v1.8.0"
+        zip_url = "https://codeload.github.com/xeenz99/CineFresh/legacy.zip/refs/tags/v1.8.0"
 
         class Trasporto(BaseHandler):
             handler_order = 50

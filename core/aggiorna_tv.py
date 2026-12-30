@@ -20,7 +20,7 @@ from core.versione import VERSIONE
 
 APP = "MyCinema per TV"
 PACCHETTO = "MyCinemaTV"
-PROFILO = "MyCinema"         # quello di ISTRUZIONI.txt
+PROFILI = ("MyCinema", "CineFresh")   # quello di ISTRUZIONI.txt; prima il nome vecchio: la TV vuole sempre lo stesso certificato
 PORTA_TV = 26101
 PORTA_SDB = 26099            # il programma di collegamento, su questo PC
 MASSIMO = 20 * 1024 * 1024
@@ -112,7 +112,7 @@ def programmi():
 
 
 def profilo(cartella):
-    """Il certificato da usare: «MyCinema» come nelle istruzioni, altrimenti quello scelto in Tizen Studio."""
+    """Il certificato da usare: quello delle istruzioni, altrimenti quello scelto in Tizen Studio."""
     dati = [os.path.join(os.path.expanduser("~"), "tizen-studio-data"), cartella + "-data"]
     try:
         with open(os.path.join(cartella, "sdk.info"), encoding="utf-8", errors="replace") as f:
@@ -127,10 +127,10 @@ def profilo(cartella):
         except (OSError, ET.ParseError):
             continue
         nomi = [p.get("name") for p in radice.iter("profile")]
-        nome = PROFILO if PROFILO in nomi else radice.get("active")
+        nome = next((p for p in PROFILI if p in nomi), radice.get("active"))
         if nome in nomi and re.fullmatch(r"[\w .-]{1,60}", nome):
             return nome
-    return PROFILO
+    return PROFILI[-1]
 
 
 def _riga(comando):
@@ -205,7 +205,7 @@ def aggiorna(ident, log=lambda *_a: None, stop=None):
     tizen, sdb, cartella = programmi()
     log(lingua.t("tv_app.scarico"))
     try:
-        zip_tv = aggiorna_app.pacchetto("TV")
+        zip_tv = aggiorna_app.pacchetto(aggiorna_app.TV)
     except (OSError, aggiorna_app.aggiornamenti.ControlloNonDisponibile):
         logging.warning("TV: pacchetto non disponibile", exc_info=True)
         zip_tv = None

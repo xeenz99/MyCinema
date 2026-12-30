@@ -11,6 +11,7 @@ import threading
 import urllib.request
 
 from core import impostazioni, rete_sicura
+from core.versione import REPO
 
 SERVER = "https://ntfy.sh"
 
@@ -83,14 +84,14 @@ def avvisa_beta(versione, novita, *, da_provare):
     if not sintesi or len(sintesi) > 250 or re.search(
             r"(?i)\bpin\b|chiav[ei]|password|segreto|token|credenzial|api[_-]?key|://|ntfy\.sh", sintesi):
         return "Notifica non inviata, controlla il testo pubblico."
-    link = f"https://github.com/xeenz99/MyCinema/releases/tag/v{versione}"
+    link = f"https://github.com/{REPO}/releases/tag/v{versione}"
     try:
         if not argomento(crea=False):
             return "Notifica non inviata, argomento ntfy non configurato."
         if not attive():
             return "Notifica non inviata, notifiche ntfy disattivate."
         tipo = "RC" if "-rc." in versione else "beta"
-        if invia(f"Nuova {tipo} MyCinema {versione}", f"{sintesi}\n{link}",
+        if invia(f"Nuova {tipo} CineFresh {versione}", f"{sintesi}\n{link}",
                  click=link, attendi=True, priorita=4):
             return "Notifica accettata da ntfy."
     except Exception:

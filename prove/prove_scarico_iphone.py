@@ -171,6 +171,55 @@ class Preparazione(unittest.TestCase):
         self.assertEqual(esito, ["Annullato"])
         self.assertEqual([x for x in os.listdir(self.dove) if x.startswith(scarico_iphone.NOME)], [])
 
+    def test_percentuale_con_pochi_sottotitoli(self):
+        """FFmpeg declares the time of the slowest track: with two lines of subtitles it stood still, then jumped."""
+        file, info = self.film(secondi=100)
+        righe = ["frame=600", "out_time_us=2000000", "frame=1200", "out_time_us=N/A", "frame=1100", "out_time_us=2000000", "frame=1800"]
+        visti, lavoro = [], scarico_iphone.Lavoro(file, info)
+
+        class Processo:
+            returncode = 0
+            stdout = None
+
+            def poll(self):
+                return 0
+
+            def wait(self, _=None):
+                return 0
+
+        def uscita():
+            for r in righe:
+                yield r + "\n"
+                visti.append(round(lavoro.frazione, 2))
+        p = Processo()
+        p.stdout = type("Uscita", (), {"__iter__": lambda s: uscita(), "close": lambda s: None})()
+        vero = subprocess.Popen
+        with patch.object(scarico_iphone.subprocess, "Popen", side_effect=lambda c, **k: p if c == ["ffmpeg", "prova"] else vero(c, **k)):
+            self.assertTrue(self.s._ffmpeg(lavoro, ["ffmpeg", "prova"]))
+        self.assertEqual(visti, [.25, .25, .5, .5, .5, .5, .75])
+
+    def test_uno_alla_volta_in_ordine(self):
+        """The others wait their turn, in the order they were asked, and the phone knows how many come first."""
+        file = [self.film(f"{n}.mkv")[0] for n in range(3)]
+        info, via, fatti = controllo_file.leggi(file[0]), threading.Event(), []
+
+        def crea(l):
+            fatti.append(os.path.basename(l.percorso))
+            via.wait(20)
+        with patch.object(self.s, "_crea", side_effect=crea):
+            lavori = [self.s.avvia(f, info) for f in file]
+            for _ in range(100):
+                if fatti:
+                    break
+                time.sleep(.02)
+            self.assertEqual([(self.s.stato(f)["stato"], self.s.stato(f)["prima"]) for f in file], [("preparo", 0), ("coda", 1), ("coda", 2)])
+            self.assertTrue(self.s.annulla(file[1]))
+            self.assertTrue(lavori[1].finito.wait(5))   # cancelled in the queue: gone at once
+            self.assertEqual(self.s.stato(file[2])["prima"], 1)
+            via.set()
+            self.assertTrue(lavori[2].finito.wait(20))
+        self.assertEqual(fatti, ["0.mkv", "2.mkv"])
+
     def test_senza_spazio(self):
         file, info = self.film()
         with patch.object(scarico_iphone, "RISERVA", 10 ** 18), self.assertLogs(level="WARNING"), self.assertRaisesRegex(scarico_iphone.ErroreScarico, "spazio"):

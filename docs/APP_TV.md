@@ -16,7 +16,7 @@ Status: complete for a first test version (23 Dec 2026), shipped with beta.29. T
 `python strumenti/pacchetto_tv.py` makes `MyCinema_TV_<version>.zip`: unsigned `.wgt`, `INSTALLA.cmd`, `ISTRUZIONI.txt`. Samsung wants a certificate tied to the TV and to the owner's Samsung account: the script signs and installs with Tizen Studio on the PC.
 
 ## Update from the PC (beta.38)
-`core/aggiorna_tv.py`: the TV says its version with `/api/comandi` (older apps do not, and count as old). With the app open and behind, Settings › Phone shows one row with «Update»; a notification says it once per version. PC-only action, never with a video open. It takes the official zip of the version installed on the PC (digest checked), signs the app with the owner's Tizen Studio profile («MyCinema», otherwise the active one), installs it, opens it again and closes the connection it had opened. It never removes the app and never turns developer mode on. The old way (`INSTALLA.cmd`) still works.
+`core/aggiorna_tv.py`: the TV says its version with `/api/comandi` (older apps do not, and count as old). With the app open and behind, Settings › Phone and TV shows one row with «Update»; a notification says it once per version. PC-only action, never with a video open. It takes the official zip of the version installed on the PC (digest checked), signs the app with the owner's Tizen Studio profile («MyCinema», otherwise the active one), installs it, opens it again and closes the connection it had opened. It never removes the app and never turns developer mode on. The old way (`INSTALLA.cmd`) still works.
 
 ## Tests
 - `prove/prove_aggiorna_tv.py`: versions, order of the steps, every failure, real `.bat` quoting on Windows. TV and Samsung tools are simulated.

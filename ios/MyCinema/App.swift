@@ -72,8 +72,8 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
         svegliando = true
         Task {
             defer { svegliando = false }
-            for giro in 0..<20 {   // circa un minuto
-                if giro % 4 == 0 { Sveglia.manda(mac, pc.origine) }
+            for _ in 0..<20 {   // circa un minuto
+                Sveglia.manda(mac, Sveglia.indirizzi(pc.origine, UserDefaults.standard.string(forKey: "cavo " + pc.origine)))
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
                 if (try? await pc.chiedi("/api/biglietto", attesa: 2)) != nil { rileggi(); return }
             }
@@ -106,7 +106,7 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
         let chi = altri.filter { ancheSu.contains($0.id) }
         Task {
             let r = try? await pc.fai("scarica_su", ["telefoni": chi.map(\.id), "voci": voci.map { v in v.cosa.corpo.merging(["titolo": v.titolo, "sotto": v.sotto, "poster": v.poster ?? ""]) { a, _ in a } }])
-            if r?.si("ok") == true { let nomi = chi.map(\.nome).joined(separator: ", "); di(tr("Lo scaricherà anche \(nomi), appena apre MyCinema", "\(nomi) will download it too, as soon as MyCinema is open there")) } else { di(r?.opz("errore") ?? tr("Il PC non risponde.", "The PC does not answer.")) }
+            if r?.si("ok") == true { let nomi = chi.map(\.nome).joined(separator: ", "); di(tr("Lo scaricherà anche \(nomi), appena apre CineFresh", "\(nomi) will download it too, as soon as CineFresh is open there")) } else { di(r?.opz("errore") ?? tr("Il PC non risponde.", "The PC does not answer.")) }
         }
     }
     func di(_ testo: String?, annulla f: (() -> Void)? = nil) { annulla = f; avviso = testo }
@@ -186,7 +186,10 @@ struct DaGuardare: Identifiable { let id = UUID(); let cosa: Cosa; let nome: Str
             Avvisi.visti(v.compactMap { $0.intero("id") }.max() ?? 0)
         }
         Avvisi.permesso()
-        if let m = try? await pc.pagina("telefono_web").opz("mac"), Sveglia.pacchetto(m) != nil { UserDefaults.standard.set(m, forKey: "mac " + pc.origine) }
+        if let r = try? await pc.pagina("telefono_web"), let m = r.opz("mac"), Sveglia.pacchetto(m) != nil {
+            UserDefaults.standard.set(m, forKey: "mac " + pc.origine)
+            if let ip = r.opz("ip"), !ip.isEmpty { UserDefaults.standard.set(ip, forKey: "cavo " + pc.origine) }
+        }
         // La lingua di questo iPhone vale anche per i testi che scrive il PC; quella del PC non cambia.
         if UserDefaults.standard.string(forKey: "lingua_detta") != Lingua.codice, (try? await pc.fai("imposta", ["chiave": "lingua", "valore": Lingua.codice]))?.si("ok") == true { UserDefaults.standard.set(Lingua.codice, forKey: "lingua_detta") }
         chiestiQui()

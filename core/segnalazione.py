@@ -67,7 +67,7 @@ def crea(cosa="", dispositivo=None, app=None):
     from core import dispositivi
     from core.versione import VERSIONE
     imp, d = impostazioni.carica(), dispositivo if isinstance(dispositivo, dict) else {}
-    out = _parte("MyCinema", [f"Versione: {VERSIONE}", f"Quando: {dt.datetime.now():%Y-%m-%d %H:%M}", f"PC: {platform.system()} {platform.release()} ({platform.version()})"])
+    out = _parte("CineFresh", [f"Versione: {VERSIONE}", f"Quando: {dt.datetime.now():%Y-%m-%d %H:%M}", f"PC: {platform.system()} {platform.release()} ({platform.version()})"])
     out += _parte("Che cosa succede", [str(cosa or "").strip()[:4000] or "(non scritto)"])
     if d:
         out += _parte("Da quale dispositivo", [f"{nome}: {str(d.get(k))[:200]}" for k, nome in (("app", "App"), ("versione", "Versione"), ("sistema", "Sistema"), ("modello", "Modello"), ("pagina", "Pagina")) if d.get(k)])
@@ -79,7 +79,7 @@ def crea(cosa="", dispositivo=None, app=None):
                             "App collegate: " + (", ".join(sorted(str(v["app"]) for v in dispositivi.elenco())) or "nessuna")])
     out += _parte("Impostazioni", [f"{k}: {imp[k]}" for k in UTILI if k in imp])
     out += _parte("Registro del PC", _registro())
-    return f"MyCinema-segnalazione-{dt.datetime.now():%Y-%m-%d-%H%M%S}.txt", pulisci("\n".join(out), _segreti(imp))
+    return f"CineFresh-segnalazione-{dt.datetime.now():%Y-%m-%d-%H%M%S}.txt", pulisci("\n".join(out), _segreti(imp))
 
 
 def salva(nome, testo):

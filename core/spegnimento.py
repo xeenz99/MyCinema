@@ -95,7 +95,7 @@ def _attendi(app, a, stop=None, ogni=3):
                 logging.info("%s annullato", a.azione)
                 return False
             if _qualcuno(app, a):
-                logging.info("%s annullato: qualcuno sta usando MyCinema o il PC", a.azione)
+                logging.info("%s annullato: qualcuno sta usando CineFresh o il PC", a.azione)
                 return False
         forza = a.azione == "spegni" and bool(impostazioni.carica().get("spegni_forzato"))
         with _blocco:

@@ -65,7 +65,7 @@ def configurato():
 
 
 def _intestazioni(token=None):
-    h = {"Api-Key": impostazioni.carica().get("os_chiave", ""), "User-Agent": f"MyCinema v{VERSIONE}",
+    h = {"Api-Key": impostazioni.carica().get("os_chiave", ""), "User-Agent": f"CineFresh v{VERSIONE}",
          "Accept": "application/json", "Content-Type": "application/json"}
     if token:
         h["Authorization"] = f"Bearer {token}"
@@ -186,7 +186,7 @@ def _apri_download(link):
     if not _host_download(link):
         raise rete_sicura.DestinazioneNonConsentita()
     # The download token is part of the link; never attach API/account headers.
-    req = urllib.request.Request(link, headers={"User-Agent": f"MyCinema v{VERSIONE}"})
+    req = urllib.request.Request(link, headers={"User-Agent": f"CineFresh v{VERSIONE}"})
     return urllib.request.build_opener(_RedirectDownload()).open(req, timeout=30)
 
 

@@ -540,7 +540,7 @@ class App(Prova):
         """The phone as remote control: keys and text; then the PC switched off from the sofa, after a question."""
         base, chiave = self.pc.base.split("/?")
         with urllib.request.urlopen(f"{base}/api/pagina?nome=telecomando&{chiave}", timeout=20) as f:
-            [tv] = [v for v in json.load(f)["voci"] if v["app"] == "MyCinema per TV"]
+            [tv] = [v for v in json.load(f)["voci"] if v["app"] == "CineFresh per TV"]
 
         def ordina(**corpo):
             self.verifica(self.sul_pc("/api/comanda", dict(corpo, sessione=tv["sessione"]))["ok"], f"order {corpo}")
@@ -701,7 +701,7 @@ class App(Prova):
         self.premi("indietro")
         self.attendi("App.pila[0]==='home'&&document.querySelector('.riga')")
         self.premi("indietro")
-        self.testo("leave MyCinema?")
+        self.testo("leave CineFresh?")
         self.verifica("Stay" in self.fuoco(), "staying is the default")
         self.premi("ok")
         self.verifica(self.b.js("return !document.querySelector('.finestra')&&SIM.uscita===0"), "still in the app")

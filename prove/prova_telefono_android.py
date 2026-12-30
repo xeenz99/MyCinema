@@ -234,10 +234,10 @@ class Prova:
             time.sleep(2)
         raise Fallita("the emulator has no Wi-Fi: " + adb("shell", "dumpsys connectivity | grep NetworkAgentInfo")[:600])
 
-    def collega(self, sbagliato=False):
+    def collega(self, sbagliato=False):   # up to 1.8 the app was called MyCinema
         t = self.t
         t.avvia()
-        t.attendi(TESTI["address_title"], secondi=60)
+        t.attendi(TESTI["address_title"], "MyCinema address", secondi=60)
         t.scrivi("http://10.0.2.2:47672" if not sbagliato else "10.0.2.2")
         t.tocca(TESTI["connect"], esatto=True, senza_maiuscole=True)
         t.attendi("PIN", secondi=60)
@@ -261,7 +261,7 @@ class Prova:
             if apk == self.precedente:
                 self.t.avvia()   # the first start of the old web version on a phone just switched on can stay blank
                 try:
-                    self.t.attendi(TESTI["address_title"], secondi=40)
+                    self.t.attendi(TESTI["address_title"], "MyCinema address", secondi=40)
                 except Fallita:
                     adb("shell", "am", "force-stop", APP)
                 self.collega()

@@ -914,10 +914,10 @@ body { font-size: 15.5px; }
 #barra .logo .testo { font-family: var(--font-titoli); font-size: 20px; }
 
 /* logo */
-.logo-icona { background: none !important; box-shadow: 0 10px 28px -8px rgba(47, 224, 166, .5) !important; border-radius: 12px; }
+.logo-icona { background: none !important; box-shadow: 0 10px 28px -8px rgba(47, 224, 166, .25) !important; border-radius: 12px; }
 .logo-icona svg { width: 40px !important; height: 40px !important; stroke: none !important; }
 #barra .logo .testo { font-weight: 800; letter-spacing: -.02em; }
-#barra .logo .testo .fresh { color: #c9f24b; opacity: 1 !important; }
+#barra .logo .testo .fresh { color: #a9cf46; opacity: 1 !important; }
 /* menu più compatto: ci stanno tutte le voci */
 #barra .voci a, #barra .voci button, #barra .basso button, #barra .basso a { min-height: 38px; padding: 7px 13px; }
 #barra .separatore { height: 20px; margin: 4px 8px 1px; }

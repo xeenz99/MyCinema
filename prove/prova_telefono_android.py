@@ -351,9 +351,23 @@ class Prova:
         time.sleep(1)
         if not t.scelto("Italian") or t.scelto("English · Mono"):
             raise Fallita("audio not changed")
+        # «LINE n» is written at the second n: two seconds later it is seen at n + 2 (the picture carries its own time).
+        t.tocca("English", esatto=True)
+        t.tocca(TESTI["sub_large"], esatto=True)
+        for _ in range(4):
+            t.tocca(TESTI["sub_later"], esatto=True)
+        t.attendi("+2.0 s")
+        t.foto("pannello-sottotitoli")
         t.indietro()
         t.tasto("KEYCODE_MEDIA_PLAY")
-        t.in_riproduzione(dopo + 1)
+        t.in_riproduzione(dopo + 3)
+        t.foto("sottotitoli-spostati")
+        t.tasto("KEYCODE_MEDIA_PAUSE")
+        salvati = [json.loads(f.read_text(encoding="utf-8")) for f in Path(self.casa).rglob("scarti_sottotitoli.json")]
+        if not any(2.0 in v.values() for v in salvati):
+            raise Fallita(f"the PC did not keep the subtitle shift: {salvati}")
+        t.tasto("KEYCODE_MEDIA_PLAY")
+        t.in_riproduzione(dopo + 4)
         t.tasto("KEYCODE_MEDIA_PAUSE")   # while it plays the notification redraws all the time and Android 9 never lets it be read
         sessione = adb("shell", "dumpsys", "media_session").split("it.mycinema.app", 1)[-1]
         if any(TESTI[k].replace("%1$d", "10") not in sessione for k in ("back_n", "forward_n")):   # what the shade and the lock screen show from Android 13

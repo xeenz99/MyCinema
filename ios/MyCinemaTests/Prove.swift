@@ -605,6 +605,14 @@ final class RegoleNuoveProve: XCTestCase {
     }
 }
 
+/// The subtitles as the system player gives them, with the second of the video they belong to.
+private final class Lette: NSObject, AVPlayerItemLegibleOutputPushDelegate {
+    var viste: [(Double, String)] = []
+    func legibleOutput(_ output: AVPlayerItemLegibleOutput, didOutputAttributedStrings strings: [NSAttributedString], nativeSampleBuffers nativeSamples: [Any], forItemTime itemTime: CMTime) {
+        if let t = strings.last?.string, t.contains("LINE") { viste.append((itemTime.seconds, t.components(separatedBy: "LINE").last ?? t)) }
+    }
+}
+
 /// The real MyCinema server of this repository, with real files: sign-in, playback, track change, resume point.
 @MainActor final class ConIlPcProve: XCTestCase {
     struct Fermo: Error {}
@@ -652,6 +660,17 @@ final class RegoleNuoveProve: XCTestCase {
         await m.scegliSottotitolo(m.video?.sottotitoli.first?.indice)
         let gruppo = try await m.player.currentItem?.asset.loadMediaSelectionGroup(for: .legible)
         XCTAssertNotNil(gruppo.flatMap { m.player.currentItem?.currentMediaSelection.selectedMediaOption(in: $0) }, "subtitles on")
+        // «LINE n» is written at the second n: one second later must be seen at n + 1, and the video starts again from the same point.
+        XCTAssertTrue(m.puoSpostareSub)
+        let vecchio = m.player.currentItem, dove = m.pos
+        m.spostaSub(0.5); m.spostaSub(0.5)
+        try await finche("open again with the subtitles moved", 60) { m.player.currentItem !== vecchio && m.pos >= dove - 2 && !m.attesa || m.errore != nil }
+        XCTAssertNil(m.errore, stato()); XCTAssertEqual(m.scartoSub, 1); XCTAssertLessThan(m.pos, dove + 30)
+        let lette = Lette()
+        let uscita = AVPlayerItemLegibleOutput(); uscita.setDelegate(lette, queue: .main)
+        m.player.currentItem?.add(uscita)
+        try await finche("subtitles seen", 60) { lette.viste.count >= 3 }
+        for (quando, testo) in lette.viste { XCTAssertEqual(quando, (Double(testo.filter(\.isNumber)) ?? -99) + 1, accuracy: 0.6, "\(lette.viste)") }
         let punto = m.pos
         m.chiudi()
         try await Task.sleep(nanoseconds: 3_000_000_000)

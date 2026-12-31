@@ -1,4 +1,56 @@
-# Novità della versione 2.0.0-beta.1
+# Novità della versione 2.0.0-beta.2
+
+Questa versione migliora la visione, la Raccolta, i download sui telefoni e la ricerca, e corregge i difetti segnalati sulla beta.1.
+
+## Miglioramenti e correzioni
+
+- **Episodi andati avanti da soli:** se ti addormenti, gli episodi partiti senza di te non vengono più cancellati. CineFresh ti chiede prima se li hai visti davvero. In più avvisa 12 ore prima di ogni cancellazione automatica (un'ora se hai scelto «Subito»).
+- **«Sei sveglio?»:** un riassunto o una sigla saltati da soli non contano più come una risposta.
+- **Download sui telefoni:** pausa, «Scarica prima questo», tempo che manca, episodi raggruppati per serie e «Togli tutta la serie». Se un download non riesce si legge il motivo e c'è «Riprova». Una pausa o un'interruzione non fanno ricominciare da capo.
+- **Android senza Internet:** i download partono anche con il Wi-Fi di casa senza linea.
+- **Ricerca:** trova i titoli anche senza trattini e con un piccolo errore di battitura. Su telefoni e TV cerca anche per attore, genere e anno. I titoli che sono un numero, come «1917», si trovano anche sul PC.
+- **Raccolta:** con «Che cos'è?» dici tu che cos'è un file non riconosciuto, anche per tutti gli episodi uguali. Si vede che cosa sta arrivando e perché aspetta. «Lascia stare» si può annullare.
+- **Sottotitoli:** tre grandezze su ogni dispositivo. Se sono fuori tempo si spostano di mezzo secondo alla volta, e il PC se lo ricorda per quel file. Non sono più coperti dai comandi.
+- **TV:** «Continua su…» passa il video a un altro dispositivo. Il programma di installazione trova da solo il certificato giusto e dice che cosa manca. Icona nuova.
+- **iPhone:** nuova correzione per i singhiozzi regolari dell'audio e per i video HDR rifiutati appena aperti. Corretti gli elenchi che restavano vuoti.
+- **Primo video più veloce:** la scheda video viene controllata poco dopo l'avvio, non al primo «Guarda».
+- **Home del PC:** se sopra compare o sparisce una riga, quella che stai guardando resta ferma.
+- **Opzioni:** ogni pagina ha le sue, dietro un solo pulsante. Nelle Impostazioni resta ciò che vale per tutto il programma.
+- **Accensione dalla rete:** in Impostazioni › Riposo del PC scegli se il PC può accendersi anche da spento.
+- **Cosa sta facendo:** un player o una finestra ingrandita non vengono più scambiati per un gioco, e i lavori lunghi riprendono da dove erano.
+- **Primo avvio:** i passaggi più difficili hanno disegni che mostrano dove premere.
+- **Aspetto:** il logo in alto ha un verde più morbido.
+
+## COSA PROVARE
+
+- **PC** — Metti in pausa un episodio, torna alla Home e controlla che la pagina resti ferma. Cerca un titolo sbagliando una lettera. In Raccolta prova «Che cos'è?» su un file non riconosciuto.
+- **Telefono** — Scarica una stagione, metti in pausa un episodio, fanne passare avanti un altro e chiudi l'app: i download devono continuare. Su iPhone riguarda Loki per qualche minuto e ascolta l'audio.
+- **TV** — Aggiorna l'app, controlla l'icona, poi prova «Continua su…» e lo spostamento dei sottotitoli «Prima» e «Dopo». Di notte controlla che «Sei sveglio?» fermi gli episodi.
+
+## Problemi noti
+
+- Le prove automatiche non sostituiscono quelle sui dispositivi reali.
+- Su Android i download rimasti a metà con la beta.1 ricominciano da capo una volta. Quelli finiti restano.
+- L'app iPhone è ancora una versione di prova. Può svegliare il PC solo sulla rete di casa e solo se è in sospensione.
+- Su iPhone i sottotitoli dentro un file aperto com'è non si possono spostare nel tempo.
+- L'app per la TV Samsung non può ancora svegliare il PC. La velocità 1,25× o 1,5× non c'è: il lettore Samsung accetta solo velocità intere.
+- L'accensione dal PC funziona con TV Samsung in standby collegate alla rete, non se staccate dalla corrente.
+- Lo spegnimento con il PC già in sospensione richiede che Windows permetta i timer di riattivazione.
+- Le immagini sulla barra compaiono un po' alla volta: il PC le prepara quando è libero.
+- L'episodio o il film chiesto su un altro telefono si scarica quando quel telefono apre CineFresh.
+- Sull'iPhone, nei video scaricati, i sottotitoli delle scene straniere non aspettano il cambio di inquadratura.
+- Fuori casa CineFresh non si raggiunge: si guardano i video scaricati sul telefono.
+- Nel player dell'app mancano "Allunga solo i bordi" e la nitidezza.
+- Sul telefono i sottotitoli dei Blu-ray si vedono solo quando il file viene letto direttamente.
+- Le sigle si trovano solo nelle stagioni con almeno due episodi. Con una libreria grande la prima ricerca dura ore, un po' alla volta.
+- Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
+- Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
+- Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
+- Torrent lenti durante lo streaming: causa non ancora trovata.
+- La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
+- Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
+
+## Novità della versione 2.0.0-beta.1
 
 Il programma adesso si chiama **CineFresh**: nome, logo e colori nuovi su PC, Android, iPhone e TV Samsung. Film, visti, profili e impostazioni restano al loro posto.
 

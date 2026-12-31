@@ -73,7 +73,8 @@ const Player = {
         if (!v.durata_secondi) v.durata_secondi = durataFlusso;
         const via = qui(() => { this.av("play"); this.pronto = true; this.mosso = Date.now(); this.attesa = false; this.inPausa = false; this.leggiTracce(); this.formato(); this.ritrova(); this.mostra(); this.salva(true); Ascolto.novita(); this.battito(giro); });
         const punto = Math.round((this.pos - this.scarto) * 1000);
-        if (punto > 1000) webapis.avplay.seekTo(punto, via, via); else via();
+        if (punto <= 1000) return via();
+        try { webapis.avplay.seekTo(punto, via, via); } catch (e) { via(); }   // meglio dall'inizio che fermi sulla rotellina
       };
       webapis.avplay.prepareAsync(qui(partenza), qui(() => this.guasto()));
       this.veglia();

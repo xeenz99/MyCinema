@@ -175,7 +175,8 @@ def candidati(cartella):
     tieni = identificazioni.estendi_percorsi_da_tenere(os.path.normcase(os.path.abspath(p)) for p in s["tieni"])
     from core import sonno
     dormivi, da_soli = sonno.titoli_recenti(), sonno.andati_da_soli()
-    d = visti.carica()
+    from core import riprese
+    d, punti = visti.carica(), riprese.tutte()   # letti una volta: con migliaia di episodi rileggerli ogni volta costava secondi
     lettori = dai_lettori()
     serie, film = media.libreria(cartella)
     out = []
@@ -187,7 +188,7 @@ def candidati(cartella):
                 if norm in tieni or not os.path.exists(p):
                     continue
                 sicuro, da_solo = (st, ep) in gia, f"{nome} S{st:02d}E{ep:02d}" in da_soli
-                if visti.in_corso_di_nuovo(nome, st, ep):
+                if visti.in_corso_di_nuovo(nome, st, ep, voci=punti):
                     continue   # lo stai riguardando
                 if f"{nome} S{st:02d}E{ep:02d}" in dormivi:
                     continue   # è andato avanti mentre dormivi: non è davvero visto
@@ -200,7 +201,7 @@ def candidati(cartella):
         norm = os.path.normcase(os.path.abspath(p))
         if norm in tieni or not os.path.exists(p):
             continue
-        if visti.in_corso_di_nuovo(titolo, anno=anno):
+        if visti.in_corso_di_nuovo(titolo, anno=anno, voci=punti):
             continue
         sicuro = visti.film_visto(d, titolo, anno)
         if not sicuro and norm not in lettori:

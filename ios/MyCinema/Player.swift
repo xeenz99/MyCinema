@@ -143,7 +143,7 @@ import SwiftUI
                     locale = true; origineDellaCopia(s); v = Video(s); u = Scarichi.qui.url(s)
                 } else {
                     locale = false
-                    if pc.biglietto.isEmpty { try await pc.apri() }
+                    try await pc.apri()   // il biglietto vale finché il PC resta acceso: quello di prima di un riavvio farebbe rifiutare il file, e convertirlo per niente
                     let largo = Int(max(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height))
                     v = try await pc.video(c, posizione: da, audio: traccia, converti: convertito || traccia != nil || compatibile, larghezza: largo, hdr: AVPlayer.eligibleForHDRPlayback && !senzaHdr, lingua: linguaAudio ?? Lingua.codice, qualita: qualita, ridotta: ridotta, compatibile: compatibile)
                     if Task.isCancelled { try? await pc.chiudi(v.sessione, da ?? 0, 1); return }

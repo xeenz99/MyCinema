@@ -103,6 +103,25 @@ class ProvePlayer(unittest.TestCase):
         self.assertEqual(list(self.p.sessions), ["1" * 32, "2" * 32, "3" * 32])
         self.assertFalse(any(s["lavoro"].chiudi.called for s in self.p.sessions.values()))
 
+    def test_un_dispositivo_caduto_non_resta_fuori(self):
+        """An app that fell leaves its video open: the same device takes its own place back, nobody else's."""
+        voci = [dict(sessione(150.0 + n), chi=chi) for n, chi in enumerate(("telefono", "tv", "telefono"))]
+        with patch("core.player.time.monotonic", return_value=200.0):
+            for i, s in enumerate(voci, 1):
+                self.p._registra_sessione(str(i) * 32, s)
+            self.p._registra_sessione("4" * 32, dict(sessione(200.0), chi="telefono"))
+            self.assertEqual(list(self.p.sessions), ["2" * 32, "3" * 32, "4" * 32])
+            with self.assertRaises(ErrorePlayer):
+                self.p._registra_sessione("5" * 32, dict(sessione(200.0), chi="altro"))
+            # On the PC more windows may be open: only one that has been silent for a while gives way.
+            for s, last in zip(self.p.sessions.values(), (195.0, 199.0, 170.0)):
+                s.update(chi="", last=last)
+            self.p._registra_sessione("6" * 32, dict(sessione(200.0), chi=""))
+            self.assertEqual(list(self.p.sessions), ["2" * 32, "3" * 32, "6" * 32])
+            with self.assertRaises(ErrorePlayer):
+                self.p._registra_sessione("7" * 32, dict(sessione(200.0), chi=""))
+        self.attendi(lambda: voci[0]["lavoro"].chiudi.called)
+
     def test_sessione_scaduta_lascia_spazio_alla_nuova_senza_chiudere_le_altre(self):
         prima = sessione(50.0)
         with patch("core.player.time.monotonic", return_value=200.0):

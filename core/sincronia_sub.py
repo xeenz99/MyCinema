@@ -6,7 +6,6 @@ tipici di velocità diversa (25 contro 23,976 fotogrammi al secondo, i DVD europ
 abbastanza sicuro non tocco niente. Il file originale resta accanto come «.srt.bak».
 """
 
-import os
 import re
 import subprocess
 import threading

@@ -55,8 +55,19 @@ class GestorePlayer:
             if len(self.sessions) >= self.LIMITE_SESSIONI:
                 self._scadi(time.monotonic())
             if len(self.sessions) >= self.LIMITE_SESSIONI:
+                self._libera_posto(sessione.get("chi"))
+            if len(self.sessions) >= self.LIMITE_SESSIONI:
                 raise ErrorePlayer("Limite di riproduzioni contemporanee raggiunto", 503)
             self.sessions[sid] = sessione
+
+    def _libera_posto(self, chi):
+        """I posti sono finiti: chi apre un video lascia il suo di prima, rimasto aperto se l'app è caduta o la rete è mancata.
+        Sul PC possono esserci più finestre: lì si chiude solo un video che non chiede niente da un po'."""
+        ora = time.monotonic()
+        suoi = [k for k, v in self.sessions.items() if chi is not None and v.get("chi") == chi and (chi or ora - v.get("last", 0) > 20)]
+        if suoi:
+            vecchia = min(suoi, key=lambda k: self.sessions[k].get("last", 0))
+            self._termina(self.sessions.pop(vecchia))
 
     @staticmethod
     def _next(dati, ident, st, ep):
@@ -114,7 +125,7 @@ class GestorePlayer:
         sid, film = uuid.uuid4().hex, bool(corpo.get("film"))
         try:
             self._registra_sessione(sid, {
-                "lavoro": lavoro, "dal_pc": dispositivo is None, "titolo": dict(corpo), "durata": lavoro.durata, "mode": lavoro.modalita,
+                "lavoro": lavoro, "chi": impostazioni.dispositivo.get(), "dal_pc": dispositivo is None, "titolo": dict(corpo), "durata": lavoro.durata, "mode": lavoro.modalita,
                 "avviata": False, "pos": None, "richiesta": inizio, "preparata": time.monotonic(), "last": time.monotonic(),
                 "in_visione": time.monotonic(), "access_suffix": access_suffix, "contesto_profilo": contesto_profilo})
         except ErrorePlayer:

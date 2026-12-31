@@ -2474,7 +2474,7 @@ class Pagine:
     # ------------------------------------------------------------------ raccolta
     def _voce_dubbia(self, sorgente):
         from core import raccolta
-        return raccolta.stato()["da_controllare"].get(sorgente)
+        return raccolta.stato()["da_controllare"].get(sorgente) if isinstance(sorgente, str) else None
 
     def _raccogli(self, fn_core, titolo, chiave="raccolta"):
         def fn(log):

@@ -371,11 +371,11 @@ def nome_voce(voce):
     return f"{voce.get('serie') or ''} S{int(voce['stagione']):02d}E{int(voce['episodio']):02d}"
 
 
-def in_corso_di_nuovo(nome, st=None, ep=None, anno=None):
+def in_corso_di_nuovo(nome, st=None, ep=None, anno=None, voci=None):
     """True se il titolo ha un punto a metà, cioè lo stai (ri)guardando: resta «visto», ma non è il momento di cancellarlo."""
     from core import riprese
     chiavi = chiavi_film(nome) if st is None else {catalogo.chiave(n) for n in _nomi_verificati(nome)[1]}
-    for v in riprese.tutte().values():
+    for v in (riprese.tutte() if voci is None else voci).values():
         if v.get("finito") or (v.get("posizione_s") or 0) <= 0:   # anche riaperto per pochi secondi
             continue
         if st is None and v["tipo"] == "film" and catalogo.chiave(v.get("titolo") or "") in chiavi and catalogo.stesso_anno(v.get("anno"), anno):

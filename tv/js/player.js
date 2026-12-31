@@ -606,6 +606,7 @@ const Player = {
   },
   /** true se il tasto è stato usato. */
   tasto(nome, ripetizioni) {
+    Ascolto.sveglio = true;   // chi tocca il telecomando è sveglio, anche se il video non cambia
     if (this.chiede && this.chiede.segno && nome !== "stop") return nome === "indietro" ? (this.chiudi(), true) : false;   // due scelte: decide il fuoco
     if (this.chiede) { if (nome === "stop") this.chiudi(); else if (!ripetizioni) this.risposto(); return true; }
     if (nome === "indietro") { if (this.pannello) { const era = this.pannello; this.pannello = false; this.mostra(); Fuoco.metti($(`[data-p="${era}"]`)); } else if (this.comandi && this.pronto && !this.inPausa && !this.errore) { this.comandi = false; this.disegna(); } else this.chiudi(); return true; }

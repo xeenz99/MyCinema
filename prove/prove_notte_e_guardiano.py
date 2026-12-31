@@ -117,7 +117,44 @@ class ProveSeiSveglio(Cartella):
         self.assertEqual(self.g.stato, {})
         self.vai(0, sessione())
         self.vai(60)
+        self.vai(60 + sonno.ASSENTE)
         self.assertEqual(self.g.stato, {})
+
+    def test_salti_da_soli_e_preparazione_non_dicono_sveglio(self):
+        """Owner, 31 Dec: asleep with Loki on the TV, he woke up in the next season."""
+        def ep(n, pos, salti=((20, 100), (130, 160)), **stato):
+            s = sessione(f"e{n}", pos, ep=n)
+            s["NowPlayingItem"]["Salti"] = list(salti)
+            s["PlayState"].update(stato)
+            return s
+        chiede, pausa = [("chiedi", "Dark S01E02")], [("pausa", "Dark S01E01")]
+        for nome, passi in (("recap skipped by the app", (ep(2, 5), ep(2, 125), ep(2, 150))), ("recap and opening together", (ep(2, 5), ep(2, 160), ep(2, 200))),
+                            ("waiting for data", (ep(2, 5), ep(2, 5), ep(2, 7)))):
+            with self.subTest(nome):
+                self.g = sonno.Guardiano()
+                self.vai(0, ep(1, 2600))
+                self.assertEqual(self.vai(60, passi[0]), chiede)
+                self.assertEqual(self.vai(100, passi[1]), [])
+                self.assertEqual(self.vai(140, passi[2]), pausa)
+        with self.subTest("the check falls while the next episode is being prepared"):
+            self.g = sonno.Guardiano()
+            self.vai(0, ep(1, 2600))
+            self.vai(60)
+            self.assertEqual(self.vai(100, ep(2, 5)), chiede)
+        for nome, dopo in (("a real jump", ep(2, 900)), ("back to the beginning", ep(2, 0, salti=())), ("a key on the remote", ep(2, 45, Sveglio=9.0))):
+            with self.subTest(nome):
+                self.g = sonno.Guardiano()
+                self.vai(0, ep(1, 2600))
+                self.assertEqual(self.vai(60, ep(2, 5)), chiede)
+                self.vai(70, ep(2, 40, salti=()) if nome == "back to the beginning" else ep(2, 15))
+                self.vai(100, dopo)
+                pos = dopo["PlayState"]["PositionTicks"] / TICK
+                self.assertEqual(self.vai(160, ep(2, pos + 60, Sveglio=dopo["PlayState"].get("Sveglio"))), [])
+        self.g = sonno.Guardiano()
+        self.vai(0, ep(1, 500))
+        self.vai(60)
+        self.vai(100, ep(1, 495))   # closed and opened again: someone is there
+        self.assertEqual(self.g.stato["tv"]["segno_pos"], 495)
 
 
 class MinutoPrimaDiSpegnere(Cartella):

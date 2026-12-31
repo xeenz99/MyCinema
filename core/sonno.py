@@ -48,9 +48,23 @@ def titolo_di(item):
     return json.loads(item[len(PREFISSO):])
 
 
-def sessioni_nostre(elenco, voce, coda=None):
+ASSENTE = 120        # tra un episodio e l'altro il video si prepara e per un po' il dispositivo non dice niente
+
+
+def _salto_da_solo(prima, pos, atteso, salti):
+    """Il video non è dove lo si aspettava, ma nessuno ha toccato niente: è rimasto indietro perché aspettava i dati, oppure l'app ha
+    saltato da sola il riassunto o la sigla. Prima valeva come un tocco: la domanda si annullava e gli episodi andavano avanti."""
+    scarto = pos - atteso
+    if scarto < 0:
+        return pos >= prima - 5
+    lunghi = [fine - da for da, fine in salti if da >= prima - 5 and fine <= pos + 5]
+    return any(abs(scarto - x) <= 25 for x in [*lunghi, sum(lunghi)] if x)
+
+
+def sessioni_nostre(elenco, voce, coda=None, salti=None):
     """I dispositivi con MyCinema come li legge il guardiano; voce(video) dà l'identità del titolo o None,
-    coda(voce, durata) il secondo in cui cominciano i titoli di coda (0 se non si sa): da lì parte l'episodio dopo."""
+    coda(voce, durata) il secondo in cui cominciano i titoli di coda (0 se non si sa): da lì parte l'episodio dopo;
+    salti(voce) i pezzi [(da, a)] che le app possono saltare da sole."""
     from core import dispositivi
     fuori = []
     for d in elenco:
@@ -62,7 +76,7 @@ def sessioni_nostre(elenco, voce, coda=None):
             continue
         item = {"Id": PREFISSO + json.dumps({k: v[k] for k in dispositivi.CAMPI if k in v}, ensure_ascii=False, sort_keys=True), "RunTimeTicks": int(v["durata"] * TICK)}
         if quale["tipo"] == "episodio":
-            item["CodaS"] = coda(quale, v["durata"]) if coda else 0
+            item["CodaS"], item["Salti"] = coda(quale, v["durata"]) if coda else 0, salti(quale) if salti else []
             item.update(Type="Episode", SeriesName=quale["serie"], ParentIndexNumber=quale["stagione"], IndexNumber=quale["episodio"])
         else:
             item.update(Type="Movie", Name=quale["titolo"])
@@ -130,6 +144,7 @@ class Guardiano:
                 self.stato[sid] = self._nuovo(s, it, pos, adesso)
                 continue
             st = prima
+            assente = st.pop("assente", None)
             if it["Id"] != st["item"]:
                 # The last position is up to a minute old, and the apps start the next episode with the credits, which can last ten minutes.
                 arrivato = st["pos"] + (0 if st["pausa"] else max(0, adesso - st["t"]))
@@ -159,7 +174,8 @@ class Guardiano:
                             fatti.add(n)   # già oltre (ripreso più avanti o saltato): non lo chiedo
                 trascorsi = adesso - st["t"]
                 atteso = st["pos"] + (0 if st["pausa"] else trascorsi)
-                if pausa != st["pausa"] or abs(pos - atteso) > 25:   # pausa/ripresa o salto: sei sveglio
+                spostato = abs(pos - atteso) > 25 and not _salto_da_solo(st["pos"], pos, atteso, it.get("Salti") or [])
+                if assente or pausa != st["pausa"] or spostato:   # riaperto, pausa/ripresa o salto: sei sveglio
                     self._interazione(st, it["Id"], pos)
                 if ps.get("Sveglio") != st.get("sveglio"):   # ha risposto «sì» sulla TV o sul telefono
                     st["sveglio"] = ps.get("Sveglio")
@@ -175,7 +191,7 @@ class Guardiano:
                 _salva(segnalibri() + [seg])
                 azioni.append(("pausa", sid, seg))
         for sid in list(self.stato):
-            if sid not in viste:
+            if sid not in viste and adesso - self.stato[sid].setdefault("assente", adesso) >= ASSENTE:
                 del self.stato[sid]
         return azioni
 

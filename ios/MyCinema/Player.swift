@@ -322,6 +322,7 @@ import SwiftUI
     func passo(_ s: Int) { vai(pos + Double(s)) }
     func cambiaVelocita(_ v: Float) { velocita = v; if !inPausa { player.rate = v }; tendina() }
     func saltaOra() {
+        Ascolto.qui.sveglio = true   // premuto a mano
         guard let s = salta else { return }
         salta = nil
         if Regole.allaFine(s, durata) { esci(fino: durata) } else { vai(s.fine) }

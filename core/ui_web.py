@@ -393,6 +393,12 @@ class Dati:
             logging.exception("titoli di coda non letti")
             return 0
 
+    @staticmethod
+    def _salti_di(voce):
+        """I pezzi [(da, a)] che un'app può saltare da sola: riassunto e sigla."""
+        from core import segmenti
+        return [(s["inizio"], s["fine"]) for s in segmenti.noti(voce.get("percorso") or "") or [] if s["tipo"] != "coda"]
+
     def annota_punto(self, corpo, pos, durata, fine=False, fermo=False, fallback_nativo=False):
         """Dal player del PC e della web app, mentre si guarda e alla chiusura."""
         from core import riprese

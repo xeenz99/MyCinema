@@ -911,8 +911,9 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
             return
         try:
             with blocco_sonno:
-                azioni = sorvegliante.controlla(sonno.sessioni_nostre(dispositivi.elenco(), dati._voce_ripresa, dati._coda_di))
+                azioni = sorvegliante.controlla(sonno.sessioni_nostre(dispositivi.elenco(), dati._voce_ripresa, dati._coda_di, dati._salti_di))
         except Exception:
+            logging.exception("controllo di «Sei sveglio?»")
             return
         if stop.is_set():
             return

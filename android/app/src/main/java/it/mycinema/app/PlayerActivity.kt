@@ -779,7 +779,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         comandi = { if (stato.comandi) { orologioComandi?.cancel(); stato = stato.copy(comandi = false) } else mostraComandi() },
         pannello = { stato = stato.copy(pannello = it); if (it != null) aggiornaTracce(); mostraComandi() }, blocca = { stato = stato.copy(bloccato = it, pannello = null); mostraComandi() },
         pip = ::entraRiquadro, orizzontale = { prefs.edit().putBoolean("player_orizzontale", it).apply(); stato = stato.copy(orizzontale = it); orientamento() },
-        salta = { Regole.daSaltare(segmenti(), posizione(), prossimo() == null)?.let { if (Regole.allaFine(it, durata())) finisci() else vai(it.fine) } }, prossimo = { Ascolto.sveglio = true; vaiAlProssimo() }, annullaProssimo = { annullatoProssimo = true; stato = stato.copy(prossimo = null) },
+        salta = { Ascolto.sveglio = true; Regole.daSaltare(segmenti(), posizione(), prossimo() == null)?.let { if (Regole.allaFine(it, durata())) finisci() else vai(it.fine) } }, prossimo = { Ascolto.sveglio = true; vaiAlProssimo() }, annullaProssimo = { annullatoProssimo = true; stato = stato.copy(prossimo = null) },
         riprova = { val da = stato.posizione.takeIf { it > 0 }; riprovato = false; lascia(tieni = da) { apri(da, audioScelto) } },
         qualita = ::cambiaQualita,
         anteprime = ::richiediAnteprime,

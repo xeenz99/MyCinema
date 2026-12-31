@@ -255,21 +255,46 @@ def spegni(forzato=False):
         return False
 
 
-def _altro_programma_a_schermo_intero():
-    """La finestra in primo piano è di un altro programma e copre tutto il monitor. Non contano MyCinema stesso,
-    il desktop e le finestre trasparenti o che non si possono attivare (sovrimpressioni, controllo remoto)."""
+# Coprono tutto lo schermo ma non sono giochi: sovrimpressioni della scheda video, sfondi animati, schermata di blocco, Windows.
+_NON_GIOCHI = {"nvidia overlay.exe", "nvidia share.exe", "wallpaper32.exe", "wallpaper64.exe", "lively.exe", "lockapp.exe", "logonui.exe",
+               "explorer.exe", "searchhost.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe", "textinputhost.exe", "dwm.exe"}
+_ultimo = ""  # resta anche nei due minuti dopo
+_visto = ""   # il programma a schermo intero di adesso: si scrive in «Cosa sta facendo» e nel registro
+
+
+def _nome_programma(pid):
+    try:
+        import psutil
+        return psutil.Process(pid).name()
+    except Exception:
+        return ""
+
+
+def _nostro(pid):
+    """La finestra è di CineFresh o del componente Edge che disegna la sua pagina."""
+    if pid == os.getpid():
+        return True
+    try:
+        import psutil
+        return any(p.pid == os.getpid() for p in psutil.Process(pid).parents())
+    except Exception:
+        return False
+
+
+def _finestra_davanti():
+    """(pid, classe, stile esteso, stile, finestra, monitor) della finestra in primo piano; None se non c'è o non si legge."""
     from ctypes import wintypes
     u = ctypes.windll.user32
     u.GetForegroundWindow.restype = wintypes.HWND
     h = u.GetForegroundWindow()
     if not h:
-        return False
+        return None
     pid = wintypes.DWORD()
     u.GetWindowThreadProcessId(wintypes.HWND(h), ctypes.byref(pid))
     classe = ctypes.create_unicode_buffer(64)
     u.GetClassNameW(wintypes.HWND(h), classe, 64)
     u.GetWindowLongW.restype = ctypes.c_long
-    stile = u.GetWindowLongW(wintypes.HWND(h), -20) & 0xFFFFFFFF
+    esteso, stile = (u.GetWindowLongW(wintypes.HWND(h), n) & 0xFFFFFFFF for n in (-20, -16))
 
     class Monitor(ctypes.Structure):
         _fields_ = [("dimensione", wintypes.DWORD), ("tutto", wintypes.RECT), ("lavoro", wintypes.RECT), ("flag", wintypes.DWORD)]
@@ -278,24 +303,45 @@ def _altro_programma_a_schermo_intero():
     u.MonitorFromWindow.restype = wintypes.HANDLE
     if not (u.GetMonitorInfoW(wintypes.HANDLE(u.MonitorFromWindow(wintypes.HWND(h), 2)), ctypes.byref(m))
             and u.GetWindowRect(wintypes.HWND(h), ctypes.byref(r))):
-        return True   # Windows dice «occupato» e non so altro: nel dubbio non disturbo
-    return _finestra_di_gioco(pid.value == os.getpid(), classe.value, stile, (r.left, r.top, r.right, r.bottom),
-                              (m.tutto.left, m.tutto.top, m.tutto.right, m.tutto.bottom))
+        zero = (0, 0, 0, 0)
+        return pid.value, classe.value, esteso, stile, zero, zero   # nel dubbio copre lo schermo: non disturbo
+    return (pid.value, classe.value, esteso, stile, (r.left, r.top, r.right, r.bottom),
+            (m.tutto.left, m.tutto.top, m.tutto.right, m.tutto.bottom))
 
 
-def _finestra_di_gioco(mia, classe, stile, finestra, monitor):
-    sovrimpressione = stile & (0x20 | 0x08000000)   # WS_EX_TRANSPARENT, WS_EX_NOACTIVATE
+def _finestra_di_gioco(mia, classe, esteso, finestra, monitor, stile=0, programma=""):
+    """La finestra in primo piano è di un altro programma e copre tutto il monitor. Non contano CineFresh (anche mentre fa vedere un
+    video), il desktop, le finestre trasparenti o che non si possono attivare e quelle solo ingrandite, con la loro barra del titolo."""
+    sovrimpressione = esteso & (0x20 | 0x08000000)   # WS_EX_TRANSPARENT, WS_EX_NOACTIVATE
+    ingrandita = stile & 0x01000000 and stile & 0x00C00000 == 0x00C00000   # WS_MAXIMIZE con WS_CAPTION
     copre = (finestra[0] <= monitor[0] and finestra[1] <= monitor[1] and finestra[2] >= monitor[2] and finestra[3] >= monitor[3])
-    return bool(copre and not mia and not sovrimpressione and classe not in ("Progman", "WorkerW", "Shell_TrayWnd"))
+    return bool(copre and not mia and not sovrimpressione and not ingrandita and classe not in ("Progman", "WorkerW", "Shell_TrayWnd")
+                and programma.lower() not in _NON_GIOCHI)
 
 
-def schermo_intero_attivo():
-    """True se c'è un gioco o un video a schermo intero (o una presentazione): allora non sospendo."""
+def programma_a_schermo_intero():
+    """Il nome del gioco o del video a schermo intero di un altro programma («?» se non si sa); vuoto se non c'è."""
+    global _visto, _ultimo
+    nome = ""
     try:
         stato = ctypes.c_int(0)
         ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(stato))
-        if stato.value == 2:   # «occupato»: vale anche per finestre senza cornice e sovrimpressioni, quindi verifico
-            return _altro_programma_a_schermo_intero()
-        return stato.value in (3, 4)   # Direct3D a schermo intero, presentazione
+        # 2 occupato, 3 Direct3D a schermo intero, 4 presentazione. Windows lo dice anche per il video di CineFresh: si guarda chi è davanti.
+        if stato.value in (2, 3, 4):
+            davanti = _finestra_davanti()
+            if davanti:
+                pid, classe, esteso, stile, finestra, monitor = davanti
+                mia, programma = _nostro(pid), _nome_programma(pid)
+                if _finestra_di_gioco(mia, classe, esteso, finestra, monitor, stile, programma) or stato.value == 4 and not mia:
+                    nome = programma or "?"
     except Exception:
-        return False
+        logging.debug("programma a schermo intero", exc_info=True)
+    if nome != _visto:
+        _visto, _ultimo = nome, nome or _ultimo
+        logging.info("schermo intero: %s", nome or "nessuno")
+    return nome
+
+
+def schermo_intero_attivo():
+    """True se c'è un gioco o un video a schermo intero di un altro programma (o una presentazione): allora non sospendo."""
+    return bool(programma_a_schermo_intero())

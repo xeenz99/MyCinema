@@ -1,6 +1,7 @@
 """Beta.33: title search, PCs with a single disk, power off asked from a device."""
 import datetime as dt
 import io
+import os
 import shutil
 import subprocess
 import sys
@@ -383,6 +384,35 @@ class Anteprime(Cartella):
                                 capture_output=True, check=True).stdout
         self.assertEqual(len(grezzo), 2400 * 1350)
         self.assertFalse(stop.is_set())
+
+    def test_un_film_lungo_riprende_da_dove_era(self):
+        """Stopped at every sheet it still gets to the end; a sheet that never comes out does not start again forever."""
+        from core import cartelli
+        film = str(self.dir / "film.mkv")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=160x90:r=4:d=480", "-c:v", "libx264", "-preset", "ultrafast", "-g", "8", film], check=True)
+        vero, fatti = cartelli._leggi, []
+
+        def uno_alla_volta(comando, stop, ritmo=None):
+            if fatti and fatti[-1] == giro:
+                return None   # the second sheet of this round: someone started a game
+            fatti.append(giro)
+            return vero(comando, stop, ritmo)
+        with patch.object(cartelli, "_leggi", uno_alla_volta):
+            for giro in range(8):
+                pronte = anteprime.prepara(film)
+                anteprime.fai_posto([film])   # the housekeeping between rounds keeps the half-done work
+                if pronte:
+                    break
+        self.assertTrue(pronte)
+        self.assertEqual(anteprime.di(film)["fogli"], len(fatti))
+        self.assertGreater(len(fatti), 2)
+        self.assertEqual(sorted(os.listdir(anteprime._posto(film))), sorted([f"{n}.jpg" for n in range(len(fatti))] + ["indice.json"]))
+        anteprime.fai_posto([])
+        with patch.object(cartelli, "_leggi", side_effect=cartelli.AnalisiFallita("x")) as leggi:
+            for _ in range(6):
+                anteprime.lavora([film])
+        self.assertEqual(leggi.call_count, anteprime.ERRORI)
+        self.assertFalse(anteprime.da_fare([film]))
 
     def test_fermato_a_meta_non_lascia_niente(self):
         film = str(self.dir / "film.mkv")

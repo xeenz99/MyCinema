@@ -13,8 +13,16 @@ if not exist "MyCinema.wgt" (
   goto fine
 )
 set /p IP=Indirizzo IP della TV (esempio 192.168.1.50): 
+rem Il certificato gia usato: la TV accetta l'aggiornamento solo con lo stesso della prima volta.
+set "DATI=%USERPROFILE%\tizen-studio-data"
+if exist "%TIZEN%\sdk.info" for /f "tokens=1,* delims==" %%A in ('findstr /b "TIZEN_SDK_DATA_PATH=" "%TIZEN%\sdk.info"') do set "DATI=%%B"
 set "PROFILO=CineFresh"
-set /p PROFILO=Nome del profilo del certificato [CineFresh]: 
+set "ELENCO=%DATI%\profile\profiles.xml"
+if exist "%ELENCO%" (
+  for /f tokens^=2^ delims^=^" %%A in ('findstr /c:"<profiles active=" "%ELENCO%"') do if not "%%A"=="" set "PROFILO=%%A"
+  for %%N in (CineFresh MyCinema) do findstr /c:"<profile name=\"%%N\"" "%ELENCO%" >nul && set "PROFILO=%%N"
+)
+set /p PROFILO=Nome del profilo del certificato, Invio per usare [%PROFILO%]: 
 echo.
 echo 1 di 3 - Mi collego alla TV
 "%TIZEN%\tools\sdb.exe" connect %IP%:26101
@@ -34,8 +42,15 @@ if not exist "firmata\MyCinema.wgt" (
 )
 echo.
 echo 3 di 3 - Installo sulla TV
-call "%TIZEN%\tools\ide\bin\tizen.bat" install -n MyCinema.wgt -s %IP%:26101 -- "%CD%\firmata"
+call "%TIZEN%\tools\ide\bin\tizen.bat" install -n MyCinema.wgt -s %IP%:26101 -- "%CD%\firmata" > "firmata\esito.txt" 2>&1
+type "firmata\esito.txt"
 echo.
+findstr /i /c:"certificate error" "firmata\esito.txt" >nul && (
+  echo La TV non accetta questo certificato: serve lo stesso della prima installazione.
+  echo Riapri questo file e scrivi il nome di un altro profilo. Li trovi in Tizen Studio, Tools, Certificate Manager.
+  echo Non togliere l'app dalla TV: non serve.
+  goto fine
+)
 echo Se qui sopra leggi "successfully installed", CineFresh e tra le app della TV.
 :fine
 echo.

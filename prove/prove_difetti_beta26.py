@@ -261,6 +261,22 @@ class ProveComportamentiCheckup(Base):
             with self.subTest(classe=classe, stile=stile, mia=mia):
                 self.assertIs(pc._finestra_di_gioco(mia, classe, stile, finestra, monitor), atteso)
 
+    def test_il_video_di_cinefresh_non_e_un_gioco(self):
+        """Windows says «Direct3D full screen» for our own player too: it stopped the video checks as if a game were open."""
+        import ctypes
+        tutto = (0, 0, 1920, 1080)
+        noi, vlc = (os.getpid(), "CineFresh", 0, 0, tutto, tutto), (4242, "Gioco", 0, 0, tutto, tutto)
+        ingrandita = (4242, "Chrome_WidgetWin_1", 0, 0x01C00000, (-8, -8, 1928, 1088), tutto)
+        for stato, davanti, programma, atteso in ((3, noi, "", ""), (4, noi, "", ""), (2, noi, "", ""), (3, vlc, "vlc.exe", "vlc.exe"), (2, vlc, "", "?"), (4, ingrandita, "powerpnt.exe", "powerpnt.exe"),
+                                                  (3, ingrandita, "chrome.exe", ""), (3, vlc, "NVIDIA Overlay.exe", ""), (3, None, "", ""), (5, vlc, "vlc.exe", "")):
+            def rispondi(p, stato=stato):
+                p._obj.value = stato
+            finto = SimpleNamespace(shell32=SimpleNamespace(SHQueryUserNotificationState=rispondi))
+            with self.subTest(stato=stato, programma=programma), patch.object(ctypes, "windll", finto, create=True), \
+                    patch.object(pc, "_finestra_davanti", return_value=davanti), patch.object(pc, "_nome_programma", return_value=programma):
+                self.assertEqual(pc.programma_a_schermo_intero(), atteso)
+                self.assertIs(pc.schermo_intero_attivo(), bool(atteso))
+
     def test_avviso_gia_visti_aspetta_e_sparisce_con_annulla(self):
         voce = {"percorso": "a.mkv", "sicuro": True}
         registro = {}

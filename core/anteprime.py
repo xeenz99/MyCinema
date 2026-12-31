@@ -87,6 +87,18 @@ def _comando(percorso, ogni, largo, alto, hdr, da, quante, uscita):
             "-map", "0:v:0", "-an", "-sn", "-dn", "-vf", filtri, "-frames:v", "1", "-q:v", "4", uscita]
 
 
+ERRORI = 3   # un foglio che non riesce mai non deve tenere occupato il PC per sempre
+
+
+def _altro_errore(lavoro):
+    """Quante volte FFmpeg non è riuscito su questo video, compresa adesso."""
+    p = os.path.join(lavoro, "errori")
+    n = (os.path.getsize(p) if os.path.isfile(p) else 0) + 1
+    with open(p, "ab") as f:
+        f.write(b"x")
+    return n
+
+
 def prepara(percorso, stop=None, ritmo=None):
     """True se fatte (o impossibili da fare: si ricorda), False se fermato a metà."""
     if stop is not None and stop.is_set():
@@ -94,9 +106,8 @@ def prepara(percorso, stop=None, ritmo=None):
     info = diretto.tracce(percorso)
     video, durata = (info or {}).get("video") or {}, float((info or {}).get("durata") or 0) * 60
     posto = _posto(percorso)
-    lavoro = posto + ".lavoro"
-    shutil.rmtree(lavoro, ignore_errors=True)
-    os.makedirs(lavoro)
+    lavoro = posto + ".lavoro"   # i fogli già fatti restano: un film lungo in 4K vuole molti minuti, e un giro solo può non bastare
+    os.makedirs(lavoro, exist_ok=True)
     indice = {"fogli": 0}
     try:
         largo, alto = video.get("larghezza") or 0, video.get("altezza") or 0
@@ -107,11 +118,21 @@ def prepara(percorso, stop=None, ritmo=None):
             fogli = max(1, math.ceil((durata - 1) / ogni / per_foglio))
             fatti = 0
             for n in range(fogli):
-                esito = cartelli._leggi(_comando(percorso, ogni, w, h, video.get("trasferimento") in HDR, n * per_foglio * ogni, per_foglio, os.path.join(lavoro, f"{n}.jpg")), stop, ritmo)
-                if esito is None:
-                    return False
-                if not os.path.isfile(os.path.join(lavoro, f"{n}.jpg")):
-                    break
+                pronto, parte = os.path.join(lavoro, f"{n}.jpg"), os.path.join(lavoro, "parte.jpg")
+                if not os.path.isfile(pronto):
+                    if os.path.isfile(parte):
+                        os.remove(parte)
+                    try:
+                        esito = cartelli._leggi(_comando(percorso, ogni, w, h, video.get("trasferimento") in HDR, n * per_foglio * ogni, per_foglio, parte), stop, ritmo)
+                    except cartelli.AnalisiFallita:
+                        if _altro_errore(lavoro) < ERRORI:
+                            raise
+                        esito = ()   # sempre lo stesso foglio: ci si accontenta di quelli riusciti
+                    if esito is None:
+                        return False
+                    if esito == () or not os.path.isfile(parte):
+                        break
+                    os.replace(parte, pronto)
                 fatti += 1
             # L'audio può durare un po' più del video: può mancare solo l'ultimo foglio.
             if fatti and fatti >= fogli - 1:
@@ -120,11 +141,17 @@ def prepara(percorso, stop=None, ritmo=None):
             return False
         with open(os.path.join(lavoro, "indice.json"), "w", encoding="utf-8") as f:
             json.dump(indice, f)
+        for avanzo in ("errori", "parte.jpg"):
+            if os.path.isfile(os.path.join(lavoro, avanzo)):
+                os.remove(os.path.join(lavoro, avanzo))
         shutil.rmtree(posto, ignore_errors=True)
         os.replace(lavoro, posto)
         return True
     finally:
-        shutil.rmtree(lavoro, ignore_errors=True)
+        try:
+            os.rmdir(lavoro)   # solo se è vuota
+        except OSError:
+            pass
 
 
 def _pesi():
@@ -151,7 +178,8 @@ def fai_posto(vivi, limite=LIMITE):
     buoni = set()
     for p in vivi:
         try:
-            buoni.add(os.path.normcase(_posto(p)))
+            posto = os.path.normcase(_posto(p))
+            buoni.update((posto, posto + ".lavoro"))
         except OSError:
             continue
     restano = []

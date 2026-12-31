@@ -205,7 +205,7 @@ const App = {
   esci() { try { tizen.application.getCurrentApplication().exit(); } catch (e) { this.via(); } },
 
   // ---------------------------------------------------------------- collegamento
-  pagina(html) { this.giro++; clearTimeout(this.fra); this.pila = ["collega"]; $("#menu").hidden = true; $("#foglio").innerHTML = `<div class="messaggio collega"><img src="icona.png" alt="">${html}</div>`; Fuoco.ambito = null; Fuoco.primo(); return this.giro; },
+  pagina(html) { this.giro++; clearTimeout(this.fra); this.pila = ["collega"]; $("#menu").hidden = true; $("#foglio").innerHTML = `<div class="messaggio collega"><img src="icona-cinefresh.png" alt="">${html}</div>`; Fuoco.ambito = null; Fuoco.primo(); return this.giro; },
   async collega(nota) {
     if (nota) this.avviso(nota);
     const giro = this.pagina(`<div class="ruota"></div><p>${tr("cerco_pc")}</p><div class="azioni">${pulsante(tr("scrivi_indirizzo"), 'data-fatto="scriviIndirizzo"')}</div>`);

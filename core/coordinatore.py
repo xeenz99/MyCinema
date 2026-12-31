@@ -51,6 +51,12 @@ def in_gioco(app):
     return ora < _gioco["fino"]
 
 
+def nome_gioco():
+    """The program seen full screen, to say it in «Cosa sta facendo»."""
+    from core import pc
+    return "" if pc._ultimo == "?" else pc._ultimo
+
+
 VELOCITA_BACKUP = 8 * 1024 * 1024   # backup chiesto da te mentre guardi o giochi (byte/s)
 
 

@@ -546,6 +546,30 @@ def _():
 
 
 
+@prova("INSTALLA.cmd della TV propone il certificato già usato")
+def _():
+    import shutil
+    import tempfile
+    for nomi, attivo, atteso in ((("Altro", "MyCinema", "CineFresh"), "Altro", "MyCinema"), (("Altro", "CineFresh"), "Altro", "CineFresh"), (("Mia TV",), "Mia TV", "Mia TV"), ((), "", "CineFresh")):
+        base = tempfile.mkdtemp()
+        studio, dati, app = (os.path.join(base, x) for x in ("studio", "dati qui", "app"))
+        os.makedirs(os.path.join(studio, "tools", "ide", "bin")), os.makedirs(os.path.join(dati, "profile")), os.makedirs(app)
+        for p, testo in ((os.path.join(studio, "tools", "ide", "bin", "tizen.bat"), "@echo off"), (os.path.join(studio, "sdk.info"), f"TIZEN_SDK_INSTALLED_PATH={studio}\nTIZEN_SDK_DATA_PATH={dati}"),
+                         (os.path.join(app, "MyCinema.wgt"), "x")):
+            with open(p, "w") as f:
+                f.write(testo)
+        if nomi:
+            with open(os.path.join(dati, "profile", "profiles.xml"), "w") as f:
+                f.write(f'<?xml version="1.0"?>\n<profiles active="{attivo}" version="3.1">\n' + "".join(f'<profile name="{n}">\n</profile>\n' for n in nomi) + "</profiles>")
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tv", "pacchetto", "INSTALLA.cmd"), encoding="ascii") as f:
+            testo = f.read()
+        with open(os.path.join(app, "INSTALLA.cmd"), "w", newline="\r\n", encoding="ascii") as f:
+            f.write(testo)
+        r = subprocess.run(["cmd", "/c", os.path.join(app, "INSTALLA.cmd")], input="127.0.0.1\n\n\n", capture_output=True, text=True, timeout=60, env=dict(os.environ, TIZEN_STUDIO=studio))
+        shutil.rmtree(base, ignore_errors=True)
+        assert f"[{atteso}]" in r.stdout and "non accetta il collegamento" in r.stdout, (atteso, r.stdout, r.stderr)
+
+
 @prova("Backup di MyCinema, ripristino; film in pausa a ogni quarto")
 def _():
     import tempfile

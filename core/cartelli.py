@@ -12,6 +12,9 @@ from core import controllo_file, diretto, esterni, peso
 VERSIONE = 1
 OLTRE = 6.0          # secondi al massimo dopo la fine della riga
 RIGHE = 300          # di più non sono scene in lingua straniera: sono sottotitoli completi
+ERRORI = 3           # dopo tre letture non riuscite il film si lascia com'è
+_parziali = {}       # {(film, firma, traccia, riga): fine}: chi viene interrotto riprende, non ricomincia
+_errori = {}         # {(film, firma): letture non riuscite}
 CAMBIO = .3          # quanto deve cambiare l'immagine
 
 
@@ -23,6 +26,10 @@ def tracce(percorso, info):
         if s and s["indice"] not in dentro and s["codec"] not in controllo_file.SUB_GRAFICI:
             dentro.append(s["indice"])
     return dentro + [f"e{x['n']}" for x in esterni.elenco(percorso) if x["forzati"]]
+
+
+class AnalisiFallita(OSError):
+    """FFmpeg è partito e ha finito con un errore."""
 
 
 def _leggi(comando, stop, ritmo=None):
@@ -40,7 +47,7 @@ def _leggi(comando, stop, ritmo=None):
             if stop is not None and stop.is_set():
                 return None
             if p.returncode and ritmo is not None:
-                raise OSError("analisi multimediale non riuscita")
+                raise AnalisiFallita("analisi multimediale non riuscita")
             return righe
     finally:
         p.stdout.close()
@@ -77,7 +84,7 @@ def cerca(percorso, info, stop=None, ritmo=None):
     """{traccia: [[da, a, nuova fine]]} solo per le righe da allungare; None se fermato a metà."""
     if stop is not None and stop.is_set():
         return None
-    fuori = {}
+    fuori, film = {}, (peso._chiave(percorso), str(peso._firma(percorso)))
     for t in tracce(percorso, info):
         tempi = righe(percorso, t, stop, ritmo)
         if tempi is None:
@@ -89,9 +96,13 @@ def cerca(percorso, info, stop=None, ritmo=None):
             limite = min(a + OLTRE, tempi[n + 1][0] - .05 if n + 1 < len(tempi) else a + OLTRE)
             if limite - a < .3:
                 continue
-            quando = cambio(percorso, a, limite, stop, ritmo)
-            if stop is not None and stop.is_set():
-                return None
+            segno = (*film, str(t), n)
+            if segno not in _parziali:
+                quando = cambio(percorso, a, limite, stop, ritmo)
+                if stop is not None and stop.is_set():
+                    return None
+                _parziali[segno] = quando
+            quando = _parziali[segno]
             if quando and quando - .04 > a:
                 lunghe.append([round(da, 2), round(a, 2), round(quando - .04, 2)])
         if lunghe:
@@ -140,7 +151,14 @@ def lavora(percorsi, stop=None, avanti=None, avanzamento=None, ritmo=None):
             info = controllo_file.leggi(p)
             if avanzamento and tracce(p, info):
                 avanzamento(p)
-            esito = cerca(p, info, stop, ritmo)
+            try:
+                esito = cerca(p, info, stop, ritmo)
+            except AnalisiFallita:
+                chi = (peso._chiave(p), str(firma))
+                _errori[chi] = _errori.get(chi, 0) + 1
+                if _errori[chi] < ERRORI:
+                    raise
+                esito = {}
             if esito is None or peso._firma(p) != firma:
                 continue
         except OSError:
@@ -155,6 +173,8 @@ def lavora(percorsi, stop=None, avanti=None, avanzamento=None, ritmo=None):
         with peso._blocco:
             peso._registro()["cartelli"][peso._chiave(p)] = {"firma": firma, "versione": VERSIONE, "tracce": esito}
             peso._salva()
+        for segno in [s for s in _parziali if s[0] == peso._chiave(p)]:
+            del _parziali[segno]
 
 
 def allunga(battute, lunghe):

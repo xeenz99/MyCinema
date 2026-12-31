@@ -1684,7 +1684,8 @@ class Pagine:
         guardando = bool(getattr(self.app, "guardando", False))
         from core import coordinatore
         if coordinatore.in_gioco(self.app):
-            attese.insert(0, "Gioco a schermo intero: backup automatico, sigle e aggiornamenti aspettano, "
+            chi = coordinatore.nome_gioco()
+            attese.insert(0, "Gioco a schermo intero: " + (f"{chi} · " if chi else "") + "backup automatico, sigle e aggiornamenti aspettano, "
                              "Raccolta e telefono vanno piano")
         attivi_uniti = [
             {"testo": v["testo"], "da": attivita.durata(ora - v["inizio"]),

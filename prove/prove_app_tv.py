@@ -1191,6 +1191,12 @@ class Pacchetto(unittest.TestCase):
         self.assertEqual(numeri, sorted(set(numeri)))
         self.assertTrue(all(n[2] < 65536 for n in numeri))
 
+    def test_icona_nuova_nome_nuovo(self):
+        """The TV keeps the picture it knows for a file name: a new icon needs a new name, here and in config.xml."""
+        import hashlib
+        self.assertIn('<icon src="icona-cinefresh.png"/>', (ROOT / "tv" / "config.xml").read_text(encoding="utf-8"))
+        self.assertEqual(hashlib.sha256((ROOT / "tv" / "icona-cinefresh.png").read_bytes()).hexdigest(), "c0f66fb97bb2684827b4448b1f277acd105287b7f5c919f7fddf45360c9489e4")
+
     def test_zip(self):
         with tempfile.TemporaryDirectory() as d:
             pacchetto_tv.principale(d)

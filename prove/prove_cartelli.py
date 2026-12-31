@@ -50,6 +50,30 @@ class Cartelli(Base):
             f.write(b"x")
         self.assertEqual(cartelli.noti(self.film), [])   # another file
 
+    def test_riprende_e_non_riprova_per_sempre(self):
+        vero, visti = cartelli.cambio, []
+
+        def uno(percorso, da, *a, **k):
+            visti.append(da)
+            if len(visti) == 2:
+                stop.set()
+            return vero(percorso, da, *a, **k)
+        stop = threading.Event()
+        with patch.object(cartelli, "cambio", uno):
+            cartelli.lavora([self.film], stop)
+            self.assertTrue(cartelli.da_fare([self.film]))
+            stop = threading.Event()
+            cartelli.lavora([self.film], stop)
+        self.assertEqual([round(x, 1) for x in visti], [2.0, 7.5, 7.5, 8.9])   # only the interrupted line is searched again
+        self.assertFalse(cartelli.da_fare([self.film]))
+        self.assertFalse([s for s in cartelli._parziali if s[0] == peso._chiave(self.film)])
+        with open(self.film, "ab") as f:
+            f.write(b"x")
+        with patch.object(cartelli, "cerca", side_effect=cartelli.AnalisiFallita("x")) as cerca:
+            for _ in range(5):
+                cartelli.lavora([self.film])
+        self.assertEqual(cerca.call_count, cartelli.ERRORI)
+
     def test_nel_video_preparato_e_accanto(self):
         cartelli.lavora([self.film])
         with patch("core.impostazioni.carica", return_value={"sottotitoli_extra": 0}):   # the choice of who opened the video

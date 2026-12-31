@@ -42,9 +42,9 @@ def prova_passi():
     assert passi(imp={"risveglio_confermato": True}, scheda=scheda)["problema"] is None
     # Windows says the card cannot wake the PC: an old «it already works» does not hide it.
     assert azioni(passi(imp={"risveglio_confermato": True}, scheda=dict(scheda, sveglia_attiva=False, wol_magic="Enabled")), "Configurazione") == ["risveglio", "risveglio_ok"]
-    # It also turns on from fully off: one button leaves only the wake from sleep.
+    # Turning on from fully off is a switch of its own, in the settings.
     spento = passi(scheda=dict(scheda, sveglia_attiva=True, da_spento="1"))
-    assert azioni(spento, "Configurazione") == ["risveglio", "sblocca_sospensione"] and spento["problema"] is None
+    assert azioni(spento, "Configurazione") == ["sblocca_sospensione"] and spento["problema"] is None
     assert azioni(passi(scheda=None), "Configurazione") == []   # no cable: nothing to press
     prova = passi(imp={"prova_motore": [{"caso": "4K HDR", "titolo": "Dune", "ok": True, "velocita": 5.5}, {"caso": "HEVC", "titolo": "Thor", "ok": False, "errore": "troppo lento"}]})
     testo = prova["schede"]["Comodità"][0]["testo"]
@@ -61,6 +61,37 @@ def prova_script_risveglio():
     s = pc.script_risveglio("Ethernet d'ufficio")
     assert "$n = 'Ethernet d''ufficio'" in s and "-WakeOnMagicPacket Enabled -WakeOnPattern Disabled" in s and s.endswith("-FilePath $ESITO -Encoding utf8")
     assert "S5WakeOnLan" in s and "-RegistryKeyword $_.RegistryKeyword -RegistryValue 0" in s
+    assert "-RegistryKeyword $_.RegistryKeyword -RegistryValue 1" in pc.script_risveglio("Ethernet", True)
+
+
+def prova_accensione_da_spento():
+    """The switch says how the card really is, and the choice is remembered only when the card accepted it."""
+    from types import SimpleNamespace
+    pagine, imp, fatti = object.__new__(Pagine), {}, []
+    pagine.lavori = SimpleNamespace(in_corso=lambda _: False)
+    pagine._streaming_job = lambda chiave, titolo, fn: fn(lambda _: None)
+    pagine._controlla_streaming = lambda **k: fatti.append("letta")
+    pagine.streaming_stato = None
+    assert pagine.p_risveglio({}) == {"pronta": False, "controllo": True} and fatti == ["letta"]
+    for valore, atteso in (("1", True), ("0", False), ("", None), (None, None)):
+        pagine.streaming_stato = {"scheda": {"sveglia_attiva": True, "da_spento": valore}}
+        assert pagine.p_risveglio({}) == {"pronta": True, "controllo": False, "cavo": True, "attivo": True, "da_spento": atteso}
+    pagine.streaming_stato = {"scheda": None}
+    assert pagine.p_risveglio({})["cavo"] is False
+
+    def scegli(esito, **c):
+        with patch.object(impostazioni, "carica", return_value=imp), patch.object(impostazioni, "imposta", imp.__setitem__), \
+                patch.object(pc, "scheda_di_rete", return_value={"nome": "Ethernet"}), patch.object(pc, "esegui_come_amministratore", return_value=esito) as amministratore:
+            try:
+                pagine.a_risveglio(c)
+            except RuntimeError:
+                pass
+            return "-RegistryKeyword $_.RegistryKeyword -RegistryValue 1" in amministratore.call_args[0][0]
+    assert scegli("pm=ok\nwake=True") is False and imp == {}                          # the first time only from sleep
+    assert scegli("pm=ok\nspento=non si puo\nwake=True", da_spento=True) is True and imp == {}
+    assert scegli("pm=ok\nspento=ok\nwake=True", da_spento=True) is True and imp == {"acceso_da_spento": True}
+    assert scegli("pm=ok\nspento=ok\nwake=True") is True                              # turned on again after a Windows update: same choice
+    assert scegli("pm=ok\nspento=ok\nwake=True", da_spento=False) is False and imp == {"acceso_da_spento": False}
 
 
 def prova_registro_lavori():
@@ -111,5 +142,6 @@ if __name__ == "__main__":
     prova_rete()
     prova_passi()
     prova_script_risveglio()
+    prova_accensione_da_spento()
     prova_registro_lavori()
     print("OK centro controllo: rete, passi, risveglio e registro dei lavori")

@@ -1759,14 +1759,38 @@ class Pagine:
         def fn(log):
             log("Controllo PC e scheda di rete")
             # le verifiche partono insieme e hanno un tempo massimo: se Windows non risponde, quella voce resta «non so»
+            def scheda():
+                sc = pc.scheda_di_rete()   # appena cambiata, la scheda si stacca e torna: un attimo dopo non vuol dire «nessun cavo»
+                while not sc and time.monotonic() < getattr(self, "_scheda_torna", 0):
+                    time.sleep(2)
+                    sc = pc.scheda_di_rete()
+                return sc
             self.streaming_stato = _prove_insieme({
-                "scheda": (pc.scheda_di_rete, None),
+                "scheda": (scheda, None),
                 "riposo": (pc.stati_riposo, []),
                 "ip": (pc.ip_locale, "127.0.0.1"),
                 "profilo": (pc.profilo_rete, None),
-            })
+            }, tempo=45 if time.monotonic() < getattr(self, "_scheda_torna", 0) else 25)
             return self.streaming_stato
         return self.lavori.avvia("streaming", "Controllo del PC", fn, silenzioso=silenzioso)
+
+    @staticmethod
+    def _risveglio_attivo(sc):
+        """Windows può togliere il risveglio dopo un aggiornamento: se dice chiaramente di no, vale più di un «funziona già» detto mesi fa."""
+        attiva = sc.get("sveglia_attiva") if sc else None
+        return bool(sc and (attiva if attiva is not None else sc.get("wol_magic") == "Enabled" or impostazioni.carica().get("risveglio_confermato")))
+
+    def p_risveglio(self, q):
+        """Per Impostazioni › Riposo del PC. «da_spento» è None se la scheda non lo fa scegliere."""
+        occupato = self.lavori.in_corso("streaming") or self.lavori.in_corso("st_risveglio")
+        st = self.streaming_stato
+        if st is None:
+            if not occupato:
+                self._controlla_streaming(silenzioso=True)
+            return {"pronta": False, "controllo": True}
+        sc = st.get("scheda") or {}
+        return {"pronta": True, "controllo": occupato, "cavo": bool(sc), "attivo": self._risveglio_attivo(sc),
+                "da_spento": {"1": True, "0": False}.get(str(sc.get("da_spento")))}
 
     def _streaming_passi(self, st):
         """I passi del Centro controllo, come dati da disegnare."""
@@ -1781,10 +1805,7 @@ class Pagine:
         problema = "Configurazione" if pubblica else None
         if pubblica:
             pezzi.append((t("streaming.sum.public_network"), "bad"))
-        # Windows può togliere il risveglio dopo un aggiornamento: se dice chiaramente di no, vale più di un «funziona già» detto mesi fa.
-        attiva = sc.get("sveglia_attiva") if sc else None
-        risveglio = bool(sc and (attiva if attiva is not None else sc.get("wol_magic") == "Enabled" or imp.get("risveglio_confermato")))
-        da_spento = bool(risveglio and str(sc.get("da_spento")) == "1")
+        risveglio = self._risveglio_attivo(sc)
         if sc:
             pezzi.append((t("streaming.sum.wake"), "ok") if risveglio else (t("streaming.sum.wake_enable"), "warn"))
             if not risveglio:
@@ -1805,11 +1826,11 @@ class Pagine:
                 testo.append(t("streaming.body.wol_usb").strip())
             if "S0" in (st.get("riposo") or []) and "S3" not in (st.get("riposo") or []):
                 testo.append(t("streaming.body.modern_standby").strip())
-            if da_spento:
-                testo.insert(0, t("streaming.body.from_off"))
+            if risveglio:
+                testo.append(t("streaming.body.from_off"))
             conf.append(passo(3, "streaming.conf.wake_title", "streaming.state.active" if risveglio else "streaming.state.enable", "ok" if risveglio else "warn", "\n".join(testo),
-                              *([*([("streaming.conf.only_sleep", "risveglio", True)] if da_spento else []), ("streaming.conf.wake_question", "sblocca_sospensione")] if risveglio else
-                                [("streaming.conf.enable_wake", "risveglio", True), ("streaming.conf.already_works", "risveglio_ok")]), compatto=risveglio and not da_spento))
+                              *([("streaming.conf.wake_question", "sblocca_sospensione")] if risveglio else
+                                [("streaming.conf.enable_wake", "risveglio", True), ("streaming.conf.already_works", "risveglio_ok")]), compatto=risveglio))
         # ---- Comodità
         esiti = imp.get("prova_motore") or []
         righe = [t("senza.prova_spiega")]
@@ -2899,16 +2920,25 @@ class Pagine:
 
     def a_risveglio(self, c):
         from core import pc
+        scelta = c.get("da_spento")
+        if scelta is not None and type(scelta) is not bool:
+            raise ValueError("scelta non valida")
 
         def fn(log):
             sc = pc.scheda_di_rete()
             if not sc:
                 raise RuntimeError("Non trovo una scheda di rete collegata col cavo.")
             log("Windows ti chiede la conferma come amministratore…")
-            esito = pc.esegui_come_amministratore(pc.script_risveglio(sc.get("nome")), timeout=120)
+            esito = pc.esegui_come_amministratore(pc.script_risveglio(sc.get("nome"), bool(impostazioni.carica().get("acceso_da_spento")) if scelta is None else scelta), timeout=120)
+            self._scheda_torna = time.monotonic() + 40
             logging.info("risveglio dalla rete: %s", esito)
             if not re.search("wake=True|pm=ok", esito or ""):
                 raise RuntimeError("Windows non ha attivato il risveglio su questa scheda.")
+            if scelta is not None:
+                if "spento=ok" not in esito:
+                    raise RuntimeError("Questa scheda di rete non fa scegliere l'accensione da spento.")
+                impostazioni.imposta("acceso_da_spento", scelta)
+                return "Il PC si accende anche da spento." if scelta else "Il PC spento resta spento."
             return "Risveglio dalla rete attivo."
         return self._streaming_job("risveglio", "Attivo il risveglio", fn)
 

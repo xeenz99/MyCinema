@@ -1351,8 +1351,30 @@ P.streaming = () => apri(async () => {
   $$("[data-apri-passo]").forEach((b) => b.onclick = () => { const r = b.closest(".riquadro"); r.classList.toggle("aperto"); b.textContent = r.classList.contains("aperto") ? tr("web.chiudi", "Close") : tr("web.dettagli", "Details"); });
   $$("[data-st-azione]").forEach((b) => b.onclick = () => azioneStreaming(JSON.parse(b.dataset.stAzione)));
   if (SCHEDA_ST === "Ora") oraStreaming();
-  else if (!d.pronta) { clearTimeout(window.timerPagina); window.timerPagina = setTimeout(P.streaming, 2500); }
+  else if (!d.pronta || d.controllo) { clearTimeout(window.timerPagina); window.timerPagina = setTimeout(P.streaming, 2500); return; }
+  if (d.controllo) setTimeout(() => { if (ancoraQui("streaming") && SCHEDA_ST === "Ora") P.streaming(); }, 3000);
 });
+/** Impostazioni › Riposo del PC: chi può accendere il PC dalla rete. La scheda ci mette qualche secondo a rispondere. */
+async function risveglioPc(attese = 0) {
+  const el = $("#risveglio-pc");
+  if (!el) return;
+  let r;
+  try { r = await pagina("risveglio"); } catch (e) { el.innerHTML = `<p class="spiega">${tr("wake.unknown")}</p>`; return; }
+  if (!el.isConnected) return;
+  if (!r.pronta) { setTimeout(risveglioPc, 2500); return; }
+  const occupato = r.controllo || attese > 0;   // tra la modifica e la rilettura della scheda passa un attimo in cui nessuno lavora
+  const riga = (titolo, testo, destra) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${titolo}</b><small>${testo}</small></span>${destra}</div>`;
+  if (!r.cavo) el.innerHTML = riga(tr("wake.sleep"), tr(occupato ? "wake.back" : "wake.no_cable"), "");
+  else if (!r.attivo) el.innerHTML = riga(tr("wake.sleep"), tr("wake.off_desc"), `<button type="button" class="bp piccolo primario" id="b-risveglio" ${occupato ? "disabled" : ""}>${occupato ? tr("settings.controllo", "Checking…") : tr("streaming.conf.enable_wake")}</button>`);
+  else el.innerHTML = riga(tr("wake.sleep"), tr("wake.on_desc"), `<span class="etic ok"><span class="punto"></span>${tr("streaming.state.active")}</span>`)
+    + (r.da_spento === null ? `<p class="spiega">${tr("wake.no_choice")}</p>`
+      : `<label class="opzione"><span class="interr"><input type="checkbox" id="i-da-spento" ${r.da_spento ? "checked" : ""} ${occupato ? "disabled" : ""}><i></i></span><span class="testo-op">${tr("wake.from_off")}<small>${tr(occupato ? "wake.back" : "wake.from_off_desc")}</small></span></label>`);
+  // Senza la conferma di Windows non cambia niente: si rilegge la scheda e l'interruttore dice com'è davvero.
+  const manda = async (corpo) => { const x = await fai("risveglio", corpo); risveglioPc(x.ok ? 2 : 0); };
+  if ($("#b-risveglio")) $("#b-risveglio").onclick = () => manda({});
+  if ($("#i-da-spento")) $("#i-da-spento").onchange = (ev) => { ev.target.disabled = true; manda({ da_spento: ev.target.checked }); };
+  if (occupato) setTimeout(() => risveglioPc(r.controllo ? 2 : attese - 1), 2000);
+}
 async function azioneStreaming(b) {
   const r = await fai(b.azione);
   if (r.ok && !r.lavoro) setTimeout(P.streaming, 400);
@@ -1515,7 +1537,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const addormentato = sez(tr("settings.asleep"), `<p class="spiega">${tr("settings.asleep_desc")}</p>${riga("sonno_attivo", "sonno_film")}${seAcceso("sonno_attivo sonno_film", riga("sonno_quando"))}`);
   const riposo = perChiave.notte ? sez(tr("settings.night"), `<p class="spiega">${tr("settings.night_desc")}</p>${riga("notte")}${seAcceso("notte", riga("notte_min"))}`)
     + sez(tr("settings.day"), `<p class="spiega">${tr("settings.day_desc")}</p>${riga("sospendi_da_solo")}${seAcceso("sospendi_da_solo", riga("riposo_min"))}${riga("sveglio_streaming")}`)
-    + sez(tr("settings.night_hours"), `<p class="spiega">${tr("settings.night_hours_desc")}</p>${riga("notte_da", "notte_a")}`) + addormentato
+    + sez(tr("settings.night_hours"), `<p class="spiega">${tr("settings.night_hours_desc")}</p>${riga("notte_da", "notte_a")}`) + sez(tr("wake.title"), `<div id="risveglio-pc"><p class="spiega">${tr("settings.controllo", "Checking…")}</p></div>`) + addormentato
     + rare(riga("torna_a_dormire") + riga("spegni_forzato") + (perChiave.spegni_forzato ? `<p class="spiega">${tr("settings.power_off_desc")}</p>` : "")) : addormentato;
   const pulizia = sez(tr("settings.pulizia_auto","Pulizia automatica"), `<p class="spiega attenzione" id="pul-ferma" hidden></p>` +
     interr("auto_cancella", d.auto_cancella, tr("settings.auto_cancella","Cancella da solo quello che hai già visto"), tr("settings.auto_cancella_desc","Episodi: quando hai visto anche il successivo. Serie finita: anche l'ultimo. Mai quelli che hai scelto di tenere, né gli episodi andati avanti mentre dormivi."))
@@ -1675,6 +1697,7 @@ const accesa = (chiave) => { const c = $(`.impostazioni-contenuto [data-imposta=
     }
   }));
   telefonoWeb();
+  risveglioPc();
   pagina("pulizia").then(x => {
     const p=x.pulizia, info=$("#pul-info"), b=$("#b-pulizia");
     if (!info) return;

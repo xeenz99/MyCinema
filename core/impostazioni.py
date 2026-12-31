@@ -51,6 +51,7 @@ PREDEFINITE = {
     "barra_1": "da_recuperare",   # le due pagine in più nella barra del PC quando la finestra è larga; vuoto = niente
     "barra_2": "consigliati",
     "sonno_attesa_s": 75,
+    "acceso_da_spento": False,    # la rete può accendere il PC anche quando è spento, non solo dalla sospensione
     "sonno_quando": "notte",       # «Sei sveglio?»: "notte" (stesso orario del riposo) o "sempre"
     "cavo_telefono": False,       # telefono collegato con il cavo: gli scaricamenti dell'app passano da lì
     "recupera_nuovi": True,       # episodi nuovi delle serie seguite in «Da recuperare»

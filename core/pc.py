@@ -104,7 +104,7 @@ def scheda_di_rete():
     return d
 
 
-def script_risveglio(scheda):
+def script_risveglio(scheda, da_spento=False):
     """Script da amministratore: la scheda di rete sveglia il PC, solo col «pacchetto magico» (col traffico qualsiasi si riaccenderebbe da solo)."""
     scheda = str(scheda).replace("'", "''")
     return "\n".join([
@@ -112,9 +112,9 @@ def script_risveglio(scheda):
         "try { Set-NetAdapterPowerManagement -Name $n -WakeOnMagicPacket Enabled -WakeOnPattern Disabled -ErrorAction Stop; $out += 'pm=ok' } catch { $out += 'pm=' + $_.Exception.Message }",
         'try { Set-NetAdapterAdvancedProperty -Name $n -RegistryKeyword "*WakeOnMagicPacket" -RegistryValue 1 -ErrorAction Stop } catch {}',
         'try { Set-NetAdapterAdvancedProperty -Name $n -RegistryKeyword "*WakeOnPattern" -RegistryValue 0 -ErrorAction Stop } catch {}',
-        # Un PC spento apposta resta spento: niente accensione quando la TV o un altro apparecchio manda il segnale.
+        # Un PC spento apposta resta spento quando la TV o un altro apparecchio manda il segnale, se non si è scelto il contrario.
         "Get-NetAdapterAdvancedProperty -Name $n -ErrorAction SilentlyContinue | Where-Object { " + DA_SPENTO + " } | ForEach-Object { "
-        "try { Set-NetAdapterAdvancedProperty -Name $n -RegistryKeyword $_.RegistryKeyword -RegistryValue 0 -ErrorAction Stop; $out += 'spento=ok' } catch { $out += 'spento=' + $_.Exception.Message } }",
+        f"try {{ Set-NetAdapterAdvancedProperty -Name $n -RegistryKeyword $_.RegistryKeyword -RegistryValue {int(bool(da_spento))} -ErrorAction Stop; " "$out += 'spento=ok' } catch { $out += 'spento=' + $_.Exception.Message } }",
         "$d = (Get-NetAdapter -Name $n).InterfaceDescription",
         'powercfg /deviceenablewake "$d" | Out-Null',
         "$out += 'wake=' + ((powercfg /devicequery wake_armed) -contains $d)",

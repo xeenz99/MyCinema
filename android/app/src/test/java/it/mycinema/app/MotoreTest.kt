@@ -63,7 +63,7 @@ class MotoreTest {
         pc = Pc("http://127.0.0.1:${server.port}/", "1", sessione)
         scarichi = Scarichi.nuovoPerProve(contesto)
     }
-    @After fun chiudi() { scarichi.motore.ferma(); server.shutdown() }
+    @After fun chiudi() { scarichi.motore.ferma(); server.shutdown(); shadowOf(android.os.Looper.getMainLooper()).idle() }
 
     private fun ep(n: Int) = Cosa.Episodio("nebbia", 1, n)
     private fun metti(n: Int) = scarichi.scarica(pc, ep(n), "Nebbia", "S01E0$n", null)

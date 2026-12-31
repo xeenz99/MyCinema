@@ -70,13 +70,13 @@ def crea(cosa="", dispositivo=None, app=None):
     out = _parte("CineFresh", [f"Versione: {VERSIONE}", f"Quando: {dt.datetime.now():%Y-%m-%d %H:%M}", f"PC: {platform.system()} {platform.release()} ({platform.version()})"])
     out += _parte("Che cosa succede", [str(cosa or "").strip()[:4000] or "(non scritto)"])
     if d:
-        out += _parte("Da quale dispositivo", [f"{nome}: {str(d.get(k))[:200]}" for k, nome in (("app", "App"), ("versione", "Versione"), ("sistema", "Sistema"), ("modello", "Modello"), ("pagina", "Pagina")) if d.get(k)])
+        out += _parte("Da quale dispositivo", [f"{nome}: {(dispositivi.nome_app(d.get(k)) if k == 'app' else str(d.get(k)))[:200]}" for k, nome in (("app", "App"), ("versione", "Versione"), ("sistema", "Sistema"), ("modello", "Modello"), ("pagina", "Pagina")) if d.get(k)])
         registro = [str(r)[:600] for r in (d.get("registro") if isinstance(d.get("registro"), list) else [])[-200:]]
         if registro:
             out += _parte("Registro del dispositivo", registro)
     archivio = getattr(app, "archivio_media", None)
     out += _parte("Stato", [f"Serie: {len(getattr(archivio, 'analisi', None) or [])}, film: {len(getattr(archivio, 'film', None) or [])}",
-                            "App collegate: " + (", ".join(sorted(str(v["app"]) for v in dispositivi.elenco())) or "nessuna")])
+                            "App collegate: " + (", ".join(sorted(dispositivi.nome_app(v["app"]) for v in dispositivi.elenco())) or "nessuna")])
     out += _parte("Impostazioni", [f"{k}: {imp[k]}" for k in UTILI if k in imp])
     out += _parte("Registro del PC", _registro())
     return f"CineFresh-segnalazione-{dt.datetime.now():%Y-%m-%d-%H%M%S}.txt", pulisci("\n".join(out), _segreti(imp))

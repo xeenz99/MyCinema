@@ -739,7 +739,7 @@ struct DaFinire: View {
                     else if x.fase == .pausa { tasto(tr("Riprendi", "Resume"), x) { fai { await s.riprendi(x.cosa, $0) } } }
                     else { tasto(tr("Pausa", "Pause"), x) { Task { await s.pausa(x.cosa) } } }
                     if x.aperto, aperti.count > 1, x.cosa != vivi.first?.cosa { tasto(tr("Scarica prima questo", "Download this first"), x) { fai { await s.primaQuesto(x.cosa, $0) } } }
-                }.padding(.leading, 76)
+                }.padding(.leading, 78).padding(.top, -14)
             }
         }
     }

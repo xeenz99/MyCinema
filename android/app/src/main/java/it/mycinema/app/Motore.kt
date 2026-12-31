@@ -151,7 +151,7 @@ class Presa(private val rete: OkHttpClient) {
     }
 
     private fun ricomincia(parte: File): Esito { parte.delete(); return Esito.Riprova }
-    private fun File.usableSpaceQui() = (parentFile ?: this).usableSpace
+    private fun File.usableSpaceQui() = (parentFile ?: this).apply { mkdirs() }.usableSpace
 
     companion object { const val MARGINE = 64L * 1024 * 1024 }
 }

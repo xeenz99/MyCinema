@@ -461,7 +461,7 @@ class Segnalazione(DaUnAltroDispositivo):
         for privato in ("482913", "mario", "192.168", "abcdef", "NAS", "canale-segreto", "AA:BB", "Zz9Zz9", "a" * 64, "/data/user", "Users"):
             with self.subTest(privato):
                 self.assertNotIn(privato, testo)
-        for utile in ("Il film si ferma", "MyCinema per Android", "Dune.mkv", "salto_s", "Versione: "):
+        for utile in ("Il film si ferma", "CineFresh per Android", "Dune.mkv", "salto_s", "Versione: "):
             self.assertIn(utile, testo)
 
     def test_dove_finisce(self):

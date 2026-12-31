@@ -20,41 +20,32 @@ def prova_rete():
     assert vuota["ip"] == "Non rilevato" and vuota["conteggio"] == 0
 
 
-def prova_passi():
-    """What each step says and which button it offers, in the states a PC can really be in."""
+def prova_riepilogo():
+    """What the page says about the PC, and in which part of the settings each problem is solved."""
     pagine = object.__new__(Pagine)
     scheda = {"descrizione": "Realtek", "velocita": "1 Gbps", "mac": "AA-BB-CC-DD-EE-FF", "nome": "Ethernet"}
 
     def passi(imp=None, **stato):
         with patch.object(impostazioni, "carica", return_value=imp or {}):
             return pagine._streaming_passi(dict({"ip": "192.168.1.25", "profilo": "Private", "scheda": dict(scheda, sveglia_attiva=True), "riposo": ["S3"]}, **stato))
-
-    def azioni(r, parte):
-        return [b["azione"] for x in r["schede"][parte] for b in x["pulsanti"]]
-    bene = passi()
+    bene, male = passi(), passi(profilo="Public", scheda=scheda)
     assert bene["problema"] is None and [x["colore"] for x in bene["riepilogo"]] == ["ok", "ok"], bene["riepilogo"]
-    assert azioni(bene, "Configurazione") == ["sblocca_sospensione"] and list(bene["schede"]) == ["Configurazione", "Comodità"]
-    risveglio = bene["schede"]["Configurazione"][-1]["testo"]
-    assert "AA:BB:CC:DD:EE:FF" in risveglio and "192.168.1.255" in risveglio and "{" not in risveglio, risveglio
-    male = passi(profilo="Public", scheda=scheda)
-    assert male["problema"] == "Configurazione"
-    assert azioni(male, "Configurazione") == ["rete_privata", "risveglio", "risveglio_ok"]
+    assert male["problema"] == "telefono" and [x["colore"] for x in male["riepilogo"]] == ["ok", "bad", "warn"]
+    assert passi(scheda=scheda)["problema"] == "riposo" and passi(scheda=None)["problema"] is None
     assert passi(imp={"risveglio_confermato": True}, scheda=scheda)["problema"] is None
     # Windows says the card cannot wake the PC: an old «it already works» does not hide it.
-    assert azioni(passi(imp={"risveglio_confermato": True}, scheda=dict(scheda, sveglia_attiva=False, wol_magic="Enabled")), "Configurazione") == ["risveglio", "risveglio_ok"]
-    # Turning on from fully off is a switch of its own, in the settings.
-    spento = passi(scheda=dict(scheda, sveglia_attiva=True, da_spento="1"))
-    assert azioni(spento, "Configurazione") == ["sblocca_sospensione"] and spento["problema"] is None
-    assert azioni(passi(scheda=None), "Configurazione") == []   # no cable: nothing to press
+    assert passi(imp={"risveglio_confermato": True}, scheda=dict(scheda, sveglia_attiva=False, wol_magic="Enabled"))["problema"] == "riposo"
     prova = passi(imp={"prova_motore": [{"caso": "4K HDR", "titolo": "Dune", "ok": True, "velocita": 5.5}, {"caso": "HEVC", "titolo": "Thor", "ok": False, "errore": "troppo lento"}]})
-    testo = prova["schede"]["Comodità"][0]["testo"]
+    testo = prova["prova"]["testo"]
     assert "4K HDR: 5,5 volte" in testo and "✗ HEVC: troppo lento · Thor" in testo, testo
-    tutto = str([bene, male, prova])
+    stato = {"ip": "192.168.1.25", "scheda": dict(scheda, sveglia_attiva=True, usb=True), "riposo": ["S0"]}
+    dettagli = pagine._dettagli_risveglio(stato)
+    assert "AA:BB:CC:DD:EE:FF" in dettagli and "192.168.1.255" in dettagli and "{" not in dettagli and "USB" in dettagli and "Modern Standby" in dettagli, dettagli
+    assert pagine._dettagli_risveglio({"scheda": None}) == ""
+    tutto = str([bene, male, prova, dettagli])
     assert "streaming." not in tutto and "senza." not in tutto, "a text without translation"
-    for gruppo in (bene, male, prova):
-        for parte in gruppo["schede"]:
-            for azione in azioni(gruppo, parte):
-                assert callable(getattr(pagine, "a_" + azione, None)), azione
+    for azione in ("prova_motore", "rete_privata", "risveglio", "risveglio_ok", "sblocca_sospensione"):   # the buttons of the page and of the settings
+        assert callable(getattr(pagine, "a_" + azione, None)), azione
 
 
 def prova_script_risveglio():
@@ -74,8 +65,9 @@ def prova_accensione_da_spento():
     pagine.streaming_stato = None
     assert pagine.p_risveglio({}) == {"pronta": False, "controllo": True} and fatti == ["letta"]
     for valore, atteso in (("1", True), ("0", False), ("", None), (None, None)):
-        pagine.streaming_stato = {"scheda": {"sveglia_attiva": True, "da_spento": valore}}
-        assert pagine.p_risveglio({}) == {"pronta": True, "controllo": False, "cavo": True, "attivo": True, "da_spento": atteso}
+        pagine.streaming_stato = {"ip": "192.168.1.25", "profilo": "Public", "scheda": {"sveglia_attiva": True, "da_spento": valore}}
+        assert dict(pagine.p_risveglio({}), dettagli="") == {"pronta": True, "controllo": False, "cavo": True, "attivo": True, "da_spento": atteso, "rete_pubblica": True, "dettagli": ""}
+    assert pagine.p_risveglio({"_remoto": True}) == {}   # the details of the network card stay on the PC
     pagine.streaming_stato = {"scheda": None}
     assert pagine.p_risveglio({})["cavo"] is False
 
@@ -140,7 +132,7 @@ def prova_registro_lavori():
 
 if __name__ == "__main__":
     prova_rete()
-    prova_passi()
+    prova_riepilogo()
     prova_script_risveglio()
     prova_accensione_da_spento()
     prova_registro_lavori()

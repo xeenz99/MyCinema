@@ -1902,7 +1902,7 @@ def verifica_chiavi_impostazioni_nel_blocco():
     inizio = sorgente.index("P.impostazioni =")
     fine = sorgente.index("// ================================================================== profili", inizio)
     blocco = sorgente[inizio:fine]
-    chiavi = ("recupera_nuovi", "avvio", "sfondo",
+    chiavi = ("lingua", "avvio", "sfondo",
               "notifiche", "ntfy_attivo", "riepilogo_settimana", "auto_cancella",
               "cancella_finiti", "pulizia_cestino", "backup_auto", "aggiorna_da_solo")
     mancanti = [k for k in chiavi if k not in blocco]
@@ -1933,7 +1933,7 @@ pagine = [("01_home", "#/home"), ("02_home_scorri", "#/home"), ("03_serie", f"#/
           ("07_anime", "#/elenco/anime"), ("08_cerca", "#/cerca"), ("09_da_recuperare", "#/da_recuperare"),
           ("10_uscite", "#/uscite"), ("11_consigliati", "#/consigliati"), ("12_statistiche", "#/statistiche"),
           ("13_raccolta", "#/raccolta"), ("14_controllo", "#/controllo"), ("15_tv_ora", "#/streaming"),
-          ("16_tv_configurazione", "#/streaming"), ("17_tv_comodita", "#/streaming"),
+          ("16_raccolta_opzioni", "#/raccolta/opzioni"), ("17_calendario_opzioni", "#/uscite/opzioni"),
           ("20_anteprima", "#/anteprima"), ("21_attivita", "#/attivita"),
           ("22_impostazioni_generale", "#/impostazioni/generale"),
           ("23_impostazioni_visione", "#/impostazioni/visione"),
@@ -1948,15 +1948,12 @@ pagine = [("01_home", "#/home"), ("02_home_scorri", "#/home"), ("03_serie", f"#/
 from core import coda as _coda  # noqa: E402
 for _f in home["film"][:3]:
     _coda.aggiungi(_f["id"])
-schede_tv = {"15_tv_ora": "Ora", "16_tv_configurazione": "Configurazione", "17_tv_comodita": "Comodità"}
 if FOTO or GRUPPI:
     for nome, hash_ in pagine:
         if not foto_gruppo(nome):
             continue
-        if nome in schede_tv:
-            impostazioni.imposta("streaming_scheda", schede_tv[nome])
         dest = os.path.join(USCITA, f"{nome}.png")
-        altezza = 2400 if nome in ("02_home_scorri", "12_statistiche", "13_raccolta", "17_tv_comodita",
+        altezza = 2400 if nome in ("02_home_scorri", "12_statistiche", "13_raccolta", "15_tv_ora",
                                    "22_impostazioni_generale", "23_impostazioni_visione", "23b_impostazioni_riposo", "24_impostazioni_pulizia", "25_impostazioni_notifiche", "26_impostazioni_telefono", "27_impostazioni_profili", "28_impostazioni_backup", "28b_impostazioni_avanzate", "29_genere_dramma") else 900
         cmd = [edge, "--headless=new", "--no-sandbox", "--force-prefers-reduced-motion", "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tempfile.mkdtemp()}",
                f"--window-size=1440,{altezza}", "--virtual-time-budget=9000", f"--screenshot={dest}", base + hash_]
@@ -2044,8 +2041,6 @@ if FOTO or GRUPPI:
     for nome, hash_ in pagine_mobile:
         if not foto_gruppo(nome):
             continue
-        if nome == "mobile_streaming":
-            impostazioni.imposta("streaming_scheda", "Ora")
         dest = os.path.join(USCITA, f"{nome}.png")
         cmd = [edge, "--headless=new", "--no-sandbox", "--force-device-scale-factor=1",
                "--enable-logging=stderr", "--v=1", "--disable-gpu", "--hide-scrollbars",
@@ -2130,8 +2125,6 @@ if MISURE:
     for nome, hash_ in pagine:
         if RESP_GROUP and nome not in GRUPPI_RESPONSIVE[RESP_GROUP]:
             continue
-        if nome in schede_tv:
-            impostazioni.imposta("streaming_scheda", schede_tv[nome])
         for larghezza, altezza in dimensioni_mobile:
             base_query = base.split("#", 1)[0]
             sep = "&" if "?" in base_query else "?"

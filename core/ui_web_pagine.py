@@ -898,7 +898,7 @@ class Pagine:
                         "episodi": episodi, "trama": catalogo.accorcia(primo.get("trama") or "", 400),
                         "tmdb": primo.get("tmdb_id"), "tipo_tmdb": "movie" if tipo == "film" else "tv",
                         "url": primo.get("url")})
-        return {"voci": out}
+        return {"voci": out, "nuovi": impostazioni.carica().get("recupera_nuovi", True)}
 
     # ------------------------------------------------------------------ uscite
     def p_uscite(self, q):
@@ -1253,7 +1253,7 @@ class Pagine:
             voci = [scheda(i, r["gruppo"]) for i in r["voci"] if i.get("chiave") not in scartati]
             if len(voci) >= 4:
                 righe.append({"sorgente": r["sorgente"], "gruppo": r["gruppo"], "voci": voci})
-        return {"pronta": True, "tmdb": tmdb.attivo(), "consigli": out, "righe": righe, "scartati": len(scartati)}
+        return {"pronta": True, "tmdb": tmdb.attivo(), "consigli": out, "righe": righe, "scartati": len(scartati), "altro": impostazioni.carica().get("consigli_altro", True)}
 
     def p_coda(self, q):
         """I film in coda e, per aggiungerne, quelli sul PC."""
@@ -1722,7 +1722,7 @@ class Pagine:
         st = self.streaming_stato
         if st is None and not self.lavori.in_corso("streaming"):
             self._controlla_streaming(silenzioso=True)
-        out = {"scheda": impostazioni.carica().get("streaming_scheda", "Ora"),
+        out = {"riquadro": impostazioni.carica().get("riquadro_visione", True),
                "controllo": self.lavori.in_corso("streaming")}
         if st is None:
             out["pronta"] = False
@@ -1781,8 +1781,10 @@ class Pagine:
         return bool(sc and (attiva if attiva is not None else sc.get("wol_magic") == "Enabled" or impostazioni.carica().get("risveglio_confermato")))
 
     def p_risveglio(self, q):
-        """Per Impostazioni › Riposo del PC. «da_spento» è None se la scheda non lo fa scegliere."""
-        occupato = self.lavori.in_corso("streaming") or self.lavori.in_corso("st_risveglio")
+        """Per Impostazioni › Riposo del PC e Telefono e TV. «da_spento» è None se la scheda non lo fa scegliere."""
+        if q.get("_remoto"):
+            return {}
+        occupato = any(self.lavori.in_corso(k) for k in ("streaming", "st_risveglio", "st_rete"))
         st = self.streaming_stato
         if st is None:
             if not occupato:
@@ -1790,59 +1792,47 @@ class Pagine:
             return {"pronta": False, "controllo": True}
         sc = st.get("scheda") or {}
         return {"pronta": True, "controllo": occupato, "cavo": bool(sc), "attivo": self._risveglio_attivo(sc),
-                "da_spento": {"1": True, "0": False}.get(str(sc.get("da_spento")))}
+                "da_spento": {"1": True, "0": False}.get(str(sc.get("da_spento"))), "rete_pubblica": st.get("profilo") == "Public",
+                "dettagli": self._dettagli_risveglio(st)}
+
+    def _dettagli_risveglio(self, st):
+        """Quello che serve a chi prepara una routine o ha un PC che non si sveglia: scheda, MAC, indirizzo, BIOS."""
+        from core.lingua import t
+        sc = st.get("scheda")
+        if not sc:
+            return ""
+        mac = (sc.get("mac") or "").replace("-", ":")
+        testo = [f"{t('streaming.body.adapter')} {sc.get('descrizione')} ({sc.get('velocita')})  ·  MAC {mac}",
+                 t("streaming.body.wol").replace("{mac}", mac).replace("{ip}", st["ip"].rsplit(".", 1)[0] + ".255") if self._risveglio_attivo(sc) else t("streaming.body.wol_enable"),
+                 t("streaming.body.wol_bios").strip()]
+        if sc.get("usb"):
+            testo.append(t("streaming.body.wol_usb").strip())
+        if "S0" in (st.get("riposo") or []) and "S3" not in (st.get("riposo") or []):
+            testo.append(t("streaming.body.modern_standby").strip())
+        return "\n".join(testo)
 
     def _streaming_passi(self, st):
-        """I passi del Centro controllo, come dati da disegnare."""
+        """Il riepilogo di «TV e streaming» e la prova dei video. «problema» è la sezione delle Impostazioni dove si sistema."""
         from core.lingua import t
-        imp = impostazioni.carica()
-
-        def passo(n, titolo, stato, colore, testo, *pulsanti, compatto=False):
-            return {"n": n, "titolo": t(titolo), "stato": t(stato), "colore": colore, "testo": testo, "compatto": compatto,
-                    "pulsanti": [{"testo": t(x[0]), "azione": x[1], "primario": len(x) > 2} for x in pulsanti]}
-        conf, com, pezzi = [], [], [(t("senza.riepilogo"), "ok")]
-        pubblica, sc = st.get("profilo") == "Public", st.get("scheda")
-        problema = "Configurazione" if pubblica else None
-        if pubblica:
+        pezzi, problema = [(t("senza.riepilogo"), "ok")], None
+        if st.get("profilo") == "Public":
             pezzi.append((t("streaming.sum.public_network"), "bad"))
-        risveglio = self._risveglio_attivo(sc)
-        if sc:
+            problema = "telefono"
+        if st.get("scheda"):
+            risveglio = self._risveglio_attivo(st["scheda"])
             pezzi.append((t("streaming.sum.wake"), "ok") if risveglio else (t("streaming.sum.wake_enable"), "warn"))
-            if not risveglio:
-                problema = problema or "Configurazione"
-        # ---- Configurazione
-        conf.append(passo(1, "senza.app_titolo", "streaming.state.ready", "ok", t("senza.app_testo"), compatto=True))
-        if pubblica:
-            conf.append(passo(2, "streaming.conf.home_network", "streaming.state.public_network", "bad", t("streaming.body.public_network") + t("streaming.body.private_network").strip(),
-                              ("streaming.conf.make_private", "rete_privata", True)))
-        if not sc:
-            conf.append(passo(3, "streaming.conf.wake_title", "streaming.state.no_cable", "bad", t("streaming.conf.no_wired_card")))
-        else:
-            mac = (sc.get("mac") or "").replace("-", ":")
-            testo = [f"{t('streaming.body.adapter')} {sc.get('descrizione')} ({sc.get('velocita')})  ·  MAC {mac}",
-                     t("streaming.body.wol").replace("{mac}", mac).replace("{ip}", st["ip"].rsplit(".", 1)[0] + ".255") if risveglio else t("streaming.body.wol_enable"),
-                     t("streaming.body.wol_bios").strip()]
-            if sc.get("usb"):
-                testo.append(t("streaming.body.wol_usb").strip())
-            if "S0" in (st.get("riposo") or []) and "S3" not in (st.get("riposo") or []):
-                testo.append(t("streaming.body.modern_standby").strip())
-            if risveglio:
-                testo.append(t("streaming.body.from_off"))
-            conf.append(passo(3, "streaming.conf.wake_title", "streaming.state.active" if risveglio else "streaming.state.enable", "ok" if risveglio else "warn", "\n".join(testo),
-                              *([("streaming.conf.wake_question", "sblocca_sospensione")] if risveglio else
-                                [("streaming.conf.enable_wake", "risveglio", True), ("streaming.conf.already_works", "risveglio_ok")]), compatto=risveglio))
-        # ---- Comodità
-        esiti = imp.get("prova_motore") or []
+            problema = problema or (None if risveglio else "riposo")
+        esiti = impostazioni.carica().get("prova_motore") or []
         righe = [t("senza.prova_spiega")]
         for v in esiti:
             veloce = v.get("velocita")
             buono = t("senza.velocita").replace("{n}", str(veloce).replace(".", ",") if veloce < 10 else str(round(veloce))) if veloce else t("senza.funziona")
             righe.append(("✓ " if v.get("ok") else "✗ ") + f"{v.get('caso')}: {buono if v.get('ok') else v.get('errore') or ''} · {v.get('titolo')}")
         male = any(not v.get("ok") for v in esiti)
-        com.append(passo("autonomia", "senza.prova_titolo", "streaming.state.fix" if male else "streaming.state.ok" if esiti else "streaming.state.recommended", "warn" if male else "ok" if esiti else "info",
-                         "\n".join(righe), ("senza.prova", "prova_motore")))
         return {"riepilogo": [{"testo": x, "colore": c} for x, c in pezzi], "problema": problema,
-                "schede": {"Configurazione": conf, "Comodità": com}}
+                "prova": {"n": "autonomia", "titolo": t("senza.prova_titolo"), "colore": "warn" if male else "ok" if esiti else "info", "testo": "\n".join(righe), "compatto": False,
+                          "stato": t("streaming.state.fix" if male else "streaming.state.ok" if esiti else "streaming.state.recommended"),
+                          "pulsanti": [{"testo": t("senza.prova"), "azione": "prova_motore", "primario": False}]}}
 
     def a_prova_motore(self, c):
         from core import prova_motore
@@ -2204,7 +2194,7 @@ class Pagine:
                     "sonno_film", "sottotitoli_forzati", "sospendi_da_solo", "sfondo", "notifiche", "ntfy_attivo", "riepilogo_settimana",
                     "auto_cancella", "pulizia_cestino", "backup_auto", "recupera_nuovi",
                     "aggiorna_da_solo", "cancella_finiti", "mentre_guardi",
-                    "streaming_scheda", "uscite_extra", "lingua",
+                    "uscite_extra", "lingua",
                     "riposo_min", "impianto", "scorta", "sottotitoli_extra", "sonno_quando", "notte", "notte_min", "spegni_forzato", "notte_da", "notte_a",
                     "salta_sigle", "torna_indietro", "anteprime_barra", "riquadro_visione", "consigli_altro", "barra_1", "barra_2", *impostazioni.SCELTE}
         k, v = c.get("chiave"), c.get("valore")

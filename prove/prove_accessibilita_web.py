@@ -220,10 +220,10 @@ assert.equal(corrente.style.backgroundImage, "base");
         self.assertIn('role="group" aria-label="${tr("cons.categories", "Recommendation categories")}"', pagine)
         self.assertIn('data-scheda="${k}" aria-pressed="${k === SCHEDA_CONS}"', pagine)
 
-    def test_selettore_streaming_comunica_sezione_attiva(self):
+    def test_opzioni_di_pagina_dicono_se_sono_aperte(self):
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")
-        self.assertIn('role="group" aria-label="${tr("streaming.tabs", "TV & Streaming sections")}"', pagine)
-        self.assertIn('data-st-scheda="${s}" aria-pressed="${s === SCHEDA_ST}"', pagine)
+        self.assertIn('aria-expanded="${OPZIONI_APERTE.has(pag)}" aria-controls="opzioni-${pag}"', pagine)
+        self.assertIn('b.setAttribute("aria-expanded", String(apre))', pagine)
 
     def test_azioni_controllo_file_identificano_il_file_interessato(self):
         pagine = (ROOT / "ui_web" / "pagine.js").read_text(encoding="utf-8")

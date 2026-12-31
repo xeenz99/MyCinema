@@ -51,6 +51,20 @@ function interr(chiave, valore, testo, sotto = "", attr = "data-imposta") {
   return `<label class="opzione"><span class="interr"><input type="checkbox" ${attr}="${esc(chiave)}" ${valore ? "checked" : ""}><i></i></span>
     <span class="testo-op">${esc(testo)}${sotto ? `<small>${sotto}</small>` : ""}</span></label>`;
 }
+// Opzioni di una pagina: stesso pulsante e stesso riquadro ovunque. In Impostazioni resta solo ciò che vale per tutto il programma.
+const OPZIONI_APERTE = new Set();
+window.apriOpzioni = (pag) => OPZIONI_APERTE.add(pag);
+const bOpzioni = (pag, attenzione = false) => `<button type="button" class="bp" data-opzioni="${pag}" aria-expanded="${OPZIONI_APERTE.has(pag)}" aria-controls="opzioni-${pag}">${IC.cursori}${tr("page.options", "Options")}${attenzione ? ' <span class="etic warn">!</span>' : ""}</button>`;
+const opzioniPagina = (pag, html) => `<section class="riquadro opzioni-pagina" id="opzioni-${pag}" aria-label="${tr("page.options", "Options")}" ${OPZIONI_APERTE.has(pag) ? "" : "hidden"}>${html}</section>`;
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-opzioni]");
+  if (!b) return;
+  const pag = b.dataset.opzioni, apre = !OPZIONI_APERTE.has(pag);
+  OPZIONI_APERTE[apre ? "add" : "delete"](pag);
+  b.setAttribute("aria-expanded", String(apre));
+  const el = document.getElementById("opzioni-" + pag);
+  if (el) el.hidden = !apre;
+});
 function segmenti(chiave, valori, valore, attr = "data-segmento", nomi = valori) {
   return `<span class="segmenti" role="group">${valori.map((v, i) => `<button type="button" ${attr}="${esc(chiave)}" data-valore="${esc(v)}" class="${v === valore ? "attivo" : ""}">${esc(nomi[i])}</button>`).join("")}</span>`;
 }
@@ -266,7 +280,7 @@ document.addEventListener("change", (ev) => {
     });
   }
   const el = ev.target.closest("[data-imposta]");
-  if (el) fai("imposta", { chiave: el.dataset.imposta, valore: el.checked }).then((r) => { if (r.ok) { avviso(tr("raccolta.saved", "Saved")); if (el.dataset.imposta === "ntfy_attivo" && ancoraQui("impostazioni")) P.impostazioni("notifiche"); } });
+  if (el) fai("imposta", { chiave: el.dataset.imposta, valore: el.checked }).then((r) => { if (r.ok) { avviso(tr("raccolta.saved", "Saved")); if (el.dataset.imposta === "consigli_altro") P.consigliati(); if (el.dataset.imposta === "ntfy_attivo" && ancoraQui("impostazioni")) P.impostazioni("notifiche"); } });
 });
 document.addEventListener("click", (ev) => {
   const s = ev.target.closest("[data-segmento]");
@@ -540,8 +554,8 @@ P.coda = () => apri(async () => {
   const ids = d.voci.map((v) => v.id);
   sfondoApp((d.voci[0] || {}).poster);
   const freccia = (i, di, nome) => bp(di < 0 ? "↑" : "↓", `data-sposta="${i},${di}" aria-label="${nome}: ${esc(d.voci[i].titolo)}" title="${nome}" ${i + di < 0 || i + di >= ids.length ? "disabled" : ""}`, "piccolo");
-  contenuto.innerHTML = `<div class="pagina pagina-std pagina-coda">${testa(tr("menu.coda", "Queue"), tr("queue.desc"), bp(IC.piu + tr("queue.add_movies", "Add movies"), 'id="coda-aggiungi"', "primario") + (ids.length ? bp(ICONE.play + tr("web.watch", "Watch"), 'id="coda-guarda"') + bp(ICONE.m_tv + tr("web.watch_on", "Watch on…"), 'id="coda-su"') + bp(tr("queue.clear", "Empty the queue"), 'id="coda-svuota"') : ""), tr("menu.guarda", "Watch"))}
-    ${interr("coda-suggerimenti", d.suggerimenti === true, tr("queue.suggest"), tr("queue.suggest_desc"), "id")}
+  contenuto.innerHTML = `<div class="pagina pagina-std pagina-coda">${testa(tr("menu.coda", "Queue"), tr("queue.desc"), bp(IC.piu + tr("queue.add_movies", "Add movies"), 'id="coda-aggiungi"', "primario") + (ids.length ? bp(ICONE.play + tr("web.watch", "Watch"), 'id="coda-guarda"') + bp(ICONE.m_tv + tr("web.watch_on", "Watch on…"), 'id="coda-su"') + bp(tr("queue.clear", "Empty the queue"), 'id="coda-svuota"') : "") + bOpzioni("coda"), tr("menu.guarda", "Watch"))}
+    ${opzioniPagina("coda", interr("coda-suggerimenti", d.suggerimenti === true, tr("queue.suggest"), tr("queue.suggest_desc"), "id"))}
     ${ids.length ? `<div class="righe">${d.voci.map((v, i) => `<div class="riga">
       <span class="conta-coda">${i + 1}</span><a class="mini-poster" style="width:54px" href="#/film/${encodeURIComponent(v.id)}" aria-label="${esc(v.titolo)}">${immagine(v.poster, v.titolo)}</a>
       <div class="corpo"><div class="t"><a class="link-titolo" href="#/film/${encodeURIComponent(v.id)}">${esc(v.titolo)}</a></div><div class="s">${esc(v.anno)}${v.visto ? " · " + tr("web.watched_lower", "watched") : ""}</div></div>
@@ -601,7 +615,8 @@ P.da_recuperare = () => apri(async () => {
   const d = await pagina("da_recuperare");
   if (!ancoraQui("da_recuperare")) return;
   sfondoApp((d.voci[0] || {}).poster);
-  contenuto.innerHTML = `<div class="pagina pagina-std pagina-recuperare">${testa(tr("menu.da_recuperare", "Da recuperare"), tr("page.da_recuperare_desc", "Quello che vuoi procurarti. Quando arriva lo tolgo da solo."), "", tr("menu.scopri", "Scopri"))}
+  contenuto.innerHTML = `<div class="pagina pagina-std pagina-recuperare">${testa(tr("menu.da_recuperare", "Da recuperare"), tr("page.da_recuperare_desc", "Quello che vuoi procurarti. Quando arriva lo tolgo da solo."), bOpzioni("da_recuperare"), tr("menu.scopri", "Scopri"))}
+    ${opzioniPagina("da_recuperare", interr("recupera_nuovi", d.nuovi, tr("settings.recupera_nuovi"), tr("settings.recupera_desc")))}
     ${d.voci.length ? `<div class="righe">${d.voci.map((v, i) => `<div class="riga${v.tmdb ? " riga-apribile" : ""}" style="padding:14px 16px;align-items:flex-start"${v.tmdb ? ` data-apri-scheda="${linkTitolo(v.tipo_tmdb, v.tmdb)}"` : ""}>
       ${v.tmdb ? `<a class="mini-poster" style="width:70px" href="${linkTitolo(v.tipo_tmdb, v.tmdb)}" aria-label="${tr("web.open_title_for", "Open the title {title}").replace("{title}", esc(v.nome))}">${immagine(v.poster, v.nome)}</a>`
         : `<span class="mini-poster" style="width:70px">${immagine(v.poster, v.nome)}</span>`}
@@ -747,9 +762,9 @@ function disegnaUscite(d, ex, silenziosa) {
   firmaUscite = firma;
   const scrollPrima = contenuto.scrollTop;
   const calendarioPrima = $(".calendario")?.scrollLeft || 0;
-  const az = `<label class="opzione interr-testata" title="${tr("page.extra_tooltip", "Also show upcoming shows and movies you don’t have: recommended for you, popular and in cinemas")}">
-      <span class="interr"><input type="checkbox" data-imposta="uscite_extra" id="sw-extra" ${ex.attivo ? "checked" : ""}><i></i></span>
-      <span class="testo-op">${tr("page.extra_toggle", "Recommended upcoming titles")}</span></label>${bp(IC.aggiorna + tr("web.aggiorna", "Aggiorna"), 'id="b-agg"')}`;
+  const az = bp(IC.aggiorna + tr("web.aggiorna", "Aggiorna"), 'id="b-agg"') + bOpzioni("uscite");
+  const scelte = opzioniPagina("uscite", `<label class="opzione"><span class="interr"><input type="checkbox" data-imposta="uscite_extra" id="sw-extra" ${ex.attivo ? "checked" : ""}><i></i></span>
+      <span class="testo-op">${tr("page.extra_toggle", "Recommended upcoming titles")}<small>${tr("page.extra_tooltip", "Also show upcoming shows and movies you don’t have: recommended for you, popular and in cinemas")}</small></span></label>`);
   const extra = ex.attivo && ex.pronta ? ex.voci : [];
   if (d.senza_cartella) return paginaSenzaCartella(tr("menu.uscite", "Upcoming"));
   if (!d.pronta) { contenuto.innerHTML = attesaUscite(); return; }
@@ -815,7 +830,7 @@ function disegnaUscite(d, ex, silenziosa) {
   const prima = d.mancanti_prima || [];
   const conta = (n) => etic(n === 1 ? tr("page.episode_from_your_shows", "1 episode from your shows") : tr("page.episodes_from_your_shows", "{count} episodes from your shows").replace("{count}", n), n ? "info" : "dim");
   sfondoApp(((inArrivo[0] || d.recenti[0]) || {}).poster);
-  const html = `<div class="pagina pagina-std pagina-uscite">${testa(tr("menu.uscite", "Upcoming"), tr("page.uscite_desc", "Upcoming episodes and what you’re missing."), az, tr("menu.scopri", "Discover"))}
+  const html = `<div class="pagina pagina-std pagina-uscite">${testa(tr("menu.uscite", "Upcoming"), tr("page.uscite_desc", "Upcoming episodes and what you’re missing."), az, tr("menu.scopri", "Discover"))}${scelte}
     <section class="riquadro"><div class="r-testa"><h3>${tr("page.next_30_days", "Next 30 days")}</h3>${conta(giorni.reduce((n, g) => n + (perGiorno[iso(g)] || []).filter((x) => !x.extra).length, 0))}${extra.length ? etic(tr("page.extra_to_discover", "{count} to discover").replace("{count}", extra.length), "") : ""}</div>
       ${ex.attivo && !ex.tmdb ? `<div class="mini-vuoto">${tr("page.tmdb_key_for_extra", "To see upcoming titles you don’t have, add a TMDB key in Settings.")}</div>` : ""}
       ${ex.attivo && ex.tmdb && !ex.pronta ? `<div class="mini-vuoto">${tr("page.searching_extra", "Looking for upcoming shows and movies you might like…")}</div>` : ""}
@@ -917,7 +932,7 @@ P.consigliati = () => apri(async () => {
   if (!ancoraQui("consigliati")) return;
   const d = await pagina("consigliati");
   if (!ancoraQui("consigliati")) return;
-  const az = bp(IC.aggiorna + tr("cons.altri_consigli", "More suggestions"), 'id="b-altri"');
+  const az = bp(IC.aggiorna + tr("cons.altri_consigli", "More suggestions"), 'id="b-altri"') + bOpzioni("consigliati");
   const avvisoTmdb = d.tmdb ? "" : `<div class="avviso-home" style="margin-bottom:18px"><span class="ic-riga">${IC.chiave}</span>
       <div class="corpo"><b>${tr("cons.senza_chiave", "Without a TMDB key, recommendations are limited to TV shows and are in English.")}</b><small>${tr("cons.senza_chiave_desc", "With a free key: movies, TV shows and anime, relevant recommendations, all in Italian.")}</small></div>
       ${bp(tr("cons.metti_italiano", "Switch everything to Italian…"), 'id="b-tmdb"', "primario")}</div>`;
@@ -944,7 +959,7 @@ P.consigliati = () => apri(async () => {
   const voci = filtrate.slice(inizio, inizio + PER_PAGINA);
   const righe = (d.righe || []).filter((r) => r.gruppo === SCHEDA_CONS && !CONS.genere);
   sfondoApp((voci[0] || {}).poster);
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("menu.consigliati", "Recommendations"), tr("cons.sceltibase_desc", "From everything you watched, plus what is popular now."), az, tr("menu.scopri", "Discover"))}${avvisoTmdb}
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("menu.consigliati", "Recommendations"), tr("cons.sceltibase_desc", "From everything you watched, plus what is popular now."), az, tr("menu.scopri", "Discover"))}${opzioniPagina("consigliati", interr("consigli_altro", d.altro, tr("settings.other_recs"), tr("settings.other_recs_desc")))}${avvisoTmdb}
     <div class="schede" role="group" aria-label="${tr("cons.categories", "Recommendation categories")}">${Object.keys(nomi).map((k) => `<button type="button" data-scheda="${k}" aria-pressed="${k === SCHEDA_CONS}" class="${k === SCHEDA_CONS ? "attivo" : ""}">${nomi[k]}<span class="mini">${(d.consigli[k] || []).length}</span></button>`).join("")}</div>
     <div class="filtri-consigli">
       <select class="campo" id="cons-ordine" aria-label="${tr("cons.ordina", "Sort recommendations")}">
@@ -1082,12 +1097,28 @@ P.raccolta = () => apri(async () => {
   if (!ancoraQui("raccolta")) return;
   const d = await pagina("raccolta");
   if (!ancoraQui("raccolta")) return;
-  const az = `<label class="opzione" style="border:0;padding:0;align-items:center"><span class="interr"><input type="checkbox" data-imposta="raccolta_auto" ${d.auto ? "checked" : ""}><i></i></span>
-      <span class="testo-op">${tr("raccolta.automatic", "Automatically")}</span></label>` + bp(d.controllo_richiesto ? '<span class="rotella" style="width:16px;height:16px;margin:0;border-width:2px"></span>' + tr("raccolta.check_requested") : IC.giu + tr("raccolta.collect_now", "Collect now"), `id="b-racc" ${d.controllo_richiesto ? "disabled" : ""}`, "primario") + (d.in_corso && !d.controllo_richiesto ? `<span class="spiega" role="status">${tr("raccolta.gathering")}</span>` : "");
-  const schede = [["arrivi", tr("raccolta.tab_arrivals"), d.dubbi.length], ["cartelle", tr("raccolta.tab_folders"), d.cartelle.some((c) => !c.esiste) || d.destinazione && !d.dest_esiste ? "!" : 0],
-    ...(TELEFONO ? [] : [["copie", tr("raccolta.tab_copies"), d.doppioni ? d.doppioni.length : 0]])];
+  const mancante = d.cartelle.some((c) => !c.esiste) || (d.destinazione && !d.dest_esiste);
+  if (!d.cartelle.length) OPZIONI_APERTE.add("raccolta");   // senza una cartella da cui prendere non c'è altro da fare
+  const az = bp(d.controllo_richiesto ? '<span class="rotella" style="width:16px;height:16px;margin:0;border-width:2px"></span>' + tr("raccolta.check_requested") : IC.giu + tr("raccolta.collect_now", "Collect now"), `id="b-racc" ${d.controllo_richiesto ? "disabled" : ""}`, "primario") + (d.in_corso && !d.controllo_richiesto ? `<span class="spiega" role="status">${tr("raccolta.gathering")}</span>` : "") + bOpzioni("raccolta", mancante);
+  const schede = [["arrivi", tr("raccolta.tab_arrivals"), d.dubbi.length], ...(TELEFONO ? [] : [["copie", tr("raccolta.tab_copies"), d.doppioni ? d.doppioni.length : 0]])];
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("raccolta.title", "Collection"), tr("raccolta.description", "Downloads are added to your library automatically, already organised."), `<div class="azioni" style="align-items:center;gap:18px">${az}</div>`, tr("menu.strumenti", "Tools"))}
-    <div class="schede" role="group" aria-label="${tr("raccolta.tabs")}">${schede.map(([id, nome, conto]) => `<button type="button" data-racc-scheda="${id}">${nome}${conto ? ` <span class="etic warn">${conto}</span>` : ""}</button>`).join("")}</div>
+    ${opzioniPagina("raccolta", `${interr("raccolta_auto", d.auto, tr("raccolta.automatic"), tr("raccolta.automatic_desc"))}
+${TELEFONO ? "" : `<label class="opzione"><span class="interr"><input type="checkbox" id="c-migliora" ${d.migliora ? "checked" : ""}><i></i></span><span class="testo-op">${tr("raccolta.best_switch", "Keep the best copy automatically")}<small>${tr("raccolta.best_desc", "When a movie you already have arrives, or there are two copies, the clearly better one stays and the other goes to quarantine. Real tracks are checked: if a language or subtitle would be lost, or it looks like another edition, nothing is touched and you decide.")}</small></span></label>`}
+    <h3 style="margin-top:22px">${tr("raccolta.where_to", "Destination")}</h3>
+      <p class="spiega">${tr("raccolta.destination_desc", "Episodes, anime and movies go here, in TV Shows, Anime and Movies.")}${d.dest_scelta ? "" : " " + tr("raccolta.default_folder", "Using the library folder for now.")}</p>
+      <div class="righe"><div class="riga"><span class="ic-riga">${IC.cartella}</span>
+        <div class="corpo"><div class="t mono">${d.destinazione ? esc(d.destinazione)  : tr("raccolta.no_folder", "No folder selected")}</div>${d.destinazione && !d.dest_esiste ? `<div class="s warn">${tr("raccolta.folder_missing", "Folder not found")}</div>` : ""}</div>
+        <div class="fine">${bp(tr("raccolta.change", "Change…"), 'id="b-dest"', "piccolo")}${d.dest_scelta ? bp(tr("raccolta.use_library", "Use library folder"), 'id="b-dest-pred"', "fantasma piccolo") : ""}</div></div></div>
+    <h3 style="margin-top:22px">${tr("raccolta.source", "Source folders")}</h3>
+      <p class="spiega">${tr("raccolta.move_copy", "Move removes them from here; Copy leaves them here too.")}</p>
+      <div class="righe">${d.cartelle.map((c) => `<div class="riga"><span class="ic-riga">${IC.cartella}</span>
+        <div class="corpo"><div class="t mono">${esc(c.percorso)}</div>${c.esiste ? "" : `<div class="s warn">${tr("raccolta.folder_missing", "Folder not found")}</div>`}</div>
+        <div class="fine">${segmenti(c.percorso, [tr("raccolta.move", "Move"), tr("raccolta.copy", "Copy")], c.modo === "copia" ? tr("raccolta.copy", "Copy") : tr("raccolta.move", "Move"), "data-modo")}
+          <button type="button" class="tondo" style="width:34px;height:34px" aria-label="${tr("raccolta.remove", "Remove")}" data-togli-cart="${esc(c.percorso)}">${IC.x}</button></div></div>`).join("")
+        || `<div class="mini-vuoto">${tr("raccolta.no_sources", "No folders: add one.")}</div>`}</div>
+      <div class="azioni" style="margin-top:14px;gap:8px">${bp(IC.piu + tr("raccolta.add_folder", "Add folder…"), 'id="b-agg-cart"')}
+        ${d.suggerite.map((p) => bp(IC.piu + esc(p), `data-suggerita="${esc(p)}"`, "fantasma piccolo")).join("")}</div>`)}
+    <div class="schede" role="group" aria-label="${tr("raccolta.tabs")}" ${schede.length > 1 ? "" : "hidden"}>${schede.map(([id, nome, conto]) => `<button type="button" data-racc-scheda="${id}">${nome}${conto ? ` <span class="etic warn">${conto}</span>` : ""}</button>`).join("")}</div>
     <div data-racc="arrivi">${d.dubbi.length ? "" : `<p class="raccolta-ok">${TICK}${tr("raccolta.nothing_pending")}</p>`}<section class="riquadro" id="acquisizioni-pendenti" ${d.dubbi.length ? "" : "hidden"}><div class="r-testa"><h3>${tr("raccolta.pending_acquisitions", "Acquisizioni pendenti")}</h3>${etic(String(d.dubbi.length), "warn")}</div>
       <p class="spiega">${tr("raccolta.review_desc", "I’m not sure about these, so I won’t move them until you decide. With phone notifications enabled, you can reply there too (“Accept” or “Leave”).")}</p>
       ${d.da_ricontrollare ? `<p class="spiega" role="status" id="da-ricontrollare">${tr("raccolta.recheck_pending", "These notes come from the last check: they will be checked again shortly, as soon as the current transfer ends.")}</p>` : ""}
@@ -1100,29 +1131,8 @@ P.raccolta = () => apri(async () => {
         <div class="corpo"><div class="t" title="${esc(o.nuovo)}">${esc(String(o.nuovo).split(/[\\/]/).pop().replace(/\.[a-z0-9]{2,4}$/i, ""))}</div><div class="s">${esc(o.quando)} · ${o.modo === "copia" ? tr("raccolta.copied", "copied") : tr("raccolta.moved", "moved")}</div></div>
         <div class="fine">${bp(IC.annulla + tr("raccolta.undo", "Undo"), `data-annulla="${o.i}"`, "fantasma piccolo")}</div></div>`).join("")
          : `<div class="mini-vuoto">${tr("raccolta.empty", "Nothing yet. Add a folder and select “Collect now”.")}</div>`}</div>${d.storico.length > ARRIVI_VISTI ? `<div class="azioni" style="margin-top:12px">${bp("", 'id="b-altri-arrivi"', "piccolo")}</div>` : ""}</section></div>
-    <div data-racc="cartelle" hidden>
-    <section class="riquadro"><h3>${tr("raccolta.where_to", "Destination")}</h3>
-      <p class="spiega">${tr("raccolta.destination_desc", "Episodes, anime and movies go here, in TV Shows, Anime and Movies.")}${d.dest_scelta ? "" : " " + tr("raccolta.default_folder", "Using the library folder for now.")}</p>
-      <div class="righe"><div class="riga"><span class="ic-riga">${IC.cartella}</span>
-        <div class="corpo"><div class="t mono">${d.destinazione ? esc(d.destinazione)  : tr("raccolta.no_folder", "No folder selected")}</div>${d.destinazione && !d.dest_esiste ? `<div class="s warn">${tr("raccolta.folder_missing", "Folder not found")}</div>` : ""}</div>
-        <div class="fine">${bp(tr("raccolta.change", "Change…"), 'id="b-dest"', "piccolo")}${d.dest_scelta ? bp(tr("raccolta.use_library", "Use library folder"), 'id="b-dest-pred"', "fantasma piccolo") : ""}</div></div></div>
-    </section>
-    <section class="riquadro"><h3>${tr("raccolta.source", "Source folders")}</h3>
-      <p class="spiega">${tr("raccolta.move_copy", "Move removes them from here; Copy leaves them here too.")}</p>
-      <div class="righe">${d.cartelle.map((c) => `<div class="riga"><span class="ic-riga">${IC.cartella}</span>
-        <div class="corpo"><div class="t mono">${esc(c.percorso)}</div>${c.esiste ? "" : `<div class="s warn">${tr("raccolta.folder_missing", "Folder not found")}</div>`}</div>
-        <div class="fine">${segmenti(c.percorso, [tr("raccolta.move", "Move"), tr("raccolta.copy", "Copy")], c.modo === "copia" ? tr("raccolta.copy", "Copy") : tr("raccolta.move", "Move"), "data-modo")}
-          <button type="button" class="tondo" style="width:34px;height:34px" aria-label="${tr("raccolta.remove", "Remove")}" data-togli-cart="${esc(c.percorso)}">${IC.x}</button></div></div>`).join("")
-        || `<div class="mini-vuoto">${tr("raccolta.no_sources", "No folders: add one.")}</div>`}</div>
-      <div class="azioni" style="margin-top:14px;gap:8px">${bp(IC.piu + tr("raccolta.add_folder", "Add folder…"), 'id="b-agg-cart"')}
-        ${d.suggerite.map((p) => bp(IC.piu + esc(p), `data-suggerita="${esc(p)}"`, "fantasma piccolo")).join("")}</div>
-    </section>
-    ${TELEFONO ? "" : `<section class="riquadro"><h3>${tr("preview.title", "File names")}</h3><p class="spiega">${tr("preview.where", "Check the names found online and sort the files already in your library.")}</p>
-      <div class="azioni"><a class="bp piccolo" href="#/anteprima">${tr("start.open", "Open")}</a></div></section>`}
-    </div>
     <div data-racc="copie" hidden>
     ${TELEFONO ? "" : `<section class="riquadro" id="copia-migliore"><h3>${tr("raccolta.best_title", "Movies: best copy and duplicates")}</h3>
-      <label class="opzione"><span class="interr"><input type="checkbox" id="c-migliora" ${d.migliora ? "checked" : ""}><i></i></span><span class="testo-op">${tr("raccolta.best_switch", "Keep the best copy automatically")}<small>${tr("raccolta.best_desc", "When a movie you already have arrives, or there are two copies, the clearly better one stays and the other goes to quarantine. Real tracks are checked: if a language or subtitle would be lost, or it looks like another edition, nothing is touched and you decide.")}</small></span></label>
       <div class="azioni" style="margin-top:12px">${bp(d.doppioni_in_corso ? tr("raccolta.duplicates_finding", "Searching…") : tr("raccolta.duplicates_find", "Find duplicates"), `id="b-doppioni" ${d.doppioni_in_corso ? "disabled" : ""}`, "piccolo")}</div>
       ${d.doppioni ? `<div class="righe" id="elenco-doppioni" style="margin-top:12px">${d.doppioni.map((g, i) => `<div class="riga riga-gruppo" style="align-items:flex-start"><div class="corpo"><div class="t">${esc(g.titolo)} (${esc(g.anno)})</div>
         ${g.copie.map((c, j) => `<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px"><div style="flex:1 1 260px;min-width:0"><div class="s mono" style="overflow-wrap:anywhere">${esc(c.percorso)}</div><div class="s">${esc(c.descrizione)} · ${esc(c.peso)}</div>
@@ -1205,7 +1215,8 @@ P.controllo = () => apri(async () => {
   const d = await pagina("controllo");
   if (!ancoraQui("controllo")) return;
   if (!d.cartella) return paginaSenzaCartella(tr("files.title", "File check"));
-  const az = `${bp(tr("files.subtitle_account", "Subtitle account…"), 'id="b-acc"', "fantasma")}${bp(tr("files.sync_subtitles", "Sync subtitles"), 'id="b-sinc"')}${bp(IC.scudo + tr("files.scan_library", "Scan library"), 'id="b-contr"', "primario")}`;
+  const az = `${TELEFONO ? "" : `<a class="bp" href="#/anteprima">${tr("preview.title", "File names")}</a>`}${bp(tr("files.sync_subtitles", "Sync subtitles"), 'id="b-sinc"')}${bp(IC.scudo + tr("files.scan_library", "Scan library"), 'id="b-contr"', "primario")}${bOpzioni("controllo")}`;
+  const scelte = opzioniPagina("controllo", `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op">${tr("files.account_title")}<small>${tr(d.account ? "files.account_on" : "files.account_off")}</small></span>${bp(d.account ? tr("settings.cambia", "Change…") : IC.chiave + tr("settings.attiva", "Turn on…"), 'id="b-acc"', "piccolo")}</div>`);
   let corpo;
   if (!d.disponibile) corpo = `<div class="vuoto"><h2>${tr("files.need_ffmpeg_title", "The tools that read the file tracks are missing")}</h2>${tr("files.need_ffmpeg_body", "They come with CineFresh (ffprobe and ffmpeg): install it again.")}</div>`;
   else if (!d.risultati && !d.gruppi) corpo = `<div class="vuoto"><h2>${tr("files.scan_prompt_title", "Select “Scan library”")}</h2>${tr("files.scan_prompt_body", "I’ll read the audio, video and subtitle tracks of every file. The first scan takes a few minutes; afterwards, only new files are checked.")}</div>`;
@@ -1223,10 +1234,10 @@ P.controllo = () => apri(async () => {
             ${v.sub ? bp(tr("files.download_subtitles", "Download subtitles"), `aria-label="${tr("files.download_subtitles_for", "Download subtitles for {file}").replace("{file}", esc(v.rel))}" data-sub="${esc(v.percorso)}"`, "piccolo") : ""}</div></div>`).join("")}</div></section>`;
     }).join("");
   }
-  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("files.title", "File check"), tr("files.description", "Audio, subtitles and TV compatibility."), `<div class="azioni">${az}</div>`, tr("menu.strumenti", "Tools"))}${corpo}</div>`;
+  contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("files.title", "File check"), tr("files.description", "Audio, subtitles and TV compatibility."), `<div class="azioni">${az}</div>`, tr("menu.strumenti", "Tools"))}${scelte}${corpo}</div>`;
   $("#b-contr").onclick = () => fai("controlla");
   $("#b-sinc").onclick = () => fai("sincronizza_sub");
-  $("#b-acc").onclick = () => accountSottotitoli(d);
+  $("#b-acc").onclick = () => accountSottotitoli(d, P.controllo);
   const tutti = (k, campo) => d.gruppi.find((g) => g.chiave === k).voci.filter((v) => v[campo]).map((v) => v.percorso);
   const audio = async (percorsi) => {
     if (await conferma(tr("page.convert_audio_confirm", "Convert the DTS/TrueHD audio in {count} files to Dolby Digital Plus (supported by your TV). The video stays unchanged; the original goes to the Recycle Bin. About one minute per file.").replace("{count}", percorsi.length), tr("page.convert", "Convert"))) fai("sistema_audio", { percorsi });
@@ -1314,7 +1325,6 @@ P.attivita = () => apri(async () => {
 });
 
 // ================================================================== TV e streaming
-let SCHEDA_ST = null;
 const IC_PASSO = {
   autonomia: IC.live,
 };
@@ -1333,42 +1343,38 @@ P.streaming = () => apri(async () => {
   if (!ancoraQui("streaming")) return;
   const d = await pagina("streaming");
   if (!ancoraQui("streaming")) return;
-  const schede = ["Ora", "Configurazione", "Comodità"];
-  SCHEDA_ST = SCHEDA_ST || (schede.includes(d.scheda) ? d.scheda : "Ora");
-  const nomiSchede = { "Ora": tr("streaming.tab_now", "Now"), "Configurazione": tr("streaming.tab_setup", "Setup"), "Comodità": tr("streaming.tab_convenience", "Convenience") };
-  const az = bp(d.controllo ? tr("streaming.checking", "Checking…") : IC.aggiorna + tr("streaming.recheck", "Recheck"), `id="b-ricontrolla" ${d.controllo ? "disabled" : ""}`);
+  const az = bp(d.controllo ? tr("streaming.checking", "Checking…") : IC.aggiorna + tr("streaming.recheck", "Recheck"), `id="b-ricontrolla" ${d.controllo ? "disabled" : ""}`) + (TELEFONO ? "" : bOpzioni("streaming"));
   const riep = d.pronta ? `<div class="riepilogo">${d.riepilogo.map((x) => `<span class="etic ${x.colore}"><span class="punto"></span>${esc(x.testo)}</span>`).join("")}
-      ${d.problema ? bp(tr("streaming.fix_in_setup", "Fix in Setup"), `data-vai-scheda="${d.problema}"`, "primario piccolo") : ""}</div>` : `<div class="riepilogo" aria-hidden="true" style="visibility:hidden"><span class="etic">&nbsp;</span></div>`;   // stesso spazio: le schede non si spostano sotto il dito
-  let corpo;
-  if (SCHEDA_ST === "Ora") corpo = `<div id="st-ora">${attendi(tr("streaming.loading_now", "Checking what is playing…"))}</div>`;
-  else if (!d.pronta) corpo = attendi(tr("streaming.checking_system", "Checking PC and network adapter…"));
-  else corpo = d.schede[SCHEDA_ST].map(passo).join("");
+      ${d.problema && !TELEFONO ? `<a class="bp primario piccolo" href="#/impostazioni/${d.problema}">${tr("streaming.fix", "Fix")}</a>` : ""}</div>` : `<div class="riepilogo" aria-hidden="true" style="visibility:hidden"><span class="etic">&nbsp;</span></div>`;   // stesso spazio: le schede non si spostano sotto il dito
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("streaming.title", "TV & Streaming"), tr("streaming.description", "Your library on the TV."), az, tr("menu.guarda", "Watch"))}
-    ${riep}<div class="schede" role="group" aria-label="${tr("streaming.tabs", "TV & Streaming sections")}">${schede.map((s) => `<button type="button" data-st-scheda="${s}" aria-pressed="${s === SCHEDA_ST}" class="${s === SCHEDA_ST ? "attivo" : ""}">${nomiSchede[s] || s}</button>`).join("")}</div>${corpo}</div>`;
+    ${TELEFONO ? "" : opzioniPagina("streaming", interr("riquadro_visione", d.riquadro, tr("settings.now_card", "Card of what is playing"), tr("settings.now_card_desc")))}
+    ${riep}<div id="st-ora">${attendi(tr("streaming.loading_now", "Checking what is playing…"))}</div>${d.pronta ? passo(d.prova) : ""}</div>`;
   $("#b-ricontrolla").onclick = () => fai("streaming_controlla").then(() => setTimeout(P.streaming, 300));
-  $$("[data-st-scheda]").forEach((b) => b.onclick = () => { SCHEDA_ST = b.dataset.stScheda; fai("imposta", { chiave: "streaming_scheda", valore: SCHEDA_ST }); P.streaming(); });
-  $$("[data-vai-scheda]").forEach((b) => b.onclick = () => { SCHEDA_ST = b.dataset.vaiScheda; P.streaming(); });
   $$("[data-apri-passo]").forEach((b) => b.onclick = () => { const r = b.closest(".riquadro"); r.classList.toggle("aperto"); b.textContent = r.classList.contains("aperto") ? tr("web.chiudi", "Close") : tr("web.dettagli", "Details"); });
   $$("[data-st-azione]").forEach((b) => b.onclick = () => azioneStreaming(JSON.parse(b.dataset.stAzione)));
-  if (SCHEDA_ST === "Ora") oraStreaming();
-  else if (!d.pronta || d.controllo) { clearTimeout(window.timerPagina); window.timerPagina = setTimeout(P.streaming, 2500); return; }
-  if (d.controllo) setTimeout(() => { if (ancoraQui("streaming") && SCHEDA_ST === "Ora") P.streaming(); }, 3000);
+  oraStreaming();
+  if (!d.pronta || d.controllo) setTimeout(() => { if (ancoraQui("streaming")) P.streaming(); }, 3000);
 });
 /** Impostazioni › Riposo del PC: chi può accendere il PC dalla rete. La scheda ci mette qualche secondo a rispondere. */
 async function risveglioPc(attese = 0) {
-  const el = $("#risveglio-pc");
+  const el = $("#risveglio-pc"), rete = $("#rete-casa");
   if (!el) return;
   let r;
   try { r = await pagina("risveglio"); } catch (e) { el.innerHTML = `<p class="spiega">${tr("wake.unknown")}</p>`; return; }
   if (!el.isConnected) return;
   if (!r.pronta) { setTimeout(risveglioPc, 2500); return; }
+  rete.hidden = !r.rete_pubblica;
   const occupato = r.controllo || attese > 0;   // tra la modifica e la rilettura della scheda passa un attimo in cui nessuno lavora
+  const aperti = !!$("details[open]", el);
   const riga = (titolo, testo, destra) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${titolo}</b><small>${testo}</small></span>${destra}</div>`;
   if (!r.cavo) el.innerHTML = riga(tr("wake.sleep"), tr(occupato ? "wake.back" : "wake.no_cable"), "");
-  else if (!r.attivo) el.innerHTML = riga(tr("wake.sleep"), tr("wake.off_desc"), `<button type="button" class="bp piccolo primario" id="b-risveglio" ${occupato ? "disabled" : ""}>${occupato ? tr("settings.controllo", "Checking…") : tr("streaming.conf.enable_wake")}</button>`);
+  else if (!r.attivo) el.innerHTML = riga(tr("wake.sleep"), tr("wake.off_desc"), `<button type="button" class="bp piccolo primario" id="b-risveglio" ${occupato ? "disabled" : ""}>${occupato ? tr("settings.controllo", "Checking…") : tr("streaming.conf.enable_wake")}</button>${bp(tr("streaming.conf.already_works"), `data-risveglio="risveglio_ok" ${occupato ? "disabled" : ""}`, "fantasma piccolo")}`);
   else el.innerHTML = riga(tr("wake.sleep"), tr("wake.on_desc"), `<span class="etic ok"><span class="punto"></span>${tr("streaming.state.active")}</span>`)
     + (r.da_spento === null ? `<p class="spiega">${tr("wake.no_choice")}</p>`
       : `<label class="opzione"><span class="interr"><input type="checkbox" id="i-da-spento" ${r.da_spento ? "checked" : ""} ${occupato ? "disabled" : ""}><i></i></span><span class="testo-op">${tr("wake.from_off")}<small>${tr(occupato ? "wake.back" : "wake.from_off_desc")}</small></span></label>`);
+  if (r.attivo) el.innerHTML += riga(tr("streaming.conf.wake_question"), tr("wake.blocked_desc"), bp(tr("wake.blocked"), 'data-risveglio="sblocca_sospensione"', "piccolo"));
+  if (r.dettagli) el.innerHTML += `<details class="risveglio-dettagli"${aperti ? " open" : ""}><summary>${tr("wake.help")}</summary><p class="spiega">${esc(r.dettagli)}</p></details>`;
+  $$("[data-risveglio]", el).concat($$("[data-risveglio]", rete)).forEach((b) => b.onclick = async () => { b.disabled = true; const x = await fai(b.dataset.risveglio); risveglioPc(x.ok ? 2 : 0); });
   // Senza la conferma di Windows non cambia niente: si rilegge la scheda e l'interruttore dice com'è davvero.
   const manda = async (corpo) => { const x = await fai("risveglio", corpo); risveglioPc(x.ok ? 2 : 0); };
   if ($("#b-risveglio")) $("#b-risveglio").onclick = () => manda({});
@@ -1380,7 +1386,7 @@ async function azioneStreaming(b) {
   if (r.ok && !r.lavoro) setTimeout(P.streaming, 400);
 }
 async function oraStreaming() {
-  if (!ancoraQui("streaming") || SCHEDA_ST !== "Ora") return;
+  if (!ancoraQui("streaming")) return;
   let o;
   try { o = await pagina("streaming_ora"); } catch (e) { return; }
   const el = $("#st-ora");
@@ -1441,10 +1447,10 @@ P.anteprima = () => apri(async () => {
   let d = await pagina("anteprima");
   if (!ancoraQui("anteprima")) return;
   if (d.ferma) { await fai("anteprima"); d = { pronta: false }; }
-  const az = `${bp(ICONE.indietro + tr("raccolta.title", "Collection"), 'data-torna', "fantasma")}`;
+  const az = `${bp(ICONE.indietro + tr("files.title", "File check"), 'data-torna', "fantasma")}`;
   if (!d.pronta) {
     contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("preview.title", "Name preview"), "", az, tr("raccolta.title", "Collection"))}${attendi(tr("preview.checking_online", "Checking names online…"))}</div>`;
-    $("[data-torna]").onclick = () => { location.hash = "#/raccolta"; };
+    $("[data-torna]").onclick = () => { location.hash = "#/controllo"; };
     window.timerPagina = setTimeout(P.anteprima, 2000);
     return;
   }
@@ -1459,14 +1465,14 @@ P.anteprima = () => apri(async () => {
       ${d.annulla_pc ? bp(IC.annulla + tr("preview.undo_pc", "Undo PC sorting"), 'id="ant-annulla"', "fantasma") : ""}<span style="flex:1"></span>
       ${bp(tr("preview.save_sort_pc", "Save and sort on PC too"), 'id="ant-pc"')}${bp(tr("preview.save_choices", "Save choices"), 'id="ant-salva"', "primario")}</div>
   </div>`;
-  $("[data-torna]").onclick = () => { location.hash = "#/raccolta"; };
+  $("[data-torna]").onclick = () => { location.hash = "#/controllo"; };
   const scelte = () => ({
     spunte: Object.fromEntries($$("[data-rel]").map((c) => [c.dataset.rel, c.checked])),
     nomi: Object.fromEntries($$("[data-nome-serie]").map((c) => [c.dataset.nomeSerie, c.value])),
   });
   $("#ant-salva").onclick = async () => { await fai("anteprima_salva", scelte()); avviso(tr("web.choices_saved_rechecking", "Choices saved: checking again")); P.anteprima(); };
-  $("#ant-pc").onclick = async () => { const r = await fai("anteprima_riordina", scelte()); if (r.ok) location.hash = "#/raccolta"; };
-  if ($("#ant-annulla")) $("#ant-annulla").onclick = async () => { const r = await fai("anteprima_annulla_pc"); if (r.ok) { avviso(tr("web.reorder_cancelled", "Reordering cancelled")); location.hash = "#/raccolta"; } };
+  $("#ant-pc").onclick = async () => { const r = await fai("anteprima_riordina", scelte()); if (r.ok) location.hash = "#/controllo"; };
+  if ($("#ant-annulla")) $("#ant-annulla").onclick = async () => { const r = await fai("anteprima_annulla_pc"); if (r.ok) { avviso(tr("web.reorder_cancelled", "Reordering cancelled")); location.hash = "#/controllo"; } };
 });
 
 const scelteImpianto = () => [["", tr("settings.sound_unset", "Not chosen")], ["casse", tr("settings.sound_speakers", "TV speakers")], ["soundbar", "Soundbar"], ["5.1", tr("settings.sound_system", "{n} system").replace("{n}", "5.1")],
@@ -1485,6 +1491,14 @@ function accorciaSpiegazioni(radice) {
 }
 // ================================================================== Impostazioni
 let richiestaImpostazioni = 0;
+const OPZIONI_NELLE_PAGINE = () => [
+  { pag: "raccolta", nome: tr("raccolta.title"), titoli: [tr("raccolta.automatic"), tr("raccolta.where_to"), tr("raccolta.source")].concat(TELEFONO ? [] : [tr("raccolta.best_switch")]) },
+  { pag: "consigliati", nome: tr("menu.consigliati"), titoli: [tr("settings.other_recs")] },
+  { pag: "da_recuperare", nome: tr("menu.da_recuperare"), titoli: [tr("settings.recupera_nuovi")] },
+  { pag: "uscite", nome: tr("menu.uscite"), titoli: [tr("page.extra_toggle")] },
+  { pag: "coda", nome: tr("menu.coda"), titoli: [tr("queue.suggest")] },
+  { pag: "controllo", nome: tr("files.title"), titoli: [tr("files.account_title")] },
+].concat(TELEFONO ? [] : [{ pag: "streaming", nome: tr("streaming.title"), titoli: [tr("settings.now_card")] }]);
 P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   if (!ancoraQui("impostazioni")) return;
   const richiesta = ++richiestaImpostazioni;
@@ -1517,9 +1531,6 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     + voce(tr("settings.tutto_italiano"), tr(d.tmdb ? "settings.tmdb_attiva" : "settings.tmdb_serve"), bp(d.tmdb ? TICK + tr("settings.attivo","Attivo") : IC.chiave + tr("settings.attiva","Attiva…"), 'id="b-tmdb"', d.tmdb ? "piccolo" : "primario piccolo")));
   const numeri = (titolo, testo, chiave, valori, nome) => selettore(titolo, testo, chiave, String(d[chiave]), valori.map((n) => [String(n), nome(n)]));
   const secondi = (n) => tr("settings.seconds", "{n} seconds").replace("{n}", n);
-  const casa = sez(tr("settings.home"), interr("recupera_nuovi", d.recupera_nuovi, tr("settings.recupera_nuovi"), tr("settings.recupera_desc"))
-    + interr("consigli_altro", d.consigli_altro, tr("settings.other_recs"), tr("settings.other_recs_desc"))
-    + (TELEFONO ? "" : interr("riquadro_visione", d.riquadro_visione, tr("settings.now_card", "Card of what is playing"), tr("settings.now_card_desc"))));
   const generaleRare = TELEFONO ? "" : voce(tr("start.settings", "First setup"), tr("start.settings_desc"), `<a class="bp piccolo" href="#/inizio">${tr("start.open", "Open")}</a>`)
     + voce(tr("settings.restart_app", "Restart CineFresh"), tr("settings.restart_app_desc"), bp(IC.aggiorna + tr("settings.restart_app", "Restart CineFresh"), 'id="b-riavvia-mycinema"', "piccolo"));
   const comandi = sez(tr("settings.controls", "Controls and next episode"), `<p class="spiega">${tr("settings.controls_desc")}</p>`
@@ -1558,7 +1569,8 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     + rare(interr("ntfy_attivo", d.ntfy_attivo, tr("settings.ntfy_usa","Usa anche ntfy"), tr("settings.ntfy_cose","È un'app gratuita di terzi, non fa parte di CineFresh: gli avvisi passano dai suoi server. Utile fuori casa o su iPhone; finché è spento CineFresh non lo contatta."))
     + (d.ntfy_attivo ? `<p class="s">${tr("settings.ntfy_istruzioni","Installa l'app «ntfy» (Play Store o App Store), premi + e iscriviti a questo nome: ")} ${d.ntfy_nome ? `<b class="mono" style="color:var(--testo)">${esc(d.ntfy_nome)}</b>` : `<b>${tr("settings.ntfy_find_name", "You can find it in CineFresh on your PC")}</b>`}. ${tr("settings.ntfy_privacy_note", "Keep it private: anyone who knows it can read the notifications.")}</p>`
     + `<div class="azioni" style="gap:8px;margin:6px 0 10px">${d.ntfy_nome ? bp(IC.copia + tr("settings.ntfy_copia","Copia il nome"), 'id="b-ntfy-copia"', "piccolo") : ""}${bp(IC.campana + tr("settings.ntfy_test","Invia una prova"), 'id="b-ntfy-prova"', "piccolo")}</div>` : ""), d.ntfy_attivo);
-  const telefono = `<section class="riquadro" id="sez-telefono-web"><h3>${tr("settings.telefono","CineFresh sul telefono")}</h3><div id="tw-corpo" style="margin-top:8px">${attendi("…")}</div></section>`;
+  const reteCasa = TELEFONO ? "" : `<div id="rete-casa" hidden><section class="riquadro"><h3>${tr("streaming.conf.home_network")}</h3>${voce(tr("streaming.sum.public_network"), tr("streaming.body.public_network") + tr("streaming.body.private_network"), bp(tr("streaming.conf.make_private"), 'data-risveglio="rete_privata"', "primario piccolo"))}</section></div>`;
+  const telefono = reteCasa + `<section class="riquadro" id="sez-telefono-web"><h3>${tr("settings.telefono","CineFresh sul telefono")}</h3><div id="tw-corpo" style="margin-top:8px">${attendi("…")}</div></section>`;
   const profili = sezProfili(d.profili, sez);
   const backup = sez(tr("settings.backup","Backup"),
     interr("backup_auto", d.backup_auto, tr("settings.backup_auto","Backup automatico ogni giorno"), `${tr("settings.backup_desc","Impostazioni, visti, coda e dati di CineFresh. Pochi MB, tiene gli ultimi 7.")}<br>${tr("settings.folder", "Folder")}: <span class="mono">${esc(d.backup_cartella)}</span><br><span id="bk-esito">${testoEsitoBackup(d)}</span>${TELEFONO ? "" : `<br><span id="bk-disco">${tr("settings.backup_disk_checking", "Checking the backup disk…")}</span>`}`)
@@ -1578,7 +1590,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const segnala = sez(tr("report.title", "Report a problem"), voce(tr("report.make", "Prepare the file"), tr("report.short"), bp(tr("report.make", "Prepare the file"), 'onclick="segnalaProblema()"', "piccolo")));
   const caffe = sez(tr("coffee.title", "Buy me a coffee"), voce(tr("coffee.free", "CineFresh is free"), tr("coffee.help", "If you like it, you can help."), bp(tr("coffee.title", "Buy me a coffee"), 'data-url="https://ko-fi.com/cinefresh"', "piccolo")));
   const htmlSezioni = [
-    sezione("generale", libreria + sez(tr("settings.lingua","Lingua"), linguaScelta, "", soloQui) + casa + avvio + rare(generaleRare)),
+    sezione("generale", libreria + sez(tr("settings.lingua","Lingua"), linguaScelta, "", soloQui) + avvio + rare(generaleRare)),
     sezione("visione", comandi + sottotitoli + audioTv),
     sezione("riposo", riposo),
     sezione("pulizia", pulizia),
@@ -1593,7 +1605,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
       <label class="impostazioni-cerca"><span aria-hidden="true">⌕</span><input id="cerca-impostazione" type="search" placeholder="${tr("impostazioni.cerca","Cerca un'impostazione")}" aria-label="${tr("impostazioni.cerca","Cerca un'impostazione")}"></label>
       <nav class="impostazioni-menu" aria-label="${tr("settings.sezioni","Sezioni impostazioni")}">${gruppi.map(([id,nome])=>`<button type="button" class="impostazioni-tab" data-sezione="${id}">${ICONE_GRUPPI[id]}<span>${nome}</span></button>`).join("")}</nav>
     </div>
-    <div class="impostazioni-contenuto">${htmlSezioni}<p id="impostazioni-vuoto" hidden>${tr("impostazioni.vuoto","Nessuna impostazione trovata")}</p></div></div>`;
+    <div class="impostazioni-contenuto">${htmlSezioni}<p id="impostazioni-vuoto" hidden>${tr("impostazioni.vuoto","Nessuna impostazione trovata")}</p><section class="riquadro" id="cerca-altrove" hidden><h3>${tr("impostazioni.altrove")}</h3><div class="righe" style="margin-top:8px"></div></section></div></div>`;
   const menu = $(".impostazioni-menu");
   accorciaSpiegazioni($(".impostazioni-contenuto"));
 const accesa = (chiave) => { const c = $(`.impostazioni-contenuto [data-imposta="${chiave}"]`); return c ? c.checked : $(`.impostazioni-contenuto [data-segmento="${chiave}"].attivo`)?.dataset.valore !== "Resta acceso"; };
@@ -1644,6 +1656,11 @@ const accesa = (chiave) => { const c = $(`.impostazioni-contenuto [data-imposta=
     sezioneAperta = scegliSezione(b.dataset.sezione, true);
   });
   const ricerca = $("#cerca-impostazione");
+  const altrove = (q) => {
+    const trovate = q ? OPZIONI_NELLE_PAGINE().filter((v) => (v.nome + " " + v.titoli.join(" ")).toLocaleLowerCase("it").includes(q)) : [];
+    $("#cerca-altrove").hidden = !trovate.length;
+    $("#cerca-altrove .righe").innerHTML = trovate.map((v) => `<div class="riga"><div class="corpo"><div class="t">${esc(v.nome)}</div><div class="s">${esc(v.titoli.join(" · "))}</div></div><div class="fine"><a class="bp piccolo" href="#/${v.pag}/opzioni">${tr("start.open", "Open")}</a></div></div>`).join("");
+  };
   ricerca.addEventListener("input", () => {
     const q = ricerca.value.trim().toLocaleLowerCase("it");
     if (!q) {
@@ -1652,6 +1669,7 @@ const accesa = (chiave) => { const c = $(`.impostazioni-contenuto [data-imposta=
         pannelli[id].querySelectorAll(".riquadro").forEach(el => { el.hidden = false; if (el.dataset.dallaRicerca) { el.open = false; delete el.dataset.dallaRicerca; } });
         menu.querySelector('[data-sezione="'+id+'"]').hidden = false;
       }
+      altrove("");
       scegliSezione(sezioneAperta, false);
       return;
     }
@@ -1682,7 +1700,8 @@ const accesa = (chiave) => { const c = $(`.impostazioni-contenuto [data-imposta=
       totale += trovati;
     }
     for (const [id] of gruppi) menu.querySelector('[data-sezione="'+id+'"]').classList.toggle("attivo", id === primo);
-    $("#impostazioni-vuoto").hidden = totale !== 0;
+    altrove(q);
+    $("#impostazioni-vuoto").hidden = totale !== 0 || !$("#cerca-altrove").hidden;
   });
   $("#b-cart").onclick = async () => { const r = await fai("cartella_media"); if (r.ok) { HOME = null; avviso(tr("settings.cartella_scelta","Cartella scelta: leggo la libreria")); P.impostazioni(sezioneAperta); } };
   $("#b-tmdb").onclick = finestraTmdb;

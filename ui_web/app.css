@@ -1351,7 +1351,6 @@ body { font-size: 15.5px; }
 .riga-gruppo .gruppo-voce { font-size: 14px; color: var(--tenue); margin-top: 3px; }
 .riga-gruppo .gruppo-voce + .gruppo-voce { padding-top: 3px; border-top: 1px solid var(--bordo); margin-top: 5px; }
 /* Uscite: anche quello che non hai */
-.interr-testata { display: inline-flex; align-items: center; gap: 10px; padding: 0; margin-right: 10px; border: 0; background: none; font-size: 14px; }
 .g-voce.g-extra .g-poster { outline: 1px solid rgba(47, 224, 166, .45); outline-offset: -1px; }
 .leggenda-cal { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12.5px; color: var(--tenue); flex-wrap: wrap; }
 .leggenda-cal .g-mia { display: inline-block; width: 14px; height: 14px; border-radius: 4px; background: var(--accento); margin-left: 0; }
@@ -2608,3 +2607,9 @@ details.rare[open] > div { margin-top: 8px; }
 .dipende[hidden] { display: none; }
 .riquadro .opzione + .dipende > .opzione:first-child { border-top: 1px solid rgba(255, 255, 255, .05); }
 .dipende > .opzione { padding-left: 18px; }
+
+/* Opzioni di una pagina: stesso riquadro sotto la testata, chiuso finché non serve */
+.opzioni-pagina { margin-bottom: 22px; }
+.risveglio-dettagli { border-top: 1px solid rgba(255, 255, 255, .05); padding: 12px 0 2px; font-size: 13.5px; color: var(--debole); }
+.risveglio-dettagli summary { cursor: pointer; }
+.risveglio-dettagli p { white-space: pre-line; margin-top: 8px; overflow-wrap: anywhere; }

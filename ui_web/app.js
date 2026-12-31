@@ -4495,7 +4495,7 @@ async function vai({ ridisegna = false } = {}) {
   const voceAttiva = pagina === "elenco" ? arg
     : pagina === "film" ? "film"
     : pagina === "serie" ? "serie"
-    : pagina === "anteprima" ? "raccolta"
+    : pagina === "anteprima" ? "controllo"
     : pagina;
   setTimeout(() => { if (typeof segnaAltro === "function") segnaAltro(); }, 0);
   segnaMenu(voceAttiva);
@@ -4503,7 +4503,10 @@ async function vai({ ridisegna = false } = {}) {
   // Dopo il cambio pagina porta il focus al titolo principale: tastiera e lettori
   // di schermo ricevono subito il contesto della nuova schermata.
   if (pagina === "cerca") { $("#cerca-input").focus(); return paginaCerca($("#cerca-input").value); }
-  if (window.PAGINE_EXTRA && window.PAGINE_EXTRA[pagina]) await window.PAGINE_EXTRA[pagina](arg);
+  if (window.PAGINE_EXTRA && window.PAGINE_EXTRA[pagina]) {
+    if (arg === "opzioni") window.apriOpzioni(pagina);   // «#/raccolta/opzioni»: la pagina con le sue opzioni già aperte
+    await window.PAGINE_EXTRA[pagina](arg === "opzioni" ? undefined : arg);
+  }
   else if (pagina === "serie") await paginaSerie(arg);
   else if (pagina === "film") await paginaFilm(arg);
   else if (pagina === "elenco" && NOMI[arg]) await paginaElenco(arg);

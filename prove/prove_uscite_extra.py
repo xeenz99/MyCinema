@@ -318,7 +318,7 @@ const $ = () => ({addEventListener(){}});
 const $$ = () => [];
 const tr = (k,f) => f, esc = x => String(x), sxey = (s,e) => "S"+s+"E"+e;
 const IC = {aggiorna:"",piu:""}, TICK = "";
-const bp = () => "", testa = () => "", etic = () => "", immagine = () => "", miniPoster = () => "";
+const bOpzioni = () => "", opzioniPagina = () => "", bp = () => "", testa = () => "", etic = () => "", immagine = () => "", miniPoster = () => "";
 const attendi = x => x, setTimeout = (fn, ms) => ms < 1000 ? global.setTimeout(fn, ms) : 0, clearTimeout = () => {};
 const sfondoApp = () => {}, ancoraQui = () => true, apri = fn => fn();
 function pagina(nome) { return new Promise(resolve=>richieste.push({nome,resolve})); }

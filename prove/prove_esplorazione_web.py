@@ -82,13 +82,35 @@ class ProveLibreria(Base):
           return [righe.map(x => nome(x[1])).sort(), righe.filter(x => !x[0].querySelector('small')?.textContent.trim()).map(x => nome(x[1])).sort(),
             (p.textContent.match(/(settings|impostazioni|start|report)\\.[a-z_.]+/g) || []),
             [...p.querySelectorAll('.impostazioni-scopo')].filter(x => x.textContent.trim().length > 15).length];""")
-        attese = {"lingua", "recupera_nuovi", "consigli_altro", "riquadro_visione", "avvio", "sfondo", "salto_s", "prossimo_dopo", "salta_sigle",
+        attese = {"lingua", "avvio", "sfondo", "salto_s", "prossimo_dopo", "salta_sigle",
                   "sottotitoli_forzati", "sottotitoli_extra", "impianto", "notte_da", "notte_a", "notte", "notte_min", "sospendi_da_solo",
                   "riposo_min", "sveglio_streaming", "torna_a_dormire", "sonno_attivo", "sonno_film", "sonno_quando", "spegni_forzato", "auto_cancella",
                   "auto_cancella_dopo", "cancella_finiti", "pulizia_cestino", "quarantena_giorni", "notifiche", "riepilogo_settimana", "ntfy_attivo", "backup_auto", "aggiorna_da_solo"}
         self.assertEqual(chiavi, sorted(attese))   # each one, once
         self.assertEqual(mute, ["notte_a", "notte_da", "sonno_quando"])   # the title says it all
         self.assertEqual((grezze, scopi), ([], 9))
+
+    def test_ogni_pagina_tiene_le_sue_opzioni(self):
+        """Owner, 31 Dec: what concerns one page is grouped there, the settings hold only what is for the whole program."""
+        attese = {"raccolta": ["raccolta_auto", "c-migliora", "b-dest", "b-agg-cart"], "coda": ["coda-suggerimenti"], "da_recuperare": ["recupera_nuovi"],
+                  "uscite": ["uscite_extra"], "consigliati": ["consigli_altro"], "controllo": ["b-acc"], "streaming": ["riquadro_visione"]}
+        self.e.apri()
+        for pagina, voci in attese.items():
+            self.e.vai(pagina)
+            r = self.browser.js("""const b = document.querySelector('[data-opzioni]'), p = document.querySelector('.opzioni-pagina'); if (!b || !p) return null;
+              const chiuse = p.hidden && b.getAttribute('aria-expanded') === 'false'; if (p.hidden) b.click();
+              return [chiuse, p.checkVisibility() && b.getAttribute('aria-expanded') === 'true', [...document.querySelectorAll('#contenuto input[type=checkbox], #contenuto #b-dest, #contenuto #b-agg-cart, #contenuto #b-acc')]
+                .filter(x => p.contains(x)).map(x => x.dataset.imposta || x.id), [...document.querySelectorAll('#contenuto input[type=checkbox]')].filter(x => !p.contains(x)).length];""")
+            self.assertIsNotNone(r, pagina)
+            self.assertTrue(r[0] or pagina == "raccolta", pagina)   # with no source folder those of the Collection open by themselves
+            self.assertEqual((r[1], sorted(r[2]), r[3]), (True, sorted(voci), 0), pagina)
+        self.e.vai("impostazioni")
+        trovate = self.browser.js("""const c = document.querySelector('#cerca-impostazione'), cerca = (q) => { c.value = q; c.dispatchEvent(new Event('input')); return [...document.querySelectorAll('#cerca-altrove a')].filter(a => a.checkVisibility()).map(a => a.getAttribute('href')); };
+          return [cerca('popolari'), cerca('copia migliore'), document.querySelector('#impostazioni-vuoto').hidden, cerca(''), document.querySelector('#rete-casa').checkVisibility()];""")
+        self.assertEqual(trovate, [["#/consigliati/opzioni"], ["#/raccolta/opzioni"], True, [], False])
+        self.e.apri()
+        self.e.vai("coda/opzioni")
+        self.assertTrue(self.browser.js("return document.querySelector('.opzioni-pagina').checkVisibility()"))   # the link opens them
 
     def test_le_righe_spente_spariscono(self):
         """Every choice has its own switch; what depends on it is shown only while it is on."""

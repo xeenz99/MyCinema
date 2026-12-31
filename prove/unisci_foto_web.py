@@ -21,8 +21,8 @@ PAGINE_RESPONSIVE = (
     "13_raccolta",
     "14_controllo",
     "15_tv_ora",
-    "16_tv_configurazione",
-    "17_tv_comodita",
+    "16_raccolta_opzioni",
+    "17_calendario_opzioni",
     "20_anteprima",
     "21_attivita",
     "22_impostazioni_generale",
@@ -67,10 +67,10 @@ GRUPPI_SCHERMATE = {
     "home": ("01_home", "02_home_scorri", "mobile_home"),
     "catalogo": ("05_elenco_serie", "06_elenco_film", "07_anime", "29_genere_dramma", "mobile_genere_dramma"),
     "schede": ("03_serie", "04_film", "mobile_serie", "mobile_film"),
-    "strumenti": ("09_da_recuperare", "11_consigliati", "12_statistiche", "13_raccolta", "14_controllo", "20_anteprima", "21_attivita", "31_coda", "32_guida"),
+    "strumenti": ("09_da_recuperare", "11_consigliati", "12_statistiche", "13_raccolta", "14_controllo", "16_raccolta_opzioni", "20_anteprima", "21_attivita", "31_coda", "32_guida"),
     "impostazioni": tuple(n for n in PAGINE_RESPONSIVE + SCHERMATE_EXTRA if "impostazioni_" in n),
-    "calendario_ricerca": ("08_cerca", "10_uscite"),
-    "tv": ("15_tv_ora", "16_tv_configurazione", "17_tv_comodita", "mobile_streaming"),
+    "calendario_ricerca": ("08_cerca", "10_uscite", "17_calendario_opzioni"),
+    "tv": ("15_tv_ora", "mobile_streaming"),
 }
 
 

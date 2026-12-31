@@ -254,6 +254,49 @@ class Motore(unittest.TestCase):
             self.assertNotIn("-->", v.testo_del_pezzo(indice, 0))
             self.assertEqual(v.primo, primo)
 
+    def test_sottotitoli_fuori_tempo(self):
+        """Moved by half seconds and remembered for that file. The PC moves only those the iPhone draws by itself."""
+        from core import scarto_sottotitoli
+        with patch("core.android.cartella_dati", return_value=str(self.dir)):
+            self.assertEqual([scarto_sottotitoli.imposta(self.film, v) for v in (1.4, -99, 0.1)], [1.5, -30, 0])
+            scarto_sottotitoli.imposta(self.film, 3)
+            self.assertEqual((scarto_sottotitoli.di(self.film), scarto_sottotitoli.di(self.film + "x")), (3, 0))
+            info = controllo_file.leggi(self.film)
+            for chi, attesi in ((dict(TV, apple=True), ("00:00:06.000", "00:00:44.000")), (TV, ("00:00:03.000", "00:00:41.000"))):
+                lavoro = conversione.Conversione(self.film, info, chi)
+                try:
+                    for n in range(lavoro.pezzi):
+                        lavoro.pezzo(n)
+                    indice = lavoro.piano["sottotitoli"][0]
+                    pezzi = [lavoro.testo_del_pezzo(indice, n) for n in range(lavoro.pezzi)]
+                    for t in attesi:
+                        dove = [n for n, x in enumerate(pezzi) if t + " -->" in x]
+                        self.assertTrue(dove, (t, pezzi))
+                        s = float(t[6:]) + 60 * int(t[3:5])
+                        self.assertTrue(any(lavoro.tagli[n] <= s < lavoro.tagli[n + 1] for n in dove))
+                finally:
+                    lavoro.chiudi()
+            scarto_sottotitoli.imposta(self.film, -2)
+            lavoro = conversione.Conversione(self.film, info, dict(TV, apple=True))
+            try:
+                for n in range(lavoro.pezzi):
+                    lavoro.pezzo(n)
+                self.assertIn("00:00:01.000 --> ", lavoro.testo_del_pezzo(lavoro.piano["sottotitoli"][0], 0))
+            finally:
+                lavoro.chiudi()
+            scarto_sottotitoli.imposta(self.film, 0)
+
+    def test_la_scheda_video_si_prova_una_volta_sola(self):
+        """Who presses Watch while the card is being tried at start waits for that trial and does not begin another."""
+        prove = []
+        with patch.dict(conversione._capacita, clear=True), patch.object(conversione, "_prova", side_effect=lambda *a: prove.append(a) or time.sleep(.05) or True):
+            giri = [threading.Thread(target=conversione.capacita, args=("ffmpeg",)) for _ in range(4)]
+            for g in giri:
+                g.start()
+            for g in giri:
+                g.join()
+            self.assertEqual(len(prove), 4)   # one for each encoder
+
     def test_sottotitoli_di_immagini_disegnati(self):
         """A Blu-ray subtitle made of pixels (a white bar from 10 to 20 s) is drawn on the video, also after a jump."""
         import struct

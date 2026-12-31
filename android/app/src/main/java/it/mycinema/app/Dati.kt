@@ -249,6 +249,7 @@ data class Video(
     val esterni: List<Traccia> = emptyList(), /** Dopo una pausa lunga si riprende qualche secondo prima. */ val tornaIndietro: Boolean = true,
     /** The scope of the profile that opened it: see [Ambiti]. */ val ambito: String = "",
     /** «4K», «1080p»: how big the file is. */ val misuraFile: String = "",
+    /** Secondi di cui spostare i sottotitoli di questo file; null se il PC è di una versione che non lo sa. */ val scartoSub: Double? = null,
 )
 
 fun leggiVideo(o: JSONObject): Video {
@@ -263,6 +264,7 @@ fun leggiVideo(o: JSONObject): Video {
     val tutti = testi + esterni
     val forzato = tutti.indexOfFirst { it.optBoolean("predefinito") }.takeIf { it >= 0 }?.let { it to tutti.size }
     return Video(
+        scartoSub = o.optJSONObject("comandi")?.takeIf { it.has("sottotitoli_scarto") }?.optDouble("sottotitoli_scarto", 0.0),
         ambito = Ambiti.di(o), misuraFile = o.testo("misura_file"),
         esterni = esterni.mapIndexed { i, x -> Traccia(1000 + i, listOf(x.testo("titolo"), if (x.optBoolean("forzati")) "Forced" else "").filter { it.isNotEmpty() }.joinToString(" "), x.testo("lingua"), x.testoONull("url")) }.filter { it.url?.startsWith("/api/sottotitolo?") == true },
         cartelli = o.optJSONArray("cartelli")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONArray(it)?.takeIf { x -> x.length() == 3 }?.let { x -> Triple(x.optDouble(0), x.optDouble(1), x.optDouble(2)) } } }.orEmpty(),

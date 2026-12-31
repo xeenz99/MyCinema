@@ -847,6 +847,17 @@ def _programma_sospensione(app, stop, spegni=False):
     app.after(0, sospendi)
 
 
+def prepara_player(app):
+    """La scheda video si prova adesso: dopo l'accensione il primo video aspettava quella prova, dai 4 ai 15 secondi."""
+    from core import ciclo_vita, controllo_file, conversione
+
+    def lavora():
+        ffmpeg = controllo_file._strumento("ffmpeg")
+        if ffmpeg:
+            conversione.capacita(ffmpeg)
+    ciclo_vita.avvia_thread(app, getattr(app, "_chiusura", None), lavora, nome="prova-scheda-video")
+
+
 def avvia_guardiano_streaming(app, primo=30_000, stop=None):
     """Ogni minuto: se si sta guardando qualcosa, il PC non va a riposo.
 

@@ -38,7 +38,7 @@ if (location.protocol === 'file:') {
       pause() { serve('PLAYING'); S.stato = 'PAUSED'; clearInterval(orologio); },
       seekTo(ms, ok) { serve('IDLE', 'READY', 'PLAYING', 'PAUSED'); S.salti.push(ms); setTimeout(() => { S.ms = ms; ok(); }, 50); },
       getTotalTrackInfo: () => [{ index: 0, type: 'VIDEO', extra_info: '{}' }, { index: 1, type: 'AUDIO', extra_info: '{"language":"eng","channels":"2"}' }, { index: 2, type: 'AUDIO', extra_info: '{"language":"ita","channels":"6"}' }, { index: 3, type: 'TEXT', extra_info: '{"track_lang":""}' }],
-      getCurrentStreamInfo: () => [{ index: 1, type: 'AUDIO' }], setSelectTrack(t, i) { serve('PLAYING', 'PAUSED'); S.tracce.push([t, i]); }, setSilentSubtitle(v) { S.muti = v; },
+      getCurrentStreamInfo: () => [{ index: 1, type: 'AUDIO' }], setSelectTrack(t, i) { serve('PLAYING', 'PAUSED'); S.tracce.push([t, i]); }, setSilentSubtitle(v) { S.muti = v; }, setSubtitlePosition(ms) { serve('PLAYING', 'PAUSED'); S.anticipo = ms; },
       suspend() { S.sospeso = true; }, restore() { S.sospeso = false; },
     } };
   S.fine = () => { clearInterval(orologio); ascolta.onstreamcompleted(); };
@@ -229,6 +229,18 @@ class App(Prova):
         self.verifica(self.b.js("return SIM.tracce.at(-1).join()") == "TEXT,3", "subtitles on")
         self.b.js("SIM.sottotitolo('<i>First line</i><br>second')")
         self.verifica(self.b.js("return document.querySelector('#p-sub').innerText") == "First line\nsecond", "clean subtitle")
+        # Bigger, later, earlier: on the screen at once, and the PC remembers the shift for this file.
+        self.b.js("Player.premi('m-2');Player.premi('sub-dopo');Player.premi('sub-dopo')")
+        self.testo("Subtitle size", "+1 s")
+        self.foto("7b-sottotitoli-scelte")
+        self.b.js("Player.inPausa=false;clearTimeout(Player.viaSub);Player.testoSub='';Player.aggiorna();SIM.sottotitolo('Late')")
+        self.verifica(self.b.js("return document.querySelector('#p-sub').innerText") == "", "not yet")
+        time.sleep(1.3)
+        self.verifica(self.b.js("return document.querySelector('#p-sub').innerText+getComputedStyle(document.querySelector('#p-sub')).fontSize") == "Late70px", "a second later, larger")
+        self.verifica(self.b.js(f"return (await Pc.chiedi('/api/riproduci?'+chi(Player.cosa)+'&dispositivo='+Regole.DISPOSITIVO)).comandi.sottotitoli_scarto") == 1, "remembered by the PC")
+        self.b.js("for(let i=0;i<4;i++)Player.premi('sub-prima')")
+        self.verifica(self.b.js("return SIM.anticipo") == -1000, "earlier: asked to the TV")
+        self.b.js("Player.premi('sub-dopo');Player.premi('sub-dopo');Player.premi('m-1');Player.inPausa=true;SIM.sottotitolo('<i>First line</i><br>second')")
         self.premi("indietro")
         self.foto("8-sottotitoli")
         self.b.js("Player.video.tracce.video={larghezza:3840,altezza:1608};Player.bandeDi={chiave:chi(Player.cosa),bande:[0,0],larghezza:3840,altezza:1608}")   # a wide movie
@@ -349,7 +361,7 @@ class App(Prova):
         self.b.js("SIM.durata=20000")
         self.premi("ok")
         self.attendi("SIM.stato==='PLAYING'")
-        self.verifica(self.b.js("return JSON.stringify(Player.video.comandi)") == '{"salto":10,"prossimo_dopo":10,"salta_sigle":false,"torna_indietro":true}', "the PC's choices come with the video")
+        self.verifica(self.b.js("return JSON.stringify(Player.video.comandi)") == '{"salto":10,"prossimo_dopo":10,"salta_sigle":false,"torna_indietro":true,"sottotitoli_scarto":0}', "the PC's choices come with the video")
         self.attendi("document.querySelector('[data-p=\"vai-prossimo\"]')", "next episode offered near the end")
         self.foto("10-prossimo")
         self.b.js("SIM.durata=120000")
@@ -535,6 +547,23 @@ class App(Prova):
         self.b.js("App.via();Pc.chiedi=VERO_")
         self.b.js("Ascolto.esegui({ordine:'ferma'})")
         self.attendi("!Player.aperto", "stopped from elsewhere")
+
+    def continua_altrove(self):
+        """From the sofa to the bed: the same video goes on where another CineFresh is open."""
+        self.b.js("Player.aperto&&await Player.chiudi();Player.apri({film:'thor2011'},'Thor',{da:40})")
+        self.attendi("Player.pronto&&Player.pos>40", "playing")
+        telefono = {"dispositivo": "tel-" + "a" * 24, "nome": "Telefono di prova", "app": "MyCinema per Android", "attesa": 0, "video": None}
+        self.sul_pc("/api/comandi", telefono)
+        self.b.js("Player.premi('altrove')")
+        self.testo("Telefono di prova")
+        time.sleep(1)
+        self.verifica(self.b.js("return document.querySelectorAll('.p-pannello').length") == 1, "one panel at a time")
+        self.foto("9b-continua-su")
+        self.premi("ok")
+        self.attendi("!Player.aperto", "the TV stops")
+        ordini = self.sul_pc("/api/comandi", telefono)["ordini"]
+        self.verifica([(o["ordine"], o["film"]) for o in ordini] == [("guarda", "thor2011")], f"the phone starts it: {ordini}")
+        self.verifica(abs(self.punto("Thor", 39) - 42) < 8, "from the same point")
 
     def telecomando(self):
         """The phone as remote control: keys and text; then the PC switched off from the sofa, after a question."""
@@ -724,7 +753,7 @@ class App(Prova):
         try:
             for nome, passo in (("PC found, code refused and then allowed", self.collegamento), ("second start without a code", self.riavvio), ("PC restarted with the app open", self.pc_riavviato), ("a movie from the PC", self.film),
                                 ("jumps, audio and subtitles", self.comandi), ("resume point and end of the movie", self.ripresa), ("black bars inside the video", self.bande), ("episodes one after the other", self.serie),
-                                ("an ended episode does not keep the PC awake", self.episodio_finito), ("a stream cut half way", self.flusso_interrotto), ("a point the PC could not take", self.punto_senza_pc), ("choices made on the PC", self.scelte_del_pc), ("credits of a film", self.titoli_del_film), ("file the TV cannot read", self.non_leggibile), ("orders from another device", self.ordini), ("the phone as remote control", self.telecomando), ("queue, thumbs, story, language, report", self.beta33), ("search", self.ricerca), ("calendar", self.calendario), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
+                                ("an ended episode does not keep the PC awake", self.episodio_finito), ("a stream cut half way", self.flusso_interrotto), ("a point the PC could not take", self.punto_senza_pc), ("choices made on the PC", self.scelte_del_pc), ("credits of a film", self.titoli_del_film), ("file the TV cannot read", self.non_leggibile), ("orders from another device", self.ordini), ("going on elsewhere", self.continua_altrove), ("the phone as remote control", self.telecomando), ("queue, thumbs, story, language, report", self.beta33), ("search", self.ricerca), ("calendar", self.calendario), ("leaving the app", self.uscita), ("TV removed on the PC", self.revoca)):
                 passo()
                 self.verifica(not self.b.errori, f"errors of the page: {self.b.errori[:3]}")
                 print("OK", nome, flush=True)

@@ -263,6 +263,7 @@ def ritaglio(info, nere, tutto):
 
 # --------------------------------------------------------------------------- FFmpeg
 _capacita = {}
+_capacita_blocco = threading.Lock()   # chi preme Guarda mentre si prova la scheda video aspetta quella prova, non ne comincia un'altra
 
 
 def _prova(ffmpeg, *argomenti):
@@ -275,6 +276,11 @@ def _prova(ffmpeg, *argomenti):
 
 def capacita(ffmpeg):
     """Codificatori che funzionano davvero su questo PC (non solo presenti in FFmpeg) e filtri per l'HDR; provati una volta."""
+    with _capacita_blocco:
+        return _capacita_di(ffmpeg)
+
+
+def _capacita_di(ffmpeg):
     if ffmpeg not in _capacita:
         prova = ("-f", "lavfi", "-i", "color=black:s=640x360:r=24:d=0.2", "-pix_fmt", "yuv420p")
         codificatori = [c for c in ("h264_nvenc", "h264_qsv", "h264_amf", "libx264") if _prova(ffmpeg, *prova, "-c:v", c, "-f", "null", "-")]
@@ -527,7 +533,8 @@ class Conversione:
             self.misure = self._misure(self.ritagli[0])
         self.mp4 = bool(self.piano["mp4"] and self.piano["copia_video"])   # l'iPhone apre l'HEVC solo in pezzi MP4
         self.testa, self.partenza = None, 0
-        from core import impostazioni
+        from core import impostazioni, scarto_sottotitoli
+        self.scarto_sub = scarto_sottotitoli.di(percorso)
         self.extra = float(impostazioni.del_dispositivo().get("sottotitoli_extra", 1) or 0)   # di chi sta guardando
         self.impaziente = bool((dispositivo or {}).get("apple"))
         self.dato = None                   # l'ultimo pezzo consegnato all'iPhone
@@ -792,7 +799,15 @@ class Conversione:
         da, a = self.tagli[n], self.tagli[n + 1]
         def secondi(t):
             return sum(float(x) * 60 ** i for i, x in enumerate(reversed(t.split(":"))))
-        blocchi = self.sottotitoli(indice).split("\n\n")[1:] if not self.chiusa else []
+        # L'iPhone mostra da sé questi testi: lo scarto scelto per il file si applica qui. Gli altri lettori lo fanno per conto loro.
+        scarto = self.scarto_sub if self.impaziente else 0
+        if scarto < 0:   # servono anche le battute dei secondi dopo: di solito FFmpeg è già più avanti
+            for _ in range(20):
+                with self.blocco:
+                    if self.chiusa or n + 1 >= self.pezzi or self._finito(n + 1):
+                        break
+                time.sleep(.1)
+        blocchi = self.sottotitoli(indice, scarto).split("\n\n")[1:] if not self.chiusa else []
         buoni = [b for b in blocchi if "-->" in b and secondi(b.split(" ")[0]) < a and secondi(b.split("--> ")[1].split()[0]) > da]
         return self.TESTA_VTT + "\n\n".join(buoni) + "\n"
 
@@ -814,7 +829,7 @@ class Conversione:
             fuori.append((da, a, testo))
         return fuori
 
-    def sottotitoli(self, indice):
+    def sottotitoli(self, indice, scarto=0):
         """Le battute lette finora di una traccia: arrivano insieme al video, chi le mostra le richiede ogni tanto."""
         from core import cartelli
         battute = {}
@@ -831,7 +846,7 @@ class Conversione:
         def scritto(s):
             return f"{int(s // 3600):02d}:{int(s // 60 % 60):02d}:{s % 60:06.3f}"
         ordine = sorted((secondi(q.split(" ")[0]), secondi(q.split("--> ")[1].split()[0]), t) for q, t in battute.items())
-        return "WEBVTT\n\n" + "".join(f"{scritto(da)} --> {scritto(a)}\n{t}\n\n" for da, a, t in cartelli.allunga(self._con_calma(ordine, self.extra), cartelli.noti(self.percorso, indice)))
+        return "WEBVTT\n\n" + "".join(f"{scritto(max(0, da + scarto))} --> {scritto(a + scarto)}\n{t}\n\n" for da, a, t in cartelli.allunga(self._con_calma(ordine, self.extra), cartelli.noti(self.percorso, indice)) if a + scarto > 0)
 
     def scorta(self):
         """In words, for the log: how far the PC is ahead of who watches. It tells a PC that is late from a network that is."""

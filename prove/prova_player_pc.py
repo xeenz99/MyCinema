@@ -41,7 +41,7 @@ class Pc(Prova):
 
     def da_solo(self):
         """The check of the videos, the history filled while watching, and an order from another device."""
-        self.b.js("SCHEDA_ST='Comodità';location.hash='#/streaming'")
+        self.b.js("location.hash='#/streaming'")
         self.attendi("document.querySelector('[data-st-azione*=prova_motore]')", "the card that tries the videos", 60)
         self.b.js("document.querySelector('[data-st-azione*=prova_motore]').click()")
         self.attendi("/times faster|volte più veloce/.test(document.querySelector('#contenuto').innerText)||(clearTimeout(window.T_),window.T_=setTimeout(P.streaming,500),false)", "the videos are tried", 60)
@@ -121,6 +121,19 @@ class Pc(Prova):
             self.b.js("const s=document.querySelector('[data-player-sottotitoli]');s.selectedIndex=1;s.dispatchEvent(new Event('change',{bubbles:true}))")
             self.attendi("(()=>{const t=[...document.querySelector('.player-video').textTracks].find(x=>x.mode!=='disabled');return t&&t.activeCues&&t.activeCues.length&&/^LINE 1[5-9]/.test(t.activeCues[0].text)})()", "subtitle of this moment")
             self.foto("sottotitoli")
+            # Bigger and moved while watching: kept for this file by the PC, for this screen by the browser.
+            prima = self.b.js("return [...PLAYER.video.textTracks].at(-1).cues[0].startTime")
+            self.b.js("document.querySelector('[data-azione=tracce]').click();document.querySelector('[data-sub-misura=\"2\"]').click();for(let i=0;i<3;i++)document.querySelector('[data-sub-sposta=\"0.5\"]').click()")
+            dopo, scritto, misura = self.b.js("return [[...PLAYER.video.textTracks].at(-1).cues[0].startTime,document.querySelector('[data-sub-scarto]').textContent,PLAYER.root.dataset.sub]")
+            if abs(dopo - prima - 1.5) > .01 or not scritto.startswith("+1") or misura != "2":
+                raise Fallita(f"subtitles not moved: {prima} {dopo} {scritto} {misura}")
+            self.foto("sottotitoli-scelte")
+            time.sleep(1.2)
+            ricordato = self.b.js("const d=PLAYER.dati;return (await (await fetch(conChiave('/api/video/info?'+new URLSearchParams(d.film?{id:d.film,tipo:'film'}:{id:d.serie,tipo:'serie',st:d.st,ep:d.ep})))).json()).comandi.sottotitoli_scarto")
+            if ricordato != 1.5:
+                raise Fallita(f"not remembered: {ricordato}")
+            self.b.js("for(let i=0;i<3;i++)document.querySelector('[data-sub-sposta=\"-0.5\"]').click();document.querySelector('[data-sub-misura=\"1\"]').click();document.querySelector('[data-azione=tracce]').click()")
+            print("OK  subtitles bigger and moved")
             print("OK  subtitles in time")
             prima = self.tempo()
             self.b.js("await chiudiPlayer()")

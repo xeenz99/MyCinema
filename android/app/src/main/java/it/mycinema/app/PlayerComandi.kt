@@ -132,6 +132,7 @@ data class StatoPlayer(
     val indicatore: Pair<Boolean, Float>? = null, /** «Finisce alle 23:45». */ val finisce: String? = null,
     /** La scelta (null per un video sul telefono) e i Mbit/s di adesso, se la rete non regge l'originale. */ val qualita: String? = null, val banda: Double = 0.0, /** «4K»: quanto è grande il file. */ val misuraFile: String = "",
     val anteprime: Anteprime? = null,
+    /** 0 piccoli, 1 normali, 2 grandi. */ val misuraSub: Int = 1, val scartoSub: Double = 0.0,
 )
 
 class GestiPlayer(
@@ -140,7 +141,7 @@ class GestiPlayer(
     val prossimo: () -> Unit = {}, val annullaProssimo: () -> Unit = {}, val riprova: () -> Unit = {}, val velocita: (Float) -> Unit = {}, val qualita: (String) -> Unit = {}, val formato: (Int) -> Unit = {},
     val foroFuori: (Boolean) -> Unit = {}, val saltaDaSolo: (Boolean) -> Unit = {}, /** Luminosità (true) o volume: variazione da -1 a 1 dell'altezza dello schermo. */
     val regola: (Boolean, Float) -> Unit = { _, _ -> }, val fineRegola: () -> Unit = {},
-    val anteprime: () -> Unit = {},
+    val anteprime: () -> Unit = {}, val misuraSub: (Int) -> Unit = {}, /** Secondi in più o in meno. */ val spostaSub: (Double) -> Unit = {},
 )
 
 private val sopra = listOf(Color.Black.copy(alpha = .75f), Color.Transparent)
@@ -358,6 +359,18 @@ private fun PannelloPlayer(quale: Pannello, s: StatoPlayer, g: GestiPlayer) = Co
         if (s.audio.size == 1) nota(R.string.one_audio)
         titolo(R.string.subtitles)
         if (s.sottotitoli.isEmpty()) nota(R.string.no_subtitles) else s.sottotitoli.forEach { voce(it) }
+        if (s.sottotitoli.isNotEmpty() && !s.sottotitoli[0].attiva) {   // il primo è «Disattivati»
+            titolo(R.string.sub_size)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
+                listOf(R.string.sub_small, R.string.sub_normal, R.string.sub_large).forEachIndexed { i, n -> Pastiglia(stringResource(n), s.misuraSub == i) { g.misuraSub(i) } }
+            }
+            titolo(R.string.sub_sync)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Pastiglia(stringResource(R.string.sub_earlier), false) { g.spostaSub(-.5) }
+                Pastiglia(stringResource(R.string.sub_later), false) { g.spostaSub(.5) }
+                if (s.scartoSub != 0.0) Text(String.format(java.util.Locale.getDefault(), "%+.1f s", s.scartoSub), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         return@Column
     }
     val interruttore: @Composable (Int, Boolean, (Boolean) -> Unit) -> Unit = { nome, acceso, cambia ->

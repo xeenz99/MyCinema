@@ -2733,6 +2733,10 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     <div class="player-pannello" hidden role="dialog" aria-label="${tr("player.settings", "Audio, subtitles and more")}">
       <label class="player-traccia" data-player-audio-wrap hidden>${tr("player.audio", "Audio")} <select data-player-audio aria-label="${tr("player.audio_track", "Audio track")}"></select></label>
       <label class="player-traccia" data-player-sottotitoli-wrap hidden>${tr("player.subtitles", "Subtitles")} <select data-player-sottotitoli aria-label="${tr("player.subtitles", "Subtitles")}"></select></label>
+      <div class="player-traccia player-sub-scelte" data-player-sub-scelte hidden>
+        <div class="player-sub-riga"><span>${tr("player.sub_size")}</span><span class="segmenti" role="group" aria-label="${tr("player.sub_size")}">${["small", "normal", "large"].map((x, i) => `<button type="button" data-sub-misura="${i}">${tr("player.sub_" + x)}</button>`).join("")}</span></div>
+        <div class="player-sub-riga"><span>${tr("player.sub_sync")} <b data-sub-scarto aria-live="polite"></b></span><span class="player-sub-tasti"><button type="button" class="bp piccolo" data-sub-sposta="-0.5">${tr("player.sub_earlier")}</button><button type="button" class="bp piccolo" data-sub-sposta="0.5">${tr("player.sub_later")}</button></span></div>
+      </div>
       <p class="player-niente" data-player-niente="audio">${tr("player.one_audio", "This video has only one language.")}</p>
       <p class="player-niente" data-player-niente="sottotitoli">${tr("player.no_subtitles", "This video has no subtitles.")}</p>
       <label class="player-traccia player-interruttore"><input type="checkbox" data-player-salta-auto> ${tr("player.auto_skip", "Skip intros automatically")}</label>
@@ -2986,9 +2990,31 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const massima = $('[data-player-qualita] option[value="originale"]', root);
     if (massima) massima.textContent = info.misura_file ? tr("player.quality_original_size", "Maximum ({size}, original file)").replace("{size}", info.misura_file) : tr("player.quality_original", "Maximum (original file)");
   };
+  // Grandezza (di questo schermo) e scarto dei sottotitoli (di questo file, lo ricorda il PC).
+  const scelteSub = $("[data-player-sub-scelte]", root);
+  const misuraSub = (n) => {
+    if (n !== undefined) try { localStorage.setItem("mycinema-sub-misura", String(n)); } catch (e) { /* solo per questo video */ }
+    else { try { n = Number(localStorage.getItem("mycinema-sub-misura") ?? 1); } catch (e) { n = 1; } if (![0, 1, 2].includes(n)) n = 1; }
+    root.dataset.sub = String(n);
+    $$("[data-sub-misura]", scelteSub).forEach((b) => { const si = Number(b.dataset.subMisura) === n; b.classList.toggle("attivo", si); b.setAttribute("aria-pressed", String(si)); });
+  };
+  const mostraScarto = () => { const s = stato.scartoSub || 0; $("[data-sub-scarto]", root).textContent = s ? (s > 0 ? "+" : "−") + Math.abs(s).toLocaleString(LINGUA_WEB === "en" ? "en-US" : "it-IT") + " s" : ""; };
+  const spostaSub = (di) => {
+    const nuovo = Math.max(-30, Math.min(30, (stato.scartoSub || 0) + di)), passo = nuovo - (stato.scartoSub || 0);
+    if (!passo) return;
+    stato.scartoSub = nuovo;
+    mostraScarto();
+    for (const t of video.textTracks) for (const cue of Array.from(t.cues || [])) { cue.endTime = Math.max(.01, cue.endTime + passo); cue.startTime = Math.max(0, cue.startTime + passo); }
+    clearTimeout(stato.salvaScarto);
+    stato.salvaScarto = setTimeout(() => fai("sottotitoli_scarto", Object.assign({ secondi: nuovo }, dati.film ? { film: dati.film } : { serie: dati.serie, st: Number(dati.st), ep: Number(dati.ep) })), 700);
+  };
+  misuraSub();
+  $$("[data-sub-misura]", scelteSub).forEach((b) => b.addEventListener("click", () => misuraSub(Number(b.dataset.subMisura))));
+  $$("[data-sub-sposta]", scelteSub).forEach((b) => b.addEventListener("click", () => spostaSub(Number(b.dataset.subSposta))));
   const applicaSottotitoli = () => {
     video.querySelectorAll("track").forEach((traccia) => traccia.remove());
     const url = sottotitoliSelect.value;
+    scelteSub.hidden = !url;   // quelli disegnati dentro l'immagine non si possono spostare
     clearInterval(stato.rileggiSottotitoli);
     if (!url) return;
     const opzione = sottotitoliSelect.selectedOptions[0];
@@ -3006,8 +3032,9 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
           const r = await fetch(url);
           if (r.ok) for (const [da, a, testo] of battuteVtt(await r.text())) {
             const chiave = da + "|" + testo;
-            if (!messe.has(chiave)) { messe.set(chiave, new VTTCue(da, a, testo)); track.track.addCue(messe.get(chiave)); }
-            else if (messe.get(chiave).endTime !== a) messe.get(chiave).endTime = a;   // ora si sa quando arriva la battuta dopo
+            const s = stato.scartoSub || 0, fine = Math.max(.01, a + s);
+            if (!messe.has(chiave)) { messe.set(chiave, new VTTCue(Math.max(0, da + s), fine, testo)); track.track.addCue(messe.get(chiave)); }
+            else if (messe.get(chiave).endTime !== fine) messe.get(chiave).endTime = fine;   // ora si sa quando arriva la battuta dopo
           }
         } catch (e) { /* al prossimo giro */ }
       };
@@ -3020,8 +3047,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     track.src = url;
     track.addEventListener("load", () => {
       // I WebVTT arrivano con tempi assoluti: se il flusso parte più avanti, si spostano dello stesso scarto.
-      const scarto = stato.offset;
-      if (scarto > 0) for (const cue of Array.from(track.track.cues || [])) {
+      const scarto = stato.offset - (stato.scartoSub || 0);
+      if (scarto) for (const cue of Array.from(track.track.cues || [])) {
         if (cue.endTime - scarto <= 0) { track.track.removeCue(cue); continue; }
         cue.startTime = Math.max(0, cue.startTime - scarto); cue.endTime -= scarto;
       }
@@ -3067,6 +3094,8 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       }
       stato.riproduzioneIniziata = false;
       stato.info = info; stato.sid = info.sessione;
+      stato.scartoSub = Number(info.comandi?.sottotitoli_scarto) || 0;
+      mostraScarto();
       // titolo sempre con stagione ed episodio per le serie, anche se si arriva da «Riprendi» o «Continua»
       const baseNome = String(stato.nome || "").replace(/\s*·?\s*S\d+E\d+.*$/i, "").trim() || tr("player.playback", "Playback");
       stato.nome = dati.serie ? baseNome + " · " + sxey(dati.st, dati.ep) : baseNome;

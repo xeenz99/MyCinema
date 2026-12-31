@@ -2418,8 +2418,8 @@ a.notifica:hover, a.notifica:focus-visible { background: rgba(255, 255, 255, .08
   .player-salta { border: 0; background: #fff; color: #111; font-weight: 700; min-height: 46px; padding: 0 22px; }
   .player-salta:is(:hover, :focus-visible) { background: var(--accento); color: var(--su-accento); }
   .player-prossimo { padding: 14px; border-radius: 16px; background: rgba(21,21,30,.96); }
-  .player-pannello[data-parte="tracce"] > :not([data-player-audio-wrap], [data-player-sottotitoli-wrap], .player-niente) { display: none; }
-  .player-pannello[data-parte="opzioni"] > :is([data-player-audio-wrap], [data-player-sottotitoli-wrap]) { display: none; }
+  .player-pannello[data-parte="tracce"] > :not([data-player-audio-wrap], [data-player-sottotitoli-wrap], [data-player-sub-scelte], .player-niente) { display: none; }
+  .player-pannello[data-parte="opzioni"] > :is([data-player-audio-wrap], [data-player-sottotitoli-wrap], [data-player-sub-scelte]) { display: none; }
   .player-pannello[data-parte="tracce"]:has([data-player-audio-wrap][hidden]) [data-player-niente="audio"],
   .player-pannello[data-parte="tracce"]:has([data-player-sottotitoli-wrap][hidden]) [data-player-niente="sottotitoli"] { display: block; margin: 0; padding: 8px 4px; color: var(--tenue); font-size: 14px; }
   .player-pannello { top: auto; bottom: calc(var(--altezza-comandi, 112px) + 10px); right: var(--bordo-player); border-radius: 16px; background: rgba(21,21,30,.98); max-height: calc(100% - var(--altezza-comandi, 112px) - 74px); }
@@ -2623,3 +2623,15 @@ details.rare[open] > div { margin-top: 8px; }
 .risveglio-dettagli { border-top: 1px solid rgba(255, 255, 255, .05); padding: 12px 0 2px; font-size: 13.5px; color: var(--debole); }
 .risveglio-dettagli summary { cursor: pointer; }
 .risveglio-dettagli p { white-space: pre-line; margin-top: 8px; overflow-wrap: anywhere; }
+
+/* Grandezza e tempo dei sottotitoli, mentre si guarda */
+.player-web[data-sub="0"] video::cue { font-size: .78em; }
+.player-web[data-sub="2"] video::cue { font-size: 1.4em; }
+.player-sub-scelte { gap: 10px !important; }
+.player-sub-riga { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
+.player-sub-riga b { font-variant-numeric: tabular-nums; }
+.player-sub-tasti { display: flex; gap: 6px; }
+.player-sub-riga .segmenti button, .player-sub-tasti .bp { min-height: 40px; }
+/* Con i comandi a schermo le scritte salgono, invece di finirci sotto. */
+.player-web:not(.mini) video::-webkit-media-text-track-container { transition: transform .2s; }
+.player-web:not(.mini):not(.comandi-nascosti) video::-webkit-media-text-track-container { transform: translateY(calc(-1 * var(--altezza-comandi, 96px))); }

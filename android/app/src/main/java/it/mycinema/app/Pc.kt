@@ -144,6 +144,8 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
     suspend fun pagina(nome: String, vararg q: Pair<String, String>) = chiedi("/api/pagina?nome=$nome" + q.joinToString("") { (k, v) -> "&$k=" + Uri.encode(v) })
     /** Gli avvisi arrivati dopo [da]. Chiederli non conta come usare MyCinema: il PC può andare a riposo. */
     suspend fun avvisi(da: Long) = chiedi("/api/avvisi?dopo=$da")
+    /** Di quanto spostare i sottotitoli di un file: vale poi su tutti i dispositivi. */
+    suspend fun scartoSottotitoli(cosa: Cosa, secondi: Double) = fai("sottotitoli_scarto", corpo(cosa).put("secondi", secondi))
     suspend fun fai(azione: String, dati: JSONObject = JSONObject()) = chiedi("/api/fai", dati.put("azione", azione))
     suspend fun arresto(scelta: String, loStesso: Boolean, id: String = "") = fai("arresto",
         JSONObject().put("scelta", scelta).put("lo_stesso", loStesso).apply { if (id.isNotEmpty()) put("id_arresto", id) })

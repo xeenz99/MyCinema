@@ -479,7 +479,7 @@ class SchermateTest {
 class ComandiPlayerTest {
     @get:Rule val pagina = createAndroidComposeRule<ComponentActivity>()
     private val fatti = mutableListOf<String>()
-    private val gesti = GestiPlayer(pausa = { fatti += "pausa" }, passo = { fatti += "passo $it" }, salta = { fatti += "salta" }, prossimo = { fatti += "prossimo" }, blocca = { fatti += "blocca $it" }, orizzontale = { fatti += "orizzontale $it" }, foroFuori = { fatti += "foro $it" }, pannello = { fatti += "pannello $it" }, chiudi = { fatti += "chiudi" })
+    private val gesti = GestiPlayer(pausa = { fatti += "pausa" }, passo = { fatti += "passo $it" }, salta = { fatti += "salta" }, prossimo = { fatti += "prossimo" }, blocca = { fatti += "blocca $it" }, orizzontale = { fatti += "orizzontale $it" }, foroFuori = { fatti += "foro $it" }, pannello = { fatti += "pannello $it" }, chiudi = { fatti += "chiudi" }, misuraSub = { fatti += "misura $it" }, spostaSub = { fatti += "sposta $it" })
     private val stato = StatoPlayer("Le città di nebbia · S01E04", posizione = 1017.0, durata = 2900.0, haProssimo = true, diretto = true, finisce = "Finisce alle 23:45")
     private fun mostra(s: StatoPlayer) = pagina.setContent { Tema { Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF24303A))) { ComandiPlayer(s, gesti) } } }
     private fun foto(nome: String) = pagina.onRoot().captureRoboImage("build/schermate/$nome.png", roborazziOptions = RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(resizeScale = .6)))
@@ -552,6 +552,13 @@ class ComandiPlayerTest {
         foto("15-player-pannello")
         pagina.onNodeWithText("Inglese · 5.1").performClick()
         assertEquals(listOf("inglese"), fatti)
+    }
+
+    @Test fun sottotitoliGrandezzaETempo() {
+        mostra(stato.copy(pannello = Pannello.TRACCE, audio = listOf(Scelta("Italiano · 5.1", true) {}), sottotitoli = listOf(Scelta("Disattivati", false) {}, Scelta("Italiano", true) {}), misuraSub = 1, scartoSub = 1.5))
+        for (t in listOf("Grandi", "Prima", "Dopo")) pagina.onNodeWithText(t).performScrollTo().performClick()
+        foto("15b-player-sottotitoli")
+        assertEquals(listOf("misura 2", "sposta -0.5", "sposta 0.5"), fatti)
     }
 
     @Test fun unaSolaLinguaSiDiceELeOpzioniStannoAParte() {

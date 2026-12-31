@@ -236,7 +236,7 @@ const Player = {
     const segmenti = (this.video && this.video.segmenti) || [], p = this.haProssimo();
     this.salta = Regole.daSaltare(segmenti, s, !p);
     if (this.salta && this.salta.tipo !== "coda" && this.scelte().salta_sigle && !this.saltate.includes(this.salta.inizio)) { const x = this.salta; this.saltate.push(x.inizio); this.salta = null; return this.vai(x.fine); }
-    if (this.vtt) { const r = this.vtt.find((x) => s >= x.da && s < x.a); this.testoSub = r ? r.testo : ""; }
+    if (this.vtt) { const q = s - this.scartoSub(), r = this.vtt.find((x) => q >= x.da && q < x.a); this.testoSub = r ? r.testo : ""; }
     this.offriProssimo = Boolean(p) && !this.annullato && Regole.mostraProssimo(segmenti, s, this.durata());
     this.aggiorna();
   },
@@ -429,11 +429,27 @@ const Player = {
       // I sottotitoli arrivano insieme al video che si prepara: si richiedono ogni tanto.
       clearInterval(this.rileggiSub);
       if (this.video.motore === "mycinema" && !t.esterno) this.rileggiSub = setInterval(() => { if (giro !== this.giro || this.sub !== t.id || !this.aperto) clearInterval(this.rileggiSub); else leggi().catch(() => {}); }, 6000);
-    } else if (t) { this.av("setSelectTrack", "TEXT", t.id); this.av("setSilentSubtitle", false); } else this.av("setSilentSubtitle", true);
+    } else if (t) { this.av("setSelectTrack", "TEXT", t.id); this.av("setSilentSubtitle", false); this.anticipa(); } else this.av("setSilentSubtitle", true);
     this.disegna();
   },
-  sottotitolo(testo, durata) {
+  scartoSub() { return Number(this.scelte().sottotitoli_scarto) || 0; },
+  /** Prima o dopo di mezzo secondo: vale subito e il PC lo ricorda per questo file. */
+  spostaSub(di) {
+    const c = this.video.comandi = Object.assign({}, this.scelte()), v = Math.max(-30, Math.min(30, this.scartoSub() + di));
+    c.sottotitoli_scarto = v;
+    if (!this.vtt) this.anticipa();
+    clearTimeout(this.salvaScarto);
+    const cosa = corpo(this.cosa);
+    this.salvaScarto = setTimeout(() => Pc.chiedi("/api/fai", Object.assign({ azione: "sottotitoli_scarto", secondi: v }, cosa)).catch(() => {}), 700);
+    this.disegna();
+  },
+  /** Prima del loro momento può darli solo la TV: il valore è un ritardo in millesimi, negativo per anticipare. */
+  anticipa() { if (this.video.diretto) this.av("setSubtitlePosition", Math.round(Math.min(0, this.scartoSub()) * 1000)); },
+  sottotitolo(testo, durata, ritardato) {
     if (this.sub < 0 || this.vtt || this.disegnati().disegna !== undefined) return;
+    // Dentro al file i sottotitoli li legge la TV, e si ricevono al loro momento: per mostrarli dopo si aspetta qui.
+    const dopo = this.scartoSub();
+    if (dopo > 0 && !ritardato) { const giro = this.giro; setTimeout(() => { if (giro === this.giro && this.aperto && !this.inPausa) this.sottotitolo(testo, durata, true); }, dopo * 1000); return; }
     const pulito = String(testo || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/\{\\[^}]*\}/g, "").trim();
     if (!pulito && this.testoSub && (this.video.sottotitoli_extra || (this.video.cartelli || []).length)) return;   // la TV dice che è finito: lo toglie il suo tempo, un po' dopo
     this.testoSub = pulito;
@@ -518,7 +534,7 @@ const Player = {
     const el = $("#player"), prima = Fuoco.attivo(), chiave = prima && prima.dataset.p;
     if (!this.aperto) return;
     // Uguale a prima: niente da rifare, così il fuoco e le animazioni non ripartono a ogni tasto.
-    const com = JSON.stringify([this.errore, this.pronto, this.comandi, this.pannello, this.inPausa, this.sub, this.haProssimo(), this.tracce, this.nome, this.durata(), Memoria.leggi("formato"), this.chiede]);
+    const com = JSON.stringify([this.errore, this.pronto, this.comandi, this.pannello, this.scartoSub(), Memoria.leggi("sub_misura"), this.altrove, this.inPausa, this.sub, this.haProssimo(), this.tracce, this.nome, this.durata(), Memoria.leggi("formato"), this.chiede]);
     if (com === this.disegnato) return this.aggiorna();
     const entrano = !/^\["",true,true/.test(this.disegnato);
     this.disegnato = com;
@@ -527,13 +543,17 @@ const Player = {
     else {
       const t = this.tracce || { audio: [], sub: [] };
       const scelte = (nome, voci, tipo, spento) => voci.length || spento ? `<h3>${nome}</h3>${spento || ""}${voci.map((x, i) => `<button class="f scelta ${(tipo === "sub" ? this.sub === x.id : x.attiva) ? "si" : ""}" aria-pressed="${tipo === "sub" ? this.sub === x.id : Boolean(x.attiva)}" data-p="${tipo}${i}">${esc(x.nome)}</button>`).join("")}` : "";
-      el.innerHTML = `<div class="sub" id="p-sub"></div><div class="ruota piccola" id="p-attesa" hidden></div><div id="p-salto" hidden></div>
+      const misura = Memoria.leggi("sub_misura") || "1", scarto = this.scartoSub();
+      const scelteSub = this.sub === -1 || this.disegnati().disegna !== undefined ? "" : `<h3>${tr("sub_grandezza")}</h3><div class="tre" data-riga>${["0", "1", "2"].map((n) => `<button class="f gettone ${misura === n ? "si" : ""}" aria-pressed="${misura === n}" data-p="m-${n}">${tr("sub_misura_" + n)}</button>`).join("")}</div>
+        <h3>${tr("sub_tempo")}${scarto ? ` <b>${scarto > 0 ? "+" : "−"}${String(Math.abs(scarto)).replace(".", LINGUA === "it" ? "," : ".")} s</b>` : ""}</h3><div class="tre" data-riga><button class="f gettone" data-p="sub-prima">${tr("sub_prima")}</button><button class="f gettone" data-p="sub-dopo">${tr("sub_dopo")}</button></div>`;
+      el.innerHTML = `<div class="sub misura-${misura}" id="p-sub"></div><div class="ruota piccola" id="p-attesa" hidden></div><div id="p-salto" hidden></div>
         ${this.comandi ? `<div class="p-alto ${entrano ? "entra" : ""}"><div><h2>${esc(this.nome)}</h2><p id="p-fine"></p></div>${icona("chiudi", tr("chiudi"))}</div>
         <div class="p-centro ${entrano ? "entra" : ""}" data-riga>${icona("indietro", tr("indietro_n", this.scelte().salto))}${icona(this.inPausa ? "play" : "pausa", tr(this.inPausa ? "play" : "pausa"))}${icona("avanti", tr("avanti_n", this.scelte().salto))}</div>
-        <div class="p-basso ${entrano ? "entra" : ""}"><div class="p-tempo"><span id="p-pos"></span><button class="f barra-punto" data-p="barra" aria-label="${tr("posizione")}"><i id="p-barra"></i><i id="p-resto"></i><b id="p-pallino"></b></button><span>${orologio(this.durata())}</span></div><div class="p-strumenti" data-riga>${voceP("tracce", tr("audio_sottotitoli"))}${voceP("formato", tr("formato"))}${this.haProssimo() ? voceP("prossimo", tr("prossimo")) : ""}</div></div>` : ""}
+        <div class="p-basso ${entrano ? "entra" : ""}"><div class="p-tempo"><span id="p-pos"></span><button class="f barra-punto" data-p="barra" aria-label="${tr("posizione")}"><i id="p-barra"></i><i id="p-resto"></i><b id="p-pallino"></b></button><span>${orologio(this.durata())}</span></div><div class="p-strumenti" data-riga>${voceP("tracce", tr("audio_sottotitoli"))}${voceP("formato", tr("formato"))}${voceP("altrove", tr("continua_su"))}${this.haProssimo() ? voceP("prossimo", tr("prossimo")) : ""}</div></div>` : ""}
         <div id="p-offerta"></div>
         ${this.chiede ? `<div class="p-domanda" role="alertdialog"><div><h2>${esc(this.chiede.titolo)}</h2><p>${esc(this.chiede.testo)}</p><div class="azioni" data-riga>${this.chiede.segno ? pulsante(tr("sonno_torna", (this.chiede.segno.nome.split(" · ")[1] || this.chiede.segno.nome) + " · " + orologio(this.chiede.segno.posizione)), 'data-p="torna"', "pieno") : ""}${pulsante(this.chiede.tasto, 'data-p="sveglio"', this.chiede.segno ? "" : "pieno")}</div></div></div>` : ""}
-        ${this.pannello === "formato" ? `<aside class="p-pannello"><h3>${tr("formato")}</h3>${Regole.FORMATI.map((x) => { const si = x === (Memoria.leggi("formato") || "originale"); return `<button class="f scelta ${si ? "si" : ""}" aria-pressed="${si}" data-p="f-${x}">${{ originale: tr("f_originale"), meta: tr("f_meta"), allunga: tr("f_allunga"), riempi: tr("f_riempi") }[x]}</button>`; }).join("")}${this.bandeDi === undefined || this.taglio || Regole.haBande(...this.misure()) || (this.bandeDi.bande || []).some(Boolean) ? "" : `<p class="nota">${tr("f_niente")}</p>`}<h3>${tr("qualita")}</h3>${["auto", "originale", "12", "5", "2"].map((x) => { const si = x === (Memoria.leggi("qualita") || "auto"); return `<button class="f scelta ${si ? "si" : ""}" aria-pressed="${si}" data-p="q-${x}">${x === "originale" && this.video && this.video.misura_file ? tr("q_originale_x", esc(this.video.misura_file)) : tr(["q", x].join("_"))}${x === "auto" && this.video && this.video.banda ? `<small>${tr("q_ora", this.video.banda)}</small>` : ""}</button>`; }).join("")}</aside>` : this.pannello ? `<aside class="p-pannello">${scelte(tr("audio"), t.audio, "audio")}<button class="f scelta ${this.voci ? "si" : ""}" aria-pressed="${Boolean(this.voci)}" data-p="voci">${tr("voci_chiare")}<small>${tr("voci_spiega")}</small></button>${scelte(tr("sottotitoli"), t.sub, "sub", `<button class="f scelta ${this.sub < 0 ? "si" : ""}" aria-pressed="${this.sub < 0}" data-p="sub-no">${tr("spenti")}</button>`)}</aside>` : ""}`;
+        ${this.pannello === "altrove" ? `<aside class="p-pannello"><h3>${tr("continua_su")}</h3>${!this.altrove ? `<p class="nota">${tr("attendi")}</p>` : this.altrove.length ? this.altrove.map((x, i) => `<button class="f scelta" data-p="su-${i}">${esc(x.nome)}<small>${esc(x.sta_guardando ? tr("sta_guardando", x.sta_guardando) : x.app || "")}</small></button>`).join("") : `<p class="nota">${tr("nessun_altro")}</p>`}<button class="f scelta" data-p="su-no">${tr("annulla")}</button></aside>` : ""}
+        ${this.pannello === "formato" ? `<aside class="p-pannello"><h3>${tr("formato")}</h3>${Regole.FORMATI.map((x) => { const si = x === (Memoria.leggi("formato") || "originale"); return `<button class="f scelta ${si ? "si" : ""}" aria-pressed="${si}" data-p="f-${x}">${{ originale: tr("f_originale"), meta: tr("f_meta"), allunga: tr("f_allunga"), riempi: tr("f_riempi") }[x]}</button>`; }).join("")}${this.bandeDi === undefined || this.taglio || Regole.haBande(...this.misure()) || (this.bandeDi.bande || []).some(Boolean) ? "" : `<p class="nota">${tr("f_niente")}</p>`}<h3>${tr("qualita")}</h3>${["auto", "originale", "12", "5", "2"].map((x) => { const si = x === (Memoria.leggi("qualita") || "auto"); return `<button class="f scelta ${si ? "si" : ""}" aria-pressed="${si}" data-p="q-${x}">${x === "originale" && this.video && this.video.misura_file ? tr("q_originale_x", esc(this.video.misura_file)) : tr(["q", x].join("_"))}${x === "auto" && this.video && this.video.banda ? `<small>${tr("q_ora", this.video.banda)}</small>` : ""}</button>`; }).join("")}</aside>` : this.pannello === "tracce" ? `<aside class="p-pannello">${scelte(tr("audio"), t.audio, "audio")}<button class="f scelta ${this.voci ? "si" : ""}" aria-pressed="${Boolean(this.voci)}" data-p="voci">${tr("voci_chiare")}<small>${tr("voci_spiega")}</small></button>${scelte(tr("sottotitoli"), t.sub, "sub", `<button class="f scelta ${this.sub < 0 ? "si" : ""}" aria-pressed="${this.sub < 0}" data-p="sub-no">${tr("spenti")}</button>`)}${scelteSub}</aside>` : ""}`;
     }
     Fuoco.ambito = (this.chiede && $(".p-domanda", el)) || (this.pannello && $(".p-pannello", el)) || el;
     this.offertaMostrata = "";
@@ -570,6 +590,24 @@ const Player = {
     const testo = $("#p-conto");
     if (testo) testo.textContent = conta ? tr("prossimo_fra", this.scelte().prossimo_dopo - this.conto + 1) : tr("prossimo") + " · " + sigla(this.haProssimo().st, this.haProssimo().ep);
   },
+  /** Dal divano al letto: lo stesso video, dallo stesso punto, su un telefono o sul PC. */
+  async cercaAltrove() {
+    const giro = this.giro;
+    this.altrove = null; this.pannello = "altrove"; this.mostra();
+    const r = await Pc.chiedi("/api/dispositivi?io=" + encodeURIComponent(Ascolto.id())).catch(() => null);
+    if (giro !== this.giro || !this.aperto || this.pannello !== "altrove") return;
+    this.altrove = ((r && r.dispositivi) || []).filter((x) => x.sessione !== "mc:" + Ascolto.id() && !/^tv:/.test(x.sessione));   // le TV spente non servono a chi si alza dal divano
+    this.disegna();
+    Fuoco.primo(".p-pannello .scelta");
+  },
+  async continuaSu(d) {
+    this.pausa(true);
+    await this.salva(false);
+    const r = await Pc.chiedi("/api/guarda", Object.assign({ sessione: d.sessione }, corpo(this.cosa))).catch(() => null);
+    if (!r || !r.ok) { this.pannello = false; this.mostra(); return App.avviso((r && r.errore) || tr("non_partito")); }
+    App.avviso(tr("continua_ok", d.nome));
+    return this.chiudi();
+  },
   premi(chiave) {
     const t = this.tracce || { audio: [], sub: [] };
     if (chiave === "riprova") return this.apri(this.cosa, this.nome, { da: this.pos || undefined });
@@ -578,6 +616,11 @@ const Player = {
     if (chiave === "barra") { if (this.cerca === null) return this.pausa(); return this.vai(this.cerca); }
     if (chiave === "indietro") return this.passo(-this.scelte().salto);
     if (chiave === "avanti") return this.passo(this.scelte().salto);
+    if (/^m-\d$/.test(chiave || "")) { Memoria.scrivi("sub_misura", chiave.slice(2)); return this.disegna(); }
+    if (chiave === "sub-prima" || chiave === "sub-dopo") return this.spostaSub(chiave === "sub-prima" ? -.5 : .5);
+    if (chiave === "altrove") return this.cercaAltrove();
+    if (chiave === "su-no") { this.pannello = false; this.mostra(); return Fuoco.metti($('[data-p="altrove"]')); }
+    if (/^su-\d+$/.test(chiave || "")) return this.continuaSu(this.altrove[Number(chiave.slice(3))]);
     if (chiave === "tracce" || chiave === "formato") { this.pannello = chiave; if (chiave === "formato") this.leggiBande().then(() => { this.disegnato = ""; this.disegna(); }); return this.mostra(); }
     if (/^q-/.test(chiave || "")) { this.pannello = false; return this.cambiaQualita(chiave.slice(2)); }
     if (/^f-/.test(chiave || "")) { this.formato(chiave.slice(2)); return this.disegna(); }

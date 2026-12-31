@@ -258,6 +258,8 @@ struct Video {
     let banda: Double
     /// «4K», «1080p»: how big the file is.
     let misuraFile: String
+    /// Secondi di cui spostare i sottotitoli di questo file, ricordati dal PC. nil: un PC che non lo sa fare, o la copia sul telefono.
+    var scartoSub: Double?
     /// The scope of the profile that opened it (see Ambiti).
     var ambito: String?
 
@@ -279,6 +281,7 @@ struct Video {
         prossimo = o.ogg("prossimo").flatMap { p in p.intero("st").flatMap { st in p.intero("ep").map { (st, $0) } } }
         let c = o.ogg("comandi")
         salto = c?.intero("salto") ?? 10; prossimoDopo = c?.intero("prossimo_dopo") ?? 10; saltaSigle = c?.si("salta_sigle") ?? false; tornaIndietro = c?.d["torna_indietro"] == nil || c?.si("torna_indietro") == true; banda = o.num("banda"); misuraFile = o.testo("misura_file")
+        scartoSub = c?.d["sottotitoli_scarto"] == nil ? nil : c?.num("sottotitoli_scarto")
     }
     /// Un video che sta sul telefono: nessuna sessione con il PC.
     @MainActor init(_ s: Scaricato) {

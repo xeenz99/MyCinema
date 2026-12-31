@@ -2161,7 +2161,7 @@ class Pagine:
         "streaming_controlla", "risveglio_ok",
         "prova_ntfy", "aggiornamenti", "disco",
         "esito_riavvio_letto", "notifiche_lette", "notifiche_cancella", "imposta", "consigli_scarta", "consigli_ripristina",
-        "arresto", "scarica_su", "scarichi_presi", "coda", "giudica", "segnala",
+        "arresto", "scarica_su", "scarichi_presi", "coda", "giudica", "segnala", "sottotitoli_scarto",
     }
     # dal telefono solo le preferenze personali, non quelle del PC
     IMPOSTA_DAL_TELEFONO = {"sonno_attivo", "sonno_film", "sonno_quando", "sottotitoli_forzati", "sottotitoli_extra", "impianto", "recupera_nuovi", "ntfy_attivo",
@@ -2265,6 +2265,19 @@ class Pagine:
             from core import pc
             threading.Thread(target=lambda: pc.imposta_riposo(minuti), daemon=True).start()
         return {"ok": True}
+
+    def a_sottotitoli_scarto(self, c):
+        """{"film": id} o {"serie", "st", "ep"}, più "secondi": di quanto spostare i sottotitoli di quel file."""
+        from core import scarto_sottotitoli
+        v = c.get("secondi")
+        percorso = self.dati.percorso({k: c.get(k) for k in ("film", "serie", "st", "ep")}) if isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) <= 60 else None
+        if not percorso or not os.path.isfile(percorso):
+            return {"ok": False, "errore": "Scelta non valida."}
+        try:
+            return {"ok": True, "secondi": scarto_sottotitoli.imposta(percorso, v)}
+        except (OSError, ValueError):
+            logging.exception("scarto dei sottotitoli")
+            return {"ok": False, "errore": "Scelta non salvata. Riprova tra poco."}
 
     def a_apri_cartella(self, c):
         p = str(c.get("percorso") or "")

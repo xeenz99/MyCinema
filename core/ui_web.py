@@ -1906,8 +1906,14 @@ class Server:
                 if pronto:
                     pronto["esterni"] = self._esterni(corpo, arg("lingua"))
                     pronto["recupero_ambito"] = riprese.ambito_recupero(contesto)
-                    return self._manda(200, dict(pronto, comandi=impostazioni.comandi_player()))
+                    return self._manda(200, dict(pronto, comandi=self._comandi(server.dati.percorso(corpo))))
                 return self._con_mycinema(corpo, dispositivo, arg, contesto=contesto)
+
+            @staticmethod
+            def _comandi(percorso):
+                """Le scelte del player, più lo scarto dei sottotitoli deciso per questo file."""
+                from core import scarto_sottotitoli
+                return dict(impostazioni.comandi_player(), sottotitoli_scarto=scarto_sottotitoli.di(percorso))
 
             def _banda(self, corpo, arg):
                 """Quanto può pesare questo video per chi lo guarda; None: il file com'è."""
@@ -1952,7 +1958,7 @@ class Server:
                 else:
                     pronto["esterni"] = self._esterni(corpo, arg("lingua"))
                     pronto["recupero_ambito"] = riprese.ambito_recupero(contesto)
-                return self._manda(200, dict(pronto, copertina=server.dati.copertina(tipo, corpo[tipo]), comandi=impostazioni.comandi_player()))
+                return self._manda(200, dict(pronto, copertina=server.dati.copertina(tipo, corpo[tipo]), comandi=self._comandi(percorso)))
 
             def _bande(self, q, arg):
                 """Le bande nere dentro il video: [ai lati, sopra e sotto], in punti."""

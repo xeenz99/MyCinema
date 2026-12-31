@@ -133,7 +133,12 @@ dt { color: var(--debole); }
 .tondo { width: 88px; height: 88px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .5); transition: transform .14s ease-out, background-color .14s ease-out; }
 .tondo:focus { background: #fff; color: #111; transform: scale(1.08); }
 .sub { position: absolute; left: 160px; right: 160px; bottom: 80px; text-align: center; white-space: pre-line; font-size: 50px; line-height: 1.25; text-shadow: 0 0 8px #000, 0 2px 6px #000, 0 0 2px #000; }
+.sub.misura-0 { font-size: 38px; }
+.sub.misura-2 { font-size: 70px; }
 .sub.alto { bottom: 250px; }
+.p-pannello h3 b { color: #fff; }
+.p-pannello .tre { display: flex; gap: 12px; padding: 0 24px; }
+.p-pannello .tre .gettone { flex: 1; min-width: 0; padding-left: 8px; padding-right: 8px; text-align: center; font-size: 26px; }
 #p-offerta { position: absolute; right: 80px; bottom: 240px; text-align: right; }
 #p-offerta .azioni { justify-content: flex-end; margin-top: 14px; }
 #p-offerta .pulsante { background: rgba(21, 21, 31, .94); }

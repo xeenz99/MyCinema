@@ -66,13 +66,13 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerNotificationManager
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.SubtitleView
 import coil.ImageLoader
 import coil.request.ImageRequest
 import kotlinx.coroutines.CancellationException
@@ -211,7 +211,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
                 catena.proceed(r.build())
             }.build()
         val sorgenti = DefaultDataSource.Factory(this, OkHttpDataSource.Factory(rete))
-        player = ExoPlayer.Builder(this, DefaultRenderersFactory(this).setEnableDecoderFallback(true), DefaultMediaSourceFactory(sorgenti))
+        player = ExoPlayer.Builder(this, LettoriConScarto(this, scartoSubUs).setEnableDecoderFallback(true), DefaultMediaSourceFactory(sorgenti))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
             // Un minuto e mezzo avanti: la rete di casa ha buchi, ma un film 4K non deve riempire la memoria.
@@ -365,6 +365,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         locale?.let { s ->
             origineDellaCopia(s)
             player.trackSelectionParameters = preferenzeTracce()
+            applicaSottotitoli(null)
             val inizio = da ?: s.posizione.takeIf { !RegoleScarichi.finito(it, s.durata) } ?: 0.0
             avvia(MediaItem.Builder().setUri(Uri.fromFile(scarichi.file(s))).setMediaMetadata(dati()).build(), inizio)
             return
@@ -391,6 +392,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
                     MediaItem.SubtitleConfiguration.Builder(Uri.parse(p.origine + t.url)).setMimeType(MimeTypes.TEXT_VTT).setLanguage(t.lingua.ifEmpty { null }).setLabel(t.nome.ifEmpty { null }).setId("sub${t.indice}").build()
                 })
                 player.trackSelectionParameters = preferenzeTracce()
+                applicaSottotitoli(v.scartoSub)
                 avvia(m.build(), da ?: v.posizione)
             } catch (e: CancellationException) {
                 throw e
@@ -634,6 +636,31 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
     }
 
     // ------------------------------------------------------------ tracce
+    private val scartoSubUs = java.util.concurrent.atomic.AtomicLong(0)
+    private var salvaScarto: kotlinx.coroutines.Job? = null
+    /** Grandezza scelta su questo telefono e scarto di questo video: quello del PC, o l'ultimo saputo se si guarda senza rete. */
+    private fun applicaSottotitoli(dalPc: Double?) {
+        val misura = prefs.getInt("player_sub_misura", 1)
+        vista.subtitleView?.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * listOf(.78f, 1f, 1.4f)[misura.coerceIn(0, 2)])
+        val chiave = "scarto_sub_" + cosa?.chiave
+        val scarto = dalPc ?: prefs.getFloat(chiave, 0f).toDouble()
+        if (dalPc != null) prefs.edit().apply { if (dalPc == 0.0) remove(chiave) else putFloat(chiave, dalPc.toFloat()) }.apply()
+        scartoSubUs.set((scarto * 1_000_000).toLong())
+        stato = stato.copy(misuraSub = misura, scartoSub = scarto)
+    }
+    private fun spostaSottotitoli(di: Double) {
+        val nuovo = (stato.scartoSub + di).coerceIn(-30.0, 30.0)
+        val c = cosa ?: return
+        prefs.edit().putFloat("scarto_sub_" + c.chiave, nuovo.toFloat()).apply()
+        scartoSubUs.set((nuovo * 1_000_000).toLong())
+        stato = stato.copy(scartoSub = nuovo)
+        salvaScarto?.cancel()
+        salvaScarto = ambito.launch {
+            delay(700)
+            player.seekTo(player.currentPosition)   // rilegge le scritte già passate sotto il nuovo orologio
+            pc?.let { p -> runCatching { p.scartoSottotitoli(c, nuovo) } }   // senza PC resta su questo telefono
+        }
+    }
     private fun preferenzeTracce() = player.trackSelectionParameters.buildUpon().clearOverrides()
         .setPreferredAudioLanguages(*(listOfNotNull(linguaAudio) + resources.configuration.locales[0].language).distinct().toTypedArray())
         .setPreferredTextLanguage(preferenzaSottotitoli()?.ifEmpty { null })
@@ -783,6 +810,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         riprova = { val da = stato.posizione.takeIf { it > 0 }; riprovato = false; lascia(tieni = da) { apri(da, audioScelto) } },
         qualita = ::cambiaQualita,
         anteprime = ::richiediAnteprime,
+        misuraSub = { prefs.edit().putInt("player_sub_misura", it).apply(); applicaSottotitoli(null) }, spostaSub = { spostaSottotitoli(it); mostraComandi() },
         velocita = { player.setPlaybackSpeed(it); stato = stato.copy(velocita = it) },
         formato = { prefs.edit().putInt("player_formato", it).apply(); stato = stato.copy(formato = it); applicaFormato() },
         foroFuori = { prefs.edit().putBoolean("player_foro_fuori", it).apply(); foroFuori = it },

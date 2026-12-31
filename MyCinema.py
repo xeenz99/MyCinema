@@ -19,7 +19,7 @@ from tkinter import messagebox
 
 from core import (aggiornamenti, android, archivio_db, ciclo_vita, coordinatore, diagnostica, impostazioni,
                   migrazione, sfondo)
-from core.compiti import avvia_controllo_uscite, avvia_guardiano_streaming, avvia_pesi, avvia_raccolta_automatica, avvia_sigle
+from core.compiti import avvia_controllo_uscite, avvia_guardiano_streaming, avvia_pesi, avvia_raccolta_automatica, avvia_sigle, prepara_player
 from core.versione import VERSIONE
 
 APP = "CineFresh"
@@ -144,6 +144,7 @@ class App(tk.Tk):
         self._avvia_sentinella()
         avvia_controllo_uscite(self, primo=t(6 * 60, 120))
         avvia_guardiano_streaming(self, primo=t(60, 30))
+        self.after(t(10, 3), lambda: prepara_player(self))   # prima di tutto il resto: qualcuno sta accendendo la TV
         avvia_sigle(self, primo=t(10 * 60, 6 * 60))
         avvia_pesi(self, primo=t(12 * 60, 8 * 60))
         if self.ui is not None:

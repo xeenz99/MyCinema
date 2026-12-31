@@ -27,6 +27,34 @@ import SwiftUI
     /// Le parole di un sottotitolo in un file accanto al video: le scrive l'app.
     @Published var scritta = ""
     private var parole: [(da: Double, a: Double, testo: String)] = []
+    /// Prima o dopo, per i sottotitoli fuori tempo: lo ricorda il PC per questo file.
+    @Published var scartoSub = 0.0
+    private var salvaScarto: Task<Void, Never>?
+    /// Le parole scritte dall'app si spostano da sé; quelle nel flusso le sposta il PC. Quelle dentro un file aperto com'è, no.
+    var puoSpostareSub: Bool {
+        guard video?.scartoSub != nil, let n = sottotitolo, let t = video?.sottotitoli.first(where: { $0.indice == n }) else { return false }
+        return t.url != nil || video?.sessione.isEmpty == false
+    }
+    func spostaSub(_ di: Double) {
+        let nuovo = min(30, max(-30, scartoSub + di)), c = cosa, nelFlusso = video?.sottotitoli.first { $0.indice == sottotitolo }?.url == nil
+        scartoSub = nuovo
+        salvaScarto?.cancel()
+        salvaScarto = Task {
+            try? await Task.sleep(nanoseconds: 900_000_000)   // si preme più volte: si salva quando ha finito
+            guard !Task.isCancelled else { return }
+            let r = try? await pc.fai("sottotitoli_scarto", c.corpo.merging(["secondi": nuovo]) { _, n in n })
+            guard c == cosa, !chiuso, r?.si("ok") == true else { return }
+            if nelFlusso { apri(pos, linguaAudio == nil ? nil : audio) }   // il PC riscrive i tempi: si riprende dallo stesso punto
+        }
+    }
+    /// 0 piccoli, 1 normali, 2 grandi: di questo telefono.
+    @AppStorage("player_sub_misura") var misuraSub = 1
+    static let misureSub: [Double] = [0.78, 1, 1.4]
+    func cambiaMisuraSub(_ n: Int) { misuraSub = n; objectWillChange.send(); stileSub(player.currentItem) }
+    /// Quelle dentro al video le disegna iOS: gli si dice solo quanto grandi.
+    private func stileSub(_ i: AVPlayerItem?) {
+        i?.textStyleRules = misuraSub == 1 ? nil : AVTextStyleRule(textMarkupAttributes: [kCMTextMarkupAttribute_RelativeFontSize as String: Motore.misureSub[min(2, max(0, misuraSub))] * 100]).map { [$0] }
+    }
     /// Il video è una copia sul telefono.
     private(set) var locale = false
     /// Whose viewing this is. Decided at its start and kept when the same video is opened again for a fault, a track or the quality.
@@ -131,7 +159,7 @@ import SwiftUI
                 audio = traccia ?? (locale ? linguaAudio.flatMap { l in v.audio.first { $0.lingua == l }?.indice } : nil) ?? v.audioScelto ?? prima
                 // I sottotitoli scelti valgono per tutta la serie; senza una scelta, i soli dialoghi stranieri che indica il PC.
                 sottotitolo = ricordata("sottotitoli").map { l -> Int? in l.isEmpty ? nil : v.sottotitoli.first { $0.lingua == l && !$0.forzati }?.indice ?? v.sottotitoli.first { $0.lingua == l }?.indice } ?? v.sottotitoloScelto
-                pos = da ?? v.posizione; partenza = pos
+                pos = da ?? v.posizione; partenza = pos; scartoSub = v.scartoSub ?? 0; stileSub(item)
                 if v.segmenti.isEmpty, !locale { video = v; v.segmenti = (try? await pc.segmenti(c)) ?? [] ; if Task.isCancelled { return } }
                 video = v
                 richiediAnteprime()
@@ -214,7 +242,7 @@ import SwiftUI
     private func tempo(_ s: Double) {
         guard iniziato, s.isFinite else { return }
         pos = s
-        if !parole.isEmpty { let t = parole.filter { s >= $0.da && s < $0.a }.map(\.testo).joined(separator: "\n"); if t != scritta { scritta = t } }
+        if !parole.isEmpty { let t = parole.filter { s - scartoSub >= $0.da && s - scartoSub < $0.a }.map(\.testo).joined(separator: "\n"); if t != scritta { scritta = t } }
         let seg = video?.segmenti ?? []
         salta = Regole.daSaltare(seg, s, ultimo: !haProssimo)
         if let x = salta, x.tipo != "coda", video?.saltaSigle == true, !saltate.contains(x.inizio) { saltate.insert(x.inizio); salta = nil; return vai(x.fine) }
@@ -545,7 +573,7 @@ struct SchermoPlayer: View {
                     .frame(maxHeight: .infinity, alignment: .top).padding(.top, 60).allowsHitTesting(false)
             }
             if !m.scritta.isEmpty {
-                Text(m.scritta).font(.system(size: 21, weight: .semibold)).multilineTextAlignment(.center).foregroundColor(.white).shadow(color: .black, radius: 2).shadow(color: .black, radius: 3)
+                Text(m.scritta).font(.system(size: 21 * Motore.misureSub[min(2, max(0, m.misuraSub))], weight: .semibold)).multilineTextAlignment(.center).foregroundColor(.white).shadow(color: .black, radius: 2).shadow(color: .black, radius: 3)
                     .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 26).padding(.horizontal, 60).allowsHitTesting(false)
             }
             Comandi(m: m, formato: $formato, pip: riquadro.map { p in { p.isPictureInPictureActive ? p.stopPictureInPicture() : p.startPictureInPicture() } })
@@ -816,6 +844,17 @@ struct Comandi: View {
                     if s.isEmpty { nota(tr("Questo video non ha sottotitoli.", "This video has no subtitles.")) } else {
                         voce(tr("Disattivati", "Off"), m.sottotitolo == nil) { Task { await m.scegliSottotitolo(nil) } }
                         ForEach(s) { t in voce(t.nome + (t.forzati ? tr(" · Forzati", " · Forced") : ""), m.sottotitolo == t.indice) { Task { await m.scegliSottotitolo(t.indice) } } }
+                    }
+                    if m.sottotitolo != nil {
+                        titolo(tr("Grandezza", "Size"))
+                        HStack(spacing: 8) { ForEach(Array([tr("Piccoli", "Small"), tr("Normali", "Normal"), tr("Grandi", "Large")].enumerated()), id: \.offset) { n, x in Pastiglia(testo: x, attiva: m.misuraSub == n, premi: tocco { m.cambiaMisuraSub(n) }) } }.padding(.horizontal, 22).padding(.vertical, 6)
+                        if m.puoSpostareSub {
+                            titolo(tr("Fuori tempo?", "Out of sync?"))
+                            HStack(spacing: 8) {
+                                Pastiglia(testo: tr("Prima", "Earlier"), attiva: false, premi: tocco { m.spostaSub(-0.5) }); Pastiglia(testo: tr("Dopo", "Later"), attiva: false, premi: tocco { m.spostaSub(0.5) })
+                                if m.scartoSub != 0 { Text((m.scartoSub > 0 ? "+" : "−") + abs(m.scartoSub).formatted() + " s").font(.subheadline.weight(.bold)).monospacedDigit() }
+                            }.padding(.horizontal, 22).padding(.vertical, 6)
+                        }
                     }
                 } else {
                     titolo(tr("Immagine", "Picture"))

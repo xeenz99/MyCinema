@@ -280,6 +280,13 @@
     <string name="go_downloads">See what is already on the phone</string>
     <string name="no">No</string>
     <string name="by_cable">by cable</string>
+    <string name="sub_size">Size</string>
+    <string name="sub_small">Small</string>
+    <string name="sub_normal">Normal</string>
+    <string name="sub_large">Large</string>
+    <string name="sub_sync">Out of sync?</string>
+    <string name="sub_earlier">Earlier</string>
+    <string name="sub_later">Later</string>
     <string name="options">Options</string>
     <string name="options_close">Close the options</string>
     <string name="delete_watched">Delete watched ones</string>

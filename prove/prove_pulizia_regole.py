@@ -109,6 +109,66 @@ class TitoliRecuperati(Libreria):
         self.assertEqual(visti.episodi_visti(visti.carica(), "Dark"), set())
 
 
+class AndatiAvantiDaSoli(Libreria):
+    """Owner, 31 Dec: asleep with Loki on, the episodes went on by themselves and the cleanup deleted them."""
+    def setUp(self):
+        super().setUp()
+        visioni._letto = None
+        self.addCleanup(setattr, visioni, "_letto", None)
+        self.applica(patch.object(visioni, "guardato_davvero", return_value=True))
+        self.ep = {n: self.file(f"Serie TV/Loki/Stagione 01/Loki - S01E0{n}.mkv", b"x" * (10 + n)) for n in range(1, 7)}
+        for n in range(1, 6):
+            visti.segna("Loki", 1, n, True, data="2026-12-28T02:00:00+01:00")
+
+    def da_soli(self, *quali):
+        for n in quali:
+            sonno._da_solo(f"Loki S01E0{n}", time.time())
+
+    def giro(self):
+        chiedere = []
+        via = pulizia_visti.da_cancellare_in_automatico(str(self.lib), da_chiedere=chiedere)
+        nuovi = pulizia_visti.aggiorna_da_decidere(chiedere)
+        return [sorted(int(Path(v["percorso"]).stem[-1]) for v in x) for x in (via, pulizia_visti.da_decidere(), nuovi)]
+
+    def test_non_si_cancellano_e_si_chiede_una_volta(self):
+        self.assertEqual(self.giro(), [[1, 2, 3, 4], [], []])
+        self.da_soli(3, 4, 5)
+        self.assertEqual(self.giro(), [[1], [3, 4], [3, 4]])   # 2 is where one falls asleep: it waits; 5 has nothing after it
+        self.assertEqual(self.giro()[2], [])
+        proposti = {v["episodio"]: v["sicuro"] for v in pulizia_visti.candidati(str(self.lib))}
+        self.assertEqual(proposti, {1: True, 2: True, 3: False, 4: False, 5: False})   # by hand they can be chosen, never ticked
+
+    def test_non_li_ho_visti(self):
+        self.da_soli(3, 4, 5)
+        self.giro()
+        self.assertEqual(pulizia_visti.decidi([str(self.ep[3]), str(self.ep[4])], False), 2)
+        self.assertEqual(visti.episodi_visti(visti.carica(), "Loki"), {(1, 1), (1, 2), (1, 5)})
+        self.assertEqual(sorted(sonno.andati_da_soli()), ["Loki S01E05"])
+        self.assertEqual(self.giro()[:2], [[1], []])
+        for n in (3, 4):   # watched for real afterwards, they follow the normal rules
+            visti.segna("Loki", 1, n, True, data="2026-12-29T21:00:00+01:00")
+        self.assertEqual(self.giro()[0], [1, 2, 3])
+
+    def test_li_ho_visti(self):
+        self.da_soli(3, 4)
+        self.giro()
+        self.assertEqual(pulizia_visti.decidi([str(self.ep[3]), str(self.ep[4])], True), 2)
+        self.assertEqual(self.giro(), [[1, 2, 3, 4], [], []])
+
+    def test_serie_finita_e_segnati_a_mano(self):
+        visti.segna("Loki", 1, 6, True, data="2026-12-28T03:00:00+01:00")
+        self.da_soli(5, 6)
+        self.assertEqual(self.giro()[:2], [[1, 2, 3], [5, 6]])   # the last ones too are asked, none goes by itself
+        visti.segna("Loki", 1, 6, False)
+        visti.segna("Loki", 1, 6, True)                          # ticked by hand: the person decides
+        self.assertEqual(self.giro()[:2], [[1, 2, 3], [5]])
+
+    def test_registro_illeggibile_niente_cancellazioni(self):
+        Path(sonno._file_da_soli()).write_text("{rotto", encoding="utf-8")
+        with self.assertLogs(level="WARNING"):
+            self.assertEqual(self.giro()[0], [])
+
+
 class SoloSeGuardato(Libreria):
     """Owner, 25 Dec: a film cut after 52 minutes was taken as watched and deleted for ever."""
     def setUp(self):

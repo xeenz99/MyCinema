@@ -2360,7 +2360,7 @@ class Pagine:
     def p_pulizia_recuperati(self, q):
         """I titoli tornati visti dopo un ripristino di Windows: si cancellano solo con un sì."""
         from core import pulizia_visti
-        return {"voci": [{"percorso": v["percorso"], "titolo": v["titolo"], "peso": gb(v["dimensione"])} for v in pulizia_visti.da_decidere()]}
+        return {"voci": [{"percorso": v["percorso"], "titolo": v["titolo"], "peso": gb(v["dimensione"]), "da_solo": bool(v.get("da_solo"))} for v in pulizia_visti.da_decidere()]}
 
     def a_pulizia_decidi(self, c):
         from core import pulizia_visti
@@ -2375,6 +2375,8 @@ class Pagine:
         self.dati._ricordo.pop("pulizia", None)
         if not quanti:
             return {"ok": False, "errore": "Questi video sono cambiati: controlla di nuovo l'elenco."}
+        if not c["cancella"]:   # chi non li ha visti li ritrova da vedere
+            self.app.after(0, lambda: self.dati.arc().dopo_segna())
         return {"ok": True, "testo": "Li tolgo alla prossima pulizia automatica" if c["cancella"] else "Li tengo"}
 
     def a_pulizia_tieni(self, c):

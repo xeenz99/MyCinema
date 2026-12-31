@@ -17,6 +17,7 @@ I dati personali sono ora instradati per profilo:
 - `da_vedere.json`: lista personale di film, serie ed episodi da recuperare.
 - `pulizia_visti.json`: file tenuti, spazio liberato e ultimo avviso della pulizia automatica.
 - `sonno.json`: segnalibri e titoli degli episodi andati avanti mentre l’utente dormiva.
+- `andati_da_soli.json`: episodi partiti da soli e mai toccati; la pulizia automatica li cancella solo dopo un sì.
 - `tel_da_confermare.json`: conferme dei contenuti visti dal telefono in attesa di risposta.
 - `preferenze.json`: preferenze personali per pulizia automatica, modalità sonno, conferme telefono e riepilogo settimanale.
 - `raccolta.json`: file già raccolti, ignorati, da controllare e storico operazioni del profilo.

@@ -174,7 +174,7 @@ def candidati(cartella):
     from core import identificazioni
     tieni = identificazioni.estendi_percorsi_da_tenere(os.path.normcase(os.path.abspath(p)) for p in s["tieni"])
     from core import sonno
-    dormivi = sonno.titoli_recenti()
+    dormivi, da_soli = sonno.titoli_recenti(), sonno.andati_da_soli()
     d = visti.carica()
     lettori = dai_lettori()
     serie, film = media.libreria(cartella)
@@ -186,7 +186,7 @@ def candidati(cartella):
                 norm = os.path.normcase(os.path.abspath(p))
                 if norm in tieni or not os.path.exists(p):
                     continue
-                sicuro = (st, ep) in gia
+                sicuro, da_solo = (st, ep) in gia, f"{nome} S{st:02d}E{ep:02d}" in da_soli
                 if visti.in_corso_di_nuovo(nome, st, ep):
                     continue   # lo stai riguardando
                 if f"{nome} S{st:02d}E{ep:02d}" in dormivi:
@@ -194,8 +194,8 @@ def candidati(cartella):
                 if not sicuro and norm not in lettori:
                     continue
                 out.append({"percorso": p, "dimensione": os.path.getsize(p), "serie": nome, "stagione": st,
-                            "episodio": ep, "titolo": f"{nome} S{st:02d}E{ep:02d}", "sicuro": sicuro,
-                            "fonte": "visto" if sicuro else "aperto con un lettore del PC: forse finito"})
+                            "episodio": ep, "titolo": f"{nome} S{st:02d}E{ep:02d}", "sicuro": sicuro and not da_solo,
+                            "fonte": "andato avanti da solo: forse non l'hai visto" if sicuro and da_solo else "visto" if sicuro else "aperto con un lettore del PC: forse finito"})
     for titolo, anno, p in film:
         norm = os.path.normcase(os.path.abspath(p))
         if norm in tieni or not os.path.exists(p):
@@ -302,7 +302,8 @@ def aggiorna_da_decidere(voci):
         for v in voci:
             try:
                 ora.append({"percorso": v["percorso"], "titolo": v["titolo"], "dimensione": v["dimensione"],
-                            "identita": list(identita_file(v["percorso"]))})
+                            "identita": list(identita_file(v["percorso"])),
+                            **({"da_solo": [v["serie"], v["stagione"], v["episodio"]]} if v.get("da_solo") else {})})
             except OSError:
                 continue
         if ora != prima:
@@ -317,8 +318,10 @@ def da_decidere():
 
 
 def decidi(percorsi, cancella_pure):
-    """Yes: the automatic cleanup may take it, with all its other checks. No: kept, and never asked again. Returns how many."""
-    scelti = {_norma(p) for p in percorsi}
+    """Yes: the automatic cleanup may take it, with all its other checks. No: kept, and never asked again. Returns how many.
+
+    For an episode that went on by itself the question is whether it was watched: with a no it is simply not watched any more."""
+    scelti, risolti = {_norma(p) for p in percorsi}, []
     with profili.mantieni_attivo():
         s = stato(rigorosa=True)
         voci = [v for v in s.get("da_decidere") or [] if _norma(v["percorso"]) in scelti]
@@ -332,14 +335,21 @@ def decidi(percorsi, cancella_pure):
                 continue   # no longer the video that was shown
             if cancella_pure:
                 s.setdefault("conferme", {})[_norma(v["percorso"])] = v["identita"]
-            elif v["percorso"] not in s["tieni"]:
+            elif not v.get("da_solo") and v["percorso"] not in s["tieni"]:
                 s["tieni"].append(v["percorso"])
+            if v.get("da_solo"):
+                risolti.append(v["da_solo"])
             fatte += 1
         s["da_decidere"] = [v for v in s.get("da_decidere") or [] if _norma(v["percorso"]) not in scelti]
         conferme = s.get("conferme") or {}
         for p in [p for p in conferme if not os.path.exists(p)]:
             del conferme[p]
         salva(s)
+        from core import sonno
+        for serie, st, ep in risolti:
+            if not cancella_pure:
+                visti.segna(serie, st, ep, False)
+            sonno.c_era_qualcuno(f"{serie} S{st:02d}E{ep:02d}")
         return fatte
 
 
@@ -1034,6 +1044,9 @@ def _dal_giorno_dopo(data):
         return True
 
 
+_gia_detto = set()
+
+
 def _guardato_davvero(data, voce, percorso, s=None):
     """Per cancellare da soli non basta che un lettore dica «finito»: serve averlo guardato. Segnato a mano, decide la persona."""
     if data == visti.RECUPERATO:
@@ -1044,7 +1057,9 @@ def _guardato_davvero(data, voce, percorso, s=None):
     durata = float((riprese.di(voce) or {}).get("durata_s") or 0) or (analisi_video.durata_minuti(percorso) or 0) * 60
     if visioni.guardato_davvero(visioni.titolo(voce), durata, voce.get("anno")):
         return True
-    logging.info("pulizia automatica: %s risulta visto ma guardato solo in parte, lo tengo", os.path.basename(percorso))
+    if percorso not in _gia_detto:   # ogni ora la stessa riga per ogni file riempiva il registro
+        _gia_detto.add(percorso)
+        logging.info("pulizia automatica: %s risulta visto ma guardato solo in parte, lo tengo", os.path.basename(percorso))
     return False
 
 
@@ -1052,7 +1067,8 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False, da_chiedere=No
     """Da cancellare da soli: gli episodi visti quando hai visto anche i `avanti` episodi che vengono dopo
     (nella stessa serie, anche a cavallo tra stagioni), dal giorno dopo averli visti — così l'ultimo episodio
     visto resta sempre e quelli di oggi si possono rivedere — e i film visti fino alla fine, dal giorno dopo.
-    Mai quelli che hai scelto di tenere, mai gli episodi andati avanti mentre dormivi.
+    Mai quelli che hai scelto di tenere, mai gli episodi andati avanti mentre dormivi. Quelli partiti da soli senza che nessuno toccasse
+    niente aspettano un sì, e intanto non bastano a far cancellare quello prima: è lì che ci si addormenta.
     [da_chiedere]: lista che riceve i titoli recuperati che passerebbero tutti gli altri controlli."""
     from core import identificazioni, riprese, sonno
     if not cartella or not os.path.isdir(cartella):
@@ -1063,7 +1079,7 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False, da_chiedere=No
         logging.warning("Pulizia automatica sospesa: registro delle identificazioni non valido")
         return []
     try:
-        s, dormivi = stato(rigorosa=True), sonno.titoli_recenti(rigorosa=True)
+        s, dormivi, da_soli = stato(rigorosa=True), sonno.titoli_recenti(rigorosa=True), sonno.andati_da_soli(rigorosa=True)
     except registri.Illeggibile:
         logging.warning("Pulizia automatica sospesa: non si legge che cosa hai scelto di tenere")
         return []
@@ -1102,6 +1118,9 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False, da_chiedere=No
     recuperati = set(s.get("recuperati") or [])
 
     def ammesso(data, voce, percorso, scheda):
+        if scheda["titolo"] in da_soli and "T" in str(data or "") and not _confermato(s, percorso):   # segnato a mano, decide la persona
+            sospesi.append(dict(scheda, percorso=percorso, dimensione=os.path.getsize(percorso), sicuro=True, da_solo=True))
+            return False
         if _guardato_davvero(data, voce, percorso, s):
             return True
         if data == visti.RECUPERATO and riprese.chiave(voce) in recuperati:
@@ -1118,11 +1137,12 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False, da_chiedere=No
         locali = {(st, ep) for st, eps in stagioni.items() for ep in eps}
         ordine = sorted(locali | gia)
         date_ep = (d.get("serie", {}).get(catalogo.chiave(nome)) or {}).get("episodi", {})
+        soli = {(st, ep) for st, ep in gia if f"{nome} S{st:02d}E{ep:02d}" in da_soli and "T" in str(date_ep.get(f"{st}x{ep}") or "")}
         for i, (st, ep) in enumerate(ordine):
             if (st, ep) not in locali or (st, ep) not in gia:
                 continue
             dopo = ordine[i + 1:i + 1 + avanti]
-            if len(dopo) < avanti or not all(x in gia for x in dopo):
+            if len(dopo) < avanti or not all(x in gia and (x not in soli or (st, ep) in soli) for x in dopo):
                 continue
             if (d.get("revisione_storico") and not _data_verificabile(date_ep.get(f"{st}x{ep}"))) or (not subito and not _dal_giorno_dopo(date_ep.get(f"{st}x{ep}"))):
                 continue   # visto oggi: resta fino a domani, se vuoi rivederne un pezzo
@@ -1140,8 +1160,8 @@ def da_cancellare_in_automatico(cartella, avanti=1, subito=False, da_chiedere=No
         # successivo), come per i film dal giorno dopo, così se vuoi rivedere il finale hai tempo.
         if locali <= gia:
             date = (d.get("serie", {}).get(catalogo.chiave(nome)) or {}).get("episodi", {})
-            gia_in_lista = {(x["stagione"], x["episodio"]) for x in out if x["serie"] == nome}
-            for st, ep in sorted(locali - gia_in_lista):
+            gia_in_lista = {(x["stagione"], x["episodio"]) for x in out + sospesi if x["serie"] == nome}
+            for st, ep in sorted(locali - gia_in_lista if not soli else soli & locali - gia_in_lista):
                 p = stagioni[st][ep]
                 titolo = f"{nome} S{st:02d}E{ep:02d}"
                 if (protetto(p) or titolo in dormivi or visti.in_corso_di_nuovo(nome, st, ep)

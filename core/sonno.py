@@ -41,6 +41,30 @@ def togli_segnalibro(quando):
     _salva([s for s in segnalibri() if s["quando"] != quando])
 
 
+# --------------------------------------------------------------------------- andati avanti senza nessuno
+def _file_da_soli():
+    return percorsi_profili.percorso_personale("andati_da_soli.json")
+
+
+def andati_da_soli(rigorosa=False):
+    """{titolo: quando} degli episodi partiti da soli e mai toccati: chi c'era davanti può essersi addormentato. Restano visti, ma la
+    pulizia non li cancella finché non lo dici tu. (31 dicembre 2026: con Loki la notte è passata così, e cinque episodi sono spariti.)"""
+    return {k: v for k, v in registri.leggi(_file_da_soli(), dict, rigorosa).items() if isinstance(v, (int, float))}
+
+
+def _da_solo(titolo, quando):
+    voci = andati_da_soli(rigorosa=True)
+    voci[titolo] = quando
+    registri.scrivi(_file_da_soli(), dict(sorted(voci.items(), key=lambda x: x[1])[-500:]))
+
+
+def c_era_qualcuno(titolo):
+    """Toccato, scelto o confermato: questo episodio torna come tutti gli altri."""
+    voci = andati_da_soli(rigorosa=True)
+    if voci.pop(titolo, None) is not None:
+        registri.scrivi(_file_da_soli(), voci)
+
+
 PREFISSO = "mc:"      # gli item delle app MyCinema: dopo c'è il titolo, scritto come lo chiedono loro
 
 
@@ -123,10 +147,10 @@ class Guardiano:
         """Restituisce le azioni da fare: [("pausa", sessione, segnalibro)]."""
         adesso = adesso or time.time()
         imp = impostazioni.carica()
-        if not imp.get("sonno_attivo", True):
-            return []
         attesa = int(imp.get("sonno_attesa_s", ATTESA))
-        chiedo = imp.get("sonno_quando", "notte") == "sempre" or e_notte(imp, adesso)   # di giorno si guarda senza domande
+        notte = e_notte(imp, adesso)
+        # Anche senza domande si tiene il conto di chi va avanti da solo: serve alla pulizia automatica.
+        chiedo = imp.get("sonno_attivo", True) and (imp.get("sonno_quando", "notte") == "sempre" or notte)   # di giorno si guarda senza domande
         azioni = []
         viste = set()
         for s in sessioni:
@@ -142,6 +166,9 @@ class Guardiano:
             prima = self.stato.get(sid)
             if prima is None:
                 self.stato[sid] = self._nuovo(s, it, pos, adesso)
+                da_solo = andati_da_soli().get(self._titolo(it))
+                if da_solo and adesso - da_solo > durata + 1800:   # riaperto un'altra volta; prima può essere solo il PC ripartito
+                    c_era_qualcuno(self._titolo(it))
                 continue
             st = prima
             assente = st.pop("assente", None)
@@ -151,12 +178,15 @@ class Guardiano:
                 finito = st["durata"] and arrivato >= min(st["durata"] - max(240, st["durata"] * 0.1), st.get("coda") or st["durata"])
                 if ps.get("Sveglio") != st.get("sveglio"):   # ha premuto lui «prossimo»
                     st["sveglio"], finito = ps.get("Sveglio"), False
+                    c_era_qualcuno(st["titolo"])   # era lì alla fine
                 if finito:   # l'episodio prima era alla fine: questo è partito da solo
                     st["automatici"].append({"item": st["item"], "titolo": st["titolo"]})
                 st.update(item=it["Id"], titolo=self._titolo(it), durata=durata, pos=pos, t=adesso, coda=it.get("CodaS") or 0)
                 if not finito:   # hai scelto tu un altro episodio
                     self._interazione(st, it["Id"], pos)
-                elif not st["avvisato"] and chiedo:
+                elif len(st["automatici"]) >= (1 if notte else 2):   # di giorno uno che parte da solo è normale, il secondo di fila no
+                    _da_solo(st["titolo"], adesso)
+                if finito and not st["avvisato"] and chiedo:
                     # partito da solo: chiedo «Sei sveglio?»; se non rispondi entro poco, metto in pausa
                     st["chiesto_t"] = adesso
                     azioni.append(("chiedi", sid, {"titolo": st["titolo"]}))
@@ -209,3 +239,4 @@ class Guardiano:
         st["segno_item"] = item
         st["segno_titolo"] = st["titolo"]
         st["segno_pos"] = pos
+        c_era_qualcuno(st["titolo"])

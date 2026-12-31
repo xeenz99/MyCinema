@@ -441,10 +441,11 @@ function finestraPulizia(p) {
 }
 
 // Nothing is ticked beforehand: deleting needs a choice, title by title.
-function finestraRecuperati(voci) {
-  apriModale(tr("settings.recovered_title", "Recovered titles: delete them?"), `<p class="nota">${tr("settings.recovered_note", "Tick the ones to choose for. Deleted ones go away with the next automatic cleanup, with its usual checks; kept ones are never asked again.")}</p>
-    <div>${voci.map((v, i) => `<label class="spunta"><input type="checkbox" data-rec="${i}"><span class="corpo">${esc(v.titolo)}</span><span class="etic dim">${esc(v.peso)}</span></label>`).join("")}</div>
-    <div class="piede">${bp(tr("page.tienili_non_chiedere", "Keep them"), 'id="rec-tieni" disabled', "fantasma")}${bp(tr("page.cancella", "Delete"), 'id="rec-canc" disabled', "primario")}</div>`, true);
+// Quelli andati avanti da soli arrivano già spuntati: di solito la risposta è una sola per tutti.
+function finestraRecuperati(voci, daSoli = false) {
+  apriModale(daSoli ? tr("settings.alone_title") : tr("settings.recovered_title", "Recovered titles: delete them?"), `<p class="nota">${daSoli ? tr("settings.alone_note") : tr("settings.recovered_note", "Tick the ones to choose for. Deleted ones go away with the next automatic cleanup, with its usual checks; kept ones are never asked again.")}</p>
+    <div>${voci.map((v, i) => `<label class="spunta"><input type="checkbox" data-rec="${i}" ${daSoli ? "checked" : ""}><span class="corpo">${esc(v.titolo)}</span><span class="etic dim">${esc(v.peso)}</span></label>`).join("")}</div>
+    <div class="piede">${bp(daSoli ? tr("settings.alone_yes") : tr("page.cancella", "Delete"), `id="rec-canc" ${daSoli ? "" : "disabled"}`, daSoli ? "fantasma" : "primario")}${bp(daSoli ? tr("settings.alone_no") : tr("page.tienili_non_chiedere", "Keep them"), `id="rec-tieni" ${daSoli ? "" : "disabled"}`, daSoli ? "primario" : "fantasma")}</div>`, true);
   const scelti = () => $$("#modale-corpo input[data-rec]").filter((c) => c.checked).map((c) => voci[+c.dataset.rec].percorso);
   $$("#modale-corpo input[data-rec]").forEach((c) => c.addEventListener("change", () => { $("#rec-tieni").disabled = $("#rec-canc").disabled = !scelti().length; }));
   const decidi = async (cancella) => {
@@ -1556,6 +1557,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     + seAcceso("auto_cancella", numeri(tr("settings.keep_behind", "Watched episodes to keep"), tr("settings.keep_behind_desc"), "auto_cancella_dopo", [1, 2, 3, 5, 99], (n) => n === 99 ? tr("settings.keep_all") : n === 1 ? tr("settings.keep_one", "The last one") : tr("settings.keep_n", "The last {n}").replace("{n}", n))
     + selettore(tr("settings.film_finiti","Film finiti e finale di una serie"), tr("settings.film_finiti_desc","Quando li cancello dopo che li hai finiti."), "cancella_finiti", ["subito", "mai"].includes(d.cancella_finiti) ? d.cancella_finiti : "giorno", [["subito",tr("settings.subito","Subito")],["giorno",tr("settings.giorno_dopo","Il giorno dopo")],["mai",tr("settings.never")]]))
     + `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${tr("settings.gia_visti","Già visti ancora sul disco")}</b><small id="pul-info">${tr("settings.controllo","Controllo…")}</small></span>${bp(IC.scopa + tr("settings.scegli_cancellare","Scegli cosa cancellare…"), 'id="b-pulizia" disabled', "piccolo")}</div>`
+    + (TELEFONO ? "" : `<div class="opzione" id="pul-da-soli" style="cursor:default;align-items:center" hidden><span class="testo-op"><b style="font-weight:650">${tr("settings.alone")}</b><small>${tr("settings.alone_desc")}</small></span>${bp(tr("settings.recovered_choose", "Choose…"), 'id="b-da-soli"', "primario piccolo")}</div>`)
     + (TELEFONO ? "" : `<div class="opzione" id="pul-recuperati" style="cursor:default;align-items:center" hidden><span class="testo-op"><b style="font-weight:650">${tr("settings.recovered_titles", "Recovered titles")}</b><small>${tr("settings.recovered_titles_desc", "Windows went back in time and these came back as watched. I delete them only if you say yes.")}</small></span>${bp(tr("settings.recovered_choose", "Choose…"), 'id="b-recuperati"', "piccolo")}</div>`)
     ) + sez(tr("settings.da_parte"), interr("pulizia_cestino", d.pulizia_cestino, tr("settings.cestino","Quarantena recuperabile"), tr("settings.cestino_desc"))
     + numeri(tr("settings.quarantine_days", "Empty the quarantine after"), tr("settings.quarantine_days_desc"), "quarantena_giorni", [1, 3, 7, 14, 30], (n) => n === 1 ? tr("settings.one_day", "1 day") : tr("settings.n_days", "{n} days").replace("{n}", n))
@@ -1619,8 +1621,11 @@ const accesa = (chiave) => { const c = $(`.impostazioni-contenuto [data-imposta=
   if ($("#pul-recuperati")) pagina("pulizia_recuperati").then((r) => {
     const riga = $("#pul-recuperati");
     if (!riga || !r.voci?.length) return;
-    riga.hidden = false;
-    $("#b-recuperati").onclick = () => finestraRecuperati(r.voci);
+    const soli = r.voci.filter((v) => v.da_solo), altri = r.voci.filter((v) => !v.da_solo);
+    riga.hidden = !altri.length;
+    $("#pul-da-soli").hidden = !soli.length;
+    $("#b-recuperati").onclick = () => finestraRecuperati(altri);
+    $("#b-da-soli").onclick = () => finestraRecuperati(soli, true);
   }).catch(() => {});
   let discoChiesto = false;
   const controllaDiscoBackup = async () => {

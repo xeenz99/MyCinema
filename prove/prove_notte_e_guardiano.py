@@ -67,6 +67,30 @@ class ProveSeiSveglio(Cartella):
         sonno.togli_segnalibro(s["quando"])
         self.assertEqual(sonno.segnalibri(), [])
 
+    def test_conto_di_chi_va_avanti_da_solo(self):
+        """Owner, 31 Dec: asleep with Loki on, five episodes went on, were marked watched and deleted. Now the ones nobody touched are known."""
+        ora = self.applica(patch.object(sonno.time, "localtime", return_value=SimpleNamespace(tm_hour=16, tm_min=0)))
+        impostazioni.imposta("sonno_quando", "notte")
+        def serata(*tocchi, primo=1, t=0, fino=5):   # episodes of 45 minutes, one after the other; a touch is an answer in the middle of one
+            for n in range(primo, fino):
+                for pos in (0, 1200, 2600):
+                    s = sessione(f"e{n}", pos, ep=n)
+                    s["PlayState"]["Sveglio"] = sum(x < n or x == n and pos > 0 for x in tocchi)
+                    self.vai(t + (n - primo) * 2700 + pos, s)
+            return sorted(sonno.andati_da_soli())
+        self.assertEqual(serata(), ["Dark S01E03", "Dark S01E04"])   # by day the first that starts by itself is normal
+        self.g = sonno.Guardiano()
+        self.assertEqual(serata(1, 2, 3, 4, t=100000), [])           # watched again another day, somebody was there
+        self.g = sonno.Guardiano()
+        ora.return_value.tm_hour = 2
+        impostazioni.imposta("sonno_attivo", False)                  # no question, but the count goes on
+        self.assertEqual(serata(t=200000), ["Dark S01E02", "Dark S01E03", "Dark S01E04"])
+        self.g = sonno.Guardiano()
+        self.vai(200000 + 4 * 2700, sessione("e4", 2690, ep=4))       # only the PC started again: nobody came
+        self.assertIn("Dark S01E04", sonno.andati_da_soli())
+        self.vai(200000 + 4 * 2700 + 60, sessione("e4", 2690, pausa=True, ep=4))
+        self.assertEqual(sorted(sonno.andati_da_soli()), ["Dark S01E02", "Dark S01E03"])   # paused by hand
+
     def test_titoli_di_coda_lunghi(self):
         """Owner, 29 Dec: asleep, in the morning the series was further on. The next episode starts with the credits, eight minutes before the end."""
         def ep(n, pos, coda=1680, **stato):

@@ -17,7 +17,7 @@ _blocco = threading.RLock()
 _PAGINE = {
     "Nuovi episodi usciti": "uscite", "Nuovi arrivi nella libreria": "home", "Arrivati dalla tua lista": "home",
     "Raccolta: da controllare": "raccolta", "Pulizia automatica": "impostazioni/pulizia",
-    "Già visti": "impostazioni/pulizia", "Titoli recuperati: li cancello?": "impostazioni/pulizia", "Visto dal telefono ✓": "",
+    "Già visti": "impostazioni/pulizia", "Titoli recuperati: li cancello?": "impostazioni/pulizia", "Li hai visti davvero?": "impostazioni/pulizia", "Visto dal telefono ✓": "",
     "TV e streaming pronto": "streaming", "Ti sei addormentato? 😴": "home",
     "Un video non è più nella libreria": "controllo", "A video is no longer in the library": "controllo",
 }

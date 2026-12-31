@@ -40,6 +40,14 @@ class ProvePuliziaRimandata(unittest.TestCase):
         exec(compile(ast.Module(body=attive, type_ignores=[]), "compiti", "exec"), spazio)
         self.f = spazio["cancella_in_automatico"]
 
+    def test_andati_avanti_da_soli_hanno_il_loro_avviso(self):
+        self.pulizia.da_cancellare_in_automatico.return_value = []
+        self.pulizia.aggiorna_da_decidere.return_value = [{"titolo": "Loki S01E05", "da_solo": ["Loki", 1, 5]}, {"titolo": "Ultron (2015)"}]
+        app = SimpleNamespace(guardando=False, after=lambda _ms, fn: fn(), notifica=MagicMock())
+        self.f(app)
+        self.assertEqual([c.args[0] for c in app.notifica.call_args_list], ["Titoli recuperati: li cancello?", "Li hai visti davvero?"])
+        self.assertIn("Loki S01E05", app.notifica.call_args_list[1].args[1])
+
     def test_titoli_recuperati_avviso_e_nessuna_cancellazione(self):
         app = SimpleNamespace(guardando=False, after=lambda _ms, fn: fn(), notifica=MagicMock())
         titoli = [{"titolo": f"Dark S01E0{n}"} for n in range(1, 6)]

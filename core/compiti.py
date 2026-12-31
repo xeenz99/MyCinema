@@ -333,10 +333,16 @@ def _cancella_in_automatico(app, stop=None):
         voci, da_chiedere = voluti(voci, imp), voluti(da_chiedere, imp)
         with profili.mantieni_attivo():
             nuovi = pulizia_visti.aggiorna_da_decidere(da_chiedere) if profili.contesto_attivo() == contesto else []
-        if nuovi and (stop is None or not stop.is_set()):
-            nomi = ", ".join(v["titolo"] for v in nuovi[:3]) + (f" e altri {len(nuovi) - 3}" if len(nuovi) > 3 else "")
-            app.after(0, lambda: app.notifica("Titoli recuperati: li cancello?", f"{nomi}. Dopo il ripristino di Windows risultano visti: "
-                                                                                  "scegli in Impostazioni › Spazio sul disco se cancellarli o tenerli."))
+        for da_soli in (False, True):
+            elenco = [v for v in nuovi if bool(v.get("da_solo")) == da_soli]
+            if not elenco or stop is not None and stop.is_set():
+                continue
+            nomi = ", ".join(v["titolo"] for v in elenco[:3]) + (f" e altri {len(elenco) - 3}" if len(elenco) > 3 else "")
+            titolo, testo = (("Li hai visti davvero?", f"{nomi}: andati avanti da soli, senza che toccassi niente. Non li cancello finché non me lo dici in "
+                              "Impostazioni › Spazio sul disco.") if da_soli else
+                             ("Titoli recuperati: li cancello?", f"{nomi}. Dopo il ripristino di Windows risultano visti: "
+                              "scegli in Impostazioni › Spazio sul disco se cancellarli o tenerli."))
+            app.after(0, lambda titolo=titolo, testo=testo: app.notifica(titolo, testo))
         voci += pulizia_visti.residui_serie_finite(cartella_media())
         for voce in voci:
             voce['identita_file'] = pulizia_visti.identita_file(voce['percorso'])

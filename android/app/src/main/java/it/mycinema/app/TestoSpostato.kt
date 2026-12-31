@@ -29,5 +29,4 @@ private class TestoSpostato(private val vero: Renderer, private val scartoUs: At
     override fun release() = vero.release()
     override fun setPlaybackSpeed(currentPlaybackSpeed: Float, targetPlaybackSpeed: Float) = vero.setPlaybackSpeed(currentPlaybackSpeed, targetPlaybackSpeed)
     override fun enableMayRenderStartOfStream() = vero.enableMayRenderStartOfStream()
-    override fun getMinDurationToProgressUs(positionUs: Long, elapsedRealtimeUs: Long) = vero.getMinDurationToProgressUs(positionUs, elapsedRealtimeUs)
 }

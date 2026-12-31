@@ -306,6 +306,7 @@
   "web.nella_libreria_online": "in your library and online",
   "web.niente_risultati_libreria": "Nothing in your library matches these words.",
   "web.cerca_titolo_attore_regista": "titles, actors, directors, franchises, genres or years",
+  "web.con_attore": "with {name}",
   "web.cerco_online": "Searching for actors, franchises and titles online…",
   "web.ce_lhai": "You have it",
   "web.in_lista": "In list",

@@ -417,4 +417,5 @@
     <string name="remove_series">Remove the whole series (%1$s)</string>
     <string name="remove_series_yes">Yes, remove %1$d episodes</string>
     <string name="keep_them">No, keep them</string>
+    <string name="with_actor">with %1$s</string>
 </resources>

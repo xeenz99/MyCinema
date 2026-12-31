@@ -45,7 +45,8 @@ enum Cosa: Hashable, Codable {
 struct Titolo: Identifiable {
     let id, tipo, titolo, anno, voto, trama, motivo: String
     let poster, sfondo: String?
-    let generi: [String]
+    let generi, attori: [String]
+    let perCercare = PerCercare()
     let visto, online: Bool
     let visti, totale, pct: Int
     let tmdb: Int?
@@ -57,7 +58,7 @@ struct Titolo: Identifiable {
 
     init(_ o: J) {
         id = o.testo("id"); tipo = o.opz("tipo") ?? o.opz("gruppo") ?? "film"; titolo = o.testo("titolo"); anno = o.testo("anno"); voto = o.testo("voto")
-        trama = o.testo("trama"); motivo = o.testo("motivo"); poster = o.opz("poster"); sfondo = o.opz("sfondo"); generi = o.testi("generi")
+        trama = o.testo("trama"); motivo = o.testo("motivo"); poster = o.opz("poster"); sfondo = o.opz("sfondo"); generi = o.testi("generi"); attori = o.testi("attori")
         visto = o.si("visto"); online = o.si("online") || o.testo("id").isEmpty; visti = o.intero("visti") ?? 0; totale = o.intero("totale") ?? 0
         pct = min(100, max(0, o.intero("percentuale") ?? 0)); tmdb = o.intero("tmdb"); aggiunto = o.num("aggiunto")
     }
@@ -428,12 +429,76 @@ func orologio(_ s: Double) -> String {
     return n >= 3600 ? String(format: "%d:%02d:%02d", n / 3600, n / 60 % 60, n % 60) : String(format: "%d:%02d", n / 60, n % 60)
 }
 func semplice(_ t: String) -> String { t.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).trimmingCharacters(in: .whitespaces) }
-func cercaTitoli(_ titoli: [Titolo], _ testo: String) -> [Titolo] {
-    let parole = semplice(testo).split(separator: " ")
-    guard let prima = parole.first else { return [] }
-    return titoli.filter { t in let x = semplice(t.titolo + " " + t.anno); return parole.allSatisfy { x.contains($0) } }
-        .sorted { a, b in semplice(a.titolo).hasPrefix(prima) && !semplice(b.titolo).hasPrefix(prima) }
+/// Lettere e cifre soltanto: «Spider-Man» → «spider man». Le stesse regole di PC, TV e Android.
+func paroleDi(_ t: String) -> String { semplice(t).split { !$0.isLetter && !$0.isNumber }.joined(separator: " ") }
+
+/// Le parole di un titolo già pronte: si preparano alla prima ricerca e restano finché resta il titolo.
+final class PerCercare {
+    struct Parole { let titolo, stretto: String; let attori, generi: [String] }
+    private var fatte: Parole?
+    func di(_ t: Titolo) -> Parole {
+        if let fatte { return fatte }
+        let titolo = paroleDi(t.titolo), p = Parole(titolo: titolo, stretto: titolo.replacingOccurrences(of: " ", with: ""), attori: t.attori.map(paroleDi), generi: t.generi.map(paroleDi))
+        fatte = p
+        return p
+    }
 }
+
+/// Quante lettere cambiano tra due parole, contando una sola volta due lettere scambiate.
+func distanza(_ x: some StringProtocol, _ y: some StringProtocol) -> Int {
+    let a = Array(x), b = Array(y)
+    if a.isEmpty || b.isEmpty { return max(a.count, b.count) }
+    var ieri: [Int] = [], prima: [Int] = [], ora = Array(0...b.count)
+    for i in 1...a.count {
+        ieri = prima; prima = ora; ora = [i] + Array(repeating: 0, count: b.count)
+        for j in 1...b.count {
+            ora[j] = min(prima[j] + 1, ora[j - 1] + 1, prima[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1))
+            if i > 1, j > 1, a[i - 1] == b[j - 2], a[i - 2] == b[j - 1] { ora[j] = min(ora[j], ieri[j - 2] + 1) }
+        }
+    }
+    return ora[b.count]
+}
+/// Un errore di battitura: una lettera nelle parole di almeno quattro, due in quelle lunghe. Vale anche mentre si sta ancora scrivendo.
+func quasi(_ p: String, _ w: some StringProtocol) -> Bool {
+    let n = p.count, m = w.count
+    if n < 4 || m < n - 2 { return false }
+    let limite = n >= 8 ? 2 : 1
+    return distanza(p, w) <= limite || m > n && distanza(p, w.prefix(n)) <= limite
+}
+
+/// Un titolo trovato; [attore] quando è per lui.
+struct Trovato { let titolo: Titolo; let punti: Int; let attore: String }
+
+/// Titolo, anno, attori, generi; «film», «serie» e «anime» scelgono il tipo. Gli errori di battitura contano solo se non c'è niente di preciso.
+func trovaTitoli(_ tutti: [Titolo], _ testo: String) -> [Trovato] {
+    let tipi = ["film": "film", "films": "film", "serie": "serie", "anime": "anime", "cartoni": "anime"]
+    let scritte = paroleDi(testo).split(separator: " ").map(String.init)
+    if scritte.isEmpty { return [] }
+    let tipo = scritte.last { tipi[$0] != nil }.flatMap { tipi[$0] }
+    let parole = scritte.filter { tipi[$0] == nil }, unita = parole.joined()
+    func prova(_ t: Titolo, _ tolleranti: Bool) -> Trovato? {
+        let x = t.perCercare.di(t)
+        var punti = 0, attore = "", tutte = true
+        for p in parole {
+            if x.titolo.contains(p) { punti += x.titolo.hasPrefix(p) ? 5 : 3 }
+            else if p.count > 3, x.stretto.contains(p) { punti += x.stretto.hasPrefix(p) ? 5 : 3 }
+            else if t.anno == p { punti += 2 }
+            else if let i = x.attori.firstIndex(where: { $0.contains(p) }) { attore = t.attori[i]; punti += 2 }
+            else if x.generi.contains(where: { $0.contains(p) }) { punti += 1 }
+            else if tolleranti, quasi(p, x.stretto) || x.titolo.split(separator: " ").contains(where: { quasi(p, $0) }) { punti += 2 }
+            else if tolleranti, let i = x.attori.firstIndex(where: { $0.split(separator: " ").contains { quasi(p, $0) } }) { attore = t.attori[i]; punti += 1 }
+            else { tutte = false; break }
+        }
+        return tutte || unita.count > 3 && parole.count > 1 && x.stretto.contains(unita) ? Trovato(titolo: t, punti: punti, attore: attore) : nil
+    }
+    func giro(_ tolleranti: Bool) -> [Trovato] {
+        tutti.filter { tipo == nil || $0.tipo == tipo }.compactMap { prova($0, tolleranti) }
+            .sorted { $0.punti != $1.punti ? $0.punti > $1.punti : $0.titolo.titolo.localizedCaseInsensitiveCompare($1.titolo.titolo) == .orderedAscending }
+    }
+    let esatti = giro(false)
+    return esatti.isEmpty && !parole.isEmpty ? giro(true) : esatti
+}
+func cercaTitoli(_ titoli: [Titolo], _ testo: String) -> [Titolo] { trovaTitoli(titoli, testo).map(\.titolo) }
 
 /// Decisioni del player, le stesse dell'app Android e della TV.
 enum Regole {

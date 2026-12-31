@@ -115,6 +115,13 @@ final class DatiProve: XCTestCase {
     func testCerca() {
         XCTAssertEqual(cercaTitoli(Esempi.home.tutti, "CITTA nebbia").first?.id, "nebbia")
         XCTAssertTrue(cercaTitoli(Esempi.home.tutti, "  ").isEmpty)
+        // The same cases of prove/prove_ricerca.py.
+        func t(_ id: String, _ tipo: String, _ titolo: String, _ anno: String, _ genere: String, _ attori: [String]) -> Titolo { Titolo(J(["id": id, "tipo": tipo, "titolo": titolo, "anno": anno, "generi": [genere], "attori": attori])) }
+        let tutti = [t("ragno", "film", "Spider-Man: Homecoming", "2017", "Azione", ["Tom Holland"]), t("scudo", "serie", "Marvel's Agents of S.H.I.E.L.D.", "2013", "Azione", ["Clark Gregg"]),
+                     t("nebbia", "serie", "Le città della nebbia", "2024", "Dramma", []), t("lama", "film", "Lama 2049", "2017", "Azione", ["Ryan Gosling"]), t("guerra", "film", "1917", "2019", "Guerra", [])]
+        let casi: [(String, Set<String>)] = [("spiderman", ["ragno"]), ("Spider Man", ["ragno"]), ("spidermna", ["ragno"]), ("SHIELD", ["scudo"]), ("agents of shield", ["scudo"]), ("CITTA nebb", ["nebbia"]), ("cittá della nebia", ["nebbia"]), ("2049", ["lama"]), ("lama 2017", ["lama"]), ("1917", ["guerra"]), ("holland", ["ragno"]), ("hollnad", ["ragno"]), ("film azione", ["ragno", "lama"]), ("serie azione", ["scudo"]), ("zzzz", []), ("lam", ["lama"]), ("xam", []), ("  ", [])]
+        for (q, attesi) in casi { XCTAssertEqual(Set(trovaTitoli(tutti, q).map(\.titolo.id)), attesi, q) }
+        XCTAssertEqual(trovaTitoli(tutti, "hollnad").first?.attore, "Tom Holland")
     }
     func testNovitaBeta33() throws {
         let a = Anteprime(J(["passo": 10, "largo": 240, "alto": 100, "colonne": 10, "righe": 10, "fogli": 2]), "/x&n=")!

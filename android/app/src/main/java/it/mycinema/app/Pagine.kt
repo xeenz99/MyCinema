@@ -218,7 +218,7 @@ fun SchermataCerca(home: Home?, risultati: Ricerca?, inCorso: Boolean, cerca: (S
     var testo by rememberSaveable { mutableStateOf("") }
     val fuoco = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (testo.isEmpty()) runCatching { fuoco.requestFocus() } }
-    val miei = remember(home, testo) { home?.let { cercaNellaLibreria(it, testo) }.orEmpty() }
+    val miei = remember(home, testo) { home?.let { trovaNellaLibreria(it.serie + it.anime + it.film, testo) }.orEmpty() }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             PulsanteIcona(R.drawable.ic_indietro, stringResource(R.string.back), premi = indietro)
@@ -228,8 +228,9 @@ fun SchermataCerca(home: Home?, risultati: Ricerca?, inCorso: Boolean, cerca: (S
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 28.dp)) {
             if (miei.isNotEmpty()) {
                 sezione(R.string.in_library)
-                items(miei, key = { it.tipo + it.id }) { t ->
-                    RigaTitolo(t.poster, t.titolo, listOf(t.anno, t.generi.take(2).joinToString(" · ")).filter { it.isNotEmpty() }.joinToString("  "), { t.chiave?.let(apri) })
+                items(miei, key = { it.titolo.tipo + it.titolo.id }) { x ->
+                    val t = x.titolo
+                    RigaTitolo(t.poster, t.titolo, listOf(t.anno, if (x.attore.isNotEmpty()) stringResource(R.string.with_actor, x.attore) else t.generi.take(2).joinToString(" · ")).filter { it.isNotEmpty() }.joinToString("  "), { t.chiave?.let(apri) })
                 }
             }
             risultati?.let { r ->

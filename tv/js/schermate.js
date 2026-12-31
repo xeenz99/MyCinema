@@ -48,8 +48,7 @@ const Schermate = {
     return { html: `<h1 class="titolo">${tr(tipo)} <small>${voci.length}</small></h1>` + (voci.length ? `<div class="griglia">${voci.map(scheda).join("")}</div>` : `<p class="vuoto">${tr("vuoto")}</p>`) };
   },
   async cerca(testo) {
-    const h = await App.libreria(), pulito = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), parole = pulito(testo || "").split(/\s+/).filter(Boolean);
-    const voci = parole.length ? h.serie.concat(h.anime, h.film).filter((t) => parole.every((p) => pulito(t.titolo).includes(p))).slice(0, 60) : [];
+    const h = await App.libreria(), parole = Ricerca.parole(testo || "").split(" ").filter(Boolean), voci = Ricerca.trova(h.serie.concat(h.anime, h.film), testo || "").slice(0, 60);
     return { html: `<h1 class="titolo">${tr("cerca")}</h1><input class="f campo" id="testo" type="text" autocomplete="off" placeholder="${tr("cerca_dentro")}" value="${esc(testo || "")}">` + (voci.length ? `<h2 class="gruppo">${tr("in_libreria")}</h2><div class="griglia corta">${voci.map(scheda).join("")}</div>` : "")
       + (parole.length ? `<div id="online">${this.trovati && this.trovati.testo === String(testo).trim() ? this.trovati.html : `<p class="vuoto">${tr("cerco_online")}</p>`}</div>` : ""), fuoco: "#testo" };
   },

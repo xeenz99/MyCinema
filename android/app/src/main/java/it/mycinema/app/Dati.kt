@@ -10,8 +10,9 @@ data class Azione(val st: Int, val ep: Int, val stVisuale: Int, val epVisuale: I
 data class Titolo(
     val id: String, val tipo: String, val titolo: String, val poster: String?, val sfondo: String?, val anno: String,
     val voto: String, val generi: List<String>, val trama: String, val visto: Boolean, val visti: Int, val totale: Int,
-    val pct: Int, val motivo: String, val online: Boolean, val tmdb: Long?, val azione: Azione?, val prossimo: Prossimo?, val aggiunto: Double = 0.0, val voce: JSONObject? = null,
+    val pct: Int, val motivo: String, val online: Boolean, val tmdb: Long?, val azione: Azione?, val prossimo: Prossimo?, val aggiunto: Double = 0.0, val voce: JSONObject? = null, val attori: List<String> = emptyList(),
 ) {
+    internal val perCercare by lazy(LazyThreadSafetyMode.NONE) { PerCercare(this) }
     val film get() = tipo == "film"
     /** Con cosa si apre: la scheda della libreria o, se non è sul PC, quella online. */
     val chiave: String? get() = if (!online) (if (film) "film/" else "serie/") + id else tmdb?.let { "titolo/${if (film) "film" else "serie"}-$it" }
@@ -149,7 +150,7 @@ fun leggiTitolo(o: JSONObject): Titolo {
         trama = o.testo("trama"), visto = o.optBoolean("visto"), visti = o.intero("visti") ?: 0, totale = o.intero("totale") ?: 0,
         pct = o.percentuale("percentuale"), motivo = o.testo("motivo"), online = o.optBoolean("online") || o.testo("id").isEmpty(),
         tmdb = (o.opt("tmdb") as? Number)?.toLong(), azione = azione, prossimo = prossimo,
-        aggiunto = o.optDouble("aggiunto", 0.0), voce = o.optJSONObject("voce"),
+        aggiunto = o.optDouble("aggiunto", 0.0), voce = o.optJSONObject("voce"), attori = o.testi("attori"),
     )
 }
 
@@ -402,9 +403,62 @@ fun filtra(titoli: List<Titolo>, filtro: Filtro, ordine: Ordine, genere: String?
 /** Senza accenti e maiuscole: «Perché» si trova scrivendo «perche». */
 fun semplice(t: String): String = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase(java.util.Locale.ROOT).trim()
 
-fun cercaNellaLibreria(home: Home, testo: String): List<Titolo> {
-    val parole = semplice(testo).split(Regex("\\s+")).filter { it.isNotEmpty() }
-    if (parole.isEmpty()) return emptyList()
-    return (home.serie + home.anime + home.film).filter { t -> semplice(t.titolo + " " + t.anno).let { x -> parole.all { it in x } } }
-        .sortedBy { !semplice(it.titolo).startsWith(parole[0]) }
+/** Lettere e cifre soltanto: «Spider-Man» → «spider man». Le stesse regole di PC, TV e iPhone. */
+fun paroleDi(t: String): String = semplice(t).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+
+internal class PerCercare(t: Titolo) {
+    val titolo = paroleDi(t.titolo); val stretto = titolo.replace(" ", ""); val attori = t.attori.map(::paroleDi); val generi = t.generi.map(::paroleDi)
 }
+
+/** Quante lettere cambiano tra due parole, contando una sola volta due lettere scambiate. */
+fun distanza(a: String, b: String): Int {
+    var ieri = IntArray(0); var prima = IntArray(0); var ora = IntArray(b.length + 1) { it }
+    for (i in 1..a.length) {
+        ieri = prima; prima = ora; ora = IntArray(b.length + 1); ora[0] = i
+        for (j in 1..b.length) {
+            ora[j] = minOf(prima[j] + 1, ora[j - 1] + 1, prima[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) ora[j] = minOf(ora[j], ieri[j - 2] + 1)
+        }
+    }
+    return ora[b.length]
+}
+
+/** Un errore di battitura: una lettera nelle parole di almeno quattro, due in quelle lunghe. Vale anche mentre si sta ancora scrivendo. */
+fun quasi(p: String, w: String): Boolean {
+    if (p.length < 4 || w.length < p.length - 2) return false
+    val max = if (p.length >= 8) 2 else 1
+    return distanza(p, w) <= max || w.length > p.length && distanza(p, w.take(p.length)) <= max
+}
+
+/** Un titolo trovato; [attore] quando è per lui. */
+data class Trovato(val titolo: Titolo, val punti: Int, val attore: String = "")
+
+/** Titolo, anno, attori, generi; «film», «serie» e «anime» scelgono il tipo. Gli errori di battitura contano solo se non c'è niente di preciso. */
+fun trovaNellaLibreria(tutti: List<Titolo>, testo: String): List<Trovato> {
+    val tipi = mapOf("film" to "film", "films" to "film", "serie" to "serie", "anime" to "anime", "cartoni" to "anime")
+    val scritte = paroleDi(testo).split(" ").filter { it.isNotEmpty() }
+    if (scritte.isEmpty()) return emptyList()
+    val tipo = scritte.lastOrNull { it in tipi }?.let(tipi::get)
+    val parole = scritte.filter { it !in tipi }; val unita = parole.joinToString("")
+    fun giro(tolleranti: Boolean) = tutti.filter { tipo == null || it.tipo == tipo }.mapNotNull { t ->
+        val x = t.perCercare; var punti = 0; var attore = ""
+        fun una(p: String): Boolean {
+            val di = x.attori.indexOfFirst { p in it }
+            val n = when {
+                p in x.titolo -> if (x.titolo.startsWith(p)) 5 else 3
+                p.length > 3 && p in x.stretto -> if (x.stretto.startsWith(p)) 5 else 3
+                t.anno == p -> 2
+                di >= 0 -> { attore = t.attori[di]; 2 }
+                x.generi.any { p in it } -> 1
+                tolleranti && (x.titolo.split(" ").any { quasi(p, it) } || quasi(p, x.stretto)) -> 2
+                tolleranti -> x.attori.indexOfFirst { a -> a.split(" ").any { quasi(p, it) } }.let { if (it >= 0) { attore = t.attori[it]; 1 } else 0 }
+                else -> 0
+            }
+            punti += n
+            return n > 0
+        }
+        if (parole.all(::una) || unita.length > 3 && parole.size > 1 && unita in x.stretto) Trovato(t, punti, attore) else null
+    }.sortedWith(compareByDescending<Trovato> { it.punti }.thenBy { it.titolo.titolo.lowercase() })
+    return giro(false).ifEmpty { if (parole.isEmpty()) emptyList() else giro(true) }
+}
+fun cercaNellaLibreria(home: Home, testo: String): List<Titolo> = trovaNellaLibreria(home.serie + home.anime + home.film, testo).map { it.titolo }

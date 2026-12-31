@@ -2067,34 +2067,73 @@ function paginaGenere(genere) {
 // ------------------------------------------------------------------ ricerca
 // ricerca furba: titolo, genere, anno, attore, rete; «film», «serie», «anime» filtrano il tipo
 function norm(x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+/** Lettere e cifre soltanto: «Spider-Man» → «spider man». Le stesse regole di TV, Android e iPhone. */
+function paroleDi(x) { return norm(x).replace(/[\s!-\/:-@\[-`{-~«»“”‘’–—·…]+/g, " ").trim(); }
+/** Quante lettere cambiano tra due parole, contando una sola volta due lettere scambiate. */
+function distanza(a, b) {
+  let ieri = [], prima = [], ora = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    ieri = prima; prima = ora; ora = [i];
+    for (let j = 1; j <= b.length; j++) {
+      ora[j] = Math.min(prima[j] + 1, ora[j - 1] + 1, prima[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) ora[j] = Math.min(ora[j], ieri[j - 2] + 1);
+    }
+  }
+  return ora[b.length];
+}
+/** Un errore di battitura: una lettera nelle parole di almeno quattro, due in quelle lunghe. Vale anche mentre si sta ancora scrivendo. */
+function quasi(p, w) {
+  if (p.length < 4 || w.length < p.length - 2) return false;
+  const max = p.length >= 8 ? 2 : 1;
+  return distanza(p, w) <= max || w.length > p.length && distanza(p, w.slice(0, p.length)) <= max;
+}
+const PER_CERCARE = new WeakMap();
+function indiceDi(t) {
+  let x = PER_CERCARE.get(t);
+  if (!x) {
+    const titolo = paroleDi(t.titolo);
+    x = { titolo, stretto: titolo.replace(/ /g, ""), attori: (t.attori || []).map(paroleDi),
+      altro: [...(t.generi || []), t.rete, t.stato, t.produzione ? nomeProduzione(t.produzione) : ""].map(paroleDi).filter(Boolean) };
+    PER_CERCARE.set(t, x);
+  }
+  return x;
+}
 function cerca(tutti, q) {
-  let parole = norm(q).replace(/[.:()\[\]_]/g, " ").split(/\s+/).filter(Boolean);
-  const tipi = { film: "film", films: "film", serie: "serie", "serie tv": "serie", anime: "anime", cartoni: "anime" };
-  let tipo = null, anno = null, da_vedere = false;
+  let parole = paroleDi(String(q || "").replace(/non[- ]visti/gi, "nuovi")).split(" ").filter(Boolean);
+  const tipi = { film: "film", films: "film", serie: "serie", anime: "anime", cartoni: "anime" };
+  let tipo = null, da_vedere = false;
   parole = parole.filter((p) => {
-    if (tipi[p]) { tipo = tipi[p]; return false; }
-    if (/^(19|20)\d\d$/.test(p)) { anno = p; return false; }
-    if (p === "nuovi" || p === "daveder" || p === "non-visti") { da_vedere = true; return false; }
+    if (Object.prototype.hasOwnProperty.call(tipi, p)) { tipo = tipi[p]; return false; }
+    if (p === "nuovi" || p === "daveder") { da_vedere = true; return false; }
     return true;
   });
-  const risultati = [];
-  for (const t of tutti) {
-    if (tipo && t.tipo !== tipo) continue;
-    if (anno && String(t.anno) !== anno) continue;
-    if (da_vedere && (t.tipo === "film" ? t.visto : t.visti >= (t.totale || t.episodi))) continue;
-    let punti = 0, perche = "";
-    const titolo = norm(t.titolo), attori = (t.attori || []).map(norm), generi = (t.generi || []).map(norm);
-    const tutte = parole.every((p) => {
-      if (titolo.includes(p)) { punti += titolo.startsWith(p) ? 5 : 3; return true; }
-      const a = attori.findIndex((x) => x.includes(p));
-      if (a >= 0) { punti += 2; perche = "con " + t.attori[a]; return true; }
-      if (generi.some((g) => g.includes(p))) { punti += 1; return true; }
-      if (norm(t.rete).includes(p) || norm(t.stato).includes(p) || (t.produzione && norm(nomeProduzione(t.produzione)).includes(p))) { punti += 1; return true; }
-      return false;
-    });
-    if (tutte) risultati.push({ t, punti, perche });
-  }
-  return risultati.sort((a, b) => b.punti - a.punti || a.t.titolo.localeCompare(b.t.titolo));
+  const unita = parole.join("");
+  const giro = (tolleranti) => {
+    const risultati = [];
+    for (const t of tutti) {
+      if (tipo && t.tipo !== tipo) continue;
+      if (da_vedere && (t.tipo === "film" ? t.visto : t.visti >= (t.totale || t.episodi))) continue;
+      const x = indiceDi(t);
+      let punti = 0, perche = "";
+      const una = (p) => {
+        if (x.titolo.includes(p)) { punti += x.titolo.startsWith(p) ? 5 : 3; return true; }
+        if (p.length > 3 && x.stretto.includes(p)) { punti += x.stretto.startsWith(p) ? 5 : 3; return true; }
+        if (String(t.anno) === p) { punti += 2; return true; }
+        const a = x.attori.findIndex((n) => n.includes(p));
+        if (a >= 0) { punti += 2; perche = tr("web.con_attore", "with {name}").replace("{name}", t.attori[a]); return true; }
+        if (x.altro.some((g) => g.includes(p))) { punti += 1; return true; }
+        if (!tolleranti) return false;
+        if (x.titolo.split(" ").some((w) => quasi(p, w)) || quasi(p, x.stretto)) { punti += 2; return true; }
+        const n = x.attori.findIndex((nome) => nome.split(" ").some((w) => quasi(p, w)));
+        if (n >= 0) { punti += 1; perche = tr("web.con_attore", "with {name}").replace("{name}", t.attori[n]); return true; }
+        return false;
+      };
+      if (parole.every(una) || unita.length > 3 && parole.length > 1 && x.stretto.includes(unita)) risultati.push({ t, punti, perche });
+    }
+    return risultati.sort((a, b) => b.punti - a.punti || a.t.titolo.localeCompare(b.t.titolo));
+  };
+  const esatti = giro(false);
+  return esatti.length || !parole.length ? esatti : giro(true);   // gli errori di battitura contano solo se non c'è niente di preciso
 }
 let CERCA_ULTIMA = "", revisioneCerca = 0;
 function titoliCercabili(home) {

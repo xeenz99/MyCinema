@@ -189,8 +189,8 @@ struct Cerca: View {
         Attesa { h in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {
-                    let miei = cercaTitoli(h.tutti, testo)
-                    if !miei.isEmpty { Sezione(tr("Nella tua libreria", "In your library")); ForEach(miei.prefix(20), id: \.chiave) { t in Riga(poster: t.poster, titolo: t.titolo, sotto: [t.anno, t.generi.prefix(2).joined(separator: " · ")].filter { !$0.isEmpty }.joined(separator: "  "), pagina: t.pagina) } }
+                    let miei = trovaTitoli(h.tutti, testo)
+                    if !miei.isEmpty { Sezione(tr("Nella tua libreria", "In your library")); ForEach(miei.prefix(20), id: \.titolo.chiave) { x in let t = x.titolo; Riga(poster: t.poster, titolo: t.titolo, sotto: [t.anno, x.attore.isEmpty ? t.generi.prefix(2).joined(separator: " · ") : tr("con ", "with ") + x.attore].filter { !$0.isEmpty }.joined(separator: "  "), pagina: t.pagina) } }
                     if let r = trovati { RisultatiOnline(r: r) }
                     if cerca { Vuoto(tr("Cerco…", "Searching…")) }
                     else if testo.isEmpty { Vuoto(tr("Titoli, attori e saghe: prima nella tua libreria, poi online.", "Titles, actors and collections: your library first, then online.")) }

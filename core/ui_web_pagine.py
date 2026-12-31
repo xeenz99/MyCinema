@@ -2252,6 +2252,9 @@ class Pagine:
         impostazioni.imposta(k, v)
         if k == "consigli_altro":
             self._calcola_consigli(False, silenzioso=True)
+        if k == "auto_cancella":
+            from core import pulizia_visti
+            pulizia_visti.scorda_annunci()
         if k in ("cancella_finiti", "auto_cancella_dopo"):
             self.app._pulizia_in_attesa = True   # vale anche per i film già visti: il guardiano li riconsidera
         if k == "sospendi_da_solo":   # anche il riposo di Windows: spento qui, non deve fermarsi lo stesso
@@ -2360,7 +2363,9 @@ class Pagine:
     def p_pulizia_recuperati(self, q):
         """I titoli tornati visti dopo un ripristino di Windows: si cancellano solo con un sì."""
         from core import pulizia_visti
-        return {"voci": [{"percorso": v["percorso"], "titolo": v["titolo"], "peso": gb(v["dimensione"]), "da_solo": bool(v.get("da_solo"))} for v in pulizia_visti.da_decidere()]}
+        return {"voci": [{"percorso": v["percorso"], "titolo": v["titolo"], "peso": gb(v["dimensione"]), "da_solo": bool(v.get("da_solo"))} for v in pulizia_visti.da_decidere()],
+                "in_partenza": [{"percorso": v["percorso"], "titolo": v["titolo"], "peso": gb(v["dimensione"]), "minuti": max(0, round((v["quando"] - time.time()) / 60))}
+                                for v in pulizia_visti.in_partenza()] if impostazioni.carica().get("auto_cancella", True) else []}
 
     def a_pulizia_decidi(self, c):
         from core import pulizia_visti

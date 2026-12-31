@@ -92,8 +92,11 @@ def sessioni_nostre(elenco, voce, coda=None, salti=None):
     from core import dispositivi
     fuori = []
     for d in elenco:
-        if not str(d.get("app") or "").startswith("MyCinema per "):   # TV e telefono; davanti al PC non serve
+        app = str(d.get("app") or "")
+        if app not in ("MyCinema", "MyCinema web") and not app.startswith("MyCinema per "):
             continue
+        # Davanti al PC e nel browser non si fanno domande: si tiene solo il conto di chi va avanti da solo.
+        conto = {} if app.startswith("MyCinema per ") else {"SoloConto": True}
         v = d["video"]
         quale = voce(v) if v else None
         if quale is None:
@@ -105,7 +108,7 @@ def sessioni_nostre(elenco, voce, coda=None, salti=None):
         else:
             item.update(Type="Movie", Name=quale["titolo"])
         fuori.append({"Id": PREFISSO + d["id"], "DeviceName": d["nome"], "Client": "App MyCinema", "NowPlayingItem": item,
-                      "PlayState": {"PositionTicks": int(v["pos"] * TICK), "IsPaused": v["pausa"], "Sveglio": d.get("sveglio")}})
+                      "PlayState": {"PositionTicks": int(v["pos"] * TICK), "IsPaused": v["pausa"], "Sveglio": d.get("sveglio")}, **conto})
     return fuori
 
 
@@ -150,14 +153,14 @@ class Guardiano:
         attesa = int(imp.get("sonno_attesa_s", ATTESA))
         notte = e_notte(imp, adesso)
         # Anche senza domande si tiene il conto di chi va avanti da solo: serve alla pulizia automatica.
-        chiedo = imp.get("sonno_attivo", True) and (imp.get("sonno_quando", "notte") == "sempre" or notte)   # di giorno si guarda senza domande
+        domande = imp.get("sonno_attivo", True) and (imp.get("sonno_quando", "notte") == "sempre" or notte)   # di giorno si guarda senza domande
         azioni = []
         viste = set()
         for s in sessioni:
             it = s.get("NowPlayingItem")
             if not it or s.get("Client") == "MyCinema":
                 continue
-            sid = s["Id"]
+            sid, chiedo = s["Id"], domande and not s.get("SoloConto")
             viste.add(sid)
             ps = s.get("PlayState") or {}
             pos = (ps.get("PositionTicks") or 0) / TICK

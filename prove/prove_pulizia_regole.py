@@ -163,6 +163,24 @@ class AndatiAvantiDaSoli(Libreria):
         visti.segna("Loki", 1, 6, True)                          # ticked by hand: the person decides
         self.assertEqual(self.giro()[:2], [[1, 2, 3], [5]])
 
+    def test_annunciati_prima_e_si_possono_tenere(self):
+        def giro(t, subito=False):
+            pronti, nuovi = pulizia_visti.annuncia(pulizia_visti.da_cancellare_in_automatico(str(self.lib)), subito, adesso=t)
+            return [sorted(v["episodio"] for v in x) for x in (pronti, nuovi)]
+        self.assertEqual(giro(1000), [[], [1, 2, 3, 4]])
+        self.assertEqual(giro(1000 + 3599, True), [[], []])            # said once
+        self.assertEqual(giro(1000 + 3600, True), [[1, 2, 3, 4], []])   # «at once» still leaves an hour
+        self.assertEqual(giro(1000 + 3600), [[], []])
+        self.assertEqual(sorted(v["titolo"][-1] for v in pulizia_visti.in_partenza()), ["1", "2", "3", "4"])
+        pulizia_visti.tieni([str(self.ep[2])])
+        self.assertEqual(sorted(v["titolo"][-1] for v in pulizia_visti.in_partenza()), ["1", "3", "4"])
+        self.ep[3].unlink()
+        self.ep[3].write_bytes(b"another copy")                          # not the file that was announced
+        self.assertEqual(giro(1000 + 12 * 3600), [[1, 4], [3]])
+        pulizia_visti.scorda_annunci()                                  # turned off and on again
+        self.assertEqual(giro(1000 + 13 * 3600), [[], [1, 3, 4]])
+        self.assertEqual(giro(500), [[], [1, 3, 4]])                     # the clock went back: said again
+
     def test_registro_illeggibile_niente_cancellazioni(self):
         Path(sonno._file_da_soli()).write_text("{rotto", encoding="utf-8")
         with self.assertLogs(level="WARNING"):

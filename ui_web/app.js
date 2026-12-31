@@ -4187,6 +4187,7 @@ async function guardaSu(dati, nome) {
 // si riparte quando la pagina torna davanti o alla prima richiesta riuscita.
 const Ascolto = {
   vivo: false, assente: false,
+  mosso: false,   // mouse o tasti mentre c'è un video: chi guarda c'è, l'episodio non è andato avanti da solo
   id() {
     if (!this._id) {
       try { this._id = localStorage.getItem("mycinema-dispositivo"); } catch (e) { /* solo per questa apertura */ }
@@ -4207,7 +4208,9 @@ const Ascolto = {
     return Object.assign({ pos: pos || 0, durata: Number(p.info?.durata_secondi) || 0, pausa: p.video.paused }, p.dati.film ? { film: p.dati.film } : { serie: p.dati.serie, st: Number(p.dati.st), ep: Number(p.dati.ep) });
   },
   async manda(attesa) {
-    const r = await api("/api/comandi", { dispositivo: this.id(), nome: this.nome(), app: TELEFONO ? "MyCinema web" : "MyCinema", attesa, video: this.video() });
+    const sveglio = this.mosso;
+    this.mosso = false;
+    const r = await api("/api/comandi", { dispositivo: this.id(), nome: this.nome(), app: TELEFONO ? "MyCinema web" : "MyCinema", attesa, sveglio, video: this.video() });
     if (!r.ok || !Array.isArray(r.ordini)) { this.assente = true; throw new Error("ordini"); }
     for (const o of r.ordini) await this.esegui(o);
   },
@@ -4233,6 +4236,8 @@ const Ascolto = {
   },
 };
 document.addEventListener("visibilitychange", () => Ascolto.avvia());
+for (const tipo of ["pointerdown", "pointermove", "keydown", "wheel"])
+  document.addEventListener(tipo, (ev) => { if (PLAYER && ev.isTrusted && (tipo !== "pointermove" || Math.abs(ev.movementX) + Math.abs(ev.movementY) > 3)) Ascolto.mosso = true; }, { capture: true, passive: true });
 setInterval(() => { if (!document.hidden && document.hasFocus()) Ascolto.avvia(); }, 60000);
 
 // Finestre: il focus entra, resta dentro con Tab e alla chiusura torna dov'era.

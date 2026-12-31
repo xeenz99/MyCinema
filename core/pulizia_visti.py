@@ -317,6 +317,53 @@ def da_decidere():
     return [v for v in stato().get("da_decidere") or [] if os.path.isfile(v["percorso"]) and _norma(v["percorso"]) not in tieni]
 
 
+PREAVVISO_S = {True: 3600, False: 12 * 3600}   # «Subito»: un'ora; altrimenti mezza giornata
+
+
+def annuncia(voci, subito=False, adesso=None):
+    """Prima di cancellare lo si dice, e c'è il tempo per tenerli. Restituisce (da cancellare adesso, annunciati ora per la prima volta).
+
+    L'annuncio vale per quel file: uno nuovo allo stesso posto ricomincia. Chi ha già detto sì non lo si avvisa due volte."""
+    adesso = adesso or time.time()
+    with profili.mantieni_attivo():
+        s = stato(rigorosa=True)
+        prima, ora, pronti, nuovi = s.get("annunciati") or {}, {}, [], []
+        for v in voci:
+            if _confermato(s, v["percorso"]) or v.get("fonte") == "rimasto nella cartella di una serie finita":
+                pronti.append(v)
+                continue
+            try:
+                chi = list(identita_file(v["percorso"]))
+            except OSError:
+                continue
+            k = _norma(v["percorso"])
+            nota = prima.get(k)
+            if not nota or list(nota["identita"]) != chi or nota["dal"] > adesso + 60:
+                nota = {"dal": adesso, "identita": chi, "percorso": v["percorso"], "titolo": v["titolo"], "dimensione": v["dimensione"]}
+                nuovi.append(v)
+            ora[k] = dict(nota, quando=nota["dal"] + PREAVVISO_S[bool(subito)])
+            if adesso >= ora[k]["quando"]:
+                pronti.append(v)
+        if ora != prima:
+            s["annunciati"] = ora
+            salva(s)
+        return pronti, nuovi
+
+
+def scorda_annunci():
+    """Riaccesa dopo un po', la pulizia ricomincia dall'avviso: quelli vecchi non valgono più."""
+    with profili.mantieni_attivo():
+        s = stato(rigorosa=True)
+        if s.pop("annunciati", None):
+            salva(s)
+
+
+def in_partenza():
+    """I video che la pulizia automatica sta per cancellare, con l'ora."""
+    s, tieni = stato(), tenuti()
+    return [v for k, v in (s.get("annunciati") or {}).items() if k not in tieni and os.path.isfile(v["percorso"])]
+
+
 def decidi(percorsi, cancella_pure):
     """Yes: the automatic cleanup may take it, with all its other checks. No: kept, and never asked again. Returns how many.
 

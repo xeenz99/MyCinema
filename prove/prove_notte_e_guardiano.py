@@ -136,6 +136,23 @@ class ProveSeiSveglio(Cartella):
         impostazioni.imposta("sonno_attivo", False)
         self.assertEqual(self.g.controlla([film(1)], 9999), [])
 
+    def test_davanti_al_pc_solo_il_conto(self):
+        """On the screen of the PC and in a browser no question is asked, but who falls asleep there does not lose episodes either."""
+        def pc(n, pos, sveglio=None, app="MyCinema"):
+            d = {"id": "web-1", "nome": "PC", "app": app, "sveglio": sveglio, "video": {"serie": "s", "st": 1, "ep": n, "pos": pos, "durata": 2700, "pausa": False}}
+            return sonno.sessioni_nostre([d], lambda v: {"tipo": "episodio", "serie": "Dark", "stagione": 1, "episodio": v["ep"]})
+        for app in ("MyCinema", "MyCinema web"):
+            self.g = sonno.Guardiano()
+            sonno.c_era_qualcuno("Dark S01E02")
+            for t, s in ((0, pc(1, 2600, app=app)), (120, pc(2, 5, app=app)), (400, pc(2, 285, app=app))):
+                self.assertEqual(self.g.controlla(s, 1000 + t), [])
+            with patch.object(sonno, "e_notte", return_value=True):
+                self.g = sonno.Guardiano()
+                self.assertEqual([self.g.controlla(pc(n, p, app=app), 9000 + t) for t, n, p in ((0, 1, 2600), (120, 2, 5), (400, 2, 285))], [[], [], []])
+                self.assertEqual(list(sonno.andati_da_soli()), ["Dark S01E02"])
+                self.g.controlla(pc(2, 345, 55.0, app), 9460)            # the mouse moved
+                self.assertEqual(sonno.andati_da_soli(), {})
+
     def test_ignora_il_player_di_mycinema_e_dimentica_chi_chiude(self):
         self.vai(0, sessione(Client="MyCinema"), {"Id": "x"})
         self.assertEqual(self.g.stato, {})

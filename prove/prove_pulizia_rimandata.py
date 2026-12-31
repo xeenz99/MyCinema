@@ -25,6 +25,7 @@ class ProvePuliziaRimandata(unittest.TestCase):
         self.pulizia.da_cancellare_in_automatico.return_value = []
         self.pulizia.residui_serie_finite.return_value = []
         self.pulizia.aggiorna_da_decidere.return_value = []
+        self.pulizia.annuncia.side_effect = lambda voci, subito=False: (list(voci), [])   # announced long ago
         import core
         from core import identificazioni, backup
         self.enterContext(patch.object(backup, "indipendenza_fisica", return_value=True))
@@ -39,6 +40,20 @@ class ProvePuliziaRimandata(unittest.TestCase):
         attive = [funzione("cancella_in_automatico"), funzione("_cancella_in_automatico")]
         exec(compile(ast.Module(body=attive, type_ignores=[]), "compiti", "exec"), spazio)
         self.f = spazio["cancella_in_automatico"]
+
+    def test_prima_di_cancellare_si_dice(self):
+        """Owner, 31 Dec: a warning before, with the time to keep them."""
+        app = SimpleNamespace(guardando=False, after=lambda _ms, fn: fn(), notifica=MagicMock())
+        voci = [{"titolo": f"Loki S01E0{n}", "percorso": f"F:/{n}.mkv", "dimensione": 1} for n in (1, 2)]
+        self.pulizia.da_cancellare_in_automatico.return_value = voci
+        self.pulizia.annuncia.side_effect = lambda v, subito=False: ([], list(v))
+        for quando, fra in (("domani", "12 ore"), ("subito", "un'ora")):
+            self.preferenze["cancella_finiti"] = quando
+            self.f(app)
+            titolo, testo = app.notifica.call_args.args
+            self.assertEqual(titolo, "Sto per cancellarli")
+            self.assertIn(fra, testo)
+        self.pulizia.cancella.assert_not_called()
 
     def test_andati_avanti_da_soli_hanno_il_loro_avviso(self):
         self.pulizia.da_cancellare_in_automatico.return_value = []

@@ -344,6 +344,14 @@ def _cancella_in_automatico(app, stop=None):
                               "scegli in Impostazioni › Spazio sul disco se cancellarli o tenerli."))
             app.after(0, lambda titolo=titolo, testo=testo: app.notifica(titolo, testo))
         voci += pulizia_visti.residui_serie_finite(cartella_media())
+        subito = imp.get("cancella_finiti") == "subito"
+        with profili.mantieni_attivo():
+            voci, annunciati = pulizia_visti.annuncia(voci, subito) if profili.contesto_attivo() == contesto else ([], [])
+        if annunciati and (stop is None or not stop.is_set()):
+            nomi = ", ".join(v["titolo"] for v in annunciati[:3]) + (f" e altri {len(annunciati) - 3}" if len(annunciati) > 3 else "")
+            fra = "un'ora" if subito else "12 ore"
+            app.after(0, lambda: app.notifica("Sto per cancellarli", f"{nomi}: li tolgo fra {fra}. "
+                                                                    "Se vuoi tenerli, dillo in Impostazioni › Spazio sul disco."))
         for voce in voci:
             voce['identita_file'] = pulizia_visti.identita_file(voce['percorso'])
     except Exception:

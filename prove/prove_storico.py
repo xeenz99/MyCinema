@@ -338,6 +338,7 @@ class ProveRegistroIndipendente(unittest.TestCase):
                  patch.object(pulizia_visti, "da_cancellare_in_automatico", side_effect=candidati), \
                  patch.object(pulizia_visti, "residui_serie_finite", return_value=[]), \
                  patch.object(identificazioni, "percorsi_protetti", return_value=set()), \
+                 patch.object(pulizia_visti, "annuncia", side_effect=lambda voci, _subito: (voci, [])), \
                  patch.object(pulizia_visti, "stato", return_value={"tieni": tenuti}), \
                  patch.object(pulizia_visti, "salva"):
                 compiti._cancella_in_automatico(SimpleNamespace())

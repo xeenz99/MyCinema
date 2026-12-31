@@ -440,6 +440,17 @@ function finestraPulizia(p) {
   };
 }
 
+// L'elenco di quello che la pulizia automatica sta per cancellare: si può solo salvare qualcosa, il resto va da sé.
+function finestraInPartenza(voci) {
+  apriModale(tr("settings.leaving"), `<p class="nota">${tr("settings.leaving_note")}</p>
+    <div>${voci.map((v, i) => `<label class="spunta"><input type="checkbox" data-parte="${i}"><span class="corpo">${esc(v.titolo)}</span><span class="etic dim">${esc(v.peso)}</span></label>`).join("")}</div>
+    <div class="piede">${bp(tr("settings.leaving_all"), 'id="parte-tutti"', "fantasma")}${bp(tr("settings.leaving_keep"), 'id="parte-tieni" disabled', "primario")}</div>`, true);
+  const scelti = () => $$("#modale-corpo input[data-parte]").filter((c) => c.checked).map((c) => voci[+c.dataset.parte].percorso);
+  const tieni = async (percorsi) => { chiudiModale(); const r = await fai("pulizia_tieni", { percorsi }); if (r.ok) avviso(tr("settings.leaving_kept")); if (PAGINA_ATTUALE) PAGINA_ATTUALE(); };
+  $$("#modale-corpo input[data-parte]").forEach((c) => c.addEventListener("change", () => { $("#parte-tieni").disabled = !scelti().length; }));
+  $("#parte-tieni").onclick = () => tieni(scelti());
+  $("#parte-tutti").onclick = () => tieni(voci.map((v) => v.percorso));
+}
 // Nothing is ticked beforehand: deleting needs a choice, title by title.
 // Quelli andati avanti da soli arrivano già spuntati: di solito la risposta è una sola per tutti.
 function finestraRecuperati(voci, daSoli = false) {
@@ -1557,6 +1568,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     + seAcceso("auto_cancella", numeri(tr("settings.keep_behind", "Watched episodes to keep"), tr("settings.keep_behind_desc"), "auto_cancella_dopo", [1, 2, 3, 5, 99], (n) => n === 99 ? tr("settings.keep_all") : n === 1 ? tr("settings.keep_one", "The last one") : tr("settings.keep_n", "The last {n}").replace("{n}", n))
     + selettore(tr("settings.film_finiti","Film finiti e finale di una serie"), tr("settings.film_finiti_desc","Quando li cancello dopo che li hai finiti."), "cancella_finiti", ["subito", "mai"].includes(d.cancella_finiti) ? d.cancella_finiti : "giorno", [["subito",tr("settings.subito","Subito")],["giorno",tr("settings.giorno_dopo","Il giorno dopo")],["mai",tr("settings.never")]]))
     + `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${tr("settings.gia_visti","Già visti ancora sul disco")}</b><small id="pul-info">${tr("settings.controllo","Controllo…")}</small></span>${bp(IC.scopa + tr("settings.scegli_cancellare","Scegli cosa cancellare…"), 'id="b-pulizia" disabled', "piccolo")}</div>`
+    + (TELEFONO ? "" : `<div class="opzione" id="pul-partenza" style="cursor:default;align-items:center" hidden><span class="testo-op"><b style="font-weight:650">${tr("settings.leaving")}</b><small></small></span>${bp(tr("settings.recovered_choose", "Choose…"), 'id="b-partenza"', "primario piccolo")}</div>`)
     + (TELEFONO ? "" : `<div class="opzione" id="pul-da-soli" style="cursor:default;align-items:center" hidden><span class="testo-op"><b style="font-weight:650">${tr("settings.alone")}</b><small>${tr("settings.alone_desc")}</small></span>${bp(tr("settings.recovered_choose", "Choose…"), 'id="b-da-soli"', "primario piccolo")}</div>`)
     + (TELEFONO ? "" : `<div class="opzione" id="pul-recuperati" style="cursor:default;align-items:center" hidden><span class="testo-op"><b style="font-weight:650">${tr("settings.recovered_titles", "Recovered titles")}</b><small>${tr("settings.recovered_titles_desc", "Windows went back in time and these came back as watched. I delete them only if you say yes.")}</small></span>${bp(tr("settings.recovered_choose", "Choose…"), 'id="b-recuperati"', "piccolo")}</div>`)
     ) + sez(tr("settings.da_parte"), interr("pulizia_cestino", d.pulizia_cestino, tr("settings.cestino","Quarantena recuperabile"), tr("settings.cestino_desc"))
@@ -1620,7 +1632,15 @@ const accesa = (chiave) => { const c = $(`.impostazioni-contenuto [data-imposta=
   // Riconoscere i dischi può richiedere secondi: la riga ha già il suo posto e si riempie quando arriva la risposta.
   if ($("#pul-recuperati")) pagina("pulizia_recuperati").then((r) => {
     const riga = $("#pul-recuperati");
-    if (!riga || !r.voci?.length) return;
+    if (!riga) return;
+    if (r.in_partenza?.length) {
+      const fra = Math.min(...r.in_partenza.map((v) => v.minuti));
+      $("#pul-partenza").hidden = false;
+      $("#pul-partenza small").textContent = tr(fra < 1 ? "settings.leaving_now" : fra < 90 ? "settings.leaving_min" : "settings.leaving_hours")
+        .replace("{count}", r.in_partenza.length).replace("{n}", fra < 90 ? fra : Math.round(fra / 60));
+      $("#b-partenza").onclick = () => finestraInPartenza(r.in_partenza);
+    }
+    if (!r.voci?.length) return;
     const soli = r.voci.filter((v) => v.da_solo), altri = r.voci.filter((v) => !v.da_solo);
     riga.hidden = !altri.length;
     $("#pul-da-soli").hidden = !soli.length;

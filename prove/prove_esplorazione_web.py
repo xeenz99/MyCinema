@@ -104,6 +104,10 @@ class ProveLibreria(Base):
             self.assertIsNotNone(r, pagina)
             self.assertTrue(r[0] or pagina == "raccolta", pagina)   # with no source folder those of the Collection open by themselves
             self.assertEqual((r[1], sorted(r[2]), r[3]), (True, sorted(voci), 0), pagina)
+            if pagina != "raccolta":
+                self.e.vai("home")
+                self.e.vai(pagina)
+                self.assertTrue(self.browser.js("return document.querySelector('.opzioni-pagina').hidden"), pagina)   # they do not stay in the way next time
         self.e.vai("impostazioni")
         trovate = self.browser.js("""const c = document.querySelector('#cerca-impostazione'), cerca = (q) => { c.value = q; c.dispatchEvent(new Event('input')); return [...document.querySelectorAll('#cerca-altrove a')].filter(a => a.checkVisibility()).map(a => a.getAttribute('href')); };
           return [cerca('popolari'), cerca('copia migliore'), document.querySelector('#impostazioni-vuoto').hidden, cerca(''), document.querySelector('#rete-casa').checkVisibility()];""")

@@ -54,6 +54,7 @@ function interr(chiave, valore, testo, sotto = "", attr = "data-imposta") {
 // Opzioni di una pagina: stesso pulsante e stesso riquadro ovunque. In Impostazioni resta solo ciò che vale per tutto il programma.
 const OPZIONI_APERTE = new Set();
 window.apriOpzioni = (pag) => OPZIONI_APERTE.add(pag);
+window.chiudiOpzioni = () => OPZIONI_APERTE.clear();   // cambiando pagina si richiudono: non devono ingombrare la volta dopo
 const bOpzioni = (pag, attenzione = false) => `<button type="button" class="bp" data-opzioni="${pag}" aria-expanded="${OPZIONI_APERTE.has(pag)}" aria-controls="opzioni-${pag}">${IC.cursori}${tr("page.options", "Options")}${attenzione ? ' <span class="etic warn">!</span>' : ""}</button>`;
 const opzioniPagina = (pag, html) => `<section class="riquadro opzioni-pagina" id="opzioni-${pag}" aria-label="${tr("page.options", "Options")}" ${OPZIONI_APERTE.has(pag) ? "" : "hidden"}>${html}</section>`;
 document.addEventListener("click", (ev) => {
@@ -1102,14 +1103,7 @@ P.raccolta = () => apri(async () => {
   const az = bp(d.controllo_richiesto ? '<span class="rotella" style="width:16px;height:16px;margin:0;border-width:2px"></span>' + tr("raccolta.check_requested") : IC.giu + tr("raccolta.collect_now", "Collect now"), `id="b-racc" ${d.controllo_richiesto ? "disabled" : ""}`, "primario") + (d.in_corso && !d.controllo_richiesto ? `<span class="spiega" role="status">${tr("raccolta.gathering")}</span>` : "") + bOpzioni("raccolta", mancante);
   const schede = [["arrivi", tr("raccolta.tab_arrivals"), d.dubbi.length], ...(TELEFONO ? [] : [["copie", tr("raccolta.tab_copies"), d.doppioni ? d.doppioni.length : 0]])];
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("raccolta.title", "Collection"), tr("raccolta.description", "Downloads are added to your library automatically, already organised."), `<div class="azioni" style="align-items:center;gap:18px">${az}</div>`, tr("menu.strumenti", "Tools"))}
-    ${opzioniPagina("raccolta", `${interr("raccolta_auto", d.auto, tr("raccolta.automatic"), tr("raccolta.automatic_desc"))}
-${TELEFONO ? "" : `<label class="opzione"><span class="interr"><input type="checkbox" id="c-migliora" ${d.migliora ? "checked" : ""}><i></i></span><span class="testo-op">${tr("raccolta.best_switch", "Keep the best copy automatically")}<small>${tr("raccolta.best_desc", "When a movie you already have arrives, or there are two copies, the clearly better one stays and the other goes to quarantine. Real tracks are checked: if a language or subtitle would be lost, or it looks like another edition, nothing is touched and you decide.")}</small></span></label>`}
-    <h3 style="margin-top:22px">${tr("raccolta.where_to", "Destination")}</h3>
-      <p class="spiega">${tr("raccolta.destination_desc", "Episodes, anime and movies go here, in TV Shows, Anime and Movies.")}${d.dest_scelta ? "" : " " + tr("raccolta.default_folder", "Using the library folder for now.")}</p>
-      <div class="righe"><div class="riga"><span class="ic-riga">${IC.cartella}</span>
-        <div class="corpo"><div class="t mono">${d.destinazione ? esc(d.destinazione)  : tr("raccolta.no_folder", "No folder selected")}</div>${d.destinazione && !d.dest_esiste ? `<div class="s warn">${tr("raccolta.folder_missing", "Folder not found")}</div>` : ""}</div>
-        <div class="fine">${bp(tr("raccolta.change", "Change…"), 'id="b-dest"', "piccolo")}${d.dest_scelta ? bp(tr("raccolta.use_library", "Use library folder"), 'id="b-dest-pred"', "fantasma piccolo") : ""}</div></div></div>
-    <h3 style="margin-top:22px">${tr("raccolta.source", "Source folders")}</h3>
+    ${opzioniPagina("raccolta", `<div class="opz-colonne"><div><h3>${tr("raccolta.source", "Source folders")}</h3>
       <p class="spiega">${tr("raccolta.move_copy", "Move removes them from here; Copy leaves them here too.")}</p>
       <div class="righe">${d.cartelle.map((c) => `<div class="riga"><span class="ic-riga">${IC.cartella}</span>
         <div class="corpo"><div class="t mono">${esc(c.percorso)}</div>${c.esiste ? "" : `<div class="s warn">${tr("raccolta.folder_missing", "Folder not found")}</div>`}</div>
@@ -1117,7 +1111,14 @@ ${TELEFONO ? "" : `<label class="opzione"><span class="interr"><input type="chec
           <button type="button" class="tondo" style="width:34px;height:34px" aria-label="${tr("raccolta.remove", "Remove")}" data-togli-cart="${esc(c.percorso)}">${IC.x}</button></div></div>`).join("")
         || `<div class="mini-vuoto">${tr("raccolta.no_sources", "No folders: add one.")}</div>`}</div>
       <div class="azioni" style="margin-top:14px;gap:8px">${bp(IC.piu + tr("raccolta.add_folder", "Add folder…"), 'id="b-agg-cart"')}
-        ${d.suggerite.map((p) => bp(IC.piu + esc(p), `data-suggerita="${esc(p)}"`, "fantasma piccolo")).join("")}</div>`)}
+        ${d.suggerite.map((p) => bp(IC.piu + esc(p), `data-suggerita="${esc(p)}"`, "fantasma piccolo")).join("")}</div></div>
+    <div><h3>${tr("raccolta.where_to", "Destination")}</h3>
+      <p class="spiega">${tr("raccolta.destination_desc", "Episodes, anime and movies go here, in TV Shows, Anime and Movies.")}${d.dest_scelta ? "" : " " + tr("raccolta.default_folder", "Using the library folder for now.")}</p>
+      <div class="righe"><div class="riga"><span class="ic-riga">${IC.cartella}</span>
+        <div class="corpo"><div class="t mono">${d.destinazione ? esc(d.destinazione)  : tr("raccolta.no_folder", "No folder selected")}</div>${d.destinazione && !d.dest_esiste ? `<div class="s warn">${tr("raccolta.folder_missing", "Folder not found")}</div>` : ""}</div>
+        <div class="fine">${bp(tr("raccolta.change", "Change…"), 'id="b-dest"', "piccolo")}${d.dest_scelta ? bp(tr("raccolta.use_library", "Use library folder"), 'id="b-dest-pred"', "fantasma piccolo") : ""}</div></div></div></div></div>
+    <div class="opz-colonne opz-scelte">${interr("raccolta_auto", d.auto, tr("raccolta.automatic"), tr("raccolta.automatic_desc"))}
+${TELEFONO ? "" : `<label class="opzione"><span class="interr"><input type="checkbox" id="c-migliora" ${d.migliora ? "checked" : ""}><i></i></span><span class="testo-op">${tr("raccolta.best_switch", "Keep the best copy automatically")}<small>${tr("raccolta.best_desc", "When a movie you already have arrives, or there are two copies, the clearly better one stays and the other goes to quarantine. Real tracks are checked: if a language or subtitle would be lost, or it looks like another edition, nothing is touched and you decide.")}</small></span></label>`}</div>`)}
     <div class="schede" role="group" aria-label="${tr("raccolta.tabs")}" ${schede.length > 1 ? "" : "hidden"}>${schede.map(([id, nome, conto]) => `<button type="button" data-racc-scheda="${id}">${nome}${conto ? ` <span class="etic warn">${conto}</span>` : ""}</button>`).join("")}</div>
     <div data-racc="arrivi">${d.dubbi.length ? "" : `<p class="raccolta-ok">${TICK}${tr("raccolta.nothing_pending")}</p>`}<section class="riquadro" id="acquisizioni-pendenti" ${d.dubbi.length ? "" : "hidden"}><div class="r-testa"><h3>${tr("raccolta.pending_acquisitions", "Acquisizioni pendenti")}</h3>${etic(String(d.dubbi.length), "warn")}</div>
       <p class="spiega">${tr("raccolta.review_desc", "I’m not sure about these, so I won’t move them until you decide. With phone notifications enabled, you can reply there too (“Accept” or “Leave”).")}</p>
@@ -2364,7 +2365,7 @@ P.inizio = (arg) => arg ? guidaIniziale(arg) : apri(async () => {
       azione: d.tmdb ? "" : bp(IC.chiave + tr("settings.attiva", "Turn on…"), 'data-passo="tmdb"', "piccolo") },
     { id: "dispositivi", fatto: d.telefono, titolo: tr("start.devices", "Watch on the TV and other devices"),
       testo: tr("start.devices_desc", "The CineFresh apps for the TV and the phone connect directly to this PC."),
-      azione: `<a class="bp piccolo" href="#/streaming">${tr("start.open", "Open")}</a>` },
+      azione: `<a class="bp piccolo" href="#/impostazioni/telefono">${tr("start.open", "Open")}</a>` },
     { id: "impianto", fatto: Boolean(d.impianto), titolo: tr("settings.sound_tv", "What you hear the TV with"), testo: tr("settings.sound_tv_desc"),
       azione: `<select class="campo" data-sel-inizio="impianto" aria-label="${esc(tr("settings.sound_tv", "What you hear the TV with"))}">${scelteImpianto().map(([v, t]) => `<option value="${v}"${v === d.impianto ? " selected" : ""}>${t}</option>`).join("")}</select>` },
     { id: "raccolta", fatto: d.raccolta > 0, titolo: tr("raccolta.title", "Collection"),

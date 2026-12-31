@@ -2609,7 +2609,17 @@ details.rare[open] > div { margin-top: 8px; }
 .dipende > .opzione { padding-left: 18px; }
 
 /* Opzioni di una pagina: stesso riquadro sotto la testata, chiuso finché non serve */
-.opzioni-pagina { margin-bottom: 22px; }
+.riquadro.opzioni-pagina { padding: 8px 20px; margin-bottom: 20px; }
+.opzioni-pagina .opzione { padding: 10px 0; }
+.opzioni-pagina h3 { margin: 10px 0 0; font-size: 15px; font-weight: 700; }
+.opz-colonne { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 4px 32px; }
+.opz-colonne > div { min-width: 0; }
+.opz-colonne .righe { margin-top: 8px; }
+.opz-colonne .riga { padding: 8px 12px; flex-wrap: wrap; }
+.opz-colonne .riga .corpo { flex: 1 1 170px; }
+.opz-colonne .t.mono { overflow-wrap: anywhere; }
+.opz-scelte { margin-top: 12px; border-top: 1px solid rgba(255, 255, 255, .05); }
+.opz-scelte .opzione { border-top: 0; }
 .risveglio-dettagli { border-top: 1px solid rgba(255, 255, 255, .05); padding: 12px 0 2px; font-size: 13.5px; color: var(--debole); }
 .risveglio-dettagli summary { cursor: pointer; }
 .risveglio-dettagli p { white-space: pre-line; margin-top: 8px; overflow-wrap: anywhere; }

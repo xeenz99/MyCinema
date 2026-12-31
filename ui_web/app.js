@@ -4460,6 +4460,7 @@ async function vai({ ridisegna = false } = {}) {
   const precedente = ultimaRotta;
   if ((location.hash || "#/home") !== precedente) REVISIONE_ROTTA++;
   const { pagina, arg } = rotta();
+  if (!ridisegna && window.chiudiOpzioni) window.chiudiOpzioni();
   const hash = location.hash, revisione = REVISIONE_ROTTA;
   const stessoGenere = pagina === "genere" && precedente.split("?")[0] === hash.split("?")[0]
     && contenuto.querySelector(".pagina-genere")?.dataset.genere === arg.split("?")[0];

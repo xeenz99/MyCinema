@@ -4956,7 +4956,7 @@ if (!contenitoreMisuraMobile()) setInterval(controllaVisione, 5000);
   if (mutazione === "raccolta") {
     const stile = document.createElement("style");
     // flex-basis prevale su width in un contenitore flessibile: va forzato anche flex, altrimenti la rottura non rompe
-    stile.textContent = "#contenuto .riga .fine { flex: 0 0 520px !important; width: 520px !important; max-width: none !important; flex-wrap: nowrap !important; }";
+    stile.textContent = "#contenuto .riga .fine { flex: 0 0 520px !important; width: 520px !important; max-width: none !important; flex-wrap: nowrap !important; justify-content: flex-end !important; }";
     document.head.appendChild(stile);
   }
   const scorrevoli = ".scorri, .calendario, #barra .voci, .mini-poster, .cartelle-tel, .impostazioni-menu, .pagina-genere .genere-filtro-riga .filtri, .pagina-genere .genere-filtro-riga .chip-generi, .generi-elenco .chip-generi, .stagioni-elenco.striscia:not(.aperto)";

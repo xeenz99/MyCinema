@@ -566,7 +566,12 @@ def _():
             testo = f.read()
         with open(os.path.join(app, "INSTALLA.cmd"), "w", newline="\r\n", encoding="ascii") as f:
             f.write(testo)
-        r = subprocess.run(["cmd", "/c", os.path.join(app, "INSTALLA.cmd")], input="127.0.0.1\n\n\n", capture_output=True, text=True, timeout=60, env=dict(os.environ, TIZEN_STUDIO=studio))
+        def apri():
+            return subprocess.run(["cmd", "/c", os.path.join(app, "INSTALLA.cmd")], input="127.0.0.1\n\n\n", capture_output=True, text=True, timeout=60, env=dict(os.environ, TIZEN_STUDIO=studio))
+        assert "manca sdb.exe" in (r := apri()).stdout, (r.stdout, r.stderr)
+        # Any real program that does not know the TV: it answers, and the TV is not in its list.
+        shutil.copyfile(os.path.join(os.environ["SystemRoot"], "System32", "where.exe"), os.path.join(studio, "tools", "sdb.exe"))
+        r = apri()
         shutil.rmtree(base, ignore_errors=True)
         assert f"[{atteso}]" in r.stdout and "non accetta il collegamento" in r.stdout, (atteso, r.stdout, r.stderr)
 

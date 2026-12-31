@@ -8,6 +8,11 @@ if not defined TIZEN (
   echo Tizen Studio non trovato. Installalo seguendo ISTRUZIONI.txt, poi riapri questo file.
   goto fine
 )
+set "SDB=%TIZEN%\tools\sdb.exe"
+if not exist "%SDB%" (
+  echo In Tizen Studio manca sdb.exe, che serve per parlare con la TV. Reinstalla Tizen Studio seguendo ISTRUZIONI.txt.
+  goto fine
+)
 if not exist "MyCinema.wgt" (
   echo Manca MyCinema.wgt: estrai tutto lo zip in una cartella e riprova.
   goto fine
@@ -25,8 +30,8 @@ if exist "%ELENCO%" (
 set /p PROFILO=Nome del profilo del certificato, Invio per usare [%PROFILO%]: 
 echo.
 echo 1 di 3 - Mi collego alla TV
-"%TIZEN%\tools\sdb.exe" connect %IP%:26101
-"%TIZEN%\tools\sdb.exe" devices | findstr /b /c:"%IP%:26101" | findstr /c:"device" >nul
+"%SDB%" connect %IP%:26101
+"%SDB%" devices | findstr /b /c:"%IP%:26101" | findstr /c:"device" >nul
 if errorlevel 1 (
   echo La TV non accetta il collegamento. Controlla che sia accesa, in modalita sviluppatore e con l'indirizzo di questo PC.
   goto fine

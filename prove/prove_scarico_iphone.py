@@ -220,6 +220,34 @@ class Preparazione(unittest.TestCase):
             self.assertTrue(lavori[2].finito.wait(20))
         self.assertEqual(fatti, ["0.mkv", "2.mkv"])
 
+    def test_prima_questo(self):
+        """«Download this first»: ahead of the others of the same phone, never of the one being prepared nor of another phone."""
+        from core import impostazioni
+        file = [self.film(f"{n}.mkv")[0] for n in range(5)]
+        info, via, fatti = controllo_file.leggi(file[0]), threading.Event(), []
+
+        def crea(l):
+            fatti.append(os.path.basename(l.percorso)[0])
+            via.wait(20)
+        token = impostazioni.dispositivo.set("A")
+        try:
+            with patch.object(self.s, "_crea", side_effect=crea):
+                lavori = []
+                for n, chi in enumerate("ABAAA"):
+                    impostazioni.dispositivo.set(chi)
+                    lavori.append(self.s.avvia(file[n], info))
+                impostazioni.dispositivo.set("A")
+                self.s.avvia(file[4], info, primo=True)
+                self.s.avvia(file[0], info, primo=True)   # already working: nothing changes
+                self.assertEqual([os.path.basename(l.percorso)[0] for l in self.s.fila], list("01423"))
+                self.s.avvia(file[3], info, primo=True)
+                self.assertEqual([os.path.basename(l.percorso)[0] for l in self.s.fila], list("01342"))
+                via.set()
+                self.assertTrue(all(l.finito.wait(20) for l in lavori))
+        finally:
+            impostazioni.dispositivo.reset(token)
+        self.assertEqual("".join(fatti), "01342")
+
     def test_senza_spazio(self):
         file, info = self.film()
         with patch.object(scarico_iphone, "RISERVA", 10 ** 18), self.assertLogs(level="WARNING"), self.assertRaisesRegex(scarico_iphone.ErroreScarico, "spazio"):

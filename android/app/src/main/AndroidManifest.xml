@@ -5,6 +5,10 @@
     <!-- Gli avvisi di MyCinema: mostrarli, e riprendere il giro dopo un riavvio del telefono -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Gli scaricamenti continuano ad app chiusa e a schermo spento -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- L'app nuova presa dal PC: la conferma dell'installazione resta sempre di Android -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- usesCleartextTraffic: l'indirizzo di casa del PC è http (rete locale) -->
@@ -39,6 +43,10 @@
             android:name=".AvvisiJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
+            android:name=".ServizioScarichi"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.condivisi"

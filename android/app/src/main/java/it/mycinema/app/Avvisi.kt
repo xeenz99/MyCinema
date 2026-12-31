@@ -31,6 +31,8 @@ object Avvisi {
     private const val LAVORO = 47674
     const val INVIO = 47675
     const val PREPARATI = 47676
+    const val SCARICO = 47677
+    const val SCARICO_CASA = 47679
     private const val ULTIMO = "avvisi_ultimo"
     private const val ACCESI = "avvisi_app"
 
@@ -52,6 +54,20 @@ object Avvisi {
         c.getSystemService(JobScheduler::class.java).schedule(JobInfo.Builder(PREPARATI, ComponentName(c, AvvisiJob::class.java)).setMinimumLatency(fra * 1000)
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build())
     }
+
+    /**
+     * Restano video da prendere e il servizio non sta lavorando: si riprende appena torna la rete. Android considera «rete» solo quella
+     * che porta a Internet: con il Wi-Fi di casa senza linea ci pensa il secondo giro, ogni quarto d'ora.
+     */
+    fun riprendiScarichi(c: Context) {
+        if (prefs(c).getString(Preferenze.INDIRIZZO, null) == null) return
+        val s = c.getSystemService(JobScheduler::class.java)
+        val rete = if (prefs(c).getBoolean("scarica_solo_wifi", true)) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY
+        s.schedule(JobInfo.Builder(SCARICO, ComponentName(c, AvvisiJob::class.java)).setMinimumLatency(120_000).setRequiredNetworkType(rete).setPersisted(true).build())
+        s.schedule(JobInfo.Builder(SCARICO_CASA, ComponentName(c, AvvisiJob::class.java)).setMinimumLatency(15 * 60_000L).setPersisted(true).build())
+    }
+
+    fun scarichiProgrammati(c: Context) = c.getSystemService(JobScheduler::class.java).getPendingJob(SCARICO) != null
 
     /** Qualcosa guardato senza rete aspetta il PC: Android lo manda appena la rete torna, anche ad app chiusa, e riprova sempre più di rado. */
     fun inviaDopo(c: Context) {
@@ -94,7 +110,7 @@ object Avvisi {
     /** Le pagine del PC che esistono anche qui; per le altre si apre l'elenco degli avvisi. */
     fun destinazione(pagina: String?): String = when {
         pagina == "uscite" -> "calendario"
-        pagina == "raccolta" || pagina == "calendario" -> pagina
+        pagina == "raccolta" || pagina == "calendario" || pagina == "scaricati" -> pagina
         pagina == "home" -> "tab/home"
         pagina != null && Regex("(film|serie)/[a-z0-9-]{1,120}").matches(pagina) -> pagina
         else -> "notifiche"
@@ -108,6 +124,10 @@ class AvvisiJob : JobService() {
         lavoro = CoroutineScope(Dispatchers.IO).launch {
             var riprova = false
             var dopo: Long? = null
+            if (p.jobId == Avvisi.SCARICO || p.jobId == Avvisi.SCARICO_CASA) {
+                runCatching { SessioneApp.apri(applicationContext); kotlinx.coroutines.withContext(Dispatchers.Main) { Scarichi.di(applicationContext).motore.avvia().join() } }
+                return@launch jobFinished(p, false)   // se resta qualcosa, il motore ha già chiesto di essere richiamato
+            }
             runCatching {
                 SessioneApp.apri(applicationContext)
                 val indirizzo = getSharedPreferences(Preferenze.FILE, MODE_PRIVATE).getString(Preferenze.INDIRIZZO, null)
@@ -122,5 +142,9 @@ class AvvisiJob : JobService() {
         return true
     }
 
-    override fun onStopJob(p: JobParameters): Boolean { lavoro?.cancel(); return p.jobId == Avvisi.PREPARATI || p.jobId == Avvisi.INVIO }
+    override fun onStopJob(p: JobParameters): Boolean {
+        lavoro?.cancel()
+        if (p.jobId == Avvisi.SCARICO || p.jobId == Avvisi.SCARICO_CASA) { if (!ServizioScarichi.vivo) Scarichi.di(applicationContext).motore.ferma(); return false }
+        return p.jobId == Avvisi.PREPARATI || p.jobId == Avvisi.INVIO
+    }
 }

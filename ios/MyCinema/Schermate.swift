@@ -314,11 +314,11 @@ struct FrecciaEpisodio: View {
         Group {
             switch s?.fase {
             case .pronto?: Image(systemName: "arrow.down.circle.fill").foregroundColor(Colori.ok).accessibilityLabel(tr("Sul telefono", "On this phone"))
-            case .corso?, .preparo?, .coda?:
+            case .corso?, .preparo?, .coda?, .pausa?:
                 Button(action: ferma) {   // il quadratino dentro il cerchio: toccandolo si ferma
                     ZStack { RoundedRectangle(cornerRadius: 2).fill(Colori.testo).frame(width: 8, height: 8); Circle().stroke(Colori.vetro, lineWidth: 3); Circle().trim(from: 0, to: max(0.03, CGFloat(s?.pct ?? 0) / 100)).stroke(Colori.accento, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90)) }
                         .frame(width: 22, height: 22).frame(width: 40, height: 44).contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel(tr("Annulla lo scaricamento", "Cancel the download")).accessibilityValue(s.map(PaginaScaricati.stato) ?? "")
+                }.buttonStyle(.plain).accessibilityLabel(tr("Annulla lo scaricamento", "Cancel the download")).accessibilityValue(s.map { PaginaScaricati.stato($0) } ?? "")
             default: Button(action: premi) { Image(systemName: "arrow.down.circle").foregroundColor(Colori.testo).frame(width: 40, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel(tr("Scarica", "Download"))
             }
         }.font(.title2).frame(width: 40, height: 44)

@@ -2,7 +2,6 @@ package it.mycinema.app
 
 import android.app.DownloadManager
 import android.content.Context
-import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -22,16 +21,21 @@ data class Scaricato(
     /** The scope in which it was downloaded (see [Ambiti]): what is watched offline belongs there. */ val ambito: String = "",
     /** Quanti il PC ne prepara prima di questo. */ val prima: Int = 0,
     /** Si voleva la copia leggera, ma per questo video il PC non la fa. */ val comera: Boolean = false,
+    /** Quale versione del file sul PC si sta prendendo: il pezzo già preso vale solo per quella. */ val firma: String = "",
+    /** Perché è fermo o non è riuscito (vedi [Motivo]). */ val motivo: String = "",
 ) {
-    enum class Stato { PREPARO, IN_CODA, IN_CORSO, IN_ATTESA_WIFI, PRONTO, FALLITO }
+    enum class Stato { PREPARO, IN_CODA, IN_CORSO, IN_ATTESA_WIFI, PRONTO, FALLITO, IN_PAUSA }
     val cosa get() = Cosa.da(chiave)
     /** Ancora da finire: si può annullare. */
     val aperto get() = stato != Stato.PRONTO && stato != Stato.FALLITO
+    /** Tocca al telefono: non è in pausa e il PC non lo sta ancora preparando. */
+    val daPrendere get() = stato == Stato.IN_CODA || stato == Stato.IN_CORSO || stato == Stato.IN_ATTESA_WIFI
     val percentuale get() = if (stato == Stato.PREPARO) (frazione * 100).toInt().coerceIn(0, 99) else if (totale > 0) (byte * 100 / totale).toInt().coerceIn(0, 100) else 0
 
     fun json(): JSONObject = JSONObject().put("chiave", chiave).put("titolo", titolo).put("sotto", sotto).put("poster", poster ?: "").put("file", file)
         .put("lavoro", lavoro).put("stato", stato.name).put("byte", byte).put("totale", totale).put("durata", durata).put("posizione", posizione)
         .put("quando", quando).put("visto", visto).put("automatico", automatico).put("cavo", cavo).put("largo", largo).put("ambito", ambito).put("comera", comera)
+        .put("firma", firma).put("motivo", motivo)
         .put("segmenti", JSONArray(segmenti.map { JSONObject().put("tipo", it.tipo).put("inizio", it.inizio).put("fine", it.fine) }))
 
     companion object {
@@ -41,7 +45,8 @@ data class Scaricato(
                 runCatching { Stato.valueOf(o.testo("stato")) }.getOrDefault(Stato.FALLITO), o.optLong("byte"), o.optLong("totale"), o.optDouble("durata", 0.0),
                 o.optDouble("posizione", 0.0), o.optDouble("quando", 0.0), o.optBoolean("visto"), o.optBoolean("automatico"), o.optBoolean("cavo"),
                 o.oggetti("segmenti").map { Segmento(it.testo("tipo"), it.optDouble("inizio"), it.optDouble("fine")) }, o.optInt("largo"),
-                ambito = o.testo("ambito").let { if (it.isEmpty() || Ambiti.valido(it)) it else Ambiti.AMBIGUO }, comera = o.optBoolean("comera"))
+                ambito = o.testo("ambito").let { if (it.isEmpty() || Ambiti.valido(it)) it else Ambiti.AMBIGUO }, comera = o.optBoolean("comera"),
+                firma = o.testo("firma"), motivo = o.testo("motivo"))
         }
     }
 }
@@ -104,14 +109,18 @@ object RegoleScarichi {
     }
 }
 
-/** I video sul telefono. Lo scaricamento lo fa Android: continua ad app chiusa e riprende da solo dopo un'interruzione. */
+/** I video sul telefono. Li scarica [Motore], anche ad app chiusa, e riprende da solo dopo un'interruzione. */
 class Scarichi private constructor(private val contesto: Context) {
     private val registro = File(contesto.filesDir, "scaricati.json")
     private val cartella: File get() = File(contesto.getExternalFilesDir(null) ?: contesto.filesDir, "video").apply { mkdirs() }
     private val servizio get() = contesto.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
     private val prefs = contesto.getSharedPreferences(Preferenze.FILE, Context.MODE_PRIVATE)
 
-    var elenco by mutableStateOf(leggi()); private set
+    var elenco by mutableStateOf(raccogli(leggi())); private set
+    /** Byte al secondo di quello che sta scaricando; 0 se non si sa. */
+    var velocita by mutableStateOf(0L); private set
+    internal var pcOra: Pc? = null
+    val motore = Motore(contesto, this) { pcOra ?: prefs.getString(Preferenze.INDIRIZZO, null)?.let { a -> runCatching { Pc(a, "scarichi") }.getOrNull() } }
     /** Serie di cui tenere pronti i prossimi episodi: id → quanti. */
     var seguite by mutableStateOf(leggiSeguite()); private set
     /** Cancellati a mano: «tieni pronti i prossimi» non li riscarica. */
@@ -138,10 +147,12 @@ class Scarichi private constructor(private val contesto: Context) {
 
     /** La rete di adesso non va bene per scaricare: si aspetta il Wi-Fi. */
     val aspettaWifi: Boolean
-        get() = soloWifi && contesto.getSystemService(android.net.ConnectivityManager::class.java).isActiveNetworkMetered
+        get() = soloWifi && pcOra?.let { ReteCasa.stato(java.net.URL(it.origine).host) } == ReteCasa.Stato.A_CONSUMO
 
     fun di(cosa: Cosa) = elenco.firstOrNull { it.chiave == cosa.chiave }
     fun file(s: Scaricato) = File(cartella, s.file)
+    /** Il pezzo già preso: diventa il video solo quando è intero. */
+    fun parte(s: Scaricato) = File(cartella, s.file + ".parte")
     /** Il video pronto e davvero presente. */
     fun pronto(cosa: Cosa) = di(cosa)?.takeIf { it.stato == Scaricato.Stato.PRONTO && file(it).isFile }
     fun spazioLibero(): Long = cartella.usableSpace
@@ -149,16 +160,23 @@ class Scarichi private constructor(private val contesto: Context) {
     fun scarica(pc: Pc, cosa: Cosa, titolo: String, sotto: String, poster: String?, automatico: Boolean = false, cavo: String? = null, largo: Int = 0, ambito: String = "", comera: Boolean = false) {
         val prima = di(cosa)
         if (prima != null && prima.stato != Scaricato.Stato.FALLITO) return
+        if (prima != null && prima.largo == largo && prima.file != IN_PREPARAZIONE) return riprova(pc, prima.chiave)   // stessa copia: vale il pezzo già preso
         if (prima != null) togli(prima.chiave)
         if (cosa.chiave in rifiutati) rifiutati = rifiutati - cosa.chiave
-        val nome = cosa.chiave.replace(Regex("[^A-Za-z0-9]+"), "_").take(80) + "_" + Integer.toHexString(cosa.chiave.hashCode()) + ".video"
-        File(cartella, nome).delete()
-        val richiesta = DownloadManager.Request(Uri.parse(pc.scarico(cosa, cavo ?: pc.origine, largo))).setTitle(titolo).setDescription(sotto)
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE).setAllowedOverRoaming(false).setAllowedOverMetered(!soloWifi || cavo != null)
-            .setDestinationUri(Uri.fromFile(File(cartella, nome)))
-        pc.intestazioni().forEach { (k, v) -> richiesta.addRequestHeader(k, v) }
-        val lavoro = servizio.enqueue(richiesta)
-        cambia(elenco + Scaricato(cosa.chiave, titolo, sotto, poster, nome, lavoro, automatico = automatico, cavo = cavo != null, largo = largo, ambito = ambito, comera = comera))
+        val nome = nomeFile(cosa)
+        val s = Scaricato(cosa.chiave, titolo, sotto, poster, nome, -1, automatico = automatico, cavo = cavo != null, largo = largo, ambito = ambito, comera = comera)
+        file(s).delete(); parte(s).delete()
+        cambia(elenco + s)
+        parti(pc)
+    }
+
+    /** C'è qualcosa da prendere: si comincia, se non si sta già lavorando. */
+    fun parti(pc: Pc? = null) {
+        if (pc != null) pcOra = pc
+        if (elenco.none { it.daPrendere || it.stato == Scaricato.Stato.PREPARO }) return
+        val ora = pcOra?.let { ReteCasa.stato(java.net.URL(it.origine).host) } ?: ReteCasa.Stato.LIBERA
+        rete(ora)
+        if (motore.puo(ora)) ServizioScarichi.avvia(contesto) else if (!motore.attivo && !Avvisi.scarichiProgrammati(contesto)) Avvisi.riprendiScarichi(contesto)
     }
 
     /** La copia adattata: la prepara il PC, che può metterci anche un'ora; poi si scarica da sola, anche ad app chiusa. */
@@ -168,8 +186,9 @@ class Scarichi private constructor(private val contesto: Context) {
         pc.preparaScarico(cosa, largo)   // se il PC non risponde si ferma qui, con il suo errore
         if (prima != null) togli(prima.chiave)
         if (cosa.chiave in rifiutati) rifiutati = rifiutati - cosa.chiave
-        cambia(elenco + Scaricato(cosa.chiave, titolo, sotto, poster, "in-preparazione", -1, Scaricato.Stato.PREPARO, totale = byte, automatico = automatico, largo = largo, ambito = ambito))
+        cambia(elenco + Scaricato(cosa.chiave, titolo, sotto, poster, IN_PREPARAZIONE, -1, Scaricato.Stato.PREPARO, totale = byte, automatico = automatico, largo = largo, ambito = ambito))
         Avvisi.guardaPreparati(contesto, 60)
+        parti(pc)
     }
 
     /** Chiede al PC a che punto sono le copie in preparazione e scarica quelle pronte. Ritorna fra quanti secondi richiedere; null se non ne restano. */
@@ -180,41 +199,102 @@ class Scarichi private constructor(private val contesto: Context) {
             val o = try { pc.statoScarico(cosa, adatto = s.largo) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: RispostaInattesa) { null } catch (e: Exception) { return 300L }   // PC spento: più tardi
             if (elenco.none { it.chiave == s.chiave && it.stato == Scaricato.Stato.PREPARO }) continue   // tolto intanto
             when (o?.testo("stato")) {
-                "pronto" -> { val dove = elenco.indexOfFirst { it.chiave == s.chiave }
-                    cambia(elenco.filter { it.chiave != s.chiave })
-                    scarica(pc, cosa, s.titolo, s.sotto, s.poster, s.automatico, largo = s.largo, ambito = s.ambito)
-                    val nuovo = elenco.last(); cambia(elenco.dropLast(1).toMutableList().apply { add(dove.coerceIn(0, size), nuovo) }) }
-                "nuovo" -> { pc.preparaScarico(cosa, s.largo); attesa = minOf(attesa ?: 60L, 60L) }   // il PC è stato riavviato: da capo
+                "pronto" -> { val nome = nomeFile(cosa); File(cartella, nome).delete(); File(cartella, "$nome.parte").delete()
+                    muta(s.chiave) { it.copy(stato = Scaricato.Stato.IN_CODA, file = nome, frazione = 0.0, prima = 0) }
+                    parti(pc) }
+                "nuovo" -> { try { pc.preparaScarico(cosa, s.largo) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { return 300L }; attesa = minOf(attesa ?: 60L, 60L) }   // il PC è stato riavviato: da capo
                 "coda", "preparo" -> { val f = o.optDouble("frazione", 0.0)
                     val passati = Visioni.ora() - (inizi.getOrPut(s.chiave) { Visioni.ora() to f }.first); val fatti = f - inizi.getValue(s.chiave).second
                     val manca = if (fatti > .01) (passati * (1 - f) / fatti).toLong() else 120L
-                    attesa = minOf(attesa ?: Long.MAX_VALUE, manca.coerceIn(30L, 900L))
+                    attesa = minOf(attesa ?: Long.MAX_VALUE, manca.coerceIn(30L, 240L))
                     val prima = o.optInt("prima")
                     if (f != s.frazione || prima != s.prima) cambia(elenco.map { if (it.chiave == s.chiave) it.copy(frazione = f, prima = prima) else it }) }
-                else -> cambia(elenco.map { if (it.chiave == s.chiave) it.copy(stato = Scaricato.Stato.FALLITO) else it })
+                else -> cambia(elenco.map { if (it.chiave == s.chiave) it.copy(stato = Scaricato.Stato.FALLITO, motivo = Motivo.PREPARO) else it })
             }
         }
         return attesa
     }
     private val inizi = HashMap<String, Pair<Double, Double>>()
 
-    private fun rifai(pc: Pc, s: Scaricato, cavo: String?) {
-        val cosa = s.cosa ?: return
-        val dove = elenco.indexOf(s)
-        togli(s.chiave)
-        scarica(pc, cosa, s.titolo, s.sotto, s.poster, s.automatico, cavo, s.largo, s.ambito, s.comera)
-        val nuovo = elenco.last()   // resta al suo posto nell'elenco, con quello che si sapeva
-        cambia(elenco.dropLast(1).toMutableList().apply { add(dove.coerceIn(0, size), nuovo.copy(posizione = s.posizione, quando = s.quando, durata = s.durata, segmenti = s.segmenti)) })
-    }
+    private fun nomeFile(cosa: Cosa) = cosa.chiave.replace(Regex("[^A-Za-z0-9]+"), "_").take(80) + "_" + Integer.toHexString(cosa.chiave.hashCode()) + ".video"
 
-    /** Cavo appena collegato: ciò che aspetta, o è appena partito, passa da lì. Quello già a buon punto finisce com'è. */
+    /** Cavo appena collegato: tutto ciò che manca passa da lì, riprendendo da dov'era. */
     fun suCavo(pc: Pc, cavo: String) {
-        aggiorna()
-        elenco.filter { !it.cavo && it.stato != Scaricato.Stato.PRONTO && it.stato != Scaricato.Stato.PREPARO && it.percentuale < 50 }.forEach { rifai(pc, it, cavo) }
+        val quali = elenco.filter { !it.cavo && it.stato != Scaricato.Stato.PRONTO && it.stato != Scaricato.Stato.PREPARO }.map { it.chiave }.toSet()
+        if (quali.isEmpty()) return
+        cambia(elenco.map { if (it.chiave !in quali) it else it.copy(cavo = true, motivo = "", stato = if (it.stato == Scaricato.Stato.IN_PAUSA) it.stato else Scaricato.Stato.IN_CODA) })
+        quali.forEach { motore.dimentica(it); motore.lascia(it) }
+        parti(pc)
     }
 
-    /** Cavo staccato a metà: si riparte dalla rete di casa. */
-    fun senzaCavo(pc: Pc) = elenco.filter { it.cavo && it.stato != Scaricato.Stato.PRONTO }.forEach { rifai(pc, it, null) }
+    /** Cavo staccato a metà: si continua dalla rete di casa. */
+    fun senzaCavo(pc: Pc) { elenco.filter { it.cavo && it.stato != Scaricato.Stato.PRONTO }.forEach { senzaCavo(it.chiave) }; parti(pc) }
+    internal fun senzaCavo(chiave: String) {
+        muta(chiave) { it.copy(cavo = false, stato = if (it.stato == Scaricato.Stato.IN_CORSO) Scaricato.Stato.IN_CODA else it.stato) }
+        motore.dimentica(chiave); motore.lascia(chiave)
+    }
+
+    // ---------------------------------------------------------------- pausa e precedenza
+    fun pausa(chiave: String) {
+        muta(chiave) { if (it.aperto) it.copy(stato = Scaricato.Stato.IN_PAUSA, motivo = "") else it }
+        motore.lascia(chiave)
+    }
+    fun pausaTutti() = elenco.filter { it.aperto }.forEach { pausa(it.chiave) }
+    fun riprendi(pc: Pc?, chiave: String) {
+        // Messo in pausa mentre il PC lo preparava: si torna a chiedergli a che punto è.
+        muta(chiave) { if (it.stato == Scaricato.Stato.IN_PAUSA) it.copy(stato = if (it.file == IN_PREPARAZIONE) Scaricato.Stato.PREPARO else Scaricato.Stato.IN_CODA) else it }
+        motore.dimentica(chiave)
+        parti(pc)
+    }
+    fun riprendiTutti(pc: Pc?) = elenco.filter { it.stato == Scaricato.Stato.IN_PAUSA }.forEach { riprendi(pc, it.chiave) }
+
+    /** Di nuovo, tenendo il pezzo già preso: sul PC non si riparte da capo. */
+    fun riprova(pc: Pc?, chiave: String) {
+        muta(chiave) { if (it.stato == Scaricato.Stato.FALLITO) it.copy(stato = if (it.file == IN_PREPARAZIONE) Scaricato.Stato.PREPARO else Scaricato.Stato.IN_CODA, motivo = "") else it }
+        motore.dimentica(chiave)
+        parti(pc)
+    }
+
+    /** Questo prima degli altri: quello che stava scaricando si ferma dov'è e riprende dopo. */
+    fun primaQuesto(pc: Pc?, chiave: String) {
+        val s = elenco.firstOrNull { it.chiave == chiave && it.aperto } ?: return
+        val senza = elenco - s
+        val dove = senza.indexOfFirst { it.aperto }.let { if (it < 0) senza.size else it }
+        cambia(senza.toMutableList().apply { add(dove, s) })
+        riprendi(pc, chiave)
+        if (elenco.any { it.chiave == chiave && it.daPrendere }) elenco.filter { it.chiave != chiave && it.stato == Scaricato.Stato.IN_CORSO }.forEach { rimettiInCoda(it.chiave); motore.lascia(it.chiave) }
+        parti(pc)
+    }
+
+    // ---------------------------------------------------------------- ciò che racconta il motore
+    internal fun inCorso(chiave: String) = muta(chiave) { if (it.daPrendere) it.copy(stato = Scaricato.Stato.IN_CORSO, motivo = "") else it }
+    internal fun misura(v: Long) { if (v != velocita) velocita = v }
+    internal fun avanti(chiave: String, byte: Long, totale: Long, firma: String, v: Long) {
+        val s = elenco.firstOrNull { it.chiave == chiave && it.stato == Scaricato.Stato.IN_CORSO } ?: return
+        val nuovo = s.copy(byte = byte, totale = totale, firma = firma)
+        misura(v)
+        // I byte li sa il file: nel registro si scrive solo quando cambia qualcos'altro.
+        if (s.firma != firma || s.totale != totale) muta(chiave) { nuovo } else elenco = elenco.map { if (it === s) nuovo else it }
+    }
+    internal fun rimettiInCoda(chiave: String, motivo: String = "") { misura(0); muta(chiave) { if (it.stato == Scaricato.Stato.IN_CORSO) it.copy(stato = Scaricato.Stato.IN_CODA, motivo = motivo, byte = parte(it).length()) else it } }
+    internal fun fallito(chiave: String, motivo: String) { misura(0); muta(chiave) { if (it.daPrendere) it.copy(stato = Scaricato.Stato.FALLITO, motivo = motivo, byte = parte(it).length()) else it } }
+    internal fun finito(chiave: String, totale: Long) {
+        val s = elenco.firstOrNull { it.chiave == chiave } ?: return
+        file(s).delete()
+        // Un file più corto del previsto non è pronto.
+        val intero = parte(s).length() == totale && parte(s).renameTo(file(s))
+        muta(chiave) { it.copy(stato = if (intero) Scaricato.Stato.PRONTO else Scaricato.Stato.FALLITO, byte = if (intero) totale else 0, totale = totale, motivo = if (intero) "" else Motivo.ALTRO) }
+    }
+    /** Può partire da questa rete? */
+    internal fun strada(s: Scaricato, rete: ReteCasa.Stato) = s.cavo || rete == ReteCasa.Stato.LIBERA || rete == ReteCasa.Stato.A_CONSUMO && !soloWifi
+    internal fun rete(rete: ReteCasa.Stato) {
+        val wifi = soloWifi && rete == ReteCasa.Stato.A_CONSUMO
+        val dopo = elenco.map { s -> when {
+            s.stato == Scaricato.Stato.IN_CODA && wifi && !s.cavo -> s.copy(stato = Scaricato.Stato.IN_ATTESA_WIFI)
+            s.stato == Scaricato.Stato.IN_ATTESA_WIFI && (!wifi || s.cavo) -> s.copy(stato = Scaricato.Stato.IN_CODA)
+            else -> s } }
+        if (dopo != elenco) cambia(dopo)
+    }
 
     /** Gli episodi «sempre pronti» non riusciti: si ritenta da soli, al massimo una volta all'ora. */
     fun daRiprovare(adesso: Double = Visioni.ora()): Set<String> = elenco.filter { it.automatico && it.stato == Scaricato.Stato.FALLITO && adesso - (provati[it.chiave] ?: 0.0) > 3600 }.map { it.chiave }.toSet()
@@ -224,8 +304,9 @@ class Scarichi private constructor(private val contesto: Context) {
     fun togli(chiave: String) {
         val s = elenco.firstOrNull { it.chiave == chiave } ?: return
         if (s.lavoro >= 0) runCatching { servizio.remove(s.lavoro) }   // ferma e cancella anche il pezzo già scaricato
-        file(s).delete()
         cambia(elenco - s)
+        motore.lascia(chiave); motore.dimentica(chiave)
+        file(s).delete(); parte(s).delete()
     }
 
     /** Lo cancella chi guarda, non una regola: resta cancellato. */
@@ -244,33 +325,22 @@ class Scarichi private constructor(private val contesto: Context) {
         if (di(cosa) != null) cambia(elenco.map { if (it.chiave == cosa.chiave) cambiaVoce(it) else it })
     }
 
-    /** Rilegge l'avanzamento. true se qualcosa è ancora in corso. */
-    fun aggiorna(): Boolean {
-        val aperti = elenco.filter { it.stato != Scaricato.Stato.PRONTO && it.stato != Scaricato.Stato.FALLITO && it.stato != Scaricato.Stato.PREPARO }
-        if (aperti.isEmpty()) return false
-        val nuovi = HashMap<Long, Triple<Scaricato.Stato, Long, Long>>()
-        servizio.query(DownloadManager.Query().setFilterById(*aperti.map { it.lavoro }.toLongArray()))?.use { c ->
-            fun n(k: String) = c.getLong(c.getColumnIndexOrThrow(k))
-            while (c.moveToNext()) {
-                val stato = when (n(DownloadManager.COLUMN_STATUS).toInt()) {
-                    DownloadManager.STATUS_SUCCESSFUL -> Scaricato.Stato.PRONTO
-                    DownloadManager.STATUS_FAILED -> Scaricato.Stato.FALLITO
-                    DownloadManager.STATUS_RUNNING -> Scaricato.Stato.IN_CORSO
-                    DownloadManager.STATUS_PAUSED -> if (n(DownloadManager.COLUMN_REASON).toInt() == DownloadManager.PAUSED_QUEUED_FOR_WIFI) Scaricato.Stato.IN_ATTESA_WIFI else Scaricato.Stato.IN_CODA
-                    else -> if (aspettaWifi) Scaricato.Stato.IN_ATTESA_WIFI else Scaricato.Stato.IN_CODA
-                }
-                nuovi[n(DownloadManager.COLUMN_ID)] = Triple(stato, n(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR), n(DownloadManager.COLUMN_TOTAL_SIZE_BYTES).coerceAtLeast(0))
-            }
-        }
-        val dopo = elenco.map { s ->
-            if (s !in aperti) return@map s
-            val v = nuovi[s.lavoro] ?: Triple(Scaricato.Stato.FALLITO, s.byte, s.totale)
-            // Un file più corto del previsto non è pronto, qualunque cosa dica Android.
-            val intero = v.third <= 0 || file(s).length() == v.third
-            s.copy(stato = if (v.first == Scaricato.Stato.PRONTO && !intero) Scaricato.Stato.FALLITO else v.first, byte = v.second, totale = v.third)
-        }
+    /** Fino alla versione 2.0.0-beta.1 scaricava Android: ciò che ha finito resta, ciò che era a metà passa al motore e riparte. */
+    private fun raccogli(voci: List<Scaricato>): List<Scaricato> = voci.map { s ->
+        if (s.stato == Scaricato.Stato.PRONTO || s.stato == Scaricato.Stato.PREPARO) return@map s
+        if (s.lavoro < 0) return@map s.copy(byte = parte(s).length(), stato = if (s.stato == Scaricato.Stato.IN_CORSO) Scaricato.Stato.IN_CODA else s.stato)
+        if (s.stato == Scaricato.Stato.FALLITO) { runCatching { servizio.remove(s.lavoro) }; return@map s.copy(lavoro = -1, byte = 0) }
+        val finito = runCatching { servizio.query(DownloadManager.Query().setFilterById(s.lavoro))?.use { c ->
+            if (!c.moveToFirst() || c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) != DownloadManager.STATUS_SUCCESSFUL) null
+            else c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)) } }.getOrNull()
+        if (finito != null && finito > 0 && file(s).length() == finito) return@map s.copy(stato = Scaricato.Stato.PRONTO, byte = finito, totale = finito)
+        runCatching { servizio.remove(s.lavoro) }
+        s.copy(lavoro = -1, stato = Scaricato.Stato.IN_CODA, byte = 0)
+    }
+
+    private fun muta(chiave: String, come: (Scaricato) -> Scaricato) {
+        val dopo = elenco.map { if (it.chiave == chiave) come(it) else it }
         if (dopo != elenco) cambia(dopo)
-        return dopo.any { it.stato != Scaricato.Stato.PRONTO && it.stato != Scaricato.Stato.FALLITO }
     }
 
     private fun cambia(nuovo: List<Scaricato>) {
@@ -287,6 +357,7 @@ class Scarichi private constructor(private val contesto: Context) {
     }.getOrDefault(emptyMap())
 
     companion object {
+        private const val IN_PREPARAZIONE = "in-preparazione"
         @Volatile private var unico: Scarichi? = null
         fun di(contesto: Context): Scarichi = unico ?: synchronized(this) { unico ?: Scarichi(contesto.applicationContext).also { unico = it } }
         internal fun nuovoPerProve(contesto: Context) = Scarichi(contesto.applicationContext)

@@ -328,7 +328,7 @@ class SchermateTest {
     @Test fun scaricati() {
         val voci = listOf(scaricato(Scaricato.Stato.PRONTO), scaricato(Scaricato.Stato.IN_CORSO, "film/orbita", "Orbita zero", "2024"), scaricato(Scaricato.Stato.IN_ATTESA_WIFI, "film/laserra", "La serra d'inverno", "2019"))
         mostra { SchermataScaricati(voci, 120_000_000_000, mapOf("nebbia" to 3), mapOf("nebbia" to "Le città di nebbia"), gesti.indietro, { fatti += "guarda ${it.chiave}" }, { fatti += "togli ${it.chiave}" }, { fatti += "smetti $it" },
-            ScelteScarichi(EliminaVisti.AUTOMATICI, 0, { fatti += "elimina $it" }, { fatti += "limite $it" }, true, { fatti += "wifi $it" })) { fatti += "tutti" } }
+            ScelteScarichi(EliminaVisti.AUTOMATICI, 0, { fatti += "elimina $it" }, { fatti += "limite $it" }, true, { fatti += "wifi $it" }), gestisci = gestione()) { fatti += "tutti" } }
         foto("11-scaricati")
         pagina.onNodeWithText("Annulla tutti (2)").performClick()
         pagina.onNodeWithText("S01E05 · Sirene\nRiprendi 16:57").performClick()
@@ -340,6 +340,33 @@ class SchermateTest {
         pagina.onNodeWithText("Tutti").performClick()
         pagina.onNodeWithText("20 GB").performClick()
         assertEquals(listOf("tutti", "guarda serie/nebbia/1/5", "togli film/orbita", "wifi false", "elimina TUTTI", "limite 20"), fatti)
+    }
+
+    private fun gestione() = GestisciScarichi({ fatti += "pausa ${it.chiave}" }, { fatti += "riprendi ${it.chiave}" }, { fatti += "prima ${it.chiave}" }, { fatti += "tutti fermi $it" }, { v -> fatti += "togli ${v.size}" })
+
+    @Test fun pausaPrecedenzaESerie() {
+        val voci = (1..5).map { scaricato(Scaricato.Stato.PRONTO, "serie/nebbia/1/$it", sotto = "S01E0$it").copy(visto = it < 3, posizione = 0.0) } + listOf(
+            scaricato(Scaricato.Stato.IN_CORSO, "film/orbita", "Orbita zero", "2024"), scaricato(Scaricato.Stato.IN_PAUSA, "film/laserra", "La serra d'inverno", "2019"),
+            scaricato(Scaricato.Stato.IN_CODA, "film/ilfaro", "Il faro", "2021"), scaricato(Scaricato.Stato.FALLITO, "film/laghi", "Tre laghi", "2020").copy(motivo = Motivo.SPAZIO), scaricato(Scaricato.Stato.PRONTO, "film/molo", "Il molo", "2018"))
+        mostra { SchermataScaricati(voci, 120_000_000_000, emptyMap(), emptyMap(), gesti.indietro, { fatti += "guarda ${it.chiave}" }, {}, {}, null, 10_000_000, gestione()) }
+        foto("11d-scaricati-pausa-e-serie")
+        pagina.onNodeWithText("Mancano 3 min", substring = true).assertExists()
+        pagina.onNodeWithText("Pausa a tutti").performClick()
+        pagina.onNodeWithContentDescription("Pausa, Orbita zero 2024").performClick()
+        pagina.onNodeWithContentDescription("Scarica prima questo, Orbita zero 2024").assertDoesNotExist()   // it is already the first
+        val elenco = pagina.onAllNodes(hasScrollToNodeAction()).onFirst()
+        fun tocca(nome: String) { elenco.performScrollToNode(hasContentDescription(nome)); pagina.onNodeWithContentDescription(nome).performClick() }
+        tocca("Riprendi, La serra d'inverno 2019")
+        tocca("Scarica prima questo, Il faro 2021")
+        tocca("Riprova, Tre laghi 2020")
+        elenco.performScrollToNode(androidx.compose.ui.test.hasText("5 episodi", substring = true))
+        pagina.onNodeWithText("S01E03").assertDoesNotExist()   // a long series stays closed
+        pagina.onNodeWithText("5 episodi", substring = true).performClick()
+        tocca("Togli tutta la serie (${peso(5 * 3_200_000_000)}), Le città di nebbia")
+        foto("11e-togli-la-serie")
+        assertTrue("asked before removing", fatti.none { it.startsWith("togli") })
+        pagina.onNodeWithText("Sì, togli 5 episodi").performClick()
+        assertEquals(listOf("tutti fermi true", "pausa film/orbita", "riprendi film/laserra", "prima film/ilfaro", "guarda film/laghi", "togli 5"), fatti)
     }
 
     @Test fun scaricatiInCoda() {

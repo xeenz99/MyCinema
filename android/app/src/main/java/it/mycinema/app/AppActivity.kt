@@ -158,7 +158,8 @@ class AppActivity : ComponentActivity() {
         fermataDa = 0
         ritorni++
         runCatching { getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(rete) }
-        ambito.launch { while (visibile) { scarichi.aggiorna(); delay(1500) } }
+        scarichi.motore.dimentica()   // chi apre l'app non aspetta il prossimo tentativo
+        ambito.launch { while (visibile) { scarichi.parti(pc); delay(5000) } }   // riprende ciò che era rimasto; se sta già lavorando non cambia niente
         ambito.launch { while (visibile) { seguiCavo(); delay(5000) } }
         ambito.launch { while (visibile) { pc?.let { scarichi.avanzaPreparati(it) }; delay(5000) } }
     }
@@ -888,14 +889,25 @@ class AppActivity : ComponentActivity() {
         preferenze++
         // Quelli fermi per la rete ripartono con la nuova regola.
         val p = pc
-        if (!solo && p != null) scarichi.elenco.filter { it.stato == Scaricato.Stato.IN_ATTESA_WIFI }.forEach { s -> s.cosa?.let { c -> scarichi.togli(s.chiave); scarichi.scarica(p, c, s.titolo, s.sotto, s.poster, s.automatico, largo = s.largo, ambito = s.ambito) } }
+        if (!solo && p != null) scarichi.parti(p)
+        Avvisi.riprendiScarichi(this)
     }) }
 
     @Composable
     private fun Scaricati(indietro: (() -> Unit)?) = SchermataScaricati(scarichi.elenco, scarichi.spazioLibero(), scarichi.seguite,
         libreria()?.let { h -> (h.serie + h.anime).associate { it.id to it.titolo } }.orEmpty(), indietro,
-        { s -> val c = s.cosa; if (c != null) { if (s.stato == Scaricato.Stato.FALLITO) scarica(c, s.titolo, s.sotto, s.poster) else guarda(c, s.titolo + if (c is Cosa.Episodio) " · " + sigla(c.st, c.ep) else "") } },
-        ::togliScarico, { gesti.segui(it, 0) }, scelteScarichi(), ::annullaTutti)
+        { s -> val c = s.cosa; if (c != null) { if (s.stato == Scaricato.Stato.FALLITO) scarichi.riprova(pc, s.chiave) else guarda(c, s.titolo + if (c is Cosa.Episodio) " · " + sigla(c.st, c.ep) else "") } },
+        ::togliScarico, { gesti.segui(it, 0) }, scelteScarichi(), scarichi.velocita, gestisciScarichi, ::annullaTutti)
+
+    private val gestisciScarichi = GestisciScarichi({ s -> scarichi.pausa(s.chiave) }, { s -> scarichi.riprendi(pc, s.chiave) }, ::primaQuesto,
+        { fermi -> if (fermi) scarichi.pausaTutti() else scarichi.riprendiTutti(pc) }, { tutti -> tutti.forEach(::togliScarico) })
+
+    /** Sul telefono passa avanti subito; se è ancora da preparare, passa avanti anche nella fila del PC. */
+    private fun primaQuesto(s: Scaricato) {
+        scarichi.primaQuesto(pc, s.chiave)
+        val p = pc; val c = s.cosa
+        if (p != null && c != null && s.largo > 0 && scarichi.di(c)?.stato == Scaricato.Stato.PREPARO) SCRITTURE.launch { runCatching { p.preparaScarico(c, s.largo, primo = true) }; scarichi.avanzaPreparati(p) }
+    }
 
     @Composable
     private fun Impostazioni(p: Pc) {

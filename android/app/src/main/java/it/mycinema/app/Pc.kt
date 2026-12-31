@@ -57,6 +57,7 @@ class MyCinemaApp : Application() {
         super.onCreate()
         Registro.apri(this)
         SessioneApp.apri(this)
+        ReteCasa.apri(this)
         Ascolto.apri(this)
     }
 }
@@ -83,6 +84,7 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
     val origine: String = URL(indirizzo).let { u ->
         "${u.protocol}://${u.host}" + if (u.port == -1 || u.port == u.defaultPort) "" else ":${u.port}"
     }
+    private val rete = ReteCasa.adatta(RETE.newBuilder(), URL(indirizzo).host).build()
     val agente = "MyCinemaAndroid/$versione (Linux; Android ${Build.VERSION.RELEASE}; ${Build.MODEL})"
 
     suspend fun home() = leggiHome(chiedi("/api/home"))
@@ -164,7 +166,7 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
             val conto = MessageDigest.getInstance("SHA-256")
             var letti = 0L
             // Il PC può doverla prima prendere da GitHub: qui si aspetta più del solito.
-            RETE.newBuilder().readTimeout(3, TimeUnit.MINUTES).build().newCall(richiesta.build()).execute().use { r ->
+            rete.newBuilder().readTimeout(3, TimeUnit.MINUTES).build().newCall(richiesta.build()).execute().use { r ->
                 if (r.code == 403) throw PinRichiesto()
                 if (r.code != 200) return@withContext false
                 r.body!!.byteStream().use { da -> parte.outputStream().use { a ->
@@ -208,7 +210,7 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
     fun scarico(cosa: Cosa, da: String = origine, adatto: Int = 0): String = "$da/api/scarica?" + chi(cosa) + if (adatto > 0) "&adatto=$adatto" else ""
     /** Quanto pesa e a che punto è: [largo] chiede quanto peserebbe adattato, [adatto] parla della copia già scelta. */
     suspend fun statoScarico(cosa: Cosa, largo: Int = 0, adatto: Int = 0) = chiedi("/api/scarica_stato?" + chi(cosa) + "&apple=0" + (if (largo > 0) "&largo=$largo" else "") + if (adatto > 0) "&adatto=$adatto" else "")
-    suspend fun preparaScarico(cosa: Cosa, adatto: Int) = chiedi("/api/scarica_prepara", corpo(cosa).put("adatto", adatto)).optBoolean("ok")
+    suspend fun preparaScarico(cosa: Cosa, adatto: Int, primo: Boolean = false) = chiedi("/api/scarica_prepara", corpo(cosa).put("adatto", adatto).put("primo", primo)).optBoolean("ok")
     suspend fun annullaScarico(cosa: Cosa, largo: Int = 0) = chiedi("/api/scarica_annulla", corpo(cosa).put("adatto", largo)).optBoolean("ok")
 
     private fun chi(cosa: Cosa) = when (cosa) {
@@ -227,7 +229,7 @@ class Pc(val indirizzo: String, private val versione: String, private val sessio
         intestazioni().forEach { (k, v) -> richiesta.header(k, v) }
         if (corpo != null) richiesta.post(corpo.toString().toRequestBody("application/json".toMediaType()))
         try {
-            RETE.newCall(richiesta.build()).execute().use { r ->
+            rete.newCall(richiesta.build()).execute().use { r ->
                 if (r.code == 403) throw PinRichiesto()
                 if (r.code != 200) throw RispostaInattesa(runCatching { JSONObject(r.peekBody(4096).string()).testo("errore") }.getOrNull()?.ifEmpty { null } ?: "HTTP ${r.code}")
                 val dati = r.body!!.source()

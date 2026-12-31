@@ -1,6 +1,5 @@
 package it.mycinema.app
 
-import android.app.DownloadManager
 import android.content.Context
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
@@ -17,7 +16,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
 import java.util.Locale
@@ -128,17 +126,13 @@ class SincroniaTest {
         scarichi.scarica(pc, film, "Il faro", "2021", null)
         scarichi.scarica(pc, film, "Il faro", "2021", null)   // due tocchi, uno scaricamento solo
         val s = scarichi.elenco.single()
-        val gestore = shadowOf(contesto.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager)
-        assertEquals(1, gestore.requestCount)
-        val r = shadowOf(gestore.getRequest(s.lavoro))
-        assertEquals("http://127.0.0.1:${server.port}/api/scarica?film=ilfaro", r.uri.toString())
-        assertTrue(r.requestHeaders.any { it.first == "Cookie" && it.second == "mc=x" })
+        assertEquals(-1L, s.lavoro)
         assertNull(scarichi.pronto(film))
         // Ritrovato dopo un riavvio, e tolto del tutto quando lo si cancella.
         assertEquals(s, Scarichi.nuovoPerProve(contesto).elenco.single())
-        scarichi.file(s).apply { parentFile!!.mkdirs(); writeText("x") }
+        scarichi.file(s).apply { parentFile!!.mkdirs(); writeText("x") }; scarichi.parte(s).writeText("x")
         scarichi.togli(s.chiave)
-        assertFalse(scarichi.file(s).exists())
+        assertFalse(scarichi.file(s).exists()); assertFalse(scarichi.parte(s).exists())
         assertEquals(emptyList<Scaricato>(), Scarichi.nuovoPerProve(contesto).elenco)
     }
 
@@ -163,17 +157,13 @@ class SincroniaTest {
     }
 
     @Test fun conIlCavoSiPassaDaLi() {
-        val gestore = shadowOf(contesto.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager)
-        fun indirizzo() = shadowOf(gestore.getRequest(scarichi.di(film)!!.lavoro)).uri.toString()
         scarichi.scarica(pc, film, "Il faro", "2021", null)
         scarichi.ricorda(film) { it.copy(posizione = 600.0, quando = 5.0) }
         scarichi.suCavo(pc, Cavo.ORIGINE)
-        assertEquals("http://127.0.0.1:47673/api/scarica?film=ilfaro", indirizzo())
         val s = scarichi.di(film)!!
         assertTrue(s.cavo); assertEquals(600.0, s.posizione, 0.0)
         assertTrue(Scarichi.nuovoPerProve(contesto).di(film)!!.cavo)
         scarichi.senzaCavo(pc)
-        assertEquals("http://127.0.0.1:${server.port}/api/scarica?film=ilfaro", indirizzo())
         assertFalse(scarichi.di(film)!!.cavo)
     }
 
@@ -189,7 +179,7 @@ class SincroniaTest {
         fun pc(testo: String) = server.enqueue(MockResponse().setBody(testo))
         pc("""{"ok":true}"""); scarichi.prepara(pc, film, "Il faro", "2021", null, 2340, 5_000_000_000)
         assertEquals(2340, JSONObject(server.takeRequest().body.readUtf8()).getInt("adatto"))
-        assertFalse("non è uno scaricamento di Android", scarichi.aggiorna())
+        assertFalse("tocca ancora al PC", scarichi.di(film)!!.daPrendere)
         pc("""{"stato":"preparo","frazione":0.4}"""); assertEquals(120L, scarichi.avanzaPreparati(pc))
         assertTrue(server.takeRequest().path!!.contains("adatto=2340"))
         assertEquals(40, scarichi.di(film)!!.percentuale)
@@ -200,9 +190,8 @@ class SincroniaTest {
         assertEquals("PC spento: resta in attesa", 300L, dopo.avanzaPreparati(Pc("http://127.0.0.1:9", "1", sessione)))
         pc("""{"stato":"pronto","frazione":1}"""); assertNull(dopo.avanzaPreparati(pc))
         val s = dopo.di(film)!!
-        val gestore = shadowOf(contesto.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager)
         assertEquals(Scaricato.Stato.IN_CODA, s.stato)
-        assertTrue(shadowOf(gestore.getRequest(s.lavoro)).uri.toString().endsWith("adatto=2340"))
+        assertEquals(2340, s.largo); assertTrue(s.file.endsWith(".video"))
     }
 
     @Test fun eliminareQuelliVisti() {

@@ -79,7 +79,7 @@ fun Tema(contenuto: @Composable () -> Unit) = MaterialTheme(
 
 /** Le immagini del PC. La sessione va solo al PC scelto, mai a un altro indirizzo. */
 fun caricatore(contesto: android.content.Context, p: Pc?): coil.ImageLoader = coil.ImageLoader.Builder(contesto.applicationContext).crossfade(true).okHttpClient {
-    okhttp3.OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).addInterceptor { catena ->
+    ReteCasa.adatta(okhttp3.OkHttpClient.Builder(), p?.let { java.net.URL(it.origine).host }.orEmpty()).followRedirects(false).followSslRedirects(false).addInterceptor { catena ->
         val richiesta = catena.request()
         val cookie = if (p != null && richiesta.url.toString().startsWith(p.origine + "/")) p.cookie() else null
         catena.proceed(if (cookie == null) richiesta else richiesta.newBuilder().header("Cookie", cookie).build())

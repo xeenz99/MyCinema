@@ -430,6 +430,15 @@ final class RegoleNuoveProve: XCTestCase {
         XCTAssertEqual(RegoleScarichi.visti(tutti, .automatici, 100_000).map(\.sotto), ["S01E01"])
         XCTAssertTrue(RegoleScarichi.visti(tutti, .tutti, 100_000, inAttesa: Set(tutti.map(\.cosa))).isEmpty)   // the PC does not know yet
     }
+    func testGruppiETempo() {
+        var corre = scaricato(9), film = Scaricato(cosa: .film("orbita"), titolo: "Orbita zero", sotto: "", poster: nil, file: "f.mp4")
+        corre.fase = .corso; corre.byte = 1_000_000_000; corre.totale = 4_000_000_000; film.fase = .pronto
+        XCTAssertEqual(RegoleScarichi.gruppi([scaricato(3), film, scaricato(1), corre]).map { $0.map(\.sotto) }, [["S01E01", "S01E03"], [""]])
+        Lingua.codice = "it"
+        XCTAssertEqual(RegoleScarichi.tempo(corre, 10_000_000), "Mancano 5 min"); XCTAssertEqual(RegoleScarichi.tempo(corre, 600_000), "Mancano 1 h 23 min"); XCTAssertEqual(RegoleScarichi.tempo(corre, 0), "")
+        corre.fase = .pausa
+        XCTAssertTrue(corre.aperto); XCTAssertEqual(PaginaScaricati.stato(corre), "In pausa al 25% di 4.0 GB")
+    }
     @MainActor func testElencoResta() throws {
         let dove = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let a = Scarichi(dove, rete: "")
@@ -589,6 +598,9 @@ final class RegoleNuoveProve: XCTestCase {
         try await foto("12-notifiche", pagina(ContenutoNotifiche(o: J(["voci": [["id": 7, "titolo": "Nuovi episodi usciti", "testo": "Rotaie S01E07", "quando": Date().timeIntervalSince1970 - 7200, "letta": false]]]))))
         try await foto("13-attivita", pagina(ContenutoAttivita(o: J(["in_corso": [["testo": "Cerco le sigle", "dettaglio": "Rotaie S01", "frazione": 0.4]], "finiti": [["ora": "12:10", "testo": "Backup", "ok": true]]]))))
         try await foto("14-scegli-scarico", ScegliScarico(serie: try SchedaSerie(Esempi.di("serie")), stagione: try SchedaSerie(Esempi.di("serie")).stagioni[0], episodio: try SchedaSerie(Esempi.di("serie")).stagioni[0].episodi[3]).environmentObject(s))
+        var voci = (1...5).map { n -> Scaricato in var x = Scaricato(cosa: .episodio(serie: "nebbia", st: 1, ep: n), titolo: "Le città di nebbia", sotto: sigla(1, n), poster: nil, file: "p\(n)"); x.fase = .pronto; x.visto = n < 3; x.totale = 1_400_000_000; return x }
+        for (n, f) in [Scaricato.Fase.corso, .pausa, .coda, .fallito].enumerated() { var x = Scaricato(cosa: .film("p\(n)"), titolo: ["Orbita zero", "La serra d'inverno", "Il faro", "Tre laghi"][n], sotto: "", poster: nil, file: "q\(n)"); x.fase = f; x.byte = 1_000_000_000; x.totale = 4_000_000_000; if f == .fallito { x.errore = "Sul PC non c'è abbastanza spazio libero" }; voci.append(x) }
+        try await foto("18-scaricati", pagina(ScrollView { VStack(alignment: .leading, spacing: 8) { DaFinire(fila: voci.filter { $0.fase != .pronto }) { _ in }; Sezione("Sul telefono"); GruppoSerie(episodi: RegoleScarichi.gruppi(voci)[0], aperto: true) { _ in } } }))
         try await foto("15-impostazioni", pagina(Impostazioni()))
         try await foto("20-telecomando", pagina(ContenutoTelecomando(o: J(["salto_s": 10, "voci": [["sessione": "mc:tv", "nome": "TV del salotto", "tasti": true, "video": ["titolo": "Le città di nebbia S01E04", "pos": 1017, "durata": 2900, "pausa": false, "prima": true, "dopo": true]]]]))))
         try await foto("21-storia", pagina(ContenutoStoria(o: J(["titolo": "Le città di nebbia", "fino": ["st": 1, "ep": 2], "stagioni": [["n": 1, "episodi": [["n": 1, "titolo": "L'arrivo", "trama": "Ada trova il molo vuoto."], ["n": 2, "titolo": "Alta marea", "trama": "Il faro si riaccende."]]]]]))))
@@ -748,6 +760,15 @@ private final class Lette: NSObject, AVPlayerItemLegibleOutputPushDelegate {
         q.soloWifi = false
         let no = await q.scarica(pc, cosa, film.titolo, "", film.poster)
         XCTAssertNil(no)
+        // Paused as soon as it starts: it stays there, then goes on to the end by itself.
+        await q.pausa(cosa)
+        if q.di(cosa)?.fase != .pronto {
+            XCTAssertEqual(q.di(cosa)?.fase, .pausa)
+            try await Task.sleep(nanoseconds: 2_000_000_000)
+            XCTAssertEqual(q.di(cosa)?.fase, .pausa, "a pause is not an error: \(q.di(cosa)?.errore ?? "")")
+            let ancora = await q.riprendi(cosa, pc)
+            XCTAssertNil(ancora)
+        }
         do { try await finche("downloaded", 120) { q.di(cosa)?.fase == .pronto || q.di(cosa)?.fase == .fallito } } catch { XCTFail("download: \(String(describing: q.di(cosa)))"); throw error }
         XCTAssertEqual(q.di(cosa)?.fase, .pronto, q.di(cosa)?.errore ?? "")
         let s = try XCTUnwrap(q.pronto(cosa))

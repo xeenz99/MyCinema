@@ -200,7 +200,7 @@ class Scarichi:
             with self.blocco:
                 l.attese -= 1
 
-    def avvia(self, percorso, info, largo=0):
+    def avvia(self, percorso, info, largo=0, primo=False):
         """Mette in fila la preparazione, se non c'è già, e ritorna subito: Android viene a prendere il file quando è pronto."""
         k, adatto = self._chiave(percorso, largo), adatta(percorso, info, largo) if largo else None
         if largo and not adatto:
@@ -215,7 +215,20 @@ class Scarichi:
                 self.fila.append(l)
                 threading.Thread(target=self._prepara, args=(l,), daemon=True, name="scarico-iphone").start()
             l.richiedenti.add(impostazioni.dispositivo.get())
+            if primo:
+                self._avanti(l)
             return l
+
+    def _avanti(self, l):
+        """Davanti agli altri chiesti dallo stesso telefono. Quello che si sta già preparando finisce, e chi ha chiesto da un altro telefono non perde il posto."""
+        chi = impostazioni.dispositivo.get()
+        if l not in self.fila or l.stato != "coda":
+            return
+        miei = [i for i, x in enumerate(self.fila) if x.stato == "coda" and x is not l and x.richiedenti <= {chi}]
+        if miei and miei[0] < self.fila.index(l):
+            self.fila.remove(l)
+            self.fila.insert(max(miei[0], 1), l)   # il primo sta lavorando, o sta per cominciare
+            self.cambio.notify_all()
 
     def usa(self, file):
         """Un telefono lo sta prendendo: fino a [quando finisce] nessuno lo toglie, nemmeno se un altro l'ha già tutto."""

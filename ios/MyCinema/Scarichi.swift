@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Un video tenuto sul telefono. [posizione] e [visto] sono gli ultimi conosciuti, di qui o di un altro dispositivo.
 struct Scaricato: Codable, Identifiable, Equatable {
-    enum Fase: String, Codable { case coda, preparo, corso, pronto, fallito }
+    enum Fase: String, Codable { case coda, preparo, corso, pronto, fallito, pausa }
     let cosa: Cosa
     let titolo, sotto: String
     let poster: String?
@@ -34,6 +34,24 @@ enum EliminaVisti: String, CaseIterable { case mai, automatici, tutti
 
 /// Le regole degli scaricamenti, le stesse di Android.
 enum RegoleScarichi {
+    /// «Mancano 4 min»; vuoto finché non si sa.
+    static func tempo(_ s: Scaricato, _ velocita: Double) -> String {
+        guard s.fase == .corso, velocita > 0, s.totale > s.byte else { return "" }
+        let m = Int(Double(s.totale - s.byte) / velocita / 60)
+        return m < 1 ? tr("meno di un minuto", "less than a minute left") : m < 60 ? tr("Mancano \(m) min", "\(m) min left") : tr("Mancano \(m / 60) h \(m % 60) min", "\(m / 60) h \(m % 60) min left")
+    }
+    /// I video pronti: più episodi della stessa serie stanno insieme, il resto da solo. Resta l'ordine in cui sono arrivati.
+    static func gruppi(_ elenco: [Scaricato]) -> [[Scaricato]] {
+        var ordine: [String] = [], g: [String: [Scaricato]] = [:]
+        for s in elenco where s.fase == .pronto {
+            let k: String
+            switch s.cosa { case .film(let id): k = "film/" + id; case .episodio(let id, _, _): k = "serie/" + id }
+            if g[k] == nil { ordine.append(k) }
+            g[k, default: []].append(s)
+        }
+        func posto(_ s: Scaricato) -> (Int, Int) { if case .episodio(_, let st, let ep) = s.cosa { return (st, ep) }; return (0, 0) }
+        return ordine.map { k in g[k]!.sorted { posto($0) < posto($1) } }
+    }
     /// Quelli scelti a mano aspettano mezza giornata: il finale si può voler rivedere.
     static func visti(_ presenti: [Scaricato], _ scelta: EliminaVisti, _ adesso: Double, inAttesa: Set<Cosa> = []) -> [Scaricato] {
         presenti.filter { s in
@@ -82,6 +100,12 @@ enum RegoleScarichi {
     /// iOS vuole sapere quando si è finito di ascoltare ciò che è successo ad app chiusa.
     var finitoInSottofondo: (() -> Void)?
     private var salvato = Date.distantPast
+    /// Byte al secondo di quello che sta arrivando; 0 se non si sa.
+    @Published private(set) var velocita = 0.0
+    private var misura: (file: String, byte: Int64, quando: Date)?
+    /// Fermati da qui (pausa, precedenza): la loro interruzione non è un errore.
+    private var fermati: Set<String> = []
+    private nonisolated static func segno(_ s: URLSession, _ t: URLSessionTask) -> String { (s.configuration.identifier ?? "vicina") + "/\(t.taskIdentifier)" }
     private var segue: Task<Void, Never>?
 
     @AppStorage("scarica_solo_wifi") var soloWifi = true
@@ -158,12 +182,8 @@ enum RegoleScarichi {
         elenco.append(s); salva()
         if pc.biglietto.isEmpty { try? await pc.apri() }
         if di(cosa)?.file != s.file { return nil }   // annullato intanto
-        guard let u = pc.scarico(cosa, adatto: s.largo ?? 0) else { togli(cosa); return tr("Il PC non risponde.", "The PC does not answer.") }
-        var r = URLRequest(url: u, timeoutInterval: Scarichi.attesa)
-        // Il biglietto nell'indirizzo vale finché MyCinema resta aperto: se intanto il PC è ripartito, fa entrare la sessione.
-        if let g = pc.gettone { r.setValue("Bearer " + g, forHTTPHeaderField: "Authorization") }
-        r.allowsCellularAccess = !soloWifi; r.allowsExpensiveNetworkAccess = !soloWifi
-        r.setValue("MyCinemaiOS/\(Pc.versione) (iPhone)", forHTTPHeaderField: "User-Agent")
+        guard di(cosa)?.fase != .pausa else { return nil }
+        guard let r = richiesta(pc, s) else { togli(cosa); return tr("Il PC non risponde.", "The PC does not answer.") }
         avvia(rete?.downloadTask(with: r), s.file)
         if let l = poster { Task { await Immagini.qui.tieni(l, pc) } }
         segui(pc)
@@ -197,6 +217,69 @@ enum RegoleScarichi {
         try? FileManager.default.removeItem(at: url(s)); try? FileManager.default.removeItem(at: ripresa(f))
         if let pc, s.fase == .coda || s.fase == .preparo { Task { _ = try? await pc.chiedi("/api/scarica_annulla", corpo: cosa.corpo.merging(["adatto": s.largo ?? 0]) { _, nuovo in nuovo }) } }
     }
+    // ------------------------------------------------------------ pausa e precedenza
+    /// Ferma lo scaricamento tenendo il pezzo già preso. Il PC intanto finisce di preparare: riprendendo non si riparte da capo.
+    private func ferma(_ s: Scaricato) async {
+        for r in rete == nil ? [] : [rete!, vicina] {
+            for t in await r.allTasks where t.taskDescription == s.file {
+                fermati.insert(Scarichi.segno(r, t))
+                guard let t = t as? URLSessionDownloadTask else { t.cancel(); continue }
+                if let d = await t.cancelByProducingResumeData() { try? d.write(to: ripresa(s.file)) }
+            }
+        }
+    }
+    func pausa(_ cosa: Cosa) async {
+        guard let s = di(cosa), s.aperto, s.fase != .pausa else { return }
+        cambia(s.file) { $0.fase = .pausa; $0.errore = "" }
+        velocita = 0
+        await ferma(s)
+    }
+    func pausaTutti() async { for s in elenco.reversed() where s.aperto && s.fase != .pausa { await pausa(s.cosa) } }   // dall'ultimo: il prossimo della fila non fa in tempo a partire
+    /// nil se è ripartito, altrimenti perché no.
+    @discardableResult func riprendi(_ cosa: Cosa, _ pc: Pc) async -> String? {
+        guard let s = di(cosa), s.fase == .pausa else { return nil }
+        return await riparti(s, pc)
+    }
+    func riprendiTutti(_ pc: Pc) async -> String? { for s in elenco where s.fase == .pausa { if let no = await riparti(s, pc) { return no } }; return nil }
+    /// Di nuovo in fila: dal pezzo già preso, o da capo con la stessa copia, senza chiedere altro.
+    private func riparti(_ s: Scaricato, _ pc: Pc) async -> String? {
+        if let d = try? Data(contentsOf: ripresa(s.file)), let rete {
+            try? FileManager.default.removeItem(at: ripresa(s.file))
+            cambia(s.file) { $0.fase = .corso; $0.errore = "" }
+            avvia(rete.downloadTask(withResumeData: d), s.file)
+            return nil
+        }
+        if pc.biglietto.isEmpty { try? await pc.apri() }
+        guard let ora = di(s.cosa), ora.file == s.file, ora.fase == s.fase else { return nil }   // tolto o cambiato intanto
+        guard let r = richiesta(pc, s) else { return tr("Il PC non risponde.", "The PC does not answer.") }
+        cambia(s.file) { $0.fase = .coda; $0.byte = 0; $0.errore = "" }
+        avvia(rete?.downloadTask(with: r), s.file)
+        segui(pc)
+        return nil
+    }
+    /// Questo prima degli altri. iOS li prende nell'ordine in cui li riceve: gli altri si fermano dove sono e tornano in fila dopo di lui.
+    func primaQuesto(_ cosa: Cosa, _ pc: Pc) async -> String? {
+        guard let s = di(cosa), s.aperto else { return nil }
+        let altri = elenco.filter { $0.cosa != cosa && $0.aperto && $0.fase != .pausa }
+        var nuovo = elenco.filter { $0.cosa != cosa }
+        nuovo.insert(s, at: nuovo.firstIndex { $0.aperto } ?? nuovo.count)
+        elenco = nuovo; salva()
+        for x in altri.reversed() { await pausa(x.cosa) }
+        await pausa(cosa)
+        let no = await riprendi(cosa, pc)
+        for x in altri { await riprendi(x.cosa, pc) }
+        return no
+    }
+    private func richiesta(_ pc: Pc, _ s: Scaricato) -> URLRequest? {
+        guard let u = pc.scarico(s.cosa, adatto: s.largo ?? 0) else { return nil }
+        var r = URLRequest(url: u, timeoutInterval: Scarichi.attesa)
+        // Il biglietto nell'indirizzo vale finché MyCinema resta aperto: se intanto il PC è ripartito, fa entrare la sessione.
+        if let g = pc.gettone { r.setValue("Bearer " + g, forHTTPHeaderField: "Authorization") }
+        r.allowsCellularAccess = !soloWifi; r.allowsExpensiveNetworkAccess = !soloWifi
+        r.setValue("MyCinemaiOS/\(Pc.versione) (iPhone)", forHTTPHeaderField: "User-Agent")
+        return r
+    }
+
     func riprova(_ s: Scaricato, _ pc: Pc) async -> String? {
         if let d = try? Data(contentsOf: ripresa(s.file)), let rete {   // da dove si era fermato
             try? FileManager.default.removeItem(at: ripresa(s.file))
@@ -268,7 +351,7 @@ enum RegoleScarichi {
     }
     private func salva() { salvato = Date(); try? JSONEncoder().encode(elenco).write(to: registro, options: .atomic) }
     private func perduti(_ vivi: Set<String>) {
-        for s in elenco where s.fase != .pronto && s.fase != .fallito && !vivi.contains(s.file) { cambia(s.file) { $0.fase = .fallito } }
+        for s in elenco where s.fase != .pronto && s.fase != .fallito && s.fase != .pausa && !vivi.contains(s.file) { cambia(s.file) { $0.fase = .fallito } }
         // I file che nessuno conosce più occuperebbero spazio per sempre.
         let noti = Set(elenco.flatMap { [$0.file, $0.file + ".ripresa"] } + elenco.compactMap { $0.poster.map(Immagini.nome) } + ["elenco.json"])
         for f in (try? FileManager.default.contentsOfDirectory(atPath: cartella.path)) ?? [] where !noti.contains(f) { try? FileManager.default.removeItem(at: cartella.appendingPathComponent(f)) }
@@ -293,9 +376,19 @@ enum RegoleScarichi {
         avvia(vicina.downloadTask(with: richiesta), file)
         return true
     }
+    /// Una media che si aggiorna ogni secondo: un singhiozzo della rete non fa ballare il tempo che manca.
+    private func misurato(_ file: String, _ byte: Int64) {
+        guard let m = misura, m.file == file, byte >= m.byte else { misura = (file, byte, Date()); velocita = 0; return }
+        let passati = Date().timeIntervalSince(m.quando)
+        guard passati >= 1 else { return }
+        let ora = Double(byte - m.byte) / passati
+        velocita = velocita == 0 ? ora : velocita * 0.85 + ora * 0.15
+        misura = (file, byte, Date())
+    }
     private func di(file: String) -> Scaricato? { elenco.first { $0.file == file } }
     private func interrotto(_ file: String, _ e: NSError) {
-        guard elenco.contains(where: { $0.file == file }) else { return }   // tolto da qui
+        guard let s = di(file: file), s.fase != .pausa else { return }   // tolto o messo in pausa da qui
+        velocita = 0
         if let d = e.userInfo[NSURLSessionDownloadTaskResumeData] as? Data { try? d.write(to: ripresa(file)) }
         cambia(file) { if $0.fase != .pronto { $0.fase = .fallito; $0.errore = e.code == NSURLErrorCancelled ? "" : e.localizedDescription } }
     }
@@ -308,12 +401,18 @@ extension Scarichi: URLSessionDownloadDelegate {
     }
     nonisolated func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didWriteData n: Int64, totalBytesWritten b: Int64, totalBytesExpectedToWrite tot: Int64) {
         guard (t.response as? HTTPURLResponse)?.statusCode ?? 200 < 300 else { return }
-        MainActor.assumeIsolated { cambia(t.taskDescription ?? "") { $0.fase = .corso; $0.byte = b; if tot > 0 { $0.totale = tot } } }
+        MainActor.assumeIsolated {
+            let file = t.taskDescription ?? ""
+            guard di(file: file)?.fase != .pausa, !fermati.contains(Scarichi.segno(s, t)) else { return }
+            misurato(file, b)
+            cambia(file) { $0.fase = .corso; $0.byte = b; if tot > 0 { $0.totale = tot } }
+        }
     }
     nonisolated func urlSession(_ s: URLSession, task t: URLSessionTask, didCompleteWithError e: Error?) {
         guard let e = e as NSError? else { return }
         let sottofondo = s.configuration.identifier != nil
         MainActor.assumeIsolated {
+            if fermati.remove(Scarichi.segno(s, t)) != nil { return }
             let file = t.taskDescription ?? ""
             if !sottofondo || !ripiega(file, e, t.originalRequest) { interrotto(file, e) }
         }

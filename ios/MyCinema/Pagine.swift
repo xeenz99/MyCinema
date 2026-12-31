@@ -678,17 +678,11 @@ struct PaginaScaricati: View {
             if stato.muto { TastiSveglia().frame(maxWidth: .infinity).padding(.top, 12) }
             Vuoto(tr("Occupati \(peso(s.occupati)) · liberi \(peso(s.libero))", "Used \(peso(s.occupati)) · free \(peso(s.libero))"))
             if s.elenco.isEmpty { Vuoto(tr("Qui trovi i video tenuti sul telefono: si guardano anche senza PC e senza rete. Usa «Scarica» nella scheda di un film o di un episodio.", "Videos kept on this phone: watch them without the PC and without a network. Use “Download” on a movie or episode.")) }
-            let aperti = s.elenco.filter(\.aperto).count
-            if aperti > 1 { Button(tr("Annulla tutti (\(aperti))", "Cancel all (\(aperti))")) { s.annullaTutti(stato.pc) }.buttonStyle(Pieno(principale: false)).padding(.horizontal, 18) }
-            ForEach(s.elenco) { x in
-                let barra = x.fase == .pronto ? (x.visto || x.durata <= 0 ? 0 : Int(x.posizione * 100 / x.durata)) : x.pct
-                HStack(spacing: 0) {
-                    Button { tocca(x) } label: { Riga(poster: x.poster, titolo: x.titolo, sotto: [x.sotto, PaginaScaricati.stato(x)].filter { !$0.isEmpty }.joined(separator: "\n"), barra: barra) }.buttonStyle(.plain)
-                    if x.aperto {
-                        Button(tr("Annulla", "Cancel")) { s.cancella(x.cosa, stato.pc) }.font(.subheadline.weight(.bold)).foregroundColor(Colori.accento).frame(minWidth: 44, minHeight: 44).padding(.trailing, 14)
-                            .accessibilityLabel(tr("Annulla lo scaricamento di ", "Cancel the download of ") + x.titolo + " " + x.sotto)
-                    } else { Croce(nome: tr("Togli dal telefono ", "Remove from the phone ") + x.titolo + " " + x.sotto) { s.cancella(x.cosa, stato.pc) }.padding(.trailing, 12) }
-                }
+            let fila = s.elenco.filter { $0.fase != .pronto }, gruppi = RegoleScarichi.gruppi(s.elenco)
+            if !fila.isEmpty { DaFinire(fila: fila) { tocca($0) } }
+            if !fila.isEmpty && !gruppi.isEmpty { Sezione(tr("Sul telefono", "On this phone")) }
+            ForEach(gruppi, id: \.[0].cosa) { g in
+                if g.count == 1 { RigaScaricato(x: g[0]) { tocca(g[0]) } } else { GruppoSerie(episodi: g, aperto: g.count <= 4 || gruppi.count == 1) { tocca($0) } }
             }
             if !s.seguite.isEmpty {
                 Sezione(tr("Sempre pronti", "Always ready"))
@@ -702,8 +696,8 @@ struct PaginaScaricati: View {
             VoceConTitolo(titolo: tr("Spazio massimo per i video", "Maximum space for videos"), selezione: $s.limiteGb) { ForEach([0, 10, 20, 50, 100, 200], id: \.self) { Text($0 == 0 ? tr("Nessun limite", "No limit") : "\($0) GB").tag($0) } }
         }
     }
-    static func stato(_ x: Scaricato) -> String {
-        fase(x) + (x.comera == true && !x.visto && x.fase != .fallito ? "\n" + tr("Originale: di questo non c'è una copia più leggera", "Original: there is no lighter copy of this one") : "")
+    static func stato(_ x: Scaricato, _ velocita: Double = 0) -> String {
+        [fase(x), RegoleScarichi.tempo(x, velocita)].filter { !$0.isEmpty }.joined(separator: " · ") + (x.comera == true && !x.visto && x.fase != .fallito ? "\n" + tr("Originale: di questo non c'è una copia più leggera", "Original: there is no lighter copy of this one") : "")
     }
     private static func fase(_ x: Scaricato) -> String {
         switch x.fase {
@@ -711,6 +705,7 @@ struct PaginaScaricati: View {
         case .corso: return tr("Scarico: \(x.pct)% di \(peso(x.totale))", "Downloading: \(x.pct)% of \(peso(x.totale))")
         case .preparo: return tr("Il PC lo prepara: \(x.pct)%", "The PC is preparing it: \(x.pct)%")
         case .coda: return tr("In coda", "In the queue")
+        case .pausa: return x.byte > 0 && x.totale > 0 ? tr("In pausa al \(x.pct)% di \(peso(x.totale))", "Paused at \(x.pct)% of \(peso(x.totale))") : tr("In pausa", "Paused")
         case .fallito: return x.errore.isEmpty ? tr("Interrotto: tocca per riprendere", "Stopped: tap to resume") : x.errore + tr(" · Tocca per riprovare", " · Tap to retry")
         }
     }
@@ -718,6 +713,87 @@ struct PaginaScaricati: View {
     private func tocca(_ x: Scaricato) {
         if x.fase == .pronto { stato.guarda = DaGuardare(cosa: x.cosa, nome: x.titolo + (x.sotto.isEmpty ? "" : " · " + (x.sotto.components(separatedBy: " · ").first ?? "")), da: nil) }
         else if x.fase == .fallito, let pc = stato.pc { Task { if let no = await s.riprova(x, pc) { stato.di(no) } } }
+    }
+}
+
+/// Ciò che manca ancora: pausa, precedenza, di nuovo.
+struct DaFinire: View {
+    @EnvironmentObject var stato: Stato
+    @ObservedObject var s = Scarichi.qui
+    let fila: [Scaricato]
+    let tocca: (Scaricato) -> Void
+    var body: some View {
+        let aperti = fila.filter(\.aperto), vivi = aperti.filter { $0.fase != .pausa }
+        VStack(alignment: .leading, spacing: 0) {
+            Sezione(tr("Da finire", "Not finished"))
+            if aperti.count > 1 {
+                HStack(spacing: 8) {
+                    if vivi.isEmpty { Button(tr("Riprendi tutti", "Resume all")) { fai { await s.riprendiTutti($0) } } } else { Button(tr("Pausa a tutti", "Pause all")) { Task { await s.pausaTutti() } } }
+                    Button(tr("Annulla tutti (\(aperti.count))", "Cancel all (\(aperti.count))")) { s.annullaTutti(stato.pc) }
+                }.buttonStyle(Pieno(principale: false)).padding(.horizontal, 18).padding(.vertical, 6)
+            }
+            ForEach(fila) { x in
+                RigaScaricato(x: x, velocita: s.velocita) { tocca(x) }
+                HStack(spacing: 4) {
+                    if x.fase == .fallito { tasto(tr("Riprova", "Try again"), x) { tocca(x) } }
+                    else if x.fase == .pausa { tasto(tr("Riprendi", "Resume"), x) { fai { await s.riprendi(x.cosa, $0) } } }
+                    else { tasto(tr("Pausa", "Pause"), x) { Task { await s.pausa(x.cosa) } } }
+                    if x.aperto, aperti.count > 1, x.cosa != vivi.first?.cosa { tasto(tr("Scarica prima questo", "Download this first"), x) { fai { await s.primaQuesto(x.cosa, $0) } } }
+                }.padding(.leading, 76)
+            }
+        }
+    }
+    private func fai(_ cosa: @escaping (Pc) async -> String?) {
+        guard let pc = stato.pc else { return stato.di(tr("Il PC non risponde.", "The PC does not answer.")) }
+        Task { if let no = await cosa(pc) { stato.di(no) } }
+    }
+    private func tasto(_ nome: String, _ x: Scaricato, _ premi: @escaping () -> Void) -> some View {
+        Button(nome, action: premi).font(.subheadline.weight(.semibold)).foregroundColor(Colori.accento).padding(.horizontal, 8).frame(minHeight: 44).accessibilityLabel(nome + ", " + x.titolo + " " + x.sotto)
+    }
+}
+
+struct RigaScaricato: View {
+    @EnvironmentObject var stato: Stato
+    let x: Scaricato
+    var velocita = 0.0, inGruppo = false
+    let tocca: () -> Void
+    var body: some View {
+        let barra = x.fase == .pronto ? (x.visto || x.durata <= 0 ? 0 : Int(x.posizione * 100 / x.durata)) : x.pct
+        HStack(spacing: 0) {
+            Button(action: tocca) { Riga(poster: x.poster, titolo: inGruppo ? x.sotto : x.titolo, sotto: [inGruppo ? "" : x.sotto, PaginaScaricati.stato(x, velocita)].filter { !$0.isEmpty }.joined(separator: "\n"), barra: barra) }.buttonStyle(.plain)
+            if x.aperto {
+                Button(tr("Annulla", "Cancel")) { Scarichi.qui.cancella(x.cosa, stato.pc) }.font(.subheadline.weight(.bold)).foregroundColor(Colori.accento).frame(minWidth: 44, minHeight: 44).padding(.trailing, 14)
+                    .accessibilityLabel(tr("Annulla lo scaricamento di ", "Cancel the download of ") + x.titolo + " " + x.sotto)
+            } else { Croce(nome: tr("Togli dal telefono ", "Remove from the phone ") + x.titolo + " " + x.sotto) { Scarichi.qui.cancella(x.cosa, stato.pc) }.padding(.trailing, 12) }
+        }
+    }
+}
+
+struct GruppoSerie: View {
+    @EnvironmentObject var stato: Stato
+    let episodi: [Scaricato]
+    @State var aperto: Bool
+    let tocca: (Scaricato) -> Void
+    @State private var chiedo = false
+    var body: some View {
+        let tutto = peso(episodi.reduce(0) { $0 + $1.totale }), visti = episodi.filter(\.visto).count, n = episodi.count
+        VStack(alignment: .leading, spacing: 0) {
+            Button { aperto.toggle(); chiedo = false } label: {
+                HStack(spacing: 0) {
+                    Riga(poster: episodi[0].poster, titolo: episodi[0].titolo, sotto: tr("\(n) episodi · \(tutto)", "\(n) episodes · \(tutto)") + (visti > 0 ? tr(" · \(visti) visti", " · \(visti) watched") : ""))
+                    Image(systemName: aperto ? "chevron.up" : "chevron.down").foregroundColor(Colori.debole).padding(.trailing, 26)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityHint(aperto ? tr("Nascondi gli episodi", "Hide the episodes") : tr("Mostra gli episodi", "Show the episodes"))
+            if aperto {
+                ForEach(episodi) { x in RigaScaricato(x: x, inGruppo: true) { tocca(x) }.padding(.leading, 14) }
+                HStack(spacing: 8) {
+                    if chiedo {
+                        Button(tr("Sì, togli \(n) episodi", "Yes, remove \(n) episodes")) { for x in episodi { Scarichi.qui.cancella(x.cosa, stato.pc) } }
+                        Button(tr("No, tienili", "No, keep them")) { chiedo = false }
+                    } else { Button(tr("Togli tutta la serie (\(tutto))", "Remove the whole series (\(tutto))")) { chiedo = true } }
+                }.buttonStyle(Pieno(principale: false)).padding(.horizontal, 18).padding(.vertical, 6)
+            }
+        }
     }
 }
 

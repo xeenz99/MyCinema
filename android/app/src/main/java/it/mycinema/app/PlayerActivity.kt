@@ -207,7 +207,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
 
     // ------------------------------------------------------------ player
     private fun creaPlayer() {
-        val rete = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).connectTimeout(8, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
+        val rete = ReteCasa.adatta(OkHttpClient.Builder(), pc?.let { java.net.URL(it.origine).host }.orEmpty()).followRedirects(false).followSslRedirects(false).connectTimeout(8, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
             // La sessione va solo al PC, e segue un accesso rifatto nel frattempo.
             .addInterceptor { catena ->
                 val r = catena.request().newBuilder()

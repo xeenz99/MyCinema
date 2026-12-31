@@ -2695,7 +2695,7 @@ class Server:
             if not info:
                 return {"ok": False, "errore": "non trovato"}
             try:
-                self.scarichi_iphone().avvia(p, info, largo)
+                self.scarichi_iphone().avvia(p, info, largo, primo=corpo.get("primo") is True)
             except scarico_iphone.ErroreScarico as exc:
                 return {"ok": False, "errore": str(exc)}
             return {"ok": True}

@@ -124,7 +124,7 @@ fun RigaTitolo(poster: String?, titolo: String, sotto: String, premi: (() -> Uni
         }
         Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
             Text(titolo, color = Colori.testo, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (sotto.isNotEmpty()) Text(sotto, color = Colori.debole, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (sotto.isNotEmpty()) Text(sotto, color = Colori.debole, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
         }
         destra()
     }
@@ -382,33 +382,70 @@ fun peso(byte: Long): String = if (byte >= 1_000_000_000) String.format(java.uti
 
 class ScelteScarichi(val elimina: EliminaVisti, val limite: Int, val cambiaElimina: (EliminaVisti) -> Unit, val cambiaLimite: (Int) -> Unit, val soloWifi: Boolean = true, val cambiaWifi: (Boolean) -> Unit = {})
 
+/** Che cosa si può fare con gli scaricamenti: [tuttiFermi] true mette in pausa tutto, false riprende. */
+class GestisciScarichi(val pausa: (Scaricato) -> Unit = {}, val riprendi: (Scaricato) -> Unit = {}, val prima: (Scaricato) -> Unit = {}, val tuttiFermi: (Boolean) -> Unit = {}, val togliTutti: (List<Scaricato>) -> Unit = {})
+
+/** I video pronti: più episodi della stessa serie stanno insieme, il resto da solo. Resta l'ordine in cui sono arrivati. */
+fun gruppiPronti(voci: List<Scaricato>): List<List<Scaricato>> = voci.filter { it.stato == Scaricato.Stato.PRONTO }.groupBy { (it.cosa as? Cosa.Episodio)?.serie?.let { s -> "serie/$s" } ?: it.chiave }.values
+    .map { g -> g.sortedWith(compareBy<Scaricato>({ (it.cosa as? Cosa.Episodio)?.st }, { (it.cosa as? Cosa.Episodio)?.ep })) }
+
 @Composable
-fun SchermataScaricati(voci: List<Scaricato>, libero: Long, seguite: Map<String, Int>, nomi: Map<String, String>, indietro: (() -> Unit)?, guarda: (Scaricato) -> Unit, togli: (Scaricato) -> Unit, smetti: (String) -> Unit, scelte: ScelteScarichi? = null, tutti: () -> Unit = {}) =
+fun SchermataScaricati(voci: List<Scaricato>, libero: Long, seguite: Map<String, Int>, nomi: Map<String, String>, indietro: (() -> Unit)?, guarda: (Scaricato) -> Unit, togli: (Scaricato) -> Unit, smetti: (String) -> Unit, scelte: ScelteScarichi? = null,
+                       velocita: Long = 0, gestisci: GestisciScarichi = GestisciScarichi(), tutti: () -> Unit = {}) {
+    val aperte = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    var daTogliere by remember { mutableStateOf<String?>(null) }
+    val contesto = androidx.compose.ui.platform.LocalContext.current
     PaginaElenco(stringResource(R.string.downloads), indietro, opzioni = scelte?.let { x -> {
         Interruttore(stringResource(R.string.wifi_only), stringResource(R.string.wifi_only_help), x.soloWifi, x.cambiaWifi)
         Text(stringResource(R.string.delete_watched), Modifier.padding(start = lato, end = lato, top = 10.dp), color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Pastiglie { listOf(EliminaVisti.MAI to R.string.never, EliminaVisti.AUTOMATICI to R.string.only_automatic, EliminaVisti.TUTTI to R.string.all).forEach { (v, nome) -> Pastiglia(stringResource(nome), v == x.elimina) { x.cambiaElimina(v) } } }
         Scelta(stringResource(R.string.space_limit), listOf(0, 10, 20, 50, 100, 200), x.limite, { if (it == 0) stringResource(R.string.no_limit) else "$it GB" }, x.cambiaLimite)
     } }) {
-        item { Text(stringResource(R.string.space, peso(voci.sumOf { if (it.stato == Scaricato.Stato.PRONTO) it.totale else it.byte }), peso(libero)), Modifier.padding(horizontal = lato, vertical = 4.dp), color = Colori.debole, fontSize = 14.sp) }
+        item { Text(stringResource(R.string.space, peso(voci.sumOf { if (it.stato == Scaricato.Stato.PRONTO) it.totale else it.byte }), peso(libero)), Modifier.padding(horizontal = lato, vertical = 4.dp), color = Colori.debole, fontSize = 13.sp) }
         if (voci.isEmpty()) vuoto(R.string.downloads_empty)
-        val aperti = voci.count { it.aperto }
-        if (aperti > 1) item { Pulsante(stringResource(R.string.cancel_all_downloads, aperti), modifier = Modifier.padding(horizontal = lato, vertical = 6.dp), premi = tutti) }
-        items(voci, key = { it.chiave }) { s ->
-            val pronto = s.stato == Scaricato.Stato.PRONTO
-            val stato = when (s.stato) {
-                Scaricato.Stato.PRONTO -> if (s.visto) stringResource(R.string.watched) else if (s.posizione >= 10) stringResource(R.string.resume_at, orologio(s.posizione.toInt())) else peso(s.totale)
-                Scaricato.Stato.IN_CORSO -> stringResource(R.string.downloading, s.percentuale, peso(s.totale)) + if (s.cavo) " · " + stringResource(R.string.by_cable) else ""
-                Scaricato.Stato.IN_ATTESA_WIFI -> stringResource(R.string.waiting_wifi)
-                Scaricato.Stato.PREPARO -> if (s.prima > 1) stringResource(R.string.in_queue, s.prima) else if (s.prima == 1) stringResource(R.string.next_in_queue) else stringResource(R.string.preparing, s.percentuale)
-                Scaricato.Stato.IN_CODA -> stringResource(R.string.queued)
-                Scaricato.Stato.FALLITO -> stringResource(R.string.download_failed)
-            } + if (s.comera && !s.visto && s.stato != Scaricato.Stato.FALLITO) "\n" + stringResource(R.string.as_it_is) else ""
-            val barra = if (!pronto) s.percentuale else if (!s.visto && s.durata > 0) (s.posizione * 100 / s.durata).toInt() else 0
-            RigaTitolo(s.poster, s.titolo, listOf(s.sotto, stato).filter { it.isNotEmpty() }.joinToString("\n"), if (pronto || s.stato == Scaricato.Stato.FALLITO) ({ guarda(s) }) else null, barra = barra) {
-                val nome = stringResource(if (pronto) R.string.delete_download else R.string.stop_download, s.titolo + " " + s.sotto)
-                if (s.aperto) Text(stringResource(R.string.cancel), Modifier.clip(RoundedCornerShape(999.dp)).clickable(role = Role.Button) { togli(s) }.semantics { contentDescription = nome }.padding(horizontal = 14.dp, vertical = 14.dp), color = Colori.accento, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                else PulsanteIcona(R.drawable.ic_chiudi, nome) { togli(s) }
+        val fila = voci.filter { it.stato != Scaricato.Stato.PRONTO }
+        val aperti = fila.count { it.aperto }
+        if (fila.isNotEmpty()) {
+            sezione(R.string.downloads_open)
+            if (aperti > 1) item {
+                val fermi = fila.none { it.aperto && it.stato != Scaricato.Stato.IN_PAUSA }
+                FlowRow(Modifier.padding(horizontal = lato, vertical = 6.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+                    Pulsante(stringResource(if (fermi) R.string.resume_all else R.string.pause_all), if (fermi) R.drawable.ic_play else R.drawable.ic_pausa) { gestisci.tuttiFermi(!fermi) }
+                    Pulsante(stringResource(R.string.cancel_all_downloads, aperti), premi = tutti)
+                }
+            }
+            val primo = fila.firstOrNull { it.aperto && it.stato != Scaricato.Stato.IN_PAUSA }?.chiave
+            items(fila, key = { it.chiave }) { s ->
+                Column {
+                    RigaScaricato(s, statoScarico(contesto, s, velocita), if (s.stato == Scaricato.Stato.FALLITO) ({ guarda(s) }) else null, togli)
+                    val nome = (s.titolo + " " + s.sotto).trim()
+                    Row(Modifier.padding(start = lato + 58.dp, end = lato), Arrangement.spacedBy(4.dp)) {
+                        if (s.stato == Scaricato.Stato.FALLITO) TastoRiga(stringResource(R.string.retry_download), nome) { guarda(s) }
+                        else if (s.stato == Scaricato.Stato.IN_PAUSA) TastoRiga(stringResource(R.string.resume_download), nome) { gestisci.riprendi(s) }
+                        else TastoRiga(stringResource(R.string.pause_download), nome) { gestisci.pausa(s) }
+                        if (s.aperto && aperti > 1 && s.chiave != primo) TastoRiga(stringResource(R.string.download_first), nome) { gestisci.prima(s) }
+                    }
+                }
+            }
+        }
+        val gruppi = gruppiPronti(voci)
+        if (gruppi.isNotEmpty() && fila.isNotEmpty()) sezione(R.string.on_phone)
+        gruppi.forEach { g ->
+            if (g.size == 1) return@forEach item(key = g[0].chiave) { RigaScaricato(g[0], statoScarico(contesto, g[0]), { guarda(g[0]) }, togli) }
+            val id = "gruppo/" + (g[0].cosa as Cosa.Episodio).serie
+            val aperto = aperte[id] ?: (g.size <= 4 || gruppi.size == 1)
+            item(key = id) {
+                val quanti = stringResource(R.string.episodes_weight, g.size, peso(g.sumOf { it.totale })) + g.count { it.visto }.let { if (it > 0) " · " + stringResource(R.string.watched_count, it) else "" }
+                RigaTitolo(g[0].poster, g[0].titolo, quanti, { aperte[id] = !aperto; daTogliere = null }) { Icon(painterResource(if (aperto) R.drawable.ic_su else R.drawable.ic_giu), stringResource(if (aperto) R.string.close_group else R.string.open_group), Modifier.size(22.dp), tint = Colori.debole) }
+            }
+            if (aperto) {
+                items(g, key = { it.chiave }) { s -> Box(Modifier.padding(start = 14.dp)) { RigaScaricato(s, statoScarico(contesto, s), { guarda(s) }, togli, inGruppo = true) } }
+                item(key = "$id/togli") {
+                    FlowRow(Modifier.padding(start = lato + 14.dp, end = lato, bottom = 10.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+                        if (daTogliere != id) TastoRiga(stringResource(R.string.remove_series, peso(g.sumOf { it.totale })), g[0].titolo) { daTogliere = id }
+                        else { Pulsante(stringResource(R.string.remove_series_yes, g.size)) { daTogliere = null; gestisci.togliTutti(g) }; Pulsante(stringResource(R.string.keep_them)) { daTogliere = null } }
+                    }
+                }
             }
         }
         if (seguite.isNotEmpty()) {
@@ -416,6 +453,23 @@ fun SchermataScaricati(voci: List<Scaricato>, libero: Long, seguite: Map<String,
             items(seguite.toList()) { (id, n) -> RigaAzione(nomi[id] ?: id, stringResource(R.string.kept_ready_stop, n)) { smetti(id) } }
         }
     }
+}
+
+@Composable
+private fun TastoRiga(testo: String, nome: String, premi: () -> Unit) = Text(testo, Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = premi).semantics { contentDescription = "$testo, $nome" }.heightIn(min = 44.dp).padding(horizontal = 10.dp, vertical = 12.dp),
+    color = Colori.accento, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+
+@Composable
+private fun RigaScaricato(s: Scaricato, stato: String, guarda: (() -> Unit)?, togli: (Scaricato) -> Unit, inGruppo: Boolean = false) {
+    val pronto = s.stato == Scaricato.Stato.PRONTO
+    val barra = if (!pronto) (if (s.stato == Scaricato.Stato.IN_PAUSA && s.totale > 0) (s.byte * 100 / s.totale).toInt() else s.percentuale) else if (!s.visto && s.durata > 0) (s.posizione * 100 / s.durata).toInt() else 0
+    val tutto = stato + if (s.comera && !s.visto && s.stato != Scaricato.Stato.FALLITO) "\n" + stringResource(R.string.as_it_is) else ""
+    RigaTitolo(s.poster, if (inGruppo) s.sotto else s.titolo, listOf(if (inGruppo) "" else s.sotto, tutto).filter { it.isNotEmpty() }.joinToString("\n"), guarda, barra = barra) {
+        val nome = stringResource(if (pronto) R.string.delete_download else R.string.stop_download, s.titolo + " " + s.sotto)
+        if (s.aperto) Text(stringResource(R.string.cancel), Modifier.clip(CircleShape).clickable(role = Role.Button) { togli(s) }.semantics { contentDescription = nome }.padding(horizontal = 14.dp, vertical = 14.dp), color = Colori.accento, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        else PulsanteIcona(R.drawable.ic_chiudi, nome) { togli(s) }
+    }
+}
 
 // ---------------------------------------------------------------- strumenti di MyCinema
 @Composable

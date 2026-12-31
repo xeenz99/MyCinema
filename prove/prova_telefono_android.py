@@ -474,6 +474,11 @@ class Prova:
             print(adb("shell", "content query --uri content://downloads/all_downloads --projection _id:status:numfailed:control:allow_metered:errorMsg")[:800])
             raise
         t.foto("scaricato")
+        attivi = adb("shell", "dumpsys activity services it.mycinema.app")
+        if "ServizioScarichi" in attivi and "isForeground=true" in attivi:
+            time.sleep(4)
+            if "ServizioScarichi" in adb("shell", "dumpsys activity services it.mycinema.app"):
+                raise Fallita("the download service is still there after the last download")
 
     def cancellato(self):
         """An episode deleted from «Downloads» is no longer marked as downloaded on the page of its series."""

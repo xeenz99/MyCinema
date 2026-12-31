@@ -522,6 +522,15 @@ const FILE_HOME = {
   film: elementi => fila(tr("menu.film", "Film"), elementi, t => cardTitolo(t), { tutti: "#/elenco/film", icona: ICONE.m_film, descrizione: tr("web.tutti_film_raccolta", "Tutti i film della tua raccolta") })
 };
 let refreshHomeInCorso = false;
+/** Un aggiornamento che arriva mentre guardi più in basso non deve spostarti: la riga che hai davanti resta dov'era, anche se sopra ne compare o sparisce una. */
+function tieniFermo(cambia) {
+  const y = contenuto.scrollTop, alto = contenuto.getBoundingClientRect().top;
+  const riga = y > 0 && $$("[id$='-home'], .scopri-home", contenuto).find((r) => r.offsetHeight > 0 && r.getBoundingClientRect().bottom > alto + 90);
+  const prima = riga ? riga.getBoundingClientRect().top : 0;
+  cambia();
+  contenuto.scrollTo({ top: y, behavior: "instant" });
+  if (riga && riga.isConnected && riga.offsetHeight) contenuto.scrollTo({ top: contenuto.scrollTop + riga.getBoundingClientRect().top - prima, behavior: "instant" });
+}
 const firmeFileHome = new Map();
 function aggiornaFilaHome(radice, chiave, elementi) {
   const firma = JSON.stringify(elementi);
@@ -530,7 +539,6 @@ function aggiornaFilaHome(radice, chiave, elementi) {
     firmeFileHome.set(chiave, firma);
     return;
   }
-  const y = contenuto.scrollTop;
   const x = $(".scorri", radice)?.scrollLeft || 0;
   const attivo = document.activeElement;
   const avevaFocus = radice.contains(attivo);
@@ -552,7 +560,6 @@ function aggiornaFilaHome(radice, chiave, elementi) {
     const altro = menu && $$("[data-menu-continua]", radice).find(el => JSON.parse(el.dataset.menuContinua).link === menu);
     (nuovo || altro || (freccia && $(freccia, radice)) || scorrimento || radice).focus({ preventScroll: true });
   }
-  contenuto.scrollTo({ top: y, behavior: "instant" });
   firmeFileHome.set(chiave, firma);
 }
 // ---- aggiornamento di una riga senza ricrearla: restano le stesse schede, cambia solo ciò che è diverso.
@@ -654,7 +661,7 @@ function aggiornaFileHome(d) {
   const radici = chiavi.map(chiave => $(`#${chiave}-home`));
   const vuoto = $("#vuoto-home");
   if (!vuoto || radici.some(radice => !radice)) return false;
-  chiavi.forEach((chiave, i) => aggiornaFilaHome(radici[i], chiave, d[chiave]));
+  tieniFermo(() => chiavi.forEach((chiave, i) => aggiornaFilaHome(radici[i], chiave, d[chiave])));
   vuoto.hidden = !!(d.serie.length || d.anime.length || d.film.length);
   return true;
 }

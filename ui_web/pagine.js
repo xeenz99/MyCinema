@@ -376,7 +376,7 @@ window.avvisiHome = async function () {
       <b>${tr("page.in_riproduzione_su", "Playing on {device}").replace("{device}", esc(x.dove))}</b>: ${esc(x.titolo)}<small data-minuto="${esc(x.sessione + "|" + x.titolo)}">${tr("page.al_minuto", "at minute {minute}").replace("{minute}", x.minuto)}</small></div>
       ${bp(tr("page.sposta_su", "Move to…"), `data-sposta="${esc(x.sessione)}" data-titolo="${esc(x.titolo)}"`)}</div>`);
   }
-  el.innerHTML = parti.join("");
+  tieniFermo(() => { el.innerHTML = parti.join(""); });
   $$("[data-sonno-torna]", el).forEach((b) => b.onclick = () => fai("sonno_torna", { quando: +b.dataset.sonnoTorna }).then(() => avvisiHome()));
   $$("[data-sonno-ignora]", el).forEach((b) => b.onclick = () => fai("sonno_ignora", { quando: +b.dataset.sonnoIgnora }).then(() => avvisiHome()));
   $$("[data-sposta]", el).forEach((b) => b.onclick = () => spostaSu(b.dataset.sposta, b.dataset.titolo));

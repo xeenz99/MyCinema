@@ -1144,6 +1144,10 @@ def verifica_impostazioni_dom():
               esito[nome]=[p.scorso,p.punto,dove(p.href),document.activeElement?.getAttribute('href')===p.href];
               if(!esito[nome][3]) esito[nome+'Eventi']=eventi;
             }
+            // A row above appears or goes away while one looks further down: the row in front stays where it is.
+            await prepara();
+            const ferma=()=>Math.round($('#scopri-libreria').getBoundingClientRect().top), vuota={...HOME,continua:[]}, piena={...HOME};
+            esito.sopra=[ferma()]; aggiornaFileHome(vuota); esito.sopra.push(ferma()); aggiornaFileHome(piena); esito.sopra.push(ferma(), $('#continua-home').offsetHeight);
             const p=await prepara(); await apriScheda(p,'menu');
             $('#barra a[data-pagina="home"]').click(); await casa(); await pausa(400);
             esito.menu=alto();
@@ -1181,6 +1185,7 @@ def verifica_impostazioni_dom():
             scorso, prima, dopo, fuoco = ritorno[modo]   # what counts is where the opened card is on screen
             assert scorso > 300 and all(abs(a - b) <= 2 for a, b in zip(prima, dopo)) and fuoco and ritorno[modo + "Scheda"] == 0, ritorno
         assert ritorno["menu"] == 0, ritorno
+        assert max(ritorno["sopra"][:3]) - min(ritorno["sopra"][:3]) <= 2 and ritorno["sopra"][3] > 100, ritorno["sopra"]
         assert ritorno["voci"] >= 2 and ritorno["dentro"] and ritorno["nuovePrima"] and not ritorno["nuoveDopo"], ritorno
         assert ritorno["chiusa"] and ritorno["portaAlCalendario"], ritorno
         esiti["ritorno_home_campanella"] = ritorno

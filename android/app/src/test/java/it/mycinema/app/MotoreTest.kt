@@ -77,8 +77,9 @@ class MotoreTest {
         val parte = File(contesto.cacheDir, "x.parte").apply { delete() }
         val presa = Presa(OkHttpClient())
         val dove = "http://127.0.0.1:${server.port}/api/scarica?film=x"
-        fun prendi(f: String, atteso: Long = 0, segna: (Long, Long, String) -> Boolean = { _, _, _ -> true }) = presa.prendi(dove, emptyMap(), parte, f, atteso, segna)
-        assertEquals(Esito.Fermato, prendi("") { b, _, _ -> b < 1_000_000 })
+        fun prendi(f: String, atteso: Long = 0, segna: (Long, Long, String) -> Boolean = { _, _, _ -> true }) = presa.prendi(dove, pc.intestazioni(), parte, f, atteso, segna)
+        val primo = prendi("") { b, _, _ -> b < 1_000_000 }
+        assertEquals("${Registro.tutto().takeLast(3)}", Esito.Fermato, primo)
         val preso = parte.length()
         assertTrue(preso in 1_000_000L..2_999_999L)
         assertEquals(Esito.Finito(3_000_000), prendi(firma))

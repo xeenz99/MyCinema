@@ -146,7 +146,9 @@ class Presa(private val rete: OkHttpClient) {
                 return if (fatti == totale && parte.length() == totale) Esito.Finito(totale) else Esito.Riprova
             }
         } catch (e: IOException) {
-            return if (fermata || c.isCanceled()) Esito.Fermato else Esito.Riprova
+            if (fermata || c.isCanceled()) return Esito.Fermato
+            Registro.scrivi("scaricamento interrotto: ${e.javaClass.simpleName} ${e.message.orEmpty()}")
+            return Esito.Riprova
         } finally { chiamata = null }
     }
 

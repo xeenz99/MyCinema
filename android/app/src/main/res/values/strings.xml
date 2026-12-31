@@ -281,6 +281,7 @@
     <string name="no">No</string>
     <string name="by_cable">dal cavo</string>
     <string name="options">Opzioni</string>
+    <string name="options_close">Chiudi le opzioni</string>
     <string name="delete_watched">Elimina quelli già visti</string>
     <string name="never">Mai</string>
     <string name="only_automatic">Solo quelli scaricati da soli</string>

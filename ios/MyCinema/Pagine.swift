@@ -66,6 +66,45 @@ struct Pagina1<C: View>: View {
     var body: some View { ScrollView { LazyVStack(alignment: .leading, spacing: 8, content: contenuto).padding(.bottom, 30) }.navigationTitle(titolo) }
 }
 
+/// Le opzioni di una pagina, come sul PC: chiuse finché non servono, sempre dietro lo stesso pulsante in alto.
+struct ConOpzioni<O: View>: ViewModifier {
+    @ViewBuilder let opzioni: () -> O
+    @State private var aperte = false
+    func body(content: Content) -> some View {
+        content.toolbar { Button { aperte = true } label: { Image(systemName: "slider.horizontal.3").accessibilityLabel(tr("Opzioni", "Options")) } }
+            .sheet(isPresented: $aperte) { FoglioOpzioni(opzioni: opzioni) }
+    }
+}
+struct FoglioOpzioni<O: View>: View {
+    @ViewBuilder let opzioni: () -> O
+    @Environment(\.dismiss) private var chiudi
+    var body: some View {
+        NavigationStack {
+            Form { Section { opzioni() }.listRowBackground(Colori.vetro) }.scrollContentBackground(.hidden).background(Colori.pannello.ignoresSafeArea())
+                .navigationTitle(tr("Opzioni", "Options")).navigationBarTitleDisplayMode(.inline)
+                .toolbar { Button(tr("Fine", "Done")) { chiudi() } }
+        }.foregroundColor(Colori.testo).presentationDetents([.medium])
+    }
+}
+extension View {
+    func opzioni<O: View>(@ViewBuilder _ o: @escaping () -> O) -> some View { modifier(ConOpzioni(opzioni: o)) }
+    /// Un PC più vecchio non dice com'è la scelta: allora non si offre.
+    @ViewBuilder func opzionePc(_ chiave: String, _ valore: Bool?, _ nome: String, _ spiega: String) -> some View {
+        if let v = valore { opzioni { InterruttorePc(chiave: chiave, nome: nome, spiega: spiega, acceso: v) } } else { self }
+    }
+}
+/// Una scelta che sta sul PC: si muove subito e torna com'era se il PC non la accetta.
+struct InterruttorePc: View {
+    @EnvironmentObject var stato: Stato
+    let chiave, nome, spiega: String
+    @State var acceso: Bool
+    var body: some View {
+        Toggle(isOn: Binding(get: { acceso }, set: { v in acceso = v; stato.fai("imposta", ["chiave": chiave, "valore": v]) { acceso = !v } })) {
+            VStack(alignment: .leading, spacing: 3) { Text(nome); Text(spiega).font(.footnote).foregroundColor(Colori.debole) }
+        }
+    }
+}
+
 struct CartaVoce: View {
     let v: Voce
     var body: some View {
@@ -296,7 +335,8 @@ struct ContenutoCalendario: View {
 struct PaginaDaRecuperare: View {
     @EnvironmentObject var stato: Stato
     var body: some View {
-        Lettura(leggi: { try await $0.pagina("da_recuperare").lista("voci").map(DaRecuperare.init) }) { voci in
+        Lettura(leggi: { try await $0.pagina("da_recuperare") }) { o in
+            let voci = o.lista("voci").map(DaRecuperare.init)
             Pagina1(titolo: tr("Da recuperare", "To catch up")) {
                 if voci.isEmpty { Vuoto(tr("La lista è vuota. Aggiungi titoli dalla ricerca o dalle schede.", "The list is empty. Add titles from search or from their page.")) }
                 ForEach(voci) { v in
@@ -304,12 +344,12 @@ struct PaginaDaRecuperare: View {
                         Croce(nome: tr("Togli \(v.nome) dalla lista", "Remove \(v.nome) from the list")) { stato.fai("lista_togli", ["ids": v.ids]) }
                     }
                 }
-            }
+            }.opzionePc("recupera_nuovi", o.d["nuovi"] == nil ? nil : o.si("nuovi"), tr("Ricordami gli episodi appena usciti", "Remind me of episodes just released"), tr("Solo per le serie che segui.", "Only for shows you follow."))
         }
     }
 }
 
-struct PaginaConsigliati: View { var body: some View { Lettura(leggi: { try await $0.pagina("consigliati") }, ancora: { $0.si("calcolo") ? 3 : nil }) { ContenutoConsigliati(o: $0) } } }
+struct PaginaConsigliati: View { var body: some View { Lettura(leggi: { try await $0.pagina("consigliati") }, ancora: { $0.si("calcolo") || $0.si("ricalcolo") ? 3 : nil }) { ContenutoConsigliati(o: $0) } } }
 struct ContenutoConsigliati: View {
     @EnvironmentObject var stato: Stato
     let o: J
@@ -329,7 +369,7 @@ struct ContenutoConsigliati: View {
                     }
                 }
             } else { Vuoto(o.d["tmdb"] == nil || o.si("tmdb") ? tr("CineFresh sta calcolando: fra poco compare qui.", "CineFresh is working on it: it will appear here shortly.") : tr("Per i consigli serve la chiave TMDB nelle impostazioni del PC.", "Suggestions need the TMDB key in the PC settings.")) }
-        }
+        }.opzionePc("consigli_altro", o.d["altro"] == nil ? nil : o.si("altro"), tr("Consigliami anche i titoli più popolari", "Recommend popular titles too"), tr("Spento: solo titoli simili a quelli che hai visto.", "Off: only titles similar to those you watched."))
     }
     static func perche(_ v: Voce) -> String {
         if v.motivo == "tendenza" { return tr("Molto seguito questa settimana", "Popular this week") }
@@ -503,12 +543,10 @@ struct PaginaScaricati: View {
                     HStack { VStack(alignment: .leading) { Text(titolo(id)); Text(tr("Prossimi \(n) episodi", "Next \(n) episodes")).font(.footnote).foregroundColor(Colori.debole) }; Spacer(); Croce(nome: tr("Smetti con ", "Stop ") + titolo(id)) { s.segui(id, 0) } }.padding(.horizontal, 18)
                 }
             }
-            Sezione(tr("Opzioni", "Options"))
-            Riquadro {
-                VoceConTitolo(titolo: tr("Elimina dal telefono i video già visti", "Delete watched videos from the phone"), selezione: $s.elimina) { ForEach(EliminaVisti.allCases, id: \.self) { Text($0.testo).tag($0) } }
-                VoceConTitolo(titolo: tr("Spazio massimo per i video", "Maximum space for videos"), selezione: $s.limiteGb) { ForEach([0, 10, 20, 50, 100, 200], id: \.self) { Text($0 == 0 ? tr("Nessun limite", "No limit") : "\($0) GB").tag($0) } }
-                Toggle(tr("Scarica solo con il Wi-Fi", "Download on Wi-Fi only"), isOn: $s.soloWifi)
-            }
+        }.opzioni {
+            Toggle(tr("Scarica solo con il Wi-Fi", "Download on Wi-Fi only"), isOn: $s.soloWifi)
+            VoceConTitolo(titolo: tr("Elimina dal telefono i video già visti", "Delete watched videos from the phone"), selezione: $s.elimina) { ForEach(EliminaVisti.allCases, id: \.self) { Text($0.testo).tag($0) } }
+            VoceConTitolo(titolo: tr("Spazio massimo per i video", "Maximum space for videos"), selezione: $s.limiteGb) { ForEach([0, 10, 20, 50, 100, 200], id: \.self) { Text($0 == 0 ? tr("Nessun limite", "No limit") : "\($0) GB").tag($0) } }
         }
     }
     static func stato(_ x: Scaricato) -> String {

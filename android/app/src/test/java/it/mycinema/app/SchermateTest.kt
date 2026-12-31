@@ -328,15 +328,18 @@ class SchermateTest {
     @Test fun scaricati() {
         val voci = listOf(scaricato(Scaricato.Stato.PRONTO), scaricato(Scaricato.Stato.IN_CORSO, "film/orbita", "Orbita zero", "2024"), scaricato(Scaricato.Stato.IN_ATTESA_WIFI, "film/laserra", "La serra d'inverno", "2019"))
         mostra { SchermataScaricati(voci, 120_000_000_000, mapOf("nebbia" to 3), mapOf("nebbia" to "Le città di nebbia"), gesti.indietro, { fatti += "guarda ${it.chiave}" }, { fatti += "togli ${it.chiave}" }, { fatti += "smetti $it" },
-            ScelteScarichi(EliminaVisti.AUTOMATICI, 0, { fatti += "elimina $it" }, { fatti += "limite $it" })) { fatti += "tutti" } }
+            ScelteScarichi(EliminaVisti.AUTOMATICI, 0, { fatti += "elimina $it" }, { fatti += "limite $it" }, true, { fatti += "wifi $it" })) { fatti += "tutti" } }
         foto("11-scaricati")
         pagina.onNodeWithText("Annulla tutti (2)").performClick()
         pagina.onNodeWithText("S01E05 · Sirene\nRiprendi 16:57").performClick()
         pagina.onNodeWithContentDescription("Ferma lo scaricamento di Orbita zero 2024").performClick()
-        pagina.onNode(hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Nessun limite"))
+        pagina.onNodeWithText("Nessun limite").assertDoesNotExist()   // the options stay closed until asked for
+        pagina.onNodeWithContentDescription("Opzioni").performClick()
+        foto("11c-scaricati-opzioni")
+        pagina.onNodeWithText("Scarica solo con il Wi-Fi").performClick()
         pagina.onNodeWithText("Tutti").performClick()
         pagina.onNodeWithText("20 GB").performClick()
-        assertEquals(listOf("tutti", "guarda serie/nebbia/1/5", "togli film/orbita", "elimina TUTTI", "limite 20"), fatti)
+        assertEquals(listOf("tutti", "guarda serie/nebbia/1/5", "togli film/orbita", "wifi false", "elimina TUTTI", "limite 20"), fatti)
     }
 
     @Test fun scaricatiInCoda() {
@@ -423,6 +426,30 @@ class SchermateTest {
         assertEquals(setOf("iph-1"), scelti)
     }
 
+    /** What concerns one page is in that page, as on the PC: closed, behind the same button. */
+    @Test fun opzioniDelleSingolePagine() {
+        val schermata = androidx.compose.runtime.mutableStateOf(0)
+        mostra {
+            when (schermata.value) {
+                0 -> SchermataDaRecuperare(emptyList(), gesti.indietro, gesti.vai, true, { fatti += "nuovi $it" }) {}
+                1 -> SchermataConsigliati(JSONObject("""{"consigli":{}}"""), gesti.indietro, gesti.vai, false, { fatti += "altro $it" }) {}
+                else -> SchermataConsigliati(JSONObject("""{"consigli":{}}"""), gesti.indietro, gesti.vai) {}   // an older PC does not say it
+            }
+        }
+        pagina.onNodeWithText("Ricordami gli episodi appena usciti").assertDoesNotExist()
+        pagina.onNodeWithContentDescription("Opzioni").performClick()
+        foto("22-opzioni")
+        pagina.onNodeWithText("Ricordami gli episodi appena usciti").performClick()
+        pagina.onNodeWithContentDescription("Chiudi le opzioni").performClick()
+        pagina.onNodeWithText("Ricordami gli episodi appena usciti").assertDoesNotExist()
+        schermata.value = 1
+        pagina.onNodeWithContentDescription("Opzioni").performClick()
+        pagina.onNodeWithText("Consigliami anche i titoli più popolari").performClick()
+        schermata.value = 2
+        pagina.onNodeWithContentDescription("Opzioni").assertDoesNotExist()
+        assertEquals(listOf("nuovi false", "altro true"), fatti)
+    }
+
     @Test fun spegnereIlPc() {
         mostra { ChiediArresto("Adesso il PC è occupato", listOf("Si sta guardando su TV: Dark S01E04"), "Fallo lo stesso", { fatti += "si" }, "Annulla") { fatti += "no" } }
         pagina.onNodeWithText("Si sta guardando su TV: Dark S01E04").assertExists()
@@ -432,16 +459,16 @@ class SchermateTest {
     }
 
     @Test fun impostazioni() {
-        mostra { SchermataImpostazioni("1.8.0", "http://192.168.1.10:47672/", true, true, false, "it", JSONObject("""{"versione":"1.8.0","recupera_nuovi":true}"""), gesti.indietro,
-            GestiImpostazioni(avvisi = { fatti += "avvisi $it" }, soloWifi = { fatti += "wifi $it" }, pc = { k, v -> fatti += "$k $v" }, sveglia = {}, aggiorna = "1.8.1" to { fatti += "aggiorna" })) }
+        mostra { SchermataImpostazioni("1.8.0", "http://192.168.1.10:47672/", true, false, "it", JSONObject("""{"versione":"1.8.0","recupera_nuovi":true}"""), gesti.indietro,
+            GestiImpostazioni(avvisi = { fatti += "avvisi $it" }, pc = { k, v -> fatti += "$k $v" }, sveglia = {}, aggiorna = "1.8.1" to { fatti += "aggiorna" })) }
         foto("13-impostazioni")
         pagina.onNodeWithText("Aggiorna l'app").performClick()
         pagina.onNodeWithText("C'è la versione 1.8.1", substring = true).assertExists()
-        for (n in listOf("Solo se lo scelgo", "Traduci le scene in lingua straniera", "Scarica solo con il Wi-Fi", "Ricordami gli episodi appena usciti")) {
+        for (n in listOf("Solo se lo scelgo", "Traduci le scene in lingua straniera", "Riepilogo della domenica sera")) {
             pagina.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(n))
             pagina.onNodeWithText(n).performClick()
         }
-        assertEquals(listOf("aggiorna", "prossimo_dopo 0", "sottotitoli_forzati false", "wifi false", "recupera_nuovi false"), fatti)
+        assertEquals(listOf("aggiorna", "prossimo_dopo 0", "sottotitoli_forzati false", "riepilogo_settimana true"), fatti)
     }
 }
 

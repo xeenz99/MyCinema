@@ -525,7 +525,6 @@ struct ContenutoSerie: View {
 // ---------------------------------------------------------------- impostazioni
 struct Impostazioni: View {
     @EnvironmentObject var stato: Stato
-    @ObservedObject private var scarichi = Scarichi.qui
     @AppStorage("player_orizzontale") private var orizzontale = true
     @AppStorage("avvisi_app") private var avvisi = true
     @State private var delPc: J?
@@ -548,14 +547,11 @@ struct Impostazioni: View {
             }
             Section(tr("Questo iPhone", "This iPhone")) {
                 Toggle(isOn: $avvisi) { spiegata(tr("Avvisi su questo iPhone", "Alerts on this iPhone"), delPc?.si("ntfy_attivo") == true ? tr("Ora arrivano con ntfy: spegnilo sul PC per riceverli da quest'app.", "They now arrive with ntfy: turn it off on the PC to get them from this app.") : tr("Episodi usciti, video arrivati e cose da controllare. Decide iOS ogni quanto guardare: possono arrivare in ritardo.", "Episodes released, videos arrived and things to check. iOS decides how often to look: they can be late.")) }.onChange(of: avvisi) { _ in Avvisi.permesso(); Avvisi.programma() }
-                Toggle(tr("Scarica solo con il Wi-Fi", "Download on Wi-Fi only"), isOn: $scarichi.soloWifi)
                 if delPc == nil { Toggle(tr("Tieni il video in orizzontale", "Keep the video horizontal"), isOn: $orizzontale) }
                 Picker(tr("Lingua", "Language"), selection: $stato.lingua) { Text("Italiano").tag("it"); Text("English").tag("en") }
             }.listRowBackground(Colori.pannello)
             if delPc != nil {
                 Section(tr("Per tutti i tuoi dispositivi", "For all your devices")) {
-                    si("recupera_nuovi", tr("Ricordami gli episodi appena usciti", "Remind me of episodes just released"), tr("In «Da recuperare», solo per le serie che segui.", "In “To catch up”, only for shows you follow."))
-                    si("consigli_altro", tr("Consigliami anche i titoli più popolari", "Recommend popular titles too"), tr("Spento: solo titoli simili a quelli che hai visto.", "Off: only titles similar to those you watched."))
                     si("riepilogo_settimana", tr("Riepilogo della domenica sera", "Sunday evening summary"), tr("Cosa hai visto, cosa è arrivato e cosa esce.", "What you watched, what arrived and what is coming."))
                 }.listRowBackground(Colori.pannello)
             }

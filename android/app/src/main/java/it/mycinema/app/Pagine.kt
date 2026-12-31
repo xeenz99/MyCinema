@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,9 +85,15 @@ fun Testata(titolo: String, indietro: (() -> Unit)?, azioni: @Composable () -> U
         azioni()
     }
 
+/** Con [opzioni] in alto c'è il loro pulsante: come sul PC, chiuse finché non servono. */
 @Composable
-fun PaginaElenco(titolo: String, indietro: (() -> Unit)?, azioni: @Composable () -> Unit = {}, contenuto: LazyListScope.() -> Unit) = Column(Modifier.fillMaxSize()) {
-    Testata(titolo, indietro, azioni)
+fun PaginaElenco(titolo: String, indietro: (() -> Unit)?, azioni: @Composable () -> Unit = {}, opzioni: (@Composable () -> Unit)? = null, contenuto: LazyListScope.() -> Unit) = Column(Modifier.fillMaxSize()) {
+    var aperte by rememberSaveable { mutableStateOf(false) }
+    Testata(titolo, indietro) {
+        azioni()
+        if (opzioni != null) PulsanteIcona(R.drawable.ic_opzioni, stringResource(if (aperte) R.string.options_close else R.string.options)) { aperte = !aperte }
+    }
+    if (opzioni != null && aperte) Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(max = 420.dp).clip(RoundedCornerShape(16.dp)).background(Colori.pannello).verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) { opzioni() }
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 28.dp), content = contenuto)
 }
 
@@ -334,7 +341,8 @@ fun SchermataCalendario(c: Calendario, indietro: () -> Unit, apri: (String) -> U
 }
 
 @Composable
-fun SchermataDaRecuperare(voci: List<DaRecuperare>, indietro: () -> Unit, apri: (String) -> Unit, togli: (DaRecuperare) -> Unit) = PaginaElenco(stringResource(R.string.catch_up), indietro) {
+fun SchermataDaRecuperare(voci: List<DaRecuperare>, indietro: () -> Unit, apri: (String) -> Unit, nuovi: Boolean? = null, ricorda: (Boolean) -> Unit = {}, togli: (DaRecuperare) -> Unit) = PaginaElenco(stringResource(R.string.catch_up), indietro,
+    opzioni = nuovi?.let { si -> { Interruttore(stringResource(R.string.set_new_episodes), stringResource(R.string.set_new_episodes_help), si, ricorda) } }) {
     if (voci.isEmpty()) vuoto(R.string.list_empty)
     items(voci, key = { it.tipo + it.nome }) { v ->
         RigaTitolo(v.poster, v.nome, listOf(v.sotto, v.episodi).filter { it.isNotEmpty() }.joinToString("\n"), v.tmdb?.let { id -> { apri("titolo/${if (v.tipo == "film") "film" else "serie"}-$id") } }) {
@@ -344,7 +352,8 @@ fun SchermataDaRecuperare(voci: List<DaRecuperare>, indietro: () -> Unit, apri: 
 }
 
 @Composable
-fun SchermataConsigliati(o: JSONObject, indietro: () -> Unit, apri: (String) -> Unit, scarta: (String) -> Unit) = PaginaElenco(stringResource(R.string.for_you), indietro) {
+fun SchermataConsigliati(o: JSONObject, indietro: () -> Unit, apri: (String) -> Unit, altro: Boolean? = null, cambiaAltro: (Boolean) -> Unit = {}, scarta: (String) -> Unit) = PaginaElenco(stringResource(R.string.for_you), indietro,
+    opzioni = altro?.let { si -> { Interruttore(stringResource(R.string.set_other_recs), stringResource(R.string.set_other_recs_help), si, cambiaAltro) } }) {
     val gruppi = o.optJSONObject("consigli")
     if (gruppi == null) { vuoto(if (o.optBoolean("tmdb", true)) R.string.computing else R.string.online_needs_key); return@PaginaElenco }
     listOf("serie" to R.string.series, "anime" to R.string.anime, "film" to R.string.movies).forEach { (g, nome) ->
@@ -366,11 +375,16 @@ fun SchermataConsigliati(o: JSONObject, indietro: () -> Unit, apri: (String) -> 
 // ---------------------------------------------------------------- scaricati
 fun peso(byte: Long): String = if (byte >= 1_000_000_000) String.format(java.util.Locale.getDefault(), "%.1f GB", byte / 1e9) else "${byte / 1_000_000} MB"
 
-class ScelteScarichi(val elimina: EliminaVisti, val limite: Int, val cambiaElimina: (EliminaVisti) -> Unit, val cambiaLimite: (Int) -> Unit)
+class ScelteScarichi(val elimina: EliminaVisti, val limite: Int, val cambiaElimina: (EliminaVisti) -> Unit, val cambiaLimite: (Int) -> Unit, val soloWifi: Boolean = true, val cambiaWifi: (Boolean) -> Unit = {})
 
 @Composable
 fun SchermataScaricati(voci: List<Scaricato>, libero: Long, seguite: Map<String, Int>, nomi: Map<String, String>, indietro: (() -> Unit)?, guarda: (Scaricato) -> Unit, togli: (Scaricato) -> Unit, smetti: (String) -> Unit, scelte: ScelteScarichi? = null, tutti: () -> Unit = {}) =
-    PaginaElenco(stringResource(R.string.downloads), indietro) {
+    PaginaElenco(stringResource(R.string.downloads), indietro, opzioni = scelte?.let { x -> {
+        Interruttore(stringResource(R.string.wifi_only), stringResource(R.string.wifi_only_help), x.soloWifi, x.cambiaWifi)
+        Text(stringResource(R.string.delete_watched), Modifier.padding(start = lato, end = lato, top = 10.dp), color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Pastiglie { listOf(EliminaVisti.MAI to R.string.never, EliminaVisti.AUTOMATICI to R.string.only_automatic, EliminaVisti.TUTTI to R.string.all).forEach { (v, nome) -> Pastiglia(stringResource(nome), v == x.elimina) { x.cambiaElimina(v) } } }
+        Scelta(stringResource(R.string.space_limit), listOf(0, 10, 20, 50, 100, 200), x.limite, { if (it == 0) stringResource(R.string.no_limit) else "$it GB" }, x.cambiaLimite)
+    } }) {
         item { Text(stringResource(R.string.space, peso(voci.sumOf { if (it.stato == Scaricato.Stato.PRONTO) it.totale else it.byte }), peso(libero)), Modifier.padding(horizontal = lato, vertical = 4.dp), color = Colori.debole, fontSize = 14.sp) }
         if (voci.isEmpty()) vuoto(R.string.downloads_empty)
         val aperti = voci.count { it.aperto }
@@ -395,12 +409,6 @@ fun SchermataScaricati(voci: List<Scaricato>, libero: Long, seguite: Map<String,
         if (seguite.isNotEmpty()) {
             sezione(R.string.kept_ready)
             items(seguite.toList()) { (id, n) -> RigaAzione(nomi[id] ?: id, stringResource(R.string.kept_ready_stop, n)) { smetti(id) } }
-        }
-        if (scelte != null) {
-            sezione(R.string.options)
-            item { Text(stringResource(R.string.delete_watched), Modifier.padding(horizontal = lato), color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Pastiglie { listOf(EliminaVisti.MAI to R.string.never, EliminaVisti.AUTOMATICI to R.string.only_automatic, EliminaVisti.TUTTI to R.string.all).forEach { (v, nome) -> Pastiglia(stringResource(nome), v == scelte.elimina) { scelte.cambiaElimina(v) } } } }
-            item { Scelta(stringResource(R.string.space_limit), listOf(0, 10, 20, 50, 100, 200), scelte.limite, { if (it == 0) stringResource(R.string.no_limit) else "$it GB" }, scelte.cambiaLimite) }
         }
     }
 
@@ -506,10 +514,10 @@ fun SchermataNotifiche(o: JSONObject, indietro: () -> Unit, cancella: (Long?) ->
     }
 }
 
-class GestiImpostazioni(val caffe: () -> Unit = {}, val avvisi: (Boolean) -> Unit = {}, val lingua: (String) -> Unit = {}, val soloWifi: (Boolean) -> Unit = {}, val saltaSigle: (Boolean) -> Unit = {}, val indirizzo: () -> Unit = {}, val sveglia: (() -> Unit)? = null, val esci: () -> Unit = {}, /** «spegni» o «sospendi» il PC. */ val arresto: (String) -> Unit = {}, val segnala: () -> Unit = {}, /** La versione nuova dell'app e come prenderla; null se è già a posto. */ val aggiorna: Pair<String, () -> Unit>? = null, val pc: (String, Any) -> Unit = { _, _ -> })
+class GestiImpostazioni(val caffe: () -> Unit = {}, val avvisi: (Boolean) -> Unit = {}, val lingua: (String) -> Unit = {}, val saltaSigle: (Boolean) -> Unit = {}, val indirizzo: () -> Unit = {}, val sveglia: (() -> Unit)? = null, val esci: () -> Unit = {}, /** «spegni» o «sospendi» il PC. */ val arresto: (String) -> Unit = {}, val segnala: () -> Unit = {}, /** La versione nuova dell'app e come prenderla; null se è già a posto. */ val aggiorna: Pair<String, () -> Unit>? = null, val pc: (String, Any) -> Unit = { _, _ -> })
 
 @Composable
-fun SchermataImpostazioni(app: String, indirizzo: String, avvisi: Boolean, soloWifi: Boolean, saltaSigle: Boolean, lingua: String, pc: JSONObject?, indietro: () -> Unit, g: GestiImpostazioni) = PaginaElenco(stringResource(R.string.settings), indietro) {
+fun SchermataImpostazioni(app: String, indirizzo: String, avvisi: Boolean, saltaSigle: Boolean, lingua: String, pc: JSONObject?, indietro: () -> Unit, g: GestiImpostazioni) = PaginaElenco(stringResource(R.string.settings), indietro) {
     g.aggiorna?.let { (nuova, fai) -> item { RigaAzione(stringResource(R.string.app_update), stringResource(R.string.app_update_help, nuova), premi = fai) } }
     // Stesso ordine e stessi nomi della pagina del PC; ogni gruppo dice per chi vale.
     sezione(R.string.set_controls)
@@ -524,15 +532,12 @@ fun SchermataImpostazioni(app: String, indirizzo: String, avvisi: Boolean, soloW
     }
     sezione(R.string.this_phone)
     item { Interruttore(stringResource(R.string.app_alerts), stringResource(if (pc?.optBoolean("ntfy_attivo") == true) R.string.app_alerts_ntfy else R.string.app_alerts_help), avvisi, g.avvisi) }
-    item { Interruttore(stringResource(R.string.wifi_only), stringResource(R.string.wifi_only_help), soloWifi, g.soloWifi) }
     item { Column(Modifier.padding(top = 10.dp)) {
         Text(stringResource(R.string.language), Modifier.padding(horizontal = lato), color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Pastiglie { Pastiglia("Italiano", lingua == "it") { g.lingua("it") }; Pastiglia("English", lingua == "en") { g.lingua("en") } }
     } }
     if (pc != null) {
         sezione(R.string.on_mycinema)
-        item { Interruttore(stringResource(R.string.set_new_episodes), stringResource(R.string.set_new_episodes_help), pc.optBoolean("recupera_nuovi")) { g.pc("recupera_nuovi", it) } }
-        item { Interruttore(stringResource(R.string.set_other_recs), stringResource(R.string.set_other_recs_help), pc.optBoolean("consigli_altro", true)) { g.pc("consigli_altro", it) } }
         item { Interruttore(stringResource(R.string.set_weekly), stringResource(R.string.set_weekly_help), pc.optBoolean("riepilogo_settimana")) { g.pc("riepilogo_settimana", it) } }
         // ntfy è di terzi: qui compare solo per spegnerlo, se è stato acceso sul PC.
         if (pc.optBoolean("ntfy_attivo")) item { Interruttore(stringResource(R.string.set_phone_notifications), stringResource(R.string.set_phone_notifications_help), pc.optBoolean("ntfy_attivo")) { g.pc("ntfy_attivo", it) } }

@@ -401,7 +401,7 @@ class AppActivity : ComponentActivity() {
                 "calendario" -> leggiCalendario(p.pagina("uscite", "extra" to "1"))
                 "storia" -> p.pagina("storia", "serie" to id)
                 "telecomando" -> p.pagina("telecomando", "dispositivo" to Ascolto.identificativo(this))
-                "recuperare" -> Elenco(leggiDaRecuperare(p.pagina("da_recuperare")))
+                "recuperare" -> p.pagina("da_recuperare").let { Elenco(leggiDaRecuperare(it), if (it.has("nuovi")) it.optBoolean("nuovi") else null) }
                 else -> p.pagina(tipo)
             }
         }
@@ -418,7 +418,7 @@ class AppActivity : ComponentActivity() {
         }
         if (tipo == "notifiche" && esito is Lettura.Pronto && !esito.vecchio) { notificheNuove = 0; (dati as? JSONObject)?.oggetti("voci")?.maxOfOrNull { it.optLong("id") }?.let { fino -> Avvisi.visti(this, fino); runCatching { p.fai("notifiche_lette", JSONObject().put("fino", fino)) } } }
         // Statistiche e consigli si calcolano in sottofondo: si riguarda finché sono pronti.
-        if (dati is JSONObject && (tipo == "statistiche" && !dati.optBoolean("pronta") || tipo == "consigliati" && dati.optBoolean("calcolo") || tipo in listOf("attivita", "raccolta", "telecomando"))) {
+        if (dati is JSONObject && (tipo == "statistiche" && !dati.optBoolean("pronta") || tipo == "consigliati" && (dati.optBoolean("calcolo") || dati.optBoolean("ricalcolo")) || tipo in listOf("attivita", "raccolta", "telecomando"))) {
             delay(if (tipo == "telecomando") 1500 else if (tipo == "attivita") 2000 else 3000)
             if (visibile && pila.lastOrNull() == chiave && p === pc) leggiPagina(p, chiave)
             return
@@ -565,6 +565,9 @@ class AppActivity : ComponentActivity() {
             pila.lastOrNull()?.let { leggiPagina(p, it) }
         }
     }
+
+    /** Un interruttore che si è già mosso sullo schermo; [fai] rilegge la pagina, quindi se il PC non lo accetta torna com'era. */
+    private fun scelta(chiave: String, si: Boolean) = fai("imposta", JSONObject().put("chiave", chiave).put("valore", si))
 
     private fun lista(voce: JSONObject, aggiungi: Boolean, chiave: String) {
         segni["lista/$chiave"] = aggiungi
@@ -844,7 +847,7 @@ class AppActivity : ComponentActivity() {
                 }
                 is SchedaPersona -> SchermataPersona(dati, ::indietro, ::vai)
                 is Calendario -> SchermataCalendario(dati, ::indietro, ::vai) { fai("imposta", JSONObject().put("chiave", "uscite_extra").put("valore", it)) }
-                is Elenco -> SchermataDaRecuperare(dati.voci, ::indietro, ::vai) { v -> fai("lista_togli", JSONObject().put("ids", JSONArray(v.ids))) }
+                is Elenco -> SchermataDaRecuperare(dati.voci, ::indietro, ::vai, preferenze.let { dati.nuovi }, { si -> dati.nuovi = si; preferenze++; scelta("recupera_nuovi", si) }) { v -> fai("lista_togli", JSONObject().put("ids", JSONArray(v.ids))) }
                 is JSONObject -> when (chiave) {
                     "statistiche" -> SchermataStatistiche(dati, ::indietro) { fai("statistiche") }
                     "raccolta" -> SchermataRaccolta(dati, ::indietro, { fai("raccogli") }, { gruppo ->
@@ -862,14 +865,20 @@ class AppActivity : ComponentActivity() {
                         Avvisi.togli(this, id)
                     }
                     "storia/" + chiave.substringAfter('/') -> SchermataStoria(dati, ::indietro)
-                    "consigliati" -> SchermataConsigliati(dati, ::indietro, ::vai) { k -> fai("consigli_scarta", JSONObject().put("chiave", k)) }
+                    "consigliati" -> SchermataConsigliati(dati, ::indietro, ::vai, preferenze.let { if (dati.has("altro")) dati.optBoolean("altro") else null }, { si -> dati.put("altro", si); preferenze++; scelta("consigli_altro", si) }) { k -> fai("consigli_scarta", JSONObject().put("chiave", k)) }
                 }
             }
         }
     }
 
     @Composable
-    private fun scelteScarichi(): ScelteScarichi { preferenze; return ScelteScarichi(scarichi.eliminaVisti, scarichi.limiteGb, { scarichi.eliminaVisti = it; preferenze++ }, { scarichi.limiteGb = it; preferenze++ }) }
+    private fun scelteScarichi(): ScelteScarichi { preferenze; return ScelteScarichi(scarichi.eliminaVisti, scarichi.limiteGb, { scarichi.eliminaVisti = it; preferenze++ }, { scarichi.limiteGb = it; preferenze++ }, scarichi.soloWifi, { solo ->
+        scarichi.soloWifi = solo
+        preferenze++
+        // Quelli fermi per la rete ripartono con la nuova regola.
+        val p = pc
+        if (!solo && p != null) scarichi.elenco.filter { it.stato == Scaricato.Stato.IN_ATTESA_WIFI }.forEach { s -> s.cosa?.let { c -> scarichi.togli(s.chiave); scarichi.scarica(p, c, s.titolo, s.sotto, s.poster, s.automatico, largo = s.largo, ambito = s.ambito) } }
+    }) }
 
     @Composable
     private fun Scaricati(indietro: (() -> Unit)?) = SchermataScaricati(scarichi.elenco, scarichi.spazioLibero(), scarichi.seguite,
@@ -883,7 +892,7 @@ class AppActivity : ComponentActivity() {
         val dati = (pagine[chiave] as? Lettura.Pronto)?.dati as? JSONObject
         val lingua = resources.configuration.locales[0].language
         preferenze   // rilegge gli interruttori dopo ogni cambio
-        SchermataImpostazioni(versioneApp(), p.indirizzo, Avvisi.accesi(this), scarichi.soloWifi, prefs.getBoolean("player_salta_sigle", dati?.optBoolean("salta_sigle") ?: false), if (lingua == "it") "it" else "en", dati, ::indietro, GestiImpostazioni(
+        SchermataImpostazioni(versioneApp(), p.indirizzo, Avvisi.accesi(this), prefs.getBoolean("player_salta_sigle", dati?.optBoolean("salta_sigle") ?: false), if (lingua == "it") "it" else "en", dati, ::indietro, GestiImpostazioni(
             lingua = { l ->
                 prefs.edit().putString("lingua_interfaccia", l).remove("lingua_detta").apply()   // il PC lo sa alla prossima lettura: vale per questo telefono soltanto
                 recreate()
@@ -893,12 +902,7 @@ class AppActivity : ComponentActivity() {
                 Avvisi.accendi(this, si); preferenze++
                 if (si) { prefs.edit().putBoolean("avvisi_chiesto", false).apply(); permessoAvvisi() }
             },
-            soloWifi = { solo ->
-                scarichi.soloWifi = solo
-                preferenze++
-                // Quelli fermi per la rete ripartono con la nuova regola.
-                if (!solo) scarichi.elenco.filter { it.stato == Scaricato.Stato.IN_ATTESA_WIFI }.forEach { s -> s.cosa?.let { c -> scarichi.togli(s.chiave); scarichi.scarica(p, c, s.titolo, s.sotto, s.poster, s.automatico, largo = s.largo, ambito = s.ambito) } }
-            }, saltaSigle = { prefs.edit().putBoolean("player_salta_sigle", it).apply(); preferenze++ },
+            saltaSigle = { prefs.edit().putBoolean("player_salta_sigle", it).apply(); preferenze++ },
             indirizzo = { chiediIndirizzo = true }, sveglia = if (prefs.getString("mac", null) == null) null else ({ sveglia(); avviso(getString(R.string.waking)) }),
             esci = {
                 SessioneApp.esci(p.indirizzo)
@@ -930,7 +934,7 @@ class AppActivity : ComponentActivity() {
         }
     }
 
-    private class Elenco(val voci: List<DaRecuperare>)
+    private class Elenco(val voci: List<DaRecuperare>, var nuovi: Boolean?)
 
     private companion object {
         val SENZA_LETTURA = setOf("scaricati", "cerca")

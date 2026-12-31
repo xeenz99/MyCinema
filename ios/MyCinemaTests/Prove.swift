@@ -577,6 +577,7 @@ final class RegoleNuoveProve: XCTestCase {
         try await foto("17-mancanti", pagina(ContenutoCalendario(c: misto, passate: true)))
         let consigli: [String: Any] = ["consigli": ["film": Esempi.di("scopri").lista("consigliati").map(\.d), "serie": [["chiave": "s1", "titolo": "Porto vecchio", "tipo": "serie", "tmdb": 5, "anno": "2024", "motivo": "tendenza"]]]]
         try await foto("9-consigliati", pagina(ContenutoConsigliati(o: J(consigli))))
+        try await foto("9b-opzioni", FoglioOpzioni { InterruttorePc(chiave: "consigli_altro", nome: "Consigliami anche i titoli più popolari", spiega: "Spento: solo titoli simili a quelli che hai visto.", acceso: true) }.environmentObject(s))
         try await foto("10-raccolta", pagina(ContenutoRaccolta(o: J(["auto": true, "dubbi": [["sorgente": "a", "rel": "Film/x.mkv", "nuovo": "Film\\Orbita zero (2024).mkv", "motivo": "Due titoli possibili", "confermabile": true]]]))))
         try await foto("11-statistiche", pagina(ContenutoStatistiche(o: J(["pronta": true, "ore": "312 h", "ore_7": "9 h", "film_visti": 84, "per_serie": [["nome": "Rotaie", "valore": 20, "testo": "20 h"], ["nome": "Orbita", "valore": 8, "testo": "8 h"]]]))))
         try await foto("12-notifiche", pagina(ContenutoNotifiche(o: J(["voci": [["id": 7, "titolo": "Nuovi episodi usciti", "testo": "Rotaie S01E07", "quando": Date().timeIntervalSince1970 - 7200, "letta": false]]]))))

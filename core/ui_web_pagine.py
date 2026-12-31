@@ -1253,7 +1253,7 @@ class Pagine:
             voci = [scheda(i, r["gruppo"]) for i in r["voci"] if i.get("chiave") not in scartati]
             if len(voci) >= 4:
                 righe.append({"sorgente": r["sorgente"], "gruppo": r["gruppo"], "voci": voci})
-        return {"pronta": True, "tmdb": tmdb.attivo(), "consigli": out, "righe": righe, "scartati": len(scartati), "altro": impostazioni.carica().get("consigli_altro", True)}
+        return {"pronta": True, "tmdb": tmdb.attivo(), "consigli": out, "righe": righe, "scartati": len(scartati), "altro": impostazioni.carica().get("consigli_altro", True), "ricalcolo": self.lavori.in_corso("consigli")}
 
     def p_coda(self, q):
         """I film in coda e, per aggiungerne, quelli sul PC."""

@@ -281,6 +281,7 @@
     <string name="no">No</string>
     <string name="by_cable">by cable</string>
     <string name="options">Options</string>
+    <string name="options_close">Close the options</string>
     <string name="delete_watched">Delete watched ones</string>
     <string name="never">Never</string>
     <string name="only_automatic">Only automatic ones</string>

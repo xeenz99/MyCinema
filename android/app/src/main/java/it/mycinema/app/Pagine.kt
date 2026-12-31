@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,6 +75,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONObject
 
 private val lato = 16.dp
@@ -447,7 +452,7 @@ fun SchermataStatistiche(o: JSONObject, indietro: () -> Unit, ricalcola: () -> U
 }
 
 @Composable
-fun SchermataRaccolta(o: JSONObject, indietro: () -> Unit, controlla: () -> Unit, conferma: (List<JSONObject>) -> Unit, ignora: (JSONObject) -> Unit) = PaginaElenco(stringResource(R.string.collection), indietro) {
+fun SchermataRaccolta(o: JSONObject, indietro: () -> Unit, controlla: () -> Unit, conferma: (List<JSONObject>) -> Unit, ignora: (JSONObject) -> Unit, cheCose: (JSONObject) -> Unit = {}, riguarda: (JSONObject) -> Unit = {}, vai: (String) -> Unit = {}) = PaginaElenco(stringResource(R.string.collection), indietro) {
     item {
         Riquadro {
             Text(stringResource(if (o.optBoolean("controllo_richiesto")) R.string.collection_check_requested else if (o.optBoolean("in_corso")) R.string.collection_running else if (o.optBoolean("auto")) R.string.collection_auto else R.string.collection_manual), color = Colori.tenue, fontSize = 15.sp)
@@ -467,13 +472,158 @@ fun SchermataRaccolta(o: JSONObject, indietro: () -> Unit, controlla: () -> Unit
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Sostituire un file è una scelta da fare davanti al confronto, sul PC.
                     if (gruppo.all { it.optBoolean("confermabile") && it.isNull("sostituisce") }) Pulsante(stringResource(if (gruppo.size > 1) R.string.accept_all else R.string.accept), R.drawable.ic_spunta, principale = true) { conferma(gruppo) }
+                    if (!primo.isNull("indizio")) Pulsante(stringResource(R.string.what_is_it), principale = gruppo.any { !it.optBoolean("confermabile") }) { cheCose(primo) }
                     if (gruppo.size == 1) Pulsante(stringResource(R.string.ignore)) { ignora(primo) }
                 }
             }
         }
     }
-    val storico = o.oggetti("storico").take(20)
-    if (storico.isNotEmpty()) { sezione(R.string.recent_moves); items(storico) { Text(it.testo("nuovo").substringAfterLast('\\').substringAfterLast('/') + "\n" + it.testo("quando"), Modifier.padding(horizontal = lato, vertical = 6.dp), color = Colori.tenue, fontSize = 13.sp, lineHeight = 18.sp) } }
+    val viaggio = o.oggetti("in_viaggio"); val arrivo = o.oggetti("in_arrivo")
+    if (viaggio.isNotEmpty() || arrivo.isNotEmpty()) sezione(R.string.on_the_way)
+    items(viaggio) { v ->
+        Riquadro {
+            Text(v.testo("testo"), color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            if (v.testo("dettaglio").isNotEmpty()) Text(v.testo("dettaglio"), color = Colori.debole, fontSize = 13.sp)
+            if (!v.isNull("frazione")) Barra((v.optDouble("frazione", 0.0) * 100).toInt())
+        }
+    }
+    items(arrivo) { v ->
+        Riquadro {
+            Text(v.testo("nome"), color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(listOf(if (v.optLong("dimensione") > 1_048_576) pesoFile(v.optLong("dimensione")) else "", percheArriva(v, o.optBoolean("auto") || o.optBoolean("in_corso"))).filter { it.isNotEmpty() }.joinToString(" · "), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+    }
+    val arrivati = o.oggetti("arrivati")
+    if (arrivati.isNotEmpty()) {
+        sezione(R.string.recent_moves)
+        items(arrivati) { v ->
+            val chiave = if (v.isNull("id")) null else v.testo("tipo") + "/" + v.testo("id")
+            val ep = v.optJSONArray("episodi")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty()
+            val episodi = if (ep.isEmpty()) "" else stringResource(R.string.season, v.intero("stagione") ?: 0) + " · " + (if (ep.size == 1) stringResource(R.string.episode, ep[0]) else stringResource(R.string.episodes_list, if (ep.last() - ep.first() == ep.size - 1) "${ep.first()}-${ep.last()}" else ep.joinToString(", ")))
+            RigaTitolo(v.testo("poster").ifEmpty { null }, v.testo("nome"), listOf(episodi, v.testo("quando")).filter { it.isNotEmpty() }.joinToString("\n"), { chiave?.let(vai) })
+        }
+    }
+    val lasciati = o.oggetti("lasciati")
+    if (lasciati.isNotEmpty()) {
+        sezione(R.string.left_alone)
+        items(lasciati) { v ->
+            Riquadro {
+                Text(v.testo("nome"), color = Colori.testo, fontSize = 15.sp)
+                Pulsante(stringResource(R.string.check_again)) { riguarda(v) }
+            }
+        }
+    }
+}
+
+private fun pesoFile(b: Long) = if (b >= 1L shl 30) String.format(java.util.Locale.getDefault(), "%.1f GB", b / 1073741824.0) else "${b shr 20} MB"
+
+@Composable
+private fun percheArriva(v: JSONObject, daSolo: Boolean): String {
+    fun tempo(s: Int) = if (s < 60) "${s.coerceAtLeast(1)} s" else if (s < 3600) "${(s + 30) / 60} min" else "${(s + 1800) / 3600} h"
+    return when (v.testo("stato")) {
+        "scarica" -> if (v.optLong("velocita") > 1000) stringResource(R.string.way_down, pesoFile(v.optLong("velocita"))) else if (v.optInt("fermo_s") > 600) stringResource(R.string.way_still, tempo(v.optInt("fermo_s"))) else stringResource(R.string.way_down_plain)
+        "attesa" -> stringResource(R.string.way_wait, tempo(v.optInt("manca_s")))
+        "usato" -> stringResource(R.string.way_used)
+        else -> stringResource(if (daSolo) R.string.way_ready else R.string.way_ready_manual)
+    }
+}
+
+/** Gli altri file in sospeso con lo stesso nome di serie: si sistemano insieme a questo. */
+fun altriUguali(dubbi: List<JSONObject>, v: JSONObject): List<JSONObject> {
+    fun nome(x: JSONObject) = x.optJSONObject("indizio")?.takeIf { it.testo("tipo") == "serie" && !it.isNull("episodio") }?.testo("cerca")?.lowercase()
+    val mio = nome(v) ?: return emptyList()
+    return dubbi.filter { it.testo("sorgente") != v.testo("sorgente") && it.isNull("sostituisce") && nome(it) == mio }
+}
+
+/** «Che cos'è?»: si cerca il titolo e si dice quale; per una serie anche stagione ed episodio. [manda] torna null se è andata, o cosa non va. */
+@Composable
+fun CheCose(v: JSONObject, altri: List<JSONObject>, cerca: suspend (String, String) -> JSONObject?, manda: suspend (JSONObject) -> JSONObject?, chiudi: () -> Unit) {
+    val n = v.optJSONObject("indizio") ?: JSONObject()
+    var testo by rememberSaveable { mutableStateOf(n.testo("cerca")) }
+    var anno by rememberSaveable { mutableStateOf(n.testo("anno")) }
+    var giro by remember { mutableStateOf(0) }
+    var risultati by remember { mutableStateOf<List<JSONObject>?>(null) }
+    var stato by remember { mutableStateOf("") }
+    var scelta by remember { mutableStateOf<JSONObject?>(null) }
+    var stagione by rememberSaveable { mutableStateOf((n.intero("stagione") ?: 1).toString()) }
+    var episodio by rememberSaveable { mutableStateOf(n.intero("episodio")?.toString().orEmpty()) }
+    var insieme by rememberSaveable { mutableStateOf(true) }
+    var insisti by remember { mutableStateOf<JSONObject?>(null) }
+    var mando by remember { mutableStateOf(false) }
+    val lavori = rememberCoroutineScope()
+    val nonRisponde = stringResource(R.string.offline_title); val niente = stringResource(R.string.no_results); val numeri = stringResource(R.string.what_numbers)
+    LaunchedEffect(giro) {
+        if (testo.isBlank()) { risultati = emptyList(); return@LaunchedEffect }
+        risultati = null; stato = ""
+        val r = cerca(testo.trim(), anno.trim())
+        risultati = r?.oggetti("risultati").orEmpty()
+        stato = if (r == null) nonRisponde else r.testo("errore").ifEmpty { if (risultati!!.isEmpty()) niente else "" }
+    }
+    fun porta(corpo: JSONObject) {
+        if (mando) return
+        mando = true; stato = ""; insisti = null
+        lavori.launch {
+            val r = manda(corpo)
+            mando = false
+            if (r == null) return@launch chiudi()
+            if (r.testo("manca").isNotEmpty()) { stato = r.testo("manca"); insisti = JSONObject(corpo.toString()).put("comunque", true) }
+            else stato = r.testo("errore").ifEmpty { nonRisponde }
+        }
+    }
+    fun voce(x: JSONObject, st: Int? = null, ep: Int? = null) = JSONObject().put("sorgente", x.testo("sorgente")).put("revisione", x.opt("revisione")).apply { if (st != null) put("stagione", st).put("episodio", ep) }
+    LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding().imePadding(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item {
+            Column(Modifier.padding(horizontal = lato), Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.what_is_it), color = Colori.testo, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text(v.testo("rel"), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+        }
+        val t = scelta
+        if (t == null) {
+            item {
+                Column(Modifier.padding(horizontal = lato, vertical = 12.dp), Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(testo, { testo = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.what_title)) }, singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { giro++ }))
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                        OutlinedTextField(anno, { anno = it.filter(Char::isDigit).take(4) }, Modifier.width(110.dp), label = { Text(stringResource(R.string.what_year)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                        Pulsante(stringResource(R.string.search), principale = true) { giro++ }
+                    }
+                }
+            }
+            if (risultati == null) item { Text(stringResource(R.string.searching), Modifier.padding(lato), color = Colori.debole, fontSize = 14.sp) }
+            items(risultati.orEmpty()) { x ->
+                RigaTitolo(x.testo("poster").ifEmpty { null }, x.testo("titolo"), listOf(x.testo("anno"), stringResource(if (x.testo("tipo") == "film") R.string.what_movie else R.string.what_series)).filter { it.isNotEmpty() }.joinToString(" · "), {
+                    if (x.testo("tipo") == "film") porta(JSONObject().put("tipo", "film").put("id", x.optInt("id")).put("voci", JSONArray().put(voce(v)))) else { scelta = x; stato = ""; insisti = null }
+                })
+            }
+        } else item {
+            Column(Modifier.padding(horizontal = lato, vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
+                Text(listOf(t.testo("titolo"), t.testo("anno")).filter { it.isNotEmpty() }.joinToString(" · "), color = Colori.testo, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val cifre = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+                    OutlinedTextField(stagione, { stagione = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), label = { Text(stringResource(R.string.what_season)) }, singleLine = true, keyboardOptions = cifre)
+                    OutlinedTextField(episodio, { episodio = it.filter(Char::isDigit).take(4) }, Modifier.weight(1f), label = { Text(stringResource(R.string.what_episode)) }, singleLine = true, keyboardOptions = cifre)
+                }
+            }
+            if (altri.isNotEmpty()) Interruttore(stringResource(R.string.what_others, altri.size), stringResource(R.string.what_others_desc), insieme) { insieme = it }
+            Row(Modifier.padding(horizontal = lato, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
+                Pulsante(stringResource(R.string.back)) { scelta = null; stato = ""; insisti = null }
+                Pulsante(stringResource(R.string.what_move), R.drawable.ic_spunta, principale = true, abilitato = !mando) {
+                    val st = stagione.toIntOrNull(); val ep = episodio.toIntOrNull()
+                    if (st == null || ep == null) { stato = numeri; return@Pulsante }
+                    val voci = JSONArray().put(voce(v, st, ep))
+                    // Gli altri tengono il loro numero; la stagione corretta vale per chi aveva la stessa.
+                    if (insieme) altri.forEach { x -> val i = x.optJSONObject("indizio")!!; voci.put(voce(x, if (i.intero("stagione") == n.intero("stagione")) st else i.intero("stagione") ?: st, i.intero("episodio") ?: 0)) }
+                    porta(JSONObject().put("tipo", "serie").put("id", t.optInt("id")).put("voci", voci))
+                }
+            }
+        }
+        if (mando || stato.isNotEmpty()) item {
+            Column(Modifier.padding(horizontal = lato, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
+                Text(if (mando) stringResource(R.string.what_moving) else stato, color = if (mando) Colori.tenue else Colori.stella, fontSize = 14.sp, lineHeight = 19.sp)
+                insisti?.let { x -> Pulsante(stringResource(R.string.what_anyway)) { porta(x) } }
+            }
+        }
+    }
 }
 
 @Composable

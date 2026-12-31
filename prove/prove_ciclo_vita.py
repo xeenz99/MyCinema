@@ -130,6 +130,7 @@ class ProvePendentiRaccolta(unittest.TestCase):
                            "revisione": "rev-" + str(i)} for i in range(101)}
         page = mock.Mock(doppioni=None)
         page.lavori.in_corso.return_value = False
+        page._titolo_arrivo.return_value = None
         with (mock.patch.object(raccolta, "stato", return_value={
                     "da_controllare": pending, "storico": [{"nuovo": "completed.mkv"}]}),
               mock.patch.object(raccolta, "destinazione", return_value=""),

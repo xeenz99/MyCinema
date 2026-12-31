@@ -1594,20 +1594,30 @@ class Pagine:
 
     # ------------------------------------------------------------------ raccolta
     def p_raccolta(self, q):
-        from core import raccolta, profili
+        from core import attivita, raccolta, raccolta_scelte, profili
         contesto = profili.contesto_attivo()
         dest = raccolta.destinazione(cartella_media())
         st = raccolta.stato()
         dubbi = sorted((v for v in st["da_controllare"].values() if os.path.exists(v["sorgente"])),
                        key=lambda x: x["rel"].lower())
-        storico = list(reversed(st["storico"]))[:40]
+        storico, noti = list(reversed(st["storico"]))[:40], {}
         doppioni = None
         if not q.get("_remoto") and self.doppioni is not None:
             doppioni = [{"titolo": g["titolo"], "anno": g["anno"], "copie": [
                 {"percorso": x["percorso"], "peso": gb(x["dimensione"]), "descrizione": x["descrizione"], "motivi": x["motivi"],
                  "superata": bool(x["superata_da"]), "identita": [str(n) for n in x["identita"] or []]} for x in g["copie"]]}
                 for g in self.doppioni]
-        return {"migliora": impostazioni.carica().get("raccolta_migliora") is True, "doppioni": doppioni,
+        arrivati = []   # per le app: gli episodi della stessa serie arrivati lo stesso giorno, insieme
+        for o in storico:
+            t = self._titolo_arrivo(o, noti) or {"tipo": "", "id": None, "poster": None, "nome": os.path.splitext(str(o.get("nuovo") or "").replace("\\", "/").split("/")[-1])[0]}
+            chi = (t["tipo"], t["nome"], t.get("stagione"), str(o.get("quando") or "")[:10])
+            if not arrivati or arrivati[-1][0] != chi:
+                arrivati.append((chi, {k: t.get(k) for k in ("tipo", "id", "poster", "nome", "stagione")} | {"episodi": [], "quando": o.get("quando")}))
+            if t.get("episodio") is not None and t["episodio"] not in arrivati[-1][1]["episodi"]:
+                arrivati[-1][1]["episodi"].append(t["episodio"])
+        for _, g in arrivati:
+            g["episodi"].sort()
+        return {"migliora": impostazioni.carica().get("raccolta_migliora") is True, "doppioni": doppioni, "arrivati": [g for _, g in arrivati[:20]],
                 "doppioni_in_corso": self.lavori.in_corso("doppioni"),
                 "destinazione": dest, "dest_esiste": bool(dest) and os.path.isdir(dest),
                 "dest_scelta": bool(raccolta.destinazione_scelta()),
@@ -1619,16 +1629,50 @@ class Pagine:
                            "motivo": v.get("motivo", ""), "episodio": v.get("tipo") == "episodio",
                            "serie": v.get("serie"), "stagione": v.get("stagione"),
                            "confermabile": raccolta.confermabile(v, dest)
-                           and not (v.get("sostituisce") and os.path.lexists(v["destinazione"])),
+                           and not os.path.lexists(v["destinazione"]),   # il posto è occupato: «Va bene» non potrebbe funzionare
+                           "indizio": raccolta_scelte.indizio(v["rel"]), "scelto": bool(v.get("scelto")),
                            "sostituisce": {k: v["sostituisce"][k] for k in ("esito", "nuova", "attuale")}
                            if v.get("sostituisce") and raccolta.confermabile(v, dest) else None,
                            "revisione": v.get("revisione")} for v in dubbi],
                 "storico": [{"i": i, "nuovo": o.get("nuovo"), "quando": o.get("quando"), "modo": o.get("modo"),
-                             "revisione": _revisione_storico_raccolta(o, contesto)}
+                             "titolo": self._titolo_arrivo(o, noti), "revisione": _revisione_storico_raccolta(o, contesto)}
                             for i, o in enumerate(storico)],
+                "in_arrivo": raccolta_scelte.in_arrivo(dest, st) if dest else [],
+                "in_viaggio": [{"testo": v["testo"].removeprefix("Raccolta: "), "dettaglio": v.get("dettaglio") or "", "frazione": v.get("frazione")}
+                               for v in attivita.adesso()[0] if v["testo"].startswith(("Raccolta: sposto", "Raccolta: copio"))],
+                "lasciati": [{"sorgente": p, "nome": os.path.basename(p)} for p in raccolta_scelte.lasciati(st)[:60]],
                 "in_corso": self.lavori.in_corso("raccolta") or self.lavori.in_corso("raccolta_controllo") or raccolta.in_corso(),
                 "controllo_richiesto": self.lavori.in_corso("raccolta_controllo"),
                 "da_ricontrollare": bool(dubbi) and not raccolta.esaminata()}
+
+    def _titolo_arrivo(self, o, noti):
+        """Di quale titolo della libreria è un file arrivato: scheda, locandina e, per una serie, l'episodio."""
+        a = catalogo.analizza(str(o.get("nuovo") or ""))
+        if a["tipo"] == "episodio":
+            tipo, k = "serie", catalogo.chiave(a["serie"])
+        elif a["tipo"] == "film":
+            tipo, k = "film", self.dati._id_film(a["titolo"], a.get("anno"))
+        else:
+            return None
+        if (tipo, k) not in noti:
+            c_e = self.dati._trova_serie(k) if tipo == "serie" else self.dati._trova_film(k)
+            noti[tipo, k] = {"tipo": tipo, "id": k if c_e else None, "poster": self.dati.copertina(tipo, k) if c_e else None}
+        return dict(noti[tipo, k], nome=a["serie"] if tipo == "serie" else a["titolo"], sottotitolo=bool(a.get("sottotitolo")),
+                    stagione=a.get("stagione"), episodio=a.get("episodio"))
+
+    def p_raccolta_titoli(self, q):
+        """«Che cos'è?»: film e serie che si chiamano così."""
+        from core import lingua, raccolta_scelte, tmdb
+        testo, anno = ((q.get(k) or [""])[0].strip() for k in ("cerca", "anno"))
+        if not tmdb.attivo():
+            return {"errore": lingua.t("identificazione.tmdb_non_configurato")}
+        if not testo or len(testo) > 160 or (anno and not re.fullmatch(r"[12][0-9]{3}", anno)):
+            return {"errore": lingua.t("identificazione.ricerca_non_valida")}
+        try:
+            risultati = raccolta_scelte.cerca(testo, anno or None) or (raccolta_scelte.cerca(testo) if anno else [])
+        except (OSError, RuntimeError, ValueError):
+            return {"errore": lingua.t("identificazione.tmdb_non_risponde")}
+        return {"risultati": [dict(v, poster=_img(v["poster"])) for v in risultati]}
 
     # ------------------------------------------------------------------ controllo file
     def p_controllo(self, q):
@@ -2157,7 +2201,7 @@ class Pagine:
     DAL_TELEFONO = {
         "aggiorna_libreria", "libreria_riprova", "lista_aggiungi", "lista_togli", "sonno_ignora", "sonno_torna",
         "sposta", "consigli", "statistiche", "raccogli", "raccolta_conferma", "raccolta_conferma_gruppo",
-        "raccolta_ignora", "controlla",
+        "raccolta_ignora", "raccolta_titolo", "raccolta_riguarda", "controlla",
         "streaming_controlla", "risveglio_ok",
         "prova_ntfy", "aggiornamenti", "disco",
         "esito_riavvio_letto", "notifiche_lette", "notifiche_cancella", "imposta", "consigli_scarta", "consigli_ripristina",
@@ -2715,6 +2759,64 @@ class Pagine:
         if not raccolta.rinomina_serie(v, nome, verifica_revisione=True):
             return {"ok": False, "errore": "Proposta cambiata: aggiorna la lista e ricontrolla il file"}
         return self.a_raccogli({})
+
+    def a_raccolta_titolo(self, c):
+        """«È questo»: il titolo scelto a mano, per un file o per gli episodi della stessa serie. Parte subito; si può annullare."""
+        from core import lingua, raccolta, raccolta_scelte
+        cambiata = {"ok": False, "errore": "Proposta cambiata: aggiorna la lista e ricontrolla il file"}
+        richieste, tipo, ident = c.get("voci"), c.get("tipo"), c.get("id")
+        if (not isinstance(richieste, list) or not 1 <= len(richieste) <= 200 or not all(isinstance(r, dict) for r in richieste)
+                or tipo not in ("film", "serie") or type(ident) is not int or not 0 < ident <= 2_147_483_647 or tipo == "film" and len(richieste) != 1):
+            return cambiata
+        dest, voci = raccolta.destinazione(cartella_media()), []
+        if not dest or not os.path.isdir(dest):
+            return {"ok": False, "errore": "Scegli prima la cartella di destinazione (Raccolta › Cambia)."}
+        for r in richieste:
+            v, st, ep = self._voce_dubbia(r.get("sorgente")), r.get("stagione"), r.get("episodio")
+            if not v or not r.get("revisione") or v.get("revisione") != r["revisione"]:
+                return cambiata
+            if tipo == "serie" and not (type(st) is int and type(ep) is int and 0 <= st <= 999 and 0 <= ep <= 9999):
+                return {"ok": False, "errore": lingua.t("raccolta.what_numbers")}
+            voci.append((v, st, ep))
+        if len({v["sorgente"] for v, _, _ in voci}) != len(voci):
+            return cambiata
+        stop = getattr(self.app, "_chiusura", None)
+        try:
+            pronte = raccolta_scelte.scegli(voci, tipo, ident, dest, comunque=c.get("comunque") is True, app=self.app, stop=stop)
+        except raccolta_scelte.Manca as exc:
+            return {"ok": False, "manca": str(exc)}
+        except (OSError, RuntimeError, ValueError) as exc:
+            return {"ok": False, "errore": str(exc)}
+        if not pronte:
+            return {"ok": True, "ferma": True, "testo": lingua.t("raccolta.what_exists")}
+
+        def sposta(log, dopo):
+            fatti, errori = [], []
+            for v, seguito in pronte:
+                if stop is not None and stop.is_set():
+                    break
+                righe = []
+                try:
+                    riusciti = raccolta.conferma(v, stop=stop, app=self.app, dopo=dopo, log=lambda x, righe=righe: (righe.append(str(x).strip()), log(x)), seguito=seguito)
+                    fatti += riusciti
+                    if not riusciti:
+                        errori.append(righe[-1] if righe else "il file non è stato spostato")
+                except Exception as exc:
+                    errori.append(str(exc))
+            if errori and not fatti and not (stop is not None and stop.is_set()):
+                raise RuntimeError(errori[0])
+            if errori:
+                log(f"{len(errori)} file restano da controllare: {errori[0]}")
+            return fatti
+        return self._raccogli(sposta, f"Sposto {len(pronte)} file" if len(pronte) > 1 else "Sposto il file")
+
+    def a_raccolta_riguarda(self, c):
+        """Un file lasciato stare torna fra quelli da guardare."""
+        from core import raccolta_scelte
+        if not raccolta_scelte.riguarda([c.get("sorgente")]):
+            return {"ok": False, "errore": "La lista è cambiata: riprova"}
+        self.a_raccogli({})
+        return {"ok": True}
 
     def a_raccolta_annulla(self, c):
         from core import raccolta, profili

@@ -100,6 +100,8 @@ class AppActivity : ComponentActivity() {
     private var ricercaInCorso by mutableStateOf(false)
     private var ricerca: Job? = null
     private var guardaSu by mutableStateOf<Cosa?>(null)
+    /** Il file di cui si sta dicendo che cos'è, e gli altri episodi con lo stesso nome. */
+    private var cheCose by mutableStateOf<Pair<JSONObject, List<JSONObject>>?>(null)
     private var preferenze by mutableIntStateOf(0)
     private var cavo by mutableStateOf<String?>(null)
     /** Che cosa scaricare di una serie: si sceglie dopo aver toccato la freccia. */
@@ -707,6 +709,14 @@ class AppActivity : ComponentActivity() {
                         { if (a.partito) mandaArresto("annulla", false, a.id) else mandaArresto(a.scelta, a.motivi.isNotEmpty()) }, getString(if (a.partito) R.string.close else R.string.cancel)) { arresto = null }
                 }
             }
+            cheCose?.let { (v, altri) ->
+                ModalBottomSheet(onDismissRequest = { cheCose = null }, containerColor = Colori.pannello) {
+                    CheCose(v, altri, { t, a -> try { p?.pagina("raccolta_titoli", "cerca" to t, "anno" to a) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } }, { corpo ->
+                        val r = try { p?.fai("raccolta_titolo", corpo) ?: JSONObject() } catch (e: CancellationException) { throw e } catch (e: Exception) { JSONObject() }
+                        if (r.optBoolean("ok")) { if (r.testo("testo").isNotEmpty()) avviso(r.testo("testo")); p?.let { pc -> ambito.launch { leggiPagina(pc, "raccolta") } }; null } else r
+                    }) { cheCose = null }
+                }
+            }
             guardaSu?.let { cosa ->
                 var dispositivi by remember(p, cosa) { mutableStateOf<List<Dispositivo>?>(null) }
                 LaunchedEffect(p, cosa) {
@@ -850,10 +860,11 @@ class AppActivity : ComponentActivity() {
                 is Elenco -> SchermataDaRecuperare(dati.voci, ::indietro, ::vai, preferenze.let { dati.nuovi }, { si -> dati.nuovi = si; preferenze++; scelta("recupera_nuovi", si) }) { v -> fai("lista_togli", JSONObject().put("ids", JSONArray(v.ids))) }
                 is JSONObject -> when (chiave) {
                     "statistiche" -> SchermataStatistiche(dati, ::indietro) { fai("statistiche") }
-                    "raccolta" -> SchermataRaccolta(dati, ::indietro, { fai("raccogli") }, { gruppo ->
+                    "raccolta" -> SchermataRaccolta(dati, ::indietro, { fai("raccogli") }, cheCose = { v -> cheCose = v to altriUguali(dati.oggetti("dubbi"), v) }, riguarda = { v -> fai("raccolta_riguarda", JSONObject().put("sorgente", v.testo("sorgente"))) }, vai = ::vai,
+                        ignora = { v -> fai("raccolta_ignora", JSONObject().put("sorgente", v.testo("sorgente")).put("revisione", v.opt("revisione"))) }, conferma = { gruppo ->
                         val voci = gruppo.map { JSONObject().put("sorgente", it.testo("sorgente")).put("revisione", it.opt("revisione")) }
                         if (voci.size > 1) fai("raccolta_conferma_gruppo", JSONObject().put("voci", JSONArray(voci))) else fai("raccolta_conferma", voci[0])
-                    }) { v -> fai("raccolta_ignora", JSONObject().put("sorgente", v.testo("sorgente")).put("revisione", v.opt("revisione"))) }
+                    })
                     "telecomando" -> SchermataTelecomando(dati, ::indietro) { sessione, comando, corpo -> ambito.launch {
                         val errore = try { p.comanda(sessione, comando, corpo) } catch (e: CancellationException) { throw e } catch (e: Exception) { getString(R.string.offline_title) }
                         if (errore != null) avviso(errore) else if (comando != "tasto") { delay(350); if (p === pc) leggiVeloce(p, "telecomando") }

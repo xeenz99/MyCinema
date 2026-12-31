@@ -380,6 +380,35 @@ class SchermateTest {
         assertEquals(listOf("conferma a, b", "ignora c"), fatti)
     }
 
+    @Test fun cheCosE() {
+        val n = """"tipo":"serie","cerca":"Lanterne","stagione":1"""
+        val o = JSONObject("""{"auto":true,"dubbi":[{"sorgente":"a","revisione":"1","rel":"Lanterne - 05.mkv","motivo":"non riconosco il nome","indizio":{$n,"episodio":5}},
+            {"sorgente":"b","revisione":"2","rel":"Lanterne - 06.mkv","motivo":"non riconosco il nome","indizio":{$n,"episodio":6}},{"sorgente":"c","revisione":"3","rel":"boh.mkv","indizio":{"tipo":"film","cerca":"boh"}}],
+            "in_arrivo":[{"nome":"Rotaie.S01E07.mkv","dimensione":2147483648,"stato":"scarica","velocita":5242880}],"arrivati":[{"tipo":"serie","id":"rotaie","nome":"Rotaie","stagione":1,"episodi":[1,2,3],"quando":"2026-12-31 14:00"}],
+            "lasciati":[{"sorgente":"z","nome":"z.mkv"}]}""")
+        val dubbi = o.oggetti("dubbi")
+        assertEquals(listOf("b"), altriUguali(dubbi, dubbi[0]).map { it.testo("sorgente") }); assertEquals(0, altriUguali(dubbi, dubbi[2]).size)
+        mostra { SchermataRaccolta(o, gesti.indietro, {}, {}, {}, { fatti += "che " + it.testo("sorgente") }, { fatti += "riguarda " + it.testo("sorgente") }, { fatti += it }) }
+        foto("12b-raccolta-in-arrivo")
+        pagina.onAllNodesWithText("Che cos'è?")[0].performClick()
+        assertEquals(listOf("che a"), fatti)
+    }
+    @Test fun cheCosEFoglio() {
+        val d = { s: String, e: Int -> JSONObject("""{"sorgente":"$s","revisione":"r$s","rel":"Lanterne - 0$e.mkv","indizio":{"tipo":"serie","cerca":"Lanterne","stagione":1,"episodio":$e}}""") }
+        var chiuso = false
+        mostra { CheCose(d("a", 5), listOf(d("b", 6)), { t, _ -> fatti += t; JSONObject("""{"risultati":[{"tipo":"serie","id":77,"titolo":"Le lanterne","anno":"2024"}]}""") },
+            { c -> fatti += c.toString(); if (c.optBoolean("comunque")) null else JSONObject("""{"ok":false,"manca":"TMDB non ha S01E06"}""") }) { chiuso = true } }
+        pagina.waitForIdle()
+        pagina.onNodeWithText("Le lanterne").performClick()
+        foto("12c-che-cose")
+        pagina.onNodeWithText("Portalo in libreria").performClick(); pagina.waitForIdle()
+        pagina.onNodeWithText("Portalo lo stesso").performClick(); pagina.waitForIdle()
+        assertEquals("Lanterne", fatti[0])
+        val voci = JSONObject(fatti[2]).getJSONArray("voci")
+        assertEquals(listOf(5, 6), (0 until 2).map { voci.getJSONObject(it).getInt("episodio") })
+        assertTrue(chiuso)
+    }
+
     @Test fun notifiche() {
         mostra { SchermataNotifiche(JSONObject("""{"voci":[{"id":7,"titolo":"Nuovi episodi usciti","testo":"Rotaie S01E07","quando":1,"letta":false},{"id":5,"titolo":"Nuovi arrivi","testo":"Il faro","quando":1,"letta":true}]}"""), gesti.indietro) { fatti += "cancella $it" } }
         foto("18-notifiche")

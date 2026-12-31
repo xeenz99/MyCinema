@@ -111,7 +111,7 @@ def anni_episodi_acquisiti():
 def _proposta_tipo_obsoleta(voce):
     """Recheck old film proposals for explicit episode filenames and edition qualifiers."""
     a = catalogo.analizza(voce.get("rel") or "")
-    if a["tipo"] != "episodio":
+    if a["tipo"] != "episodio" or voce.get("scelto"):
         return False
     if voce.get("tipo") != "episodio":
         return True
@@ -334,6 +334,11 @@ def esamina(destinazione, s=None, adesso=None, stop=None, app=None):
     pronti, dubbi = [], []
     verified = getattr(getattr(app, "archivio_media", None), "analisi", None) or ()
     for sorg, file in nuovi(destinazione, s, adesso).items():
+        # Di questi il titolo l'ha già detto chi guarda: resta quello, finché il file è lo stesso.
+        file = {rel: (dim, p) for rel, (dim, p) in file.items()
+                if not ((v := (s.get("da_controllare") or {}).get(p) or {}).get("scelto") and v.get("dimensione") == dim)}
+        if not file:
+            continue
         voci = {v["rel"]: v for v in media.verifica_nomi(sorg, list(file), stop=stop,
                                                        serie_verificate=verified)}
         for rel, (dim, p) in file.items():
@@ -1842,8 +1847,8 @@ def _raccogli(destinazione, log, avanzamento, adesso, stop=None, app=None, dopo=
 
 
 # --------------------------------------------------------------------------- scelte sui file da controllare
-def conferma(voce, stop=None, app=None, dopo=None, log=print):
-    """Va bene il nome proposto: lo sposto, rispettando l'eventuale chiusura."""
+def conferma(voce, stop=None, app=None, dopo=None, log=print, seguito=()):
+    """Va bene il nome proposto: lo sposto, rispettando l'eventuale chiusura. [seguito]: i suoi sottotitoli, solo se il video è andato."""
     if _interrotto(stop):
         return []
     from core import coordinatore
@@ -1861,7 +1866,10 @@ def conferma(voce, stop=None, app=None, dopo=None, log=print):
         c = catalogo.correzioni()
         c["conferma"].add(voce["rel"])
         catalogo.salva_correzioni(c)
-        return esegui([voce], log, stop=stop, app=app, dopo=dopo)
+        fatti = esegui([voce], log, stop=stop, app=app, dopo=dopo)
+        if fatti and seguito:
+            fatti += esegui(seguito, log, stop=stop, app=app)
+        return fatti
 
 
 def sostituisci(voce, stop=None, app=None, dopo=None, log=print):

@@ -2635,3 +2635,33 @@ details.rare[open] > div { margin-top: 8px; }
 /* Con i comandi a schermo le scritte salgono, invece di finirci sotto. */
 .player-web:not(.mini) video::-webkit-media-text-track-container { transition: transform .2s; }
 .player-web:not(.mini):not(.comandi-nascosti) video::-webkit-media-text-track-container { transform: translateY(calc(-1 * var(--altezza-comandi, 96px))); }
+
+/* Raccolta: «Che cos'è?», cosa arriva, gli arrivati */
+.che-ricerca[hidden], .identificazione-risultati[hidden], [data-racc] .azioni[hidden] { display: none; }
+.che-file { overflow-wrap: anywhere; }
+.che-ricerca { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; gap: 8px; margin: 12px 0; }
+.che-ricerca .bp { min-height: 44px; }
+.che-scelto { display: flex; gap: 16px; align-items: flex-start; }
+.che-scelto > img { width: 92px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 8px; flex: none; }
+.che-scelto > div { flex: 1; min-width: 0; }
+.che-numeri { display: flex; gap: 12px; margin: 12px 0; }
+.che-numeri label { display: grid; gap: 6px; color: var(--tenue); font-size: 13px; }
+.che-numeri .campo { width: 96px; }
+.arrivati .loc { flex: none; width: 40px; }
+.arrivati .loc img { display: block; width: 40px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; }
+.arrivati .t a:hover { text-decoration: underline; }
+.arrivati summary, #lasciati > summary { cursor: pointer; }
+.arrivati summary { color: var(--tenue); font-size: 13px; min-height: 28px; padding-top: 4px; }
+.arrivato { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.arrivato span { min-width: 0; overflow-wrap: anywhere; }
+#lasciati > summary { font-weight: 700; }
+#lasciati .righe { margin-top: 12px; }
+@media (max-width: 600px) {
+  .che-ricerca { grid-template-columns: minmax(0, 1fr) 84px; }
+  .che-ricerca .bp { grid-column: 1 / -1; }
+  [data-racc] .riga { flex-wrap: wrap; }
+  [data-racc] .riga > .corpo { flex: 1 1 200px; overflow-wrap: anywhere; }
+  [data-racc] .riga > .ic-riga + .corpo, [data-racc] .riga > .loc + .corpo { flex-basis: 160px; }
+  [data-racc] .riga .t { white-space: normal; }
+  [data-racc] .riga > .fine { flex: 1 1 100%; justify-content: flex-start; flex-wrap: wrap; margin-left: 0; }
+}

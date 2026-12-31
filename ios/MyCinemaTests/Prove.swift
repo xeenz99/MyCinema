@@ -579,6 +579,12 @@ final class RegoleNuoveProve: XCTestCase {
         try await foto("9-consigliati", pagina(ContenutoConsigliati(o: J(consigli))))
         try await foto("9b-opzioni", FoglioOpzioni { InterruttorePc(chiave: "consigli_altro", nome: "Consigliami anche i titoli più popolari", spiega: "Spento: solo titoli simili a quelli che hai visto.", acceso: true) }.environmentObject(s))
         try await foto("10-raccolta", pagina(ContenutoRaccolta(o: J(["auto": true, "dubbi": [["sorgente": "a", "rel": "Film/x.mkv", "nuovo": "Film\\Orbita zero (2024).mkv", "motivo": "Due titoli possibili", "confermabile": true]]]))))
+        let episodi = [5, 6].map { J(["sorgente": "s\($0)", "revisione": "r\($0)", "rel": "Lanterne - 0\($0).mkv", "motivo": "non riconosco il nome", "indizio": ["tipo": "serie", "cerca": "Lanterne", "stagione": 1, "episodio": $0]]) }
+        XCTAssertEqual(ContenutoRaccolta.uguali(episodi, episodi[0]).map { $0.testo("sorgente") }, ["s6"])
+        let mandate = CheCose.voci(episodi[0], [episodi[1]], 2, 5)
+        XCTAssertEqual(mandate.map { $0["stagione"] as? Int }, [2, 2]); XCTAssertEqual(mandate.map { $0["episodio"] as? Int }, [5, 6]); XCTAssertEqual(mandate[1]["revisione"] as? String, "r6")
+        try await foto("10b-raccolta-in-arrivo", pagina(ContenutoRaccolta(o: J(["auto": true, "dubbi": episodi.map(\.d), "in_arrivo": [["nome": "Rotaie.S01E07.mkv", "dimensione": 2_147_483_648, "stato": "scarica", "velocita": 5_242_880]], "arrivati": [["tipo": "serie", "id": "rotaie", "nome": "Rotaie", "stagione": 1, "episodi": [1, 2, 3], "quando": "2026-12-31 14:00"]], "lasciati": [["sorgente": "z", "nome": "z.mkv"]]]))))
+        try await foto("10c-che-cose", CheCose(v: episodi[0], altri: [episodi[1]], scelta: J(["tipo": "serie", "id": 77, "titolo": "Le lanterne", "anno": "2024"])).environmentObject(s))
         try await foto("11-statistiche", pagina(ContenutoStatistiche(o: J(["pronta": true, "ore": "312 h", "ore_7": "9 h", "film_visti": 84, "per_serie": [["nome": "Rotaie", "valore": 20, "testo": "20 h"], ["nome": "Orbita", "valore": 8, "testo": "8 h"]]]))))
         try await foto("12-notifiche", pagina(ContenutoNotifiche(o: J(["voci": [["id": 7, "titolo": "Nuovi episodi usciti", "testo": "Rotaie S01E07", "quando": Date().timeIntervalSince1970 - 7200, "letta": false]]]))))
         try await foto("13-attivita", pagina(ContenutoAttivita(o: J(["in_corso": [["testo": "Cerco le sigle", "dettaglio": "Rotaie S01", "frazione": 0.4]], "finiti": [["ora": "12:10", "testo": "Backup", "ok": true]]]))))

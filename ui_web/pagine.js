@@ -1089,7 +1089,7 @@ P.statistiche = () => apri(async () => {
 function rigaPendente([v, i]) {
   return `<div class="riga" style="align-items:flex-start">
         <div class="corpo"><div class="t">${esc(v.rel)}</div>${v.nuovo ? `<div class="s acc">→ ${esc(v.nuovo)}</div>` : ""}<div class="s warn">${esc(v.motivo)}</div>${v.sostituisce ? `<div class="s">${tr("raccolta.copy_new", "New")}: ${esc(v.sostituisce.nuova)}</div><div class="s">${tr("raccolta.copy_current", "In library")}: ${esc(v.sostituisce.attuale)}</div>` : ""}</div>
-        <div class="fine">${v.sostituisce && !TELEFONO ? bp(tr("raccolta.replace", "Replace…"), `data-sostituisci="${i}"`, v.sostituisce.esito === "migliore" ? "primario piccolo" : "piccolo") : ""}${v.nuovo && v.confermabile !== false ? bp(TICK + (v.sostituisce ? tr("raccolta.keep_both", "Keep both") : tr("raccolta.accept", "Accept")), `data-ok="${i}"`, "primario piccolo") : ""}${v.episodio ? bp(tr("raccolta.series_name", "Series name…"), `data-nome="${i}"`, "piccolo") : ""}
+        <div class="fine">${v.sostituisce && !TELEFONO ? bp(tr("raccolta.replace", "Replace…"), `data-sostituisci="${i}"`, v.sostituisce.esito === "migliore" ? "primario piccolo" : "piccolo") : ""}${v.nuovo && v.confermabile !== false ? bp(TICK + (v.sostituisce ? tr("raccolta.keep_both", "Keep both") : tr("raccolta.accept", "Accept")), `data-ok="${i}"`, "primario piccolo") : ""}${bp(tr("raccolta.what"), `data-checose="${i}"`, v.nuovo && v.confermabile !== false ? "piccolo" : "primario piccolo")}
           ${bp(tr("raccolta.leave", "Leave"), `data-ignora="${i}"`, "fantasma piccolo")}</div></div>`;
 }
 function gruppiPendenti(dubbi) {
@@ -1103,6 +1103,121 @@ function gruppiPendenti(dubbi) {
     if (v.nuovo && v.confermabile !== false) g.confermabili.push(i);
   });
   return [...gruppi.values()];
+}
+// ---- «Che cos'è?»: il titolo lo dice chi guarda
+function cheCose(d, i, gruppo) {
+  const v = d.dubbi[i], n = v.indizio, nomeSerie = (x) => (x.indizio.tipo === "serie" && x.indizio.episodio !== null ? x.indizio.cerca.toLowerCase() : null);
+  // Gli altri episodi con lo stesso nome: si sistemano in una volta sola.
+  const altri = nomeSerie(v) === null ? [] : d.dubbi.filter((x) => x !== v && !x.sostituisce && nomeSerie(x) === nomeSerie(v));
+  const tutti = gruppo && gruppo.length > 1;
+  apriModale(tr("raccolta.what"), `<p class="nota che-file">${esc(v.rel)}</p>
+    <form id="che-ricerca" class="che-ricerca" role="search"><input id="che-testo" class="campo" type="search" maxlength="160" autocomplete="off" aria-label="${esc(tr("raccolta.what_title"))}" placeholder="${esc(tr("raccolta.what_title"))}" value="${esc(n.cerca)}">
+      <input id="che-anno" class="campo" inputmode="numeric" pattern="[12][0-9]{3}" maxlength="4" aria-label="${esc(tr("identificazione.anno"))}" placeholder="${esc(tr("raccolta.what_year"))}" value="${esc(n.anno)}">
+      <button class="bp primario">${esc(tr("raccolta.what_search"))}</button></form>
+    <p id="che-stato" role="status" aria-live="polite"></p><ul class="identificazione-risultati" id="che-risultati"></ul><section id="che-episodio" hidden></section>`, true);
+  const form = $("#che-ricerca"), stato = $("#che-stato"), elenco = $("#che-risultati"), passo = $("#che-episodio");
+  let giro = 0, mando = false;
+  const manda = async (t, voci, comunque = false) => {
+    if (mando) return;
+    mando = true; stato.textContent = tr("raccolta.what_moving");
+    const r = await fai("raccolta_titolo", { voci, tipo: t.tipo, id: t.id, comunque }).catch(() => ({ ok: false }));
+    mando = false;
+    if (!form.isConnected) return;
+    stato.textContent = r.errore || "";
+    if (r.manca) {
+      stato.innerHTML = `${esc(r.manca)}. ${bp(tr("raccolta.what_anyway"), 'id="che-comunque"', "piccolo")}`;
+      $("#che-comunque").onclick = () => manda(t, voci, true);
+      return;
+    }
+    if (!r.ok) return;
+    chiudiModale(); HOME = null;
+    if (ancoraQui("raccolta")) P.raccolta();
+  };
+  const chiediEpisodio = (t) => {
+    form.hidden = elenco.hidden = true; passo.hidden = false; stato.textContent = "";
+    passo.innerHTML = `<div class="che-scelto">${t.poster ? `<img src="${esc(conChiave(t.poster))}" alt="">` : ""}<div><h3 tabindex="-1">${esc([t.titolo, t.anno].filter(Boolean).join(" · "))}</h3>
+      <div class="che-numeri"><label>${tr("web.stagione", "Season")}<input id="che-st" class="campo" type="number" min="0" max="999" value="${n.stagione ?? 1}"></label><label>${tr("raccolta.what_episode")}<input id="che-ep" class="campo" type="number" min="0" max="9999" value="${n.episodio ?? ""}"></label></div>
+      ${altri.length ? `<label class="opzione"><span class="interr"><input type="checkbox" id="che-altri" ${tutti || altri.length ? "checked" : ""}><i></i></span><span class="testo-op">${esc(tr("raccolta.what_others").replace("{count}", altri.length))}<small>${tr("raccolta.what_others_desc")}</small></span></label>` : ""}</div></div>
+      <div class="identificazione-azioni">${bp(tr("identificazione.indietro"), 'id="che-indietro"')}${bp(TICK + tr("raccolta.what_move"), 'id="che-vai"', "primario")}</div>`;
+    $("h3", passo).focus();
+    $("#che-indietro").onclick = () => { passo.hidden = true; form.hidden = elenco.hidden = false; stato.textContent = ""; $("#che-testo").focus(); };
+    $("#che-vai").onclick = () => {
+      const st = $("#che-st").valueAsNumber, ep = $("#che-ep").valueAsNumber;
+      if (!Number.isInteger(st) || !Number.isInteger(ep)) { stato.textContent = tr("raccolta.what_numbers"); return; }
+      const voci = [{ sorgente: v.sorgente, revisione: v.revisione, stagione: st, episodio: ep }];
+      // Gli altri tengono il loro numero; la stagione corretta vale per chi aveva la stessa.
+      if ($("#che-altri")?.checked) for (const x of altri) voci.push({ sorgente: x.sorgente, revisione: x.revisione, stagione: x.indizio.stagione === n.stagione ? st : x.indizio.stagione, episodio: x.indizio.episodio });
+      manda(t, voci);
+    };
+  };
+  const cerca = async () => {
+    const testo = $("#che-testo").value.trim(), questo = ++giro;
+    elenco.replaceChildren();
+    if (!testo) { stato.textContent = tr("raccolta.what_write"); $("#che-testo").focus(); return; }
+    stato.textContent = tr("identificazione.caricamento");
+    const r = await pagina("raccolta_titoli", "&" + new URLSearchParams({ cerca: testo, anno: $("#che-anno").value.trim() })).catch(() => ({ errore: tr("identificazione.tmdb_non_risponde") }));
+    if (questo !== giro || !form.isConnected) return;
+    stato.textContent = r.errore || (r.risultati.length ? "" : tr("identificazione.nessun_risultato"));
+    for (const t of r.risultati || []) {
+      const riga = document.createElement("li"), titolo = [t.titolo, t.anno].filter(Boolean).join(" · ");
+      riga.innerHTML = `${t.poster ? `<img src="${esc(conChiave(t.poster))}" alt="" loading="lazy">` : ""}<div class="identificazione-info"><strong>${esc(titolo)}</strong>
+        <span>${tr(t.tipo === "film" ? "menu.film" : "raccolta.what_series")}${t.originale && t.originale !== t.titolo ? " · " + esc(t.originale) : ""}</span>${t.trama ? `<p>${esc(t.trama)}</p>` : ""}
+        <button type="button" class="bp" aria-label="${esc(tr("identificazione.usa_titolo").replace("{title}", titolo))}">${tr("raccolta.what_this")}</button></div>`;
+      $("button", riga).onclick = () => (t.tipo === "film" ? manda(t, [{ sorgente: v.sorgente, revisione: v.revisione }]) : chiediEpisodio(t));
+      elenco.appendChild(riga);
+    }
+  };
+  form.onsubmit = (e) => { e.preventDefault(); cerca(); };
+  cerca();
+}
+// ---- cosa sta arrivando
+const arrivando = (d) => d.in_arrivo.length + d.in_viaggio.length > 0;
+function tempoBreve(s) { return s < 60 ? `${Math.max(1, Math.round(s))} s` : s < 3600 ? `${Math.round(s / 60)} min` : s < 172800 ? `${Math.round(s / 3600)} h` : tr("raccolta.days").replace("{count}", Math.round(s / 86400)); }
+function htmlArrivi(d) {
+  const peso = (n) => (n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1).replace(".", LINGUA_WEB === "it" ? "," : ".") + " GB" : Math.round(n / 1024 ** 2) + " MB");
+  const perche = (v) => (v.stato === "scarica" ? (v.velocita > 1000 ? tr("raccolta.in_down").replace("{speed}", peso(v.velocita)) : v.fermo_s > 600 ? tr("raccolta.in_still").replace("{time}", tempoBreve(v.fermo_s)) : tr("raccolta.in_down_plain"))
+    : v.stato === "attesa" ? tr("raccolta.in_wait").replace("{time}", tempoBreve(v.manca_s)) : v.stato === "usato" ? tr("raccolta.in_used") : tr(d.auto || d.in_corso ? "raccolta.in_ready" : "raccolta.in_ready_manual"));
+  return `<h3>${tr("raccolta.in_title")}</h3><div class="righe" style="margin-top:12px">${d.in_viaggio.map((v) => `<div class="riga"><span class="ic-riga">${IC.giu}</span><div class="corpo"><div class="t">${esc(v.testo)}</div><div class="s">${esc(v.dettaglio)}</div>${v.frazione === null ? "" : `<div class="barra-av" style="margin-top:8px"><i style="width:${Math.round(v.frazione * 100)}%"></i></div>`}</div></div>`).join("")}
+    ${d.in_arrivo.map((v) => `<div class="riga"><span class="ic-riga">${v.stato === "scarica" ? IC.giu : IC.orologio}</span><div class="corpo"><div class="t">${esc(v.nome)}</div><div class="s ${v.stato === "usato" ? "warn" : ""}">${v.dimensione > 1048576 ? peso(v.dimensione) + " · " : ""}${esc(perche(v))}</div></div></div>`).join("")}</div>`;
+}
+/** Finché qualcosa arriva la sezione si aggiorna da sola; il resto della pagina si rifà solo se è cambiato, e mai sotto una finestra aperta. */
+function seguiArrivi(d) {
+  clearTimeout(window.timerPagina);
+  const firma = (x) => JSON.stringify([x.dubbi.map((v) => v.revisione), x.storico.map((o) => o.revisione), x.lasciati.length, x.in_corso]);
+  window.timerPagina = setTimeout(async () => {
+    if (!ancoraQui("raccolta")) return;
+    const nuovo = await pagina("raccolta").catch(() => null), sez = $("#in-arrivo");
+    if (!ancoraQui("raccolta") || !sez) return;
+    if (!nuovo) return seguiArrivi(d);
+    if (firma(nuovo) !== firma(d) && $("#modale").hidden) return P.raccolta();
+    const html = htmlArrivi(nuovo);
+    if (sez.innerHTML !== html) sez.innerHTML = html;
+    sez.hidden = !arrivando(nuovo);
+    seguiArrivi(firma(nuovo) === firma(d) ? nuovo : { ...nuovo, dubbi: d.dubbi, storico: d.storico, lasciati: d.lasciati });
+  }, arrivando(d) || d.in_corso ? 3000 : 15000);
+}
+// ---- arrivati: gli episodi della stessa serie, arrivati lo stesso giorno, in una riga sola
+function gruppiArrivati(storico) {
+  const gruppi = [];
+  for (const o of storico) {
+    const t = o.titolo, k = t ? [t.tipo, t.nome, t.stagione, String(o.quando).slice(0, 10)].join("|") : "solo " + o.i, u = gruppi[gruppi.length - 1];
+    if (u && u.k === k) u.voci.push(o); else gruppi.push({ k, t, voci: [o] });
+  }
+  return gruppi;
+}
+function quandoArrivato(q) {
+  const d = new Date(String(q).replace(" ", "T"));
+  return isNaN(d) ? String(q || "") : d.toLocaleString(LINGUA_WEB === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+function rigaArrivati(g, n) {
+  const file = (o) => String(o.nuovo).split(/[\\/]/).pop().replace(/\.[a-z0-9]{2,4}$/i, ""), annulla = (o) => bp(IC.annulla + tr("raccolta.undo", "Undo"), `data-annulla="${o.i}"`, "fantasma piccolo");
+  const o = g.voci[0], t = g.t, ep = t && t.tipo === "serie" ? [...new Set(g.voci.map((x) => x.titolo.episodio))].sort((a, b) => a - b) : [];
+  const quanti = ep.length ? `${tr("web.stagione", "Season")} ${t.stagione} · ${ep.length > 1 && ep[ep.length - 1] - ep[0] === ep.length - 1 ? tr("raccolta.episodes_range").replace("{from}", ep[0]).replace("{to}", ep[ep.length - 1]) : tr(ep.length > 1 ? "raccolta.episodes_list" : "raccolta.episode_one").replace("{list}", ep.join(", "))} · ` : "";
+  const cosa = t && t.id ? (t.tipo === "film" ? { film: t.id } : { serie: t.id, st: t.stagione, ep: ep[0] }) : null, scheda = cosa ? `#/${t.tipo}/${encodeURIComponent(t.id)}` : "";
+  return `<div class="riga arrivati" data-arrivati ${n < ARRIVI_VISTI ? "" : "hidden"}>${t && t.poster ? `<a href="${scheda}" class="loc" tabindex="-1" aria-hidden="true"><img src="${esc(conChiave(t.poster))}" alt="" loading="lazy"></a>` : `<span class="ic-riga">${o.modo === "copia" ? IC.copia : IC.giu}</span>`}
+    <div class="corpo"><div class="t" title="${esc(o.nuovo)}">${scheda ? `<a href="${scheda}">${esc(t.nome)}</a>` : esc(file(o))}</div><div class="s">${quanti}${esc(quandoArrivato(o.quando))} · ${o.modo === "copia" ? tr("raccolta.copied", "copied") : tr("raccolta.moved", "moved")}</div>
+      ${g.voci.length > 1 ? `<details><summary>${tr("raccolta.group_details", "Show files")}</summary>${g.voci.map((x) => `<div class="arrivato"><span>${esc(file(x))}</span>${annulla(x)}</div>`).join("")}</details>` : ""}</div>
+    <div class="fine">${cosa ? bp(ICONE.play + tr("web.guarda", "Watch"), `data-guarda='${esc(JSON.stringify(cosa))}' data-nome="${esc(t.nome)}"`, "piccolo") : ""}${g.voci.length > 1 ? "" : annulla(o)}</div></div>`;
 }
 // ================================================================== Raccolta
 let SCHEDA_RACC = "arrivi", ARRIVI_VISTI = 6;   // aggiornando la pagina restano la scheda aperta e gli arrivi già mostrati
@@ -1137,13 +1252,14 @@ ${TELEFONO ? "" : `<label class="opzione"><span class="interr"><input type="chec
       ${d.da_ricontrollare ? `<p class="spiega" role="status" id="da-ricontrollare">${tr("raccolta.recheck_pending", "These notes come from the last check: they will be checked again shortly, as soon as the current transfer ends.")}</p>` : ""}
       <div class="righe">${gruppiPendenti(d.dubbi).map((g) => g.voci.length < 3 ? g.voci.map(rigaPendente).join("") : `<div class="riga gruppo-pendente" style="align-items:flex-start">
         <div class="corpo"><div class="t">${esc(g.serie)} · ${tr("web.stagione", "Season")} ${g.stagione} <span class="etic dim">${esc(tr("raccolta.group_files", "{count} files").replace("{count}", g.voci.length))}</span></div><div class="s warn">${esc(g.motivo)}</div></div>
-        <div class="fine">${g.confermabili.length ? bp(TICK + esc(tr("raccolta.group_accept", "Accept all ({count})").replace("{count}", g.confermabili.length)), `data-ok-gruppo="${g.confermabili.join(",")}"`, "primario piccolo") : ""}${bp(tr("raccolta.series_name", "Series name…"), `data-nome="${g.voci[0][1]}"`, "piccolo")}</div>
+        <div class="fine">${g.confermabili.length ? bp(TICK + esc(tr("raccolta.group_accept", "Accept all ({count})").replace("{count}", g.confermabili.length)), `data-ok-gruppo="${g.confermabili.join(",")}"`, "primario piccolo") : ""}${bp(tr("raccolta.what"), `data-checose="${g.voci[0][1]}" data-gruppo="${g.voci.map((x) => x[1]).join(",")}"`, "piccolo")}</div>
           <details><summary>${tr("raccolta.group_details", "Show files")}</summary><div class="righe">${g.voci.map(rigaPendente).join("")}</div></details></div>`).join("") || `<div class="mini-vuoto">${tr("raccolta.no_pending", "Nessuna acquisizione pendente")}</div>`}</div></section>
+    <section class="riquadro" id="in-arrivo" ${arrivando(d) ? "" : "hidden"}>${htmlArrivi(d)}</section>
     <section class="riquadro"><h3>${tr("raccolta.recent", "Recent additions")}</h3>
-      <div class="righe" style="margin-top:12px">${d.storico.length ? d.storico.map((o, n) => `<div class="riga" ${n < ARRIVI_VISTI ? "" : "hidden"}><span class="ic-riga">${o.modo === "copia" ? IC.copia : IC.giu}</span>
-        <div class="corpo"><div class="t" title="${esc(o.nuovo)}">${esc(String(o.nuovo).split(/[\\/]/).pop().replace(/\.[a-z0-9]{2,4}$/i, ""))}</div><div class="s">${esc(o.quando)} · ${o.modo === "copia" ? tr("raccolta.copied", "copied") : tr("raccolta.moved", "moved")}</div></div>
-        <div class="fine">${bp(IC.annulla + tr("raccolta.undo", "Undo"), `data-annulla="${o.i}"`, "fantasma piccolo")}</div></div>`).join("")
-         : `<div class="mini-vuoto">${tr("raccolta.empty", "Nothing yet. Add a folder and select “Collect now”.")}</div>`}</div>${d.storico.length > ARRIVI_VISTI ? `<div class="azioni" style="margin-top:12px">${bp("", 'id="b-altri-arrivi"', "piccolo")}</div>` : ""}</section></div>
+      <div class="righe" style="margin-top:12px">${d.storico.length ? gruppiArrivati(d.storico).map((g, n) => rigaArrivati(g, n)).join("")
+         : `<div class="mini-vuoto">${tr("raccolta.empty", "Nothing yet. Add a folder and select “Collect now”.")}</div>`}</div><div class="azioni" style="margin-top:12px" hidden>${bp("", 'id="b-altri-arrivi"', "piccolo")}</div></section>
+    ${d.lasciati.length ? `<details class="riquadro" id="lasciati"><summary>${tr("raccolta.left")} <span class="etic dim">${d.lasciati.length}</span></summary><p class="spiega">${tr("raccolta.left_desc")}</p>
+      <div class="righe">${d.lasciati.map((v, i) => `<div class="riga"><div class="corpo"><div class="t">${esc(v.nome)}</div></div><div class="fine">${bp(tr("raccolta.again"), `data-riguarda="${i}"`, "piccolo")}</div></div>`).join("")}</div></details>` : ""}</div>
     <div data-racc="copie" hidden>
     ${TELEFONO ? "" : `<section class="riquadro" id="copia-migliore"><h3>${tr("raccolta.best_title", "Movies: best copy and duplicates")}</h3>
       <div class="azioni" style="margin-top:12px">${bp(d.doppioni_in_corso ? tr("raccolta.duplicates_finding", "Searching…") : tr("raccolta.duplicates_find", "Find duplicates"), `id="b-doppioni" ${d.doppioni_in_corso ? "disabled" : ""}`, "piccolo")}</div>
@@ -1161,7 +1277,7 @@ ${TELEFONO ? "" : `<label class="opzione"><span class="interr"><input type="chec
   scegliScheda(SCHEDA_RACC);
   const altri = $("#b-altri-arrivi");
   if (altri) {
-    const nascosti = () => $$('[data-racc="arrivi"] .riga[hidden]'), conta = () => { const n = nascosti().length; altri.textContent = tr("raccolta.show_more").replace("{count}", Math.min(n, 10)); altri.hidden = !n; };
+    const nascosti = () => $$("[data-arrivati][hidden]"), conta = () => { const n = nascosti().length; altri.textContent = tr("raccolta.show_more").replace("{count}", Math.min(n, 10)); altri.parentElement.hidden = !n; };
     altri.onclick = () => { nascosti().slice(0, 10).forEach((x) => { x.hidden = false; ARRIVI_VISTI++; }); conta(); };
     conta();
   }
@@ -1209,11 +1325,9 @@ ${TELEFONO ? "" : `<label class="opzione"><span class="interr"><input type="chec
     if (await conferma(tr("raccolta.duplicate_confirm", "Move {file} to quarantine? You can restore it from Manage quarantine.").replace("{file}", () => c.percorso), tr("raccolta.duplicate_remove", "Move to quarantine"))) fai("doppione_togli", { percorso: c.percorso, identita: c.identita, conferma: true });
   });
   $$("[data-ignora]").forEach((b) => b.onclick = async () => { await fai("raccolta_ignora", { sorgente: d.dubbi[+b.dataset.ignora].sorgente, revisione: d.dubbi[+b.dataset.ignora].revisione }); if (ancoraQui("raccolta")) P.raccolta(); });
-  $$("[data-nome]").forEach((b) => b.onclick = async () => {
-    const v = d.dubbi[+b.dataset.nome];
-    const r = await chiedi(tr("raccolta.series_name", "Series name"), esc(v.rel), [{ testo: tr("raccolta.series_name_question", "What is the series called?"), esempio: "e.g. The Last of Us" }]);
-    if (ancoraQui("raccolta") && r && r[0].trim()) fai("raccolta_nome", { sorgente: v.sorgente, revisione: v.revisione, nome: r[0].trim() });
-  });
+  $$("[data-checose]").forEach((b) => b.onclick = () => cheCose(d, +b.dataset.checose, (b.dataset.gruppo || "").split(",").filter(Boolean).map(Number)));
+  $$("[data-riguarda]").forEach((b) => b.onclick = async () => { const r = await fai("raccolta_riguarda", { sorgente: d.lasciati[+b.dataset.riguarda].sorgente }); if (r.ok) { avviso(tr("raccolta.again_done")); if (ancoraQui("raccolta")) P.raccolta(); } });
+  seguiArrivi(d);
   $$("[data-annulla]").forEach((b) => b.onclick = async () => {
     const o = d.storico.find((x) => x.i === +b.dataset.annulla);
     if (!o || !ancoraQui("raccolta")) return;

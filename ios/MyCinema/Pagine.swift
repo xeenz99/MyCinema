@@ -409,6 +409,31 @@ struct PaginaRaccolta: View { var body: some View { Lettura(leggi: { try await $
 struct ContenutoRaccolta: View {
     @EnvironmentObject var stato: Stato
     let o: J
+    struct DaDire: Identifiable { let id: String; let voce: J; let altri: [J] }
+    @State private var daDire: DaDire?
+    /// Gli altri file in sospeso con lo stesso nome di serie: si sistemano insieme a questo.
+    static func uguali(_ dubbi: [J], _ v: J) -> [J] {
+        func nome(_ x: J) -> String? { guard let i = x.ogg("indizio"), i.testo("tipo") == "serie", i.d["episodio"] is NSNumber else { return nil }; return i.testo("cerca").lowercased() }
+        guard let mio = nome(v) else { return [] }
+        return dubbi.filter { $0.testo("sorgente") != v.testo("sorgente") && ($0.d["sostituisce"] == nil || $0.d["sostituisce"] is NSNull) && nome($0) == mio }
+    }
+    private func tempo(_ s: Double) -> String { s < 60 ? "\(max(1, Int(s))) s" : s < 3600 ? "\(Int(s / 60 + 0.5)) min" : "\(Int(s / 3600 + 0.5)) h" }
+    private func perche(_ v: J) -> String {
+        switch v.testo("stato") {
+        case "scarica":
+            if v.num("velocita") > 1000 { return tr("si sta scaricando, ", "downloading, ") + peso(Int64(v.num("velocita"))) + tr(" al secondo", " per second") }
+            return v.num("fermo_s") > 600 ? tr("download fermo da ", "download stopped for ") + tempo(v.num("fermo_s")) : tr("si sta scaricando", "downloading")
+        case "attesa": return tr("finito, aspetto \(tempo(v.num("manca_s"))) per essere sicuro che sia completo", "finished, waiting \(tempo(v.num("manca_s"))) to be sure it is complete")
+        case "usato": return tr("un altro programma lo sta usando", "another program is using it")
+        default: return o.si("auto") || o.si("in_corso") ? tr("pronto, sta per arrivare", "ready, about to be moved") : tr("pronto: tocca «Controlla ora»", "ready: tap “Check now”")
+        }
+    }
+    private func episodi(_ v: J) -> String {
+        let e = (v.d["episodi"] as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.intValue }
+        guard let a = e.first, let z = e.last else { return "" }
+        let quali = e.count == 1 ? tr("Episodio ", "Episode ") + "\(a)" : tr("episodi ", "episodes ") + (z - a == e.count - 1 ? "\(a)-\(z)" : e.map(String.init).joined(separator: ", "))
+        return tr("Stagione ", "Season ") + v.testo("stagione") + " · " + quali
+    }
     /// Gli episodi pronti della stessa stagione si confermano insieme.
     static func gruppi(_ dubbi: [J]) -> [[J]] {
         var chiavi: [String] = [], out: [String: [J]] = [:]
@@ -422,7 +447,7 @@ struct ContenutoRaccolta: View {
     private func nome(_ p: String) -> String { p.components(separatedBy: CharacterSet(charactersIn: "\\/")).last ?? p }
     private func dati(_ v: J) -> [String: Any] { ["sorgente": v.testo("sorgente"), "revisione": v.d["revisione"] ?? NSNull()] }
     var body: some View {
-        let dubbi = ContenutoRaccolta.gruppi(o.lista("dubbi")), storico = Array(o.lista("storico").prefix(20))
+        let dubbi = ContenutoRaccolta.gruppi(o.lista("dubbi")), arrivati = o.lista("arrivati"), viaggio = o.lista("in_viaggio"), arrivo = o.lista("in_arrivo"), lasciati = o.lista("lasciati")
         Pagina1(titolo: tr("Raccolta", "Collection")) {
             Riquadro {
                 Text(o.si("in_corso") ? tr("CineFresh sta controllando i file.", "CineFresh is checking the files.") : o.si("auto") ? tr("I file nuovi vengono sistemati da soli.", "New files are filed automatically.") : tr("I file nuovi si sistemano solo quando lo chiedi.", "New files are filed only when you ask.")).font(.subheadline)
@@ -439,12 +464,135 @@ struct ContenutoRaccolta: View {
                         if g.allSatisfy({ $0.si("confermabile") && ($0.d["sostituisce"] == nil || $0.d["sostituisce"] is NSNull) }) {
                             Button(g.count > 1 ? tr("Vanno bene tutti", "All correct") : tr("Va bene", "Correct")) { if g.count > 1 { stato.fai("raccolta_conferma_gruppo", ["voci": g.map(dati)]) } else { stato.fai("raccolta_conferma", dati(g[0])) } }.buttonStyle(Pieno())
                         }
+                        if g[0].ogg("indizio") != nil { Button(tr("Che cos'è?", "What is it?")) { daDire = DaDire(id: g[0].testo("sorgente"), voce: g[0], altri: Self.uguali(o.lista("dubbi"), g[0])) }.buttonStyle(Pieno(principale: g.contains { !$0.si("confermabile") })) }
                         if g.count == 1 { Button(tr("Ignora", "Ignore")) { stato.fai("raccolta_ignora", dati(g[0])) }.buttonStyle(Pieno(principale: false)) }
                     }
                 }
             }
-            if !storico.isEmpty { Sezione(tr("Ultimi spostamenti", "Recent moves")); ForEach(Array(storico.enumerated()), id: \.offset) { _, v in Text(nome(v.testo("nuovo")) + "\n" + v.testo("quando")).font(.footnote).foregroundColor(Colori.tenue).padding(.horizontal, 18).padding(.vertical, 4) } }
+            if !viaggio.isEmpty || !arrivo.isEmpty { Sezione(tr("In arrivo", "On the way")) }
+            ForEach(Array(viaggio.enumerated()), id: \.offset) { _, v in
+                Riquadro {
+                    Text(v.testo("testo")).font(.subheadline.weight(.semibold))
+                    if !v.testo("dettaglio").isEmpty { Text(v.testo("dettaglio")).font(.footnote).foregroundColor(Colori.debole) }
+                    if v.d["frazione"] is NSNumber { Barretta(pct: Int(v.num("frazione") * 100)) }
+                }
+            }
+            ForEach(Array(arrivo.enumerated()), id: \.offset) { _, v in
+                Riquadro {
+                    Text(v.testo("nome")).font(.subheadline.weight(.semibold))
+                    Text((v.num("dimensione") > 1_000_000 ? peso(Int64(v.num("dimensione"))) + " · " : "") + perche(v)).font(.footnote).foregroundColor(Colori.debole)
+                }
+            }
+            if !arrivati.isEmpty { Sezione(tr("Ultimi arrivi", "Recent additions")) }
+            ForEach(Array(arrivati.enumerated()), id: \.offset) { _, v in
+                let id = v.testo("id")
+                Riga(poster: v.testo("poster").isEmpty ? nil : v.testo("poster"), titolo: v.testo("nome"), sotto: [episodi(v), v.testo("quando")].filter { !$0.isEmpty }.joined(separator: "\n"), pagina: id.isEmpty ? nil : v.testo("tipo") == "film" ? .film(id) : .serie(id))
+            }
+            if !lasciati.isEmpty { Sezione(tr("Lasciati stare", "Left alone")) }
+            ForEach(Array(lasciati.enumerated()), id: \.offset) { _, v in
+                Riquadro {
+                    Text(v.testo("nome")).font(.subheadline)
+                    Button(tr("Guardalo di nuovo", "Check it again")) { stato.fai("raccolta_riguarda", ["sorgente": v.testo("sorgente")]) }.buttonStyle(Pieno(principale: false))
+                }
+            }
         }
+        .sheet(item: $daDire) { CheCose(v: $0.voce, altri: $0.altri).environmentObject(stato) }
+    }
+}
+
+/// «Che cos'è?»: si cerca il titolo e si dice quale; per una serie anche stagione ed episodio.
+struct CheCose: View {
+    @EnvironmentObject var stato: Stato
+    @Environment(\.dismiss) private var chiudi
+    let v: J
+    let altri: [J]
+    @State private var testo: String
+    @State private var anno: String
+    @State private var stagione: String
+    @State private var episodio: String
+    @State private var risultati: [J] = []
+    @State private var detto = ""
+    @State private var cerco = false
+    @State private var mando = false
+    @State private var scelta: J?
+    @State private var insieme = true
+    @State private var insisti: [String: Any]?
+    init(v: J, altri: [J], scelta: J? = nil) {
+        self.v = v; self.altri = altri
+        let n = v.ogg("indizio") ?? J([:])
+        _testo = State(initialValue: n.testo("cerca")); _anno = State(initialValue: n.testo("anno"))
+        _stagione = State(initialValue: n.d["stagione"] is NSNumber ? "\(Int(n.num("stagione")))" : "1"); _episodio = State(initialValue: n.d["episodio"] is NSNumber ? "\(Int(n.num("episodio")))" : "")
+        _scelta = State(initialValue: scelta)
+    }
+    /// Quello che si manda al PC: gli altri file tengono il loro numero, la stagione corretta vale per chi aveva la stessa.
+    static func voci(_ v: J, _ altri: [J], _ st: Int, _ ep: Int) -> [[String: Any]] {
+        func voce(_ x: J, _ s: Int, _ e: Int) -> [String: Any] { ["sorgente": x.testo("sorgente"), "revisione": x.d["revisione"] ?? NSNull(), "stagione": s, "episodio": e] }
+        let mia = v.ogg("indizio")?.num("stagione")
+        return [voce(v, st, ep)] + altri.compactMap { x in x.ogg("indizio").map { voce(x, $0.num("stagione") == mia ? st : Int($0.num("stagione")), Int($0.num("episodio"))) } }
+    }
+    private func cerca() {
+        guard let pc = stato.pc, !testo.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        cerco = true; detto = ""; risultati = []
+        Task {
+            let r = try? await pc.pagina("raccolta_titoli", [URLQueryItem(name: "cerca", value: testo.trimmingCharacters(in: .whitespaces)), URLQueryItem(name: "anno", value: anno)])
+            cerco = false
+            risultati = r?.lista("risultati") ?? []
+            detto = r == nil ? tr("Il PC non risponde.", "The PC does not answer.") : r!.testo("errore").isEmpty && risultati.isEmpty ? tr("Nessun risultato.", "No results.") : r!.testo("errore")
+        }
+    }
+    private func porta(_ corpo: [String: Any]) {
+        guard let pc = stato.pc, !mando else { return }
+        mando = true; detto = ""; insisti = nil
+        Task {
+            let r = try? await pc.fai("raccolta_titolo", corpo)
+            mando = false
+            guard let r else { detto = tr("Il PC non risponde.", "The PC does not answer."); return }
+            if r.si("ok") { if !r.testo("testo").isEmpty { stato.di(r.testo("testo")) }; stato.revisione += 1; chiudi(); return }
+            if !r.testo("manca").isEmpty { detto = r.testo("manca"); insisti = corpo.merging(["comunque": true]) { _, n in n } } else { detto = r.testo("errore") }
+        }
+    }
+    private func casella(_ nome: String, _ t: Binding<String>, cifre: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(nome).font(.footnote).foregroundColor(Colori.debole)
+            TextField(nome, text: t).keyboardType(cifre ? .numberPad : .default).submitLabel(.search).onSubmit(cerca).autocorrectionDisabled().padding(13)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Colori.pannello)).overlay(RoundedRectangle(cornerRadius: 12).stroke(Colori.bordo))
+        }
+    }
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(v.testo("rel")).font(.footnote).foregroundColor(Colori.debole).padding(.horizontal, 18)
+                    if let t = scelta {
+                        Riga(poster: t.testo("poster").isEmpty ? nil : t.testo("poster"), titolo: t.testo("titolo"), sotto: t.testo("anno"))
+                        HStack(spacing: 12) { casella(tr("Stagione", "Season"), $stagione, cifre: true); casella(tr("Episodio", "Episode"), $episodio, cifre: true) }.padding(.horizontal, 18)
+                        if !altri.isEmpty {
+                            Toggle(isOn: $insieme) { VStack(alignment: .leading, spacing: 3) { Text(tr("Sistema anche gli altri \(altri.count) file di questa serie", "Also sort the other \(altri.count) files of this series")); Text(tr("Ognuno tiene il numero di episodio che ha nel nome.", "Each one keeps the episode number in its name.")).font(.footnote).foregroundColor(Colori.debole) } }.tint(Colori.accento).padding(.horizontal, 18)
+                        }
+                        HStack {
+                            Button(tr("Indietro", "Back")) { scelta = nil; detto = ""; insisti = nil; if risultati.isEmpty { cerca() } }.buttonStyle(Pieno(principale: false))
+                            Button(tr("Portalo in libreria", "Move it to the library")) {
+                                guard let st = Int(stagione), let ep = Int(episodio) else { detto = tr("Scrivi il numero della stagione e dell'episodio.", "Enter the season and episode numbers."); return }
+                                porta(["tipo": "serie", "id": Int(t.num("id")), "voci": Self.voci(v, insieme ? altri : [], st, ep)])
+                            }.buttonStyle(Pieno()).disabled(mando)
+                        }.padding(.horizontal, 18)
+                    } else {
+                        casella(tr("Titolo del film o della serie", "Movie or series title"), $testo).padding(.horizontal, 18)
+                        HStack(alignment: .bottom, spacing: 12) { casella(tr("Anno", "Year"), $anno, cifre: true).frame(width: 110); Button(tr("Cerca", "Search"), action: cerca).buttonStyle(Pieno()) }.padding(.horizontal, 18)
+                        if cerco { ProgressView().frame(maxWidth: .infinity) }
+                        ForEach(Array(risultati.enumerated()), id: \.offset) { _, x in
+                            Button {
+                                if x.testo("tipo") == "film" { porta(["tipo": "film", "id": Int(x.num("id")), "voci": [["sorgente": v.testo("sorgente"), "revisione": v.d["revisione"] ?? NSNull()]]]) } else { scelta = x; detto = "" }
+                            } label: { Riga(poster: x.testo("poster").isEmpty ? nil : x.testo("poster"), titolo: x.testo("titolo"), sotto: [x.testo("anno"), x.testo("tipo") == "film" ? tr("Film", "Movie") : tr("Serie", "Series")].filter { !$0.isEmpty }.joined(separator: " · ")) }.buttonStyle(.plain).disabled(mando)
+                        }
+                    }
+                    if mando { Text(tr("Lo porto in libreria…", "Moving it to the library…")).font(.subheadline).foregroundColor(Colori.tenue).padding(.horizontal, 18) }
+                    if !detto.isEmpty { Text(detto).font(.subheadline).foregroundColor(Colori.stella).padding(.horizontal, 18) }
+                    if let x = insisti { Button(tr("Portalo lo stesso", "Move it anyway")) { porta(x) }.buttonStyle(Pieno(principale: false)).padding(.horizontal, 18) }
+                }.padding(.vertical, 12)
+            }.background(Colori.fondo).navigationTitle(tr("Che cos'è?", "What is it?")).navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Chiudi", "Close")) { chiudi() } } }
+        }.onAppear { if scelta == nil { cerca() } }
     }
 }
 

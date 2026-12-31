@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -140,6 +141,9 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
             val immagini = remember { caricatore(this, pc) }
             @Suppress("DEPRECATION")
             Tema { CompositionLocalProvider(coil.compose.LocalImageLoader provides immagini, LocalImmagine provides { percorso -> pc?.immagine(percorso) }) {
+                LaunchedEffect(stato.comandi) {   // coi comandi davanti le scritte stanno sopra la barra
+                    vista.subtitleView?.animate()?.translationY(if (stato.comandi) -92 * resources.displayMetrics.density else 0f)?.setDuration(180)
+                }
                 BackHandler { if (stato.pannello != null) stato = stato.copy(pannello = null) else if (stato.bloccato) mostraComandi() else esci() }
                 val foro = WindowInsets.displayCutout
                 val densita = LocalDensity.current

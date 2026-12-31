@@ -199,10 +199,10 @@ class DatiTest {
         // The same cases of prove/prove_ricerca.py.
         fun t(id: String, tipo: String, titolo: String, anno: String, genere: String, attore: String?) = leggiTitolo(org.json.JSONObject().put("id", id).put("tipo", tipo).put("titolo", titolo).put("anno", anno)
             .put("generi", org.json.JSONArray().put(genere)).put("attori", org.json.JSONArray().apply { attore?.let(::put) }))
-        val tutti = listOf(t("ragno", "film", "Spider-Man: Homecoming", "2017", "Azione", "Tom Holland"), t("scudo", "serie", "Marvel's Agents of S.H.I.E.L.D.", "2013", "Azione", "Clark Gregg"),
+        val raccolti = listOf(t("ragno", "film", "Spider-Man: Homecoming", "2017", "Azione", "Tom Holland"), t("scudo", "serie", "Marvel's Agents of S.H.I.E.L.D.", "2013", "Azione", "Clark Gregg"),
             t("nebbia", "serie", "Le città della nebbia", "2024", "Dramma", null), t("lama", "film", "Lama 2049", "2017", "Azione", "Ryan Gosling"), t("guerra", "film", "1917", "2019", "Guerra", null))
         for ((q, attesi) in listOf("spiderman" to setOf<String>("ragno"), "Spider Man" to setOf<String>("ragno"), "spidermna" to setOf<String>("ragno"), "SHIELD" to setOf<String>("scudo"), "agents of shield" to setOf<String>("scudo"), "CITTA nebb" to setOf<String>("nebbia"), "cittá della nebia" to setOf<String>("nebbia"), "2049" to setOf<String>("lama"), "lama 2017" to setOf<String>("lama"), "1917" to setOf<String>("guerra"), "holland" to setOf<String>("ragno"), "hollnad" to setOf<String>("ragno"), "film azione" to setOf<String>("ragno", "lama"), "serie azione" to setOf<String>("scudo"), "zzzz" to setOf<String>(), "lam" to setOf<String>("lama"), "xam" to setOf<String>(), "  " to setOf<String>()))
-            assertEquals(q, attesi, trovaNellaLibreria(tutti, q).map { it.titolo.id }.toSet())
-        assertEquals("Tom Holland", trovaNellaLibreria(tutti, "hollnad").single().attore)
+            assertEquals(q, attesi, trovaNellaLibreria(raccolti, q).map { it.titolo.id }.toSet())
+        assertEquals("Tom Holland", trovaNellaLibreria(raccolti, "hollnad").single().attore)
     }
 }

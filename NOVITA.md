@@ -46,7 +46,6 @@ Questa versione migliora la visione, la Raccolta, i download sui telefoni e la r
 - Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
 - Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
 - Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
-- Torrent lenti durante lo streaming: causa non ancora trovata.
 - La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
 - Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
 

@@ -136,10 +136,20 @@ def fotogrammi_chiave(percorso):
     return tempi
 
 
+def codec_hevc(testa):
+    """Il nome completo del video HEVC («hvc1.2.4.L153.B0»), letto dall'inizio di un MP4; vuoto se non c'è."""
+    i = testa.find(b"hvcC")
+    if i < 0 or len(testa) < i + 17:
+        return ""
+    profilo, compatibili, vincoli, livello = testa[i + 5], struct.unpack(">I", testa[i + 6:i + 10])[0], testa[i + 10:i + 16].rstrip(b"\0"), testa[i + 16]
+    return ".".join(["hvc1", " ABC"[profilo >> 6].strip() + str(profilo & 31), f"{int(f'{compatibili:032b}'[::-1], 2):X}", ("H" if profilo & 32 else "L") + str(livello), *(f"{b:X}" for b in vincoli)])
+
+
 def tagli(durata, chiave=None, cambi=()):
     """Dove comincia ogni pezzo, più la fine del film. Un pezzo nuovo comincia anche dove cambiano le bande nere ([cambi])."""
     if not chiave:
-        return [n * PEZZO for n in range(max(1, math.ceil(round(durata / PEZZO, 3))))] + [durata]
+        # Come con i fotogrammi chiave: un ultimo pezzo di un attimo può non avere nemmeno un fotogramma, e sarebbe vuoto.
+        return [n * PEZZO for n in range(max(1, math.ceil(round((durata - .5) / PEZZO, 3))))] + [durata]
     fuori = [0.0]
     # L'indice può saltare qualche fotogramma chiave: allora il cambio sta tutto in un pezzo, tra quello prima e quello dopo.
     cambi = {t for c in cambi for t in (max((k for k in chiave if k <= c + .02), default=None), min((k for k in chiave if k >= c - .02), default=None))}
@@ -183,7 +193,7 @@ def piano(info, dispositivo=None, audio=None, larghezza=None):
     except (TypeError, ValueError):
         schermo = 1920
     largo = v.get("larghezza") or 0
-    return {"copia_video": copia, "mp4": copia and bool(d.get("apple")) and v["codec"] == "hevc", "audio": voce, "copia_audio": copia_audio, "codec_audio": codec,
+    return {"copia_video": copia, "mp4": copia and bool(d.get("apple")) and v["codec"] == "hevc", "continui": bool(d.get("apple")), "audio": voce, "copia_audio": copia_audio, "codec_audio": codec,
             "canali": min(canali, 6) if codec != "aac" or dispositivo else min(canali, 2),
             "hdr": hdr, "interlacciato": bool(v.get("interlacciato")), "larghezza": schermo if largo > schermo else None,
             "altezza_video": v.get("altezza") or 0, "larghezza_video": largo}
@@ -375,7 +385,10 @@ def comando(ffmpeg, percorso, p, modo, da, tempi, primo, cartella, pezzi=None):
         sottotitoli += ["-map", f"0:{indice}", "-c:s", "webvtt", "-to", f"{tempi[-1]:.3f}", "-flush_packets", "1", "-f", "webvtt",
                         os.path.join(cartella, f"s{indice}_{primo}.vtt")]
     return c + ["-to", f"{tempi[-1]:.3f}", "-avoid_negative_ts", "disabled", "-output_ts_offset", f"{SCARTO:g}", "-max_muxing_queue_size", "4096", "-muxdelay", "0", "-muxpreload", "0",
-                "-f", "segment", "-segment_format", "mpegts", "-segment_time_delta", "0.03", *(fine or ["-segment_time", "99999"]),
+                "-f", "segment",
+                # Senza, ogni pezzo riparte con la numerazione dei pacchetti da zero: per un lettore è come se ne mancassero, e l'iPhone
+                # lo faceva sentire a ogni pezzo. Così continuano da un pezzo all'altro; l'inizio leggibile da solo lo dà il fotogramma chiave.
+                *(["-individual_header_trailer", "0", "-segment_format_options", "mpegts_flags=+pat_pmt_at_frames"] if p.get("continui") else []), "-segment_format", "mpegts", "-segment_time_delta", "0.03", *(fine or ["-segment_time", "99999"]),
                 "-segment_start_number", str(primo), os.path.join(pezzi or cartella, "%d.ts"), *sottotitoli]
 
 
@@ -761,6 +774,11 @@ class Conversione:
                 righe.append(f'#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="{s["indice"]}: {nome}"{lingua},DEFAULT=NO,AUTOSELECT=NO,FORCED=NO,URI="{indirizzo("t%d" % s["indice"])}"')
         gruppo = ',SUBTITLES="s"' if len(righe) > 2 else ""
         gamma = f",VIDEO-RANGE={'PQ' if self.info['video'].get('trasferimento') == 'smpte2084' else 'HLG'}" if self.mp4 and self.piano["hdr"] else ""
+        codec = codec_hevc(self.testa or b"") if self.mp4 else ""
+        if codec:   # chi deve mostrare un HDR vuole sapere prima che cos'è: senza, l'iPhone chiudeva il video appena aperto
+            suono = self.piano["audio"] and {"aac": "mp4a.40.2", "ac3": "ac-3", "eac3": "ec-3", "mp3": "mp4a.40.34", "alac": "alac"}.get(self.piano["audio"]["codec"] if self.piano["copia_audio"] else self.piano["codec_audio"])
+            if suono or not self.piano["audio"]:
+                gamma += f',CODECS="{",".join(x for x in (codec, suono) if x)}"' + (f",RESOLUTION={self.misure[0]}x{self.misure[1]}" if all(self.misure) else "")
         return "\n".join([*righe, f"#EXT-X-STREAM-INF:BANDWIDTH=40000000{gruppo}{gamma}", indirizzo(None), ""])
 
     def testo_del_pezzo(self, indice, n):

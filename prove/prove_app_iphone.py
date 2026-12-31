@@ -98,6 +98,51 @@ class HevcIntatto(unittest.TestCase):
                     finally:
                         lavoro.chiudi()
 
+    def test_pezzi_convertiti_senza_pacchetti_mancanti(self):
+        """Owner, 31 Dec: small gaps in the sound at every piece. The packets of each piece were numbered from zero again: to a
+        player some were missing. Now they go on from one piece to the next, and each piece can still be opened alone."""
+        with tempfile.TemporaryDirectory() as dove:
+            file = os.path.join(dove, "a.mkv")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=24000/1001:d=20", "-f", "lavfi", "-i", "sine=440:r=48000:d=20", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "eac3", "-ac", "6", file], check=True)
+            for incidi, banda in ((None, 4), (None, None)):   # converted, and copied as it is
+                lavoro = conversione.Conversione(file, controllo_file.leggi(file), leggi_dispositivo(DICHIARA), banda=banda)
+                try:
+                    self.assertFalse(lavoro.mp4)
+                    self.assertEqual(lavoro.piano["copia_video"], banda is None)
+                    lavoro.modi = [m for m in lavoro.modi if m in ("copia", "libx264")]
+                    ultimi, mancanti = {}, []
+                    for n in range(lavoro.pezzi):
+                        with open(lavoro.pezzo(n), "rb") as f:
+                            dati = f.read()
+                        self.assertEqual(len(dati) % 188, 0)
+                        for i in range(0, len(dati), 188):
+                            pid, conta = (dati[i + 1] & 31) << 8 | dati[i + 2], dati[i + 3] & 15
+                            if dati[i + 3] & 16:
+                                if pid in ultimi and conta != (ultimi[pid] + 1) % 16:
+                                    mancanti.append((n, pid))
+                                ultimi[pid] = conta
+                        solo = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", lavoro.pezzo(n)], capture_output=True, text=True)
+                        self.assertEqual((sorted(set(x.strip(",") for x in solo.stdout.split())), solo.stderr), (["audio", "video"], ""), f"piece {n} alone")
+                    self.assertGreater(lavoro.pezzi, 3 if banda else 1)
+                    self.assertEqual(mancanti, [])
+                finally:
+                    lavoro.chiudi()
+
+    def test_l_hdr_dice_che_cos_e(self):
+        """Without the names of its formats an HDR video was closed by the iPhone as soon as it was opened."""
+        with tempfile.TemporaryDirectory() as dove:
+            file = os.path.join(dove, "a.mkv")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=24:d=9", "-f", "lavfi", "-i", "sine=440:d=9", "-c:v", "libx265", "-pix_fmt", "yuv420p10le", "-preset", "ultrafast",
+                            "-x265-params", "keyint=48:log-level=none:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc", "-c:a", "eac3", file], check=True)
+            lavoro = conversione.Conversione(file, controllo_file.leggi(file), leggi_dispositivo("h264,hevc,aac,ac3,eac3,hdr,apple"))
+            try:
+                self.assertTrue(lavoro.mp4 and lavoro.piano["hdr"])
+                lavoro.pezzo_mp4(None)
+                riga = next(x for x in lavoro.elenco_completo(lambda r: "u").splitlines() if x.startswith("#EXT-X-STREAM-INF"))
+                self.assertRegex(riga, r',VIDEO-RANGE=PQ,CODECS="hvc1\.2\.4\.L\d+(\.[0-9A-F]+)*,ec-3",RESOLUTION=320x180$')
+            finally:
+                lavoro.chiudi()
+
     def test_pezzi_mp4_uniti_uguali_al_file(self):
         """The pieces, joined as a player does, hold every picture of the file at its own time; jumping ahead gives the same clock."""
         dove = tempfile.mkdtemp()

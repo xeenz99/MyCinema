@@ -188,7 +188,7 @@
     <string name="what_series">Series</string>
     <string name="what_season">Season</string>
     <string name="what_episode">Episode</string>
-    <string name="what_others">Also sort the other %1$d files of this series</string>
+    <string name="what_others">Also sort the other files of this series (%1$d)</string>
     <string name="what_others_desc">Each one keeps the episode number in its name.</string>
     <string name="what_move">Move it to the library</string>
     <string name="what_moving">Moving it to the library…</string>

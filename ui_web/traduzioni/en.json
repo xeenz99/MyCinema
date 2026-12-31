@@ -1247,7 +1247,7 @@
   "raccolta.what_moving": "Moving it to the library…",
   "raccolta.what_anyway": "Move it anyway",
   "raccolta.what_episode": "Episode",
-  "raccolta.what_others": "Also sort the other {count} files of this series",
+  "raccolta.what_others": "Also sort the other files of this series ({count})",
   "raccolta.what_others_desc": "Each one keeps the episode number in its name.",
   "raccolta.what_move": "Move it to the library",
   "raccolta.what_numbers": "Enter the season and episode numbers.",

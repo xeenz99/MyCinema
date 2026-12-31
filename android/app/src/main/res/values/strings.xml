@@ -188,7 +188,7 @@
     <string name="what_series">Serie</string>
     <string name="what_season">Stagione</string>
     <string name="what_episode">Episodio</string>
-    <string name="what_others">Sistema anche gli altri %1$d file di questa serie</string>
+    <string name="what_others">Sistema anche gli altri file di questa serie (%1$d)</string>
     <string name="what_others_desc">Ognuno tiene il numero di episodio che ha nel nome.</string>
     <string name="what_move">Portalo in libreria</string>
     <string name="what_moving">Lo porto in libreria…</string>

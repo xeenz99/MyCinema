@@ -293,6 +293,14 @@ class Progetto(unittest.TestCase):
         moduli = {m for f in (ROOT / "ios/MyCinema").glob("*.swift") for m in re.findall(r"^import (\w+)", f.read_text(encoding="utf-8"), re.M)}
         self.assertLessEqual(moduli, {"Foundation", "SwiftUI", "AVKit", "AVFoundation", "UIKit", "BackgroundTasks", "MediaPlayer", "Network", "UserNotifications"})
 
+    def test_righe_con_un_nome_loro(self):
+        """Two lists on the same page both numbered from zero: iOS takes row 0 of one for row 0 of the other and leaves the second empty."""
+        soli = {"s.stagioni", "p.gruppi", "t"}   # the only list of their page
+        for nome in ("Pagine", "Casa"):
+            testo = (ROOT / f"ios/MyCinema/{nome}.swift").read_text(encoding="utf-8")
+            trovati = {m[1] for riga in testo.splitlines() if "HStack { ForEach" not in riga for m in re.finditer(r"ForEach\(Array\((.+?)\.enumerated\(\)\), id: \\\.offset", riga)}
+            self.assertLessEqual(trovati, soli, nome)
+
     def test_due_lingue(self):
         for f in (ROOT / "ios/MyCinema").glob("*.swift"):
             for a, b in re.findall(r'tr\("((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)"\)', f.read_text(encoding="utf-8")):

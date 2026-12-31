@@ -1247,7 +1247,7 @@
   "raccolta.what_moving": "Lo porto in libreria…",
   "raccolta.what_anyway": "Portalo lo stesso",
   "raccolta.what_episode": "Episodio",
-  "raccolta.what_others": "Sistema anche gli altri {count} file di questa serie",
+  "raccolta.what_others": "Sistema anche gli altri file di questa serie ({count})",
   "raccolta.what_others_desc": "Ognuno tiene il numero di episodio che ha nel nome.",
   "raccolta.what_move": "Portalo in libreria",
   "raccolta.what_numbers": "Scrivi il numero della stagione e dell'episodio.",

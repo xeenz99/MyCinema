@@ -110,9 +110,9 @@ struct ContenutoStoria: View {
             if let f = o.ogg("fino"), !o.lista("stagioni").isEmpty {
                 let fino = sigla(f.intero("st") ?? 0, f.intero("ep") ?? 0)
                 Vuoto(o.testo("titolo") + ". " + tr("Fino a \(fino). Niente su quello che viene dopo.", "Up to \(fino). Nothing about what comes next."))
-                ForEach(Array(o.lista("stagioni").reversed().enumerated()), id: \.offset) { _, st in
+                ForEach(numerate("stagione", Array(o.lista("stagioni").reversed()))) { r in let st = r.v;
                     Sezione(tr("Stagione \(st.intero("n") ?? 0)", "Season \(st.intero("n") ?? 0)"))
-                    ForEach(Array(st.lista("episodi").enumerated()), id: \.offset) { _, e in
+                    ForEach(numerate(r.id, st.lista("episodi"))) { x in let e = x.v;
                         VStack(alignment: .leading, spacing: 4) {
                             Text("\(e.intero("n") ?? 0). " + e.testo("titolo")).font(.subheadline.weight(.semibold))
                             Text(e.testo("trama")).font(.subheadline).foregroundColor(Colori.tenue).lineSpacing(3)

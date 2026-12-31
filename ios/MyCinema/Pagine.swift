@@ -1,6 +1,11 @@
 import SwiftUI
 
 // ---------------------------------------------------------------- pezzi comuni
+/// Le righe di un elenco con un nome loro. In una pagina con più elenchi il solo numero non basta: la riga 0 di uno e la 0 dell'altro
+/// per iOS sarebbero la stessa, e la seconda resterebbe vuota («Appena finiti», 31 dic).
+struct Numerata<T>: Identifiable { let id: String; let v: T }
+func numerate<T>(_ elenco: String, _ voci: [T]) -> [Numerata<T>] { voci.enumerated().map { Numerata(id: elenco + " \($0.offset)", v: $0.element) } }
+
 /// Copertina piccola, due righe di testo e qualcosa a destra.
 struct Riga<D: View>: View {
     let poster: String?
@@ -210,7 +215,7 @@ struct RisultatiOnline: View {
     let r: Ricerca
     var body: some View {
         if !r.persone.isEmpty { Sezione(tr("Persone", "People")); FilaPersone(persone: r.persone) }
-        ForEach(Array(r.saghe.enumerated()), id: \.offset) { _, s in Fila(nome: s.nome) { ForEach(s.parti) { CartaVoce(v: $0) } }.padding(.top, 14) }
+        ForEach(numerate("saga", r.saghe)) { x in let s = x.v; Fila(nome: s.nome) { ForEach(s.parti) { CartaVoce(v: $0) } }.padding(.top, 14) }
         if !r.titoli.isEmpty {
             Sezione("Online")
             ForEach(r.titoli) { v in Riga(poster: v.poster, titolo: v.titolo, sotto: [v.anno, v.inLista ? tr("In lista", "In list") : v.sulPc ? tr("Sul PC", "On the PC") : ""].filter { !$0.isEmpty }.joined(separator: " · "), pagina: v.pagina) }
@@ -397,7 +402,7 @@ struct ContenutoStatistiche: View {
                     let voci = Array(o.lista(k).prefix(10)), massimo = max(1, voci.map { $0.num("valore") }.max() ?? 1)
                     if !voci.isEmpty {
                         Sezione(nome)
-                        Riquadro { ForEach(Array(voci.enumerated()), id: \.offset) { _, v in HStack { Text(v.testo("nome")).font(.subheadline).lineLimit(1); Spacer(); Text(v.testo("testo")).font(.footnote).foregroundColor(Colori.debole) }; Barretta(pct: Int(v.num("valore") / massimo * 100)) } }
+                        Riquadro { ForEach(numerate("voci", voci)) { r in let v = r.v; HStack { Text(v.testo("nome")).font(.subheadline).lineLimit(1); Spacer(); Text(v.testo("testo")).font(.footnote).foregroundColor(Colori.debole) }; Barretta(pct: Int(v.num("valore") / massimo * 100)) } }
                     }
                 }
             }
@@ -455,7 +460,7 @@ struct ContenutoRaccolta: View {
             }.padding(.top, 8)
             Sezione(tr("Da controllare", "To check"))
             if dubbi.isEmpty { Vuoto(tr("Niente da controllare.", "Nothing to check.")) }
-            ForEach(Array(dubbi.enumerated()), id: \.offset) { _, g in
+            ForEach(numerate("dubbi", dubbi)) { r in let g = r.v;
                 Riquadro {
                     Text(g.count > 1 ? g[0].testo("serie") + tr(" · Stagione ", " · Season ") + g[0].testo("stagione") + tr(" · \(g.count) episodi", " · \(g.count) episodes") : g[0].testo("rel")).font(.subheadline.weight(.semibold))
                     Text(g.count > 1 ? g.map { nome($0.testo("nuovo")) }.joined(separator: "\n") : [g[0].testo("nuovo"), g[0].testo("motivo")].filter { !$0.isEmpty }.joined(separator: "\n")).font(.footnote).foregroundColor(Colori.debole).lineLimit(12)
@@ -470,26 +475,26 @@ struct ContenutoRaccolta: View {
                 }
             }
             if !viaggio.isEmpty || !arrivo.isEmpty { Sezione(tr("In arrivo", "On the way")) }
-            ForEach(Array(viaggio.enumerated()), id: \.offset) { _, v in
+            ForEach(numerate("viaggio", viaggio)) { r in let v = r.v;
                 Riquadro {
                     Text(v.testo("testo")).font(.subheadline.weight(.semibold))
                     if !v.testo("dettaglio").isEmpty { Text(v.testo("dettaglio")).font(.footnote).foregroundColor(Colori.debole) }
                     if v.d["frazione"] is NSNumber { Barretta(pct: Int(v.num("frazione") * 100)) }
                 }
             }
-            ForEach(Array(arrivo.enumerated()), id: \.offset) { _, v in
+            ForEach(numerate("arrivo", arrivo)) { r in let v = r.v;
                 Riquadro {
                     Text(v.testo("nome")).font(.subheadline.weight(.semibold))
                     Text((v.num("dimensione") > 1_000_000 ? peso(Int64(v.num("dimensione"))) + " · " : "") + perche(v)).font(.footnote).foregroundColor(Colori.debole)
                 }
             }
             if !arrivati.isEmpty { Sezione(tr("Ultimi arrivi", "Recent additions")) }
-            ForEach(Array(arrivati.enumerated()), id: \.offset) { _, v in
+            ForEach(numerate("arrivati", arrivati)) { r in let v = r.v;
                 let id = v.testo("id")
                 Riga(poster: v.testo("poster").isEmpty ? nil : v.testo("poster"), titolo: v.testo("nome"), sotto: [episodi(v), v.testo("quando")].filter { !$0.isEmpty }.joined(separator: "\n"), pagina: id.isEmpty ? nil : v.testo("tipo") == "film" ? .film(id) : .serie(id))
             }
             if !lasciati.isEmpty { Sezione(tr("Lasciati stare", "Left alone")) }
-            ForEach(Array(lasciati.enumerated()), id: \.offset) { _, v in
+            ForEach(numerate("lasciati", lasciati)) { r in let v = r.v;
                 Riquadro {
                     Text(v.testo("nome")).font(.subheadline)
                     Button(tr("Guardalo di nuovo", "Check it again")) { stato.fai("raccolta_riguarda", ["sorgente": v.testo("sorgente")]) }.buttonStyle(Pieno(principale: false))
@@ -567,7 +572,7 @@ struct CheCose: View {
                         Riga(poster: t.testo("poster").isEmpty ? nil : t.testo("poster"), titolo: t.testo("titolo"), sotto: t.testo("anno"))
                         HStack(spacing: 12) { casella(tr("Stagione", "Season"), $stagione, cifre: true); casella(tr("Episodio", "Episode"), $episodio, cifre: true) }.padding(.horizontal, 18)
                         if !altri.isEmpty {
-                            Toggle(isOn: $insieme) { VStack(alignment: .leading, spacing: 3) { Text(tr("Sistema anche gli altri \(altri.count) file di questa serie", "Also sort the other \(altri.count) files of this series")); Text(tr("Ognuno tiene il numero di episodio che ha nel nome.", "Each one keeps the episode number in its name.")).font(.footnote).foregroundColor(Colori.debole) } }.tint(Colori.accento).padding(.horizontal, 18)
+                            Toggle(isOn: $insieme) { VStack(alignment: .leading, spacing: 3) { Text(tr("Sistema anche gli altri file di questa serie (\(altri.count))", "Also sort the other files of this series (\(altri.count))")); Text(tr("Ognuno tiene il numero di episodio che ha nel nome.", "Each one keeps the episode number in its name.")).font(.footnote).foregroundColor(Colori.debole) } }.tint(Colori.accento).padding(.horizontal, 18)
                         }
                         HStack {
                             Button(tr("Indietro", "Back")) { scelta = nil; detto = ""; insisti = nil; if risultati.isEmpty { cerca() } }.buttonStyle(Pieno(principale: false))
@@ -580,7 +585,7 @@ struct CheCose: View {
                         casella(tr("Titolo del film o della serie", "Movie or series title"), $testo).padding(.horizontal, 18)
                         HStack(alignment: .bottom, spacing: 12) { casella(tr("Anno", "Year"), $anno, cifre: true).frame(width: 110); Button(tr("Cerca", "Search"), action: cerca).buttonStyle(Pieno()) }.padding(.horizontal, 18)
                         if cerco { ProgressView().frame(maxWidth: .infinity) }
-                        ForEach(Array(risultati.enumerated()), id: \.offset) { _, x in
+                        ForEach(numerate("risultati", risultati)) { r in let x = r.v;
                             Button {
                                 if x.testo("tipo") == "film" { porta(["tipo": "film", "id": Int(x.num("id")), "voci": [["sorgente": v.testo("sorgente"), "revisione": v.d["revisione"] ?? NSNull()]]]) } else { scelta = x; detto = "" }
                             } label: { Riga(poster: x.testo("poster").isEmpty ? nil : x.testo("poster"), titolo: x.testo("titolo"), sotto: [x.testo("anno"), x.testo("tipo") == "film" ? tr("Film", "Movie") : tr("Serie", "Series")].filter { !$0.isEmpty }.joined(separator: " · ")) }.buttonStyle(.plain).disabled(mando)
@@ -604,15 +609,15 @@ struct ContenutoAttivita: View {
         Pagina1(titolo: tr("Cosa sta facendo", "What it is doing")) {
             Sezione(tr("Adesso", "Now"))
             if ora.isEmpty { Vuoto(tr("Nessun lavoro in corso.", "No work in progress.")) }
-            ForEach(Array(ora.enumerated()), id: \.offset) { _, v in
+            ForEach(numerate("ora", ora)) { r in let v = r.v;
                 Riquadro {
                     Text(v.testo("testo")).font(.subheadline.weight(.semibold))
                     if !v.testo("dettaglio").isEmpty { Text(v.testo("dettaglio")).font(.footnote).foregroundColor(Colori.debole) }
                     if v.d["frazione"] is NSNumber { Barretta(pct: min(100, Int(v.num("frazione") * 100))) }
                 }
             }
-            if !attese.isEmpty { Sezione(tr("In attesa di partire", "Waiting to start")); ForEach(attese, id: \.self) { Vuoto($0) } }
-            if !finiti.isEmpty { Sezione(tr("Appena finiti", "Just finished")); ForEach(Array(finiti.enumerated()), id: \.offset) { _, v in Vuoto(v.testo("ora") + "  " + v.testo("testo") + (v.si("ok") ? "" : "  ⚠")) } }
+            if !attese.isEmpty { Sezione(tr("In attesa di partire", "Waiting to start")); ForEach(numerate("attesa", attese)) { Vuoto($0.v) } }
+            if !finiti.isEmpty { Sezione(tr("Appena finiti", "Just finished")); ForEach(numerate("finiti", finiti)) { r in let v = r.v; Vuoto(v.testo("ora") + "  " + v.testo("testo") + (v.si("ok") ? "" : "  ⚠")) } }
         }
     }
 }
@@ -634,7 +639,7 @@ struct ContenutoNotifiche: View {
         let voci = o.lista("voci")
         Pagina1(titolo: tr("Notifiche", "Notifications")) {
             if voci.isEmpty { Vuoto(tr("Nessuna notifica.", "No notifications.")) }
-            ForEach(Array(voci.enumerated()), id: \.offset) { _, v in
+            ForEach(numerate("voci", voci)) { r in let v = r.v;
                 Riquadro {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 5) {

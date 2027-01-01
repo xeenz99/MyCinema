@@ -540,15 +540,15 @@ struct Impostazioni: View {
     var body: some View {
         Form {
             // Stesso ordine e stessi nomi della pagina del PC; ogni gruppo dice per chi vale.
-            if delPc != nil {
-                Section(tr("Riproduzione su questo iPhone", "Playback on this iPhone")) {
-                    numero("salto_s", 10, tr("Avanti e indietro", "Forward and back"), [5, 10, 15, 30])
-                    numero("prossimo_dopo", 10, tr("Episodio successivo, dopo la fine", "Next episode, after the end"), [0, 5, 10, 15, 30])
-                    si("salta_sigle", tr("Salta la sigla da sola", "Skip intros automatically"), tr("Spento: compare il pulsante «Salta» e decidi tu.", "Off: the “Skip” button appears and you decide."))
-                    si("sottotitoli_forzati", tr("Traduci le scene in lingua straniera", "Translate scenes in a foreign language"), tr("Mostra da solo quei sottotitoli, se il film li ha.", "Shows those subtitles by itself, if the movie has them."))
-                    Toggle(tr("Tieni il video in orizzontale", "Keep the video horizontal"), isOn: $orizzontale)
-                }.listRowBackground(Colori.pannello)
-            }
+            Section(tr("Riproduzione su questo iPhone", "Playback on this iPhone")) {
+                if delPc != nil {
+                        numero("salto_s", 10, tr("Avanti e indietro", "Forward and back"), [5, 10, 15, 30])
+                        numero("prossimo_dopo", 10, tr("Episodio successivo, dopo la fine", "Next episode, after the end"), [0, 5, 10, 15, 30])
+                        si("salta_sigle", tr("Salta la sigla da sola", "Skip intros automatically"), tr("Spento: compare il pulsante «Salta» e decidi tu.", "Off: the “Skip” button appears and you decide."))
+                        si("sottotitoli_forzati", tr("Traduci le scene in lingua straniera", "Translate scenes in a foreign language"), tr("Mostra da solo quei sottotitoli, se il film li ha.", "Shows those subtitles by itself, if the movie has them."))
+                }
+                Toggle(tr("Tieni il video in orizzontale", "Keep the video horizontal"), isOn: $orizzontale)
+            }.listRowBackground(Colori.pannello)
             Section(tr("Notifiche", "Notifications")) {
                 Toggle(isOn: $avvisi) { spiegata(tr("Avvisi su questo iPhone", "Alerts on this iPhone"), delPc?.si("ntfy_attivo") == true ? tr("Ora arrivano con ntfy: spegnilo sul PC per riceverli da quest'app.", "They now arrive with ntfy: turn it off on the PC to get them from this app.") : tr("Episodi usciti, video arrivati e cose da controllare. Decide iOS ogni quanto guardare: possono arrivare in ritardo.", "Episodes released, videos arrived and things to check. iOS decides how often to look: they can be late.")) }.onChange(of: avvisi) { _ in Avvisi.permesso(); Avvisi.programma() }
                 if delPc != nil {
@@ -556,7 +556,6 @@ struct Impostazioni: View {
                 }
             }.listRowBackground(Colori.pannello)
             Section(tr("Lingua", "Language")) {
-                if delPc == nil { Toggle(tr("Tieni il video in orizzontale", "Keep the video horizontal"), isOn: $orizzontale) }
                 Picker(tr("Lingua", "Language"), selection: $stato.lingua) { Text("Italiano").tag("it"); Text("English").tag("en") }
             }.listRowBackground(Colori.pannello)
             Section(tr("Il tuo PC", "Your PC")) {

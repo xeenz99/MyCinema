@@ -94,7 +94,7 @@ def prova_telefono_solo_con_sessione_del_pin():
     server = object.__new__(Server)
     server.chiave = "chiave-di-prova"
     sessioni_valide = {"mc=buono"}
-    server._sessione_ok = lambda cookie: (cookie or "") in sessioni_valide
+    server._sessione_ok = lambda cookie, agente="": (cookie or "") in sessioni_valide
     gestore = None
 
     def crea(indirizzo, g):
@@ -132,7 +132,7 @@ def prova_telefono_solo_con_sessione_del_pin():
     h.do_GET()
     assert risposte[-1][0] == 403
 
-    server._sessione_ok = lambda cookie: True
+    server._sessione_ok = lambda cookie, agente="": True
     h._api_get = lambda percorso, query: (_ for _ in ()).throw(RuntimeError("dettaglio interno segreto"))
     h.headers = {"Cookie": "mc=buono"}
     h.do_GET()
@@ -148,7 +148,7 @@ def prova_telefono_solo_con_sessione_del_pin():
     assert ricevuti == [{"_remoto": True}]       # Pagine applica l'elenco DAL_TELEFONO
     # Reconnect with the same cookie after access is revoked: neither a
     # cached page refresh nor a queued media action may reach the backend.
-    server._sessione_ok = lambda cookie: (cookie or "") in sessioni_valide
+    server._sessione_ok = lambda cookie, agente="": (cookie or "") in sessioni_valide
     sessioni_valide.clear()
     prima_get, prima_post = list(chiamate), list(ricevuti)
     h.path = "/api/stato"
@@ -550,7 +550,7 @@ def prova_indirizzo_dichiarato_non_conta():
     server.httpd_tel = type("ServerTelefono", (), {"remoto": True})()
     h = gestore.__new__(gestore)
     h.server = server.httpd_tel
-    server._sessione_ok = lambda cookie: cookie == "mc=sessione-valida"
+    server._sessione_ok = lambda cookie, agente="": cookie == "mc=sessione-valida"
     for indirizzo in ("127.0.0.1", "192.168.1.50"):   # 127.0.0.1: il cavo del telefono, o un proxy rimasto da prima
         h.client_address = (indirizzo, 443)
         h.headers = {"X-Forwarded-For": "1.2.3.4", "Tailscale-User-Login": "falso@example.test", "X-Forwarded-Proto": "https"}

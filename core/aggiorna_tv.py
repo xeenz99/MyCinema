@@ -54,7 +54,36 @@ def _vecchia(voce):
 
 
 # ---------------------------------------------------------------- le TV
-def ricorda(ident, app, versione, ip):
+def leggibile(versione):
+    """(2, 0, 2) → «2.0.0-beta.2»: il contrario di numero(). Vuoto per le app di prima, che non lo dicevano."""
+    a, b, c = versione
+    if (a, b, c) == (0, 0, 0):
+        return ""
+    patch, n = divmod(c, 1000)
+    return f"{a}.{b}.{patch}" + ("" if n == 999 else f"-rc.{n - 900}" if n > 900 else f"-beta.{n}")
+
+
+def _file_versioni():
+    return os.path.join(android.cartella_dati(), "versioni_tv.json")
+
+
+def elenco():
+    """Per le Impostazioni: ogni TV conosciuta con la versione che aveva l'ultima volta, anche se adesso è spenta."""
+    with _blocco:
+        note, viste = registri.leggi(_file_versioni(), dict) or {}, dict(_viste)
+    aperte = {d["id"]: d for d in dispositivi.elenco() if d["app"] == APP and d["id"] in viste}
+    fuori = []
+    for ident, v in note.items():
+        if not isinstance(v, dict):
+            continue
+        voce = viste.get(ident) or {"versione": _letta(v.get("versione"))}
+        aperta = aperte.get(ident)
+        fuori.append({"id": ident, "nome": (aperta or v).get("nome") or "TV Samsung", "versione": leggibile(voce["versione"]),
+                      "vecchia": _vecchia(voce), "aperta": aperta is not None, "occupata": bool(aperta and aperta["video"])})
+    return sorted(fuori, key=lambda x: x["nome"].lower())
+
+
+def ricorda(ident, app, versione, ip, nome=""):
     """Una TV collegata ha parlato con il PC. True se è il momento di dire che l'app è da aggiornare: una volta per versione."""
     if app != APP or not isinstance(ident, str) or not dispositivi._ID.fullmatch(ident):
         return False
@@ -69,6 +98,10 @@ def ricorda(ident, app, versione, ip):
         if _viste.get(ident) == voce:
             return False
         _viste[ident] = voce
+        note = registri.leggi(_file_versioni(), dict) or {}
+        nota = {"nome": str(nome or (note.get(ident) or {}).get("nome") or "")[:80], "versione": ".".join(map(str, voce["versione"]))}
+        if note.get(ident) != nota:
+            registri.scrivi(_file_versioni(), dict(note, **{ident: nota}))
         if not _vecchia(voce):
             return False
         percorso = os.path.join(android.cartella_dati(), "app_tv.json")

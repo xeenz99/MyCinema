@@ -1659,13 +1659,34 @@ class Server:
         """True se il telefono (web app o app Android) ha usato MyCinema negli ultimi «secondi»."""
         return bool(self.ultimo_telefono) and time.monotonic() - self.ultimo_telefono < secondi
 
-    def _sessione_ok(self, cookie):
+    def _sessione_ok(self, cookie, agente=""):
         tok = ""
         for parte in (cookie or "").split(";"):
             k, _, v = parte.strip().partition("=")
             if k == "mc":
                 tok = v
-        return self._gettone_ok(tok)
+        if not self._gettone_ok(tok):
+            return False
+        self._annota_app(impostazioni.dispositivo.get(), agente)
+        return True
+
+    @staticmethod
+    def _annota_app(impronta, agente):
+        """L'app del telefono si è aggiornata: l'elenco dei dispositivi deve dire la versione di adesso, non quella del primo accesso."""
+        agente = str(agente or "")[:300]
+        if not agente.startswith(("MyCinemaAndroid/", "MyCinemaiOS/")):
+            return
+        if ((impostazioni.carica().get("web_sessioni") or {}).get(impronta) or {}).get("nome") in (None, agente):
+            return
+
+        def aggiorna(sessioni):
+            if impronta in sessioni:
+                sessioni[impronta] = dict(sessioni[impronta], nome=agente)
+            return sessioni
+        try:
+            impostazioni.aggiorna_sessioni_web(aggiorna)
+        except OSError:
+            logging.exception("versione dell'app non annotata")
 
     @staticmethod
     def _impronte_valide():
@@ -2209,7 +2230,8 @@ class Server:
                 impostazioni.dispositivo.set("")   # lo stesso filo può servire richieste diverse
                 try:
                     if self.remoto:
-                        return bool(self._gettone()) or server._sessione_ok((getattr(self, "headers", None) or {}).get("Cookie"))
+                        testate = getattr(self, "headers", None) or {}
+                        return bool(self._gettone()) or server._sessione_ok(testate.get("Cookie"), testate.get("User-Agent"))
                     return secrets.compare_digest((q.get("t") or [""])[0], server.chiave)
                 except Exception:
                     logging.exception("controllo accesso ui web")
@@ -2661,7 +2683,7 @@ class Server:
         try:
             if corpo.get("chiuso") is not True:
                 accendi_tv.annota(corpo.get("dispositivo"), corpo.get("app"), corpo.get("nome"), ip)
-            if corpo.get("chiuso") is not True and aggiorna_tv.ricorda(corpo.get("dispositivo"), corpo.get("app"), corpo.get("versione"), ip):
+            if corpo.get("chiuso") is not True and aggiorna_tv.ricorda(corpo.get("dispositivo"), corpo.get("app"), corpo.get("versione"), ip, corpo.get("nome")):
                 self.app.notifica("CineFresh", lingua.t("tv_app.avviso"))
         except Exception:   # noqa: BLE001 - un avviso mancato non deve togliere gli ordini alla TV
             logging.debug("versione della TV non annotata", exc_info=True)

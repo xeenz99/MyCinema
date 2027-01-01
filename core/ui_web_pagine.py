@@ -216,6 +216,16 @@ def _traduci_messaggi_ui(risposta):
     visita(risposta)
     return risposta
 
+def _data_leggibile(quando):
+    """«2026-12-31 23:28» come lo si direbbe: «31 dic, 23:28»."""
+    from core import lingua
+    try:
+        d = dt.datetime.fromisoformat(str(quando))
+    except ValueError:
+        return str(quando or "")
+    return f"{d.day} {lingua.t('data.mesi').split()[d.month - 1]}, {d:%H:%M}"
+
+
 class Lavori:
     """Registro centralizzato dei lavori avviati dalla nuova interfaccia."""
 
@@ -1624,6 +1634,7 @@ class Pagine:
                 arrivati[-1][1]["episodi"].append(t["episodio"])
         for _, g in arrivati:
             g["episodi"].sort()
+            g["quando"] = _data_leggibile(g["quando"])
         return {"migliora": impostazioni.carica().get("raccolta_migliora") is True, "doppioni": doppioni, "arrivati": [g for _, g in arrivati[:20]],
                 "doppioni_in_corso": self.lavori.in_corso("doppioni"),
                 "destinazione": dest, "dest_esiste": bool(dest) and os.path.isdir(dest),
@@ -3168,10 +3179,40 @@ class Pagine:
         ui = getattr(self.app, "ui", None)
         return {"attivo": attivo, "pin": imp.get("web_pin") or "", "indirizzi": self._indirizzi_telefono() if attivo else [],
                 "cavo": dict(cavo.stato(), attivo=cavo.attivo()),
-                "tv": ui.tv.elenco() if ui else [], "accendi_tv": accendi_tv.elenco(), "app_tv": [] if self.lavori.in_corso("aggiorna_tv") else aggiorna_tv.da_aggiornare(),
-                "dispositivi": [{"id": k[:10], "tv": v.get("modo") == "tv", "nome": _descrivi_dispositivo(v.get("nome", ""), v.get("modo", "")),
-                                 "creato": v.get("creato", "")}
-                                for k, v in (imp.get("web_sessioni") or {}).items()]}
+                "tv": ui.tv.elenco() if ui else [], "accendi_tv": accendi_tv.elenco(), "app_vecchie": any(x["vecchia"] for x in aggiorna_tv.elenco()),
+                "dispositivi": [{k: v for k, v in x.items() if k != "quando"} for x in self._dispositivi_collegati(imp)]}
+
+    @staticmethod
+    def _dispositivi_collegati(imp):
+        """Chi può entrare, da quello usato più di recente: così un accesso vecchio o doppio si riconosce."""
+        from core import aggiornamenti
+        from core.versione import VERSIONE
+        fuori = []
+        for k, v in (imp.get("web_sessioni") or {}).items():
+            if not isinstance(v, dict):
+                continue
+            try:   # la scadenza si sposta a ogni uso, una volta al giorno
+                quando = float(v.get("scadenza") or 0) - (float(v.get("giorni") or 0) or 30) * 86400
+            except (TypeError, ValueError):
+                quando = 0
+            app = re.match(r"MyCinema(Android|iOS)/(\S+)", str(v.get("nome") or ""))
+            fuori.append({"id": k[:10], "tv": v.get("modo") == "tv", "nome": _descrivi_dispositivo(v.get("nome", ""), v.get("modo", "")),
+                          "creato": v.get("creato", ""), "quando": quando, "usato": dt.date.fromtimestamp(quando).isoformat() if quando > 0 else "",
+                          "app": app[1] if app else "", "versione": app[2] if app else "",
+                          "vecchia": bool(app and aggiornamenti._piu_nuova(VERSIONE, app[2]))})
+        return sorted(fuori, key=lambda x: -x["quando"])
+
+    def p_app_collegate(self, q):
+        """Le app su TV e telefoni, con la versione: si aggiornano tutte da un posto solo. Solo dal PC."""
+        if q.get("_remoto"):
+            return {"errore": "Questa si fa dal PC."}
+        from core import aggiorna_tv
+        telefoni, gia = [], set()
+        for x in self._dispositivi_collegati(impostazioni.carica()):
+            if x["app"] and x["nome"] not in gia:   # due accessi dallo stesso telefono: conta l'ultimo
+                gia.add(x["nome"])
+                telefoni.append({k: x[k] for k in ("nome", "app", "versione", "vecchia", "usato")})
+        return {"tv": aggiorna_tv.elenco(), "in_corso": self.lavori.in_corso("aggiorna_tv"), "telefoni": telefoni}
 
     def p_telecomando(self, q):
         ui = getattr(self.app, "ui", None)

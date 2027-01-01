@@ -251,7 +251,7 @@ fun SchermataCerca(home: Home?, risultati: Ricerca?, inCorso: Boolean, cerca: (S
 // ---------------------------------------------------------------- titoli che non sono sul PC, persone
 @Composable
 fun SchermataOnline(s: SchedaOnline, extra: Extra, inLista: Boolean, gesti: Gesti, lista: (Boolean) -> Unit, url: (String) -> Unit) =
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp)) {
+    PaginaScheda(gesti.indietro) {
         item {
             TestaScheda(s.base.copy(online = false), stringResource(if (s.base.film) R.string.movies else if (s.base.tipo == "anime") R.string.anime else R.string.series) + " · " + stringResource(if (s.visto) R.string.watched else R.string.not_on_pc), s.durata, gesti) {
                 val mio = s.link?.let(::chiaveDaLink)
@@ -721,47 +721,55 @@ fun SchermataNotifiche(o: JSONObject, indietro: () -> Unit, cancella: (Long?) ->
 
 class GestiImpostazioni(val caffe: () -> Unit = {}, val avvisi: (Boolean) -> Unit = {}, val lingua: (String) -> Unit = {}, val saltaSigle: (Boolean) -> Unit = {}, val indirizzo: () -> Unit = {}, val sveglia: (() -> Unit)? = null, val esci: () -> Unit = {}, /** «spegni» o «sospendi» il PC. */ val arresto: (String) -> Unit = {}, val segnala: () -> Unit = {}, /** La versione nuova dell'app e come prenderla; null se è già a posto. */ val aggiorna: Pair<String, () -> Unit>? = null, val pc: (String, Any) -> Unit = { _, _ -> })
 
+/** Un gruppo di impostazioni in un riquadro, come sul PC. */
+private fun LazyListScope.gruppo(nome: Int, righe: @Composable ColumnScope.() -> Unit) = item(key = nome) {
+    Column {
+        Text(stringResource(nome), Modifier.padding(start = lato, end = lato, top = 20.dp, bottom = 8.dp).semantics { heading() }, color = Colori.testo, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp).clip(RoundedCornerShape(16.dp)).background(Colori.pannello).padding(vertical = 8.dp), content = righe)
+    }
+}
+
 @Composable
 fun SchermataImpostazioni(app: String, indirizzo: String, avvisi: Boolean, saltaSigle: Boolean, lingua: String, pc: JSONObject?, indietro: () -> Unit, g: GestiImpostazioni) = PaginaElenco(stringResource(R.string.settings), indietro) {
-    g.aggiorna?.let { (nuova, fai) -> item { RigaAzione(stringResource(R.string.app_update), stringResource(R.string.app_update_help, nuova), premi = fai) } }
     // Stesso ordine e stessi nomi della pagina del PC; ogni gruppo dice per chi vale.
-    sezione(R.string.set_controls)
-    if (pc != null) {
-        item { Scelta(stringResource(R.string.set_jump), listOf(5, 10, 15, 30), pc.intero("salto_s") ?: 10, { stringResource(R.string.set_seconds, it) }) { g.pc("salto_s", it) } }
-        item { Scelta(stringResource(R.string.set_next), listOf(0, 5, 10, 15, 30), pc.intero("prossimo_dopo") ?: 10, { if (it == 0) stringResource(R.string.set_next_manual) else stringResource(R.string.set_seconds, it) }) { g.pc("prossimo_dopo", it) } }
+    g.aggiorna?.let { (nuova, fai) -> gruppo(R.string.updates) { RigaAzione(stringResource(R.string.app_update), stringResource(R.string.app_update_help, nuova), R.drawable.ic_scarica, fai) } }
+    gruppo(R.string.set_controls) {
+        if (pc != null) {
+            Scelta(stringResource(R.string.set_jump), listOf(5, 10, 15, 30), pc.intero("salto_s") ?: 10, { stringResource(R.string.set_seconds, it) }) { g.pc("salto_s", it) }
+            Scelta(stringResource(R.string.set_next), listOf(0, 5, 10, 15, 30), pc.intero("prossimo_dopo") ?: 10, { if (it == 0) stringResource(R.string.set_next_manual) else stringResource(R.string.set_seconds, it) }) { g.pc("prossimo_dopo", it) }
+        }
+        Interruttore(stringResource(R.string.auto_skip), stringResource(R.string.skip_help), saltaSigle, g.saltaSigle)
+        if (pc != null) {
+            Interruttore(stringResource(R.string.set_forced_subs), stringResource(R.string.forced_help), pc.optBoolean("sottotitoli_forzati", true)) { g.pc("sottotitoli_forzati", it) }
+            Scelta(stringResource(R.string.set_longer_subs), listOf(0, 1, 2), pc.intero("sottotitoli_extra") ?: 1, { if (it == 0) stringResource(R.string.normal_speed) else "+" + stringResource(R.string.set_seconds, it) }) { g.pc("sottotitoli_extra", it) }
+        }
     }
-    item { Interruttore(stringResource(R.string.auto_skip), stringResource(R.string.skip_help), saltaSigle, g.saltaSigle) }
-    if (pc != null) {
-        item { Interruttore(stringResource(R.string.set_forced_subs), stringResource(R.string.forced_help), pc.optBoolean("sottotitoli_forzati", true)) { g.pc("sottotitoli_forzati", it) } }
-        item { Scelta(stringResource(R.string.set_longer_subs), listOf(0, 1, 2), pc.intero("sottotitoli_extra") ?: 1, { if (it == 0) stringResource(R.string.normal_speed) else "+" + stringResource(R.string.set_seconds, it) }) { g.pc("sottotitoli_extra", it) } }
+    gruppo(R.string.notifications) {
+        Interruttore(stringResource(R.string.app_alerts), stringResource(if (pc?.optBoolean("ntfy_attivo") == true) R.string.app_alerts_ntfy else R.string.app_alerts_help), avvisi, g.avvisi)
+        if (pc != null) {
+            Interruttore(stringResource(R.string.set_weekly), stringResource(R.string.set_weekly_help) + " " + stringResource(R.string.for_all_devices), pc.optBoolean("riepilogo_settimana")) { g.pc("riepilogo_settimana", it) }
+            // ntfy è di terzi: qui compare solo per spegnerlo, se è stato acceso sul PC.
+            if (pc.optBoolean("ntfy_attivo")) Interruttore(stringResource(R.string.set_phone_notifications), stringResource(R.string.set_phone_notifications_help), pc.optBoolean("ntfy_attivo")) { g.pc("ntfy_attivo", it) }
+        }
     }
-    sezione(R.string.this_phone)
-    item { Interruttore(stringResource(R.string.app_alerts), stringResource(if (pc?.optBoolean("ntfy_attivo") == true) R.string.app_alerts_ntfy else R.string.app_alerts_help), avvisi, g.avvisi) }
-    item { Column(Modifier.padding(top = 10.dp)) {
-        Text(stringResource(R.string.language), Modifier.padding(horizontal = lato), color = Colori.testo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Pastiglie { Pastiglia("Italiano", lingua == "it") { g.lingua("it") }; Pastiglia("English", lingua == "en") { g.lingua("en") } }
-    } }
-    if (pc != null) {
-        sezione(R.string.on_mycinema)
-        item { Interruttore(stringResource(R.string.set_weekly), stringResource(R.string.set_weekly_help), pc.optBoolean("riepilogo_settimana")) { g.pc("riepilogo_settimana", it) } }
-        // ntfy è di terzi: qui compare solo per spegnerlo, se è stato acceso sul PC.
-        if (pc.optBoolean("ntfy_attivo")) item { Interruttore(stringResource(R.string.set_phone_notifications), stringResource(R.string.set_phone_notifications_help), pc.optBoolean("ntfy_attivo")) { g.pc("ntfy_attivo", it) } }
+    gruppo(R.string.language) { Pastiglie { Pastiglia("Italiano", lingua == "it") { g.lingua("it") }; Pastiglia("English", lingua == "en") { g.lingua("en") } } }
+    gruppo(R.string.your_pc) {
+        if (pc != null) {
+            RigaAzione(stringResource(R.string.pc_sleep), stringResource(R.string.pc_off_help), R.drawable.ic_pausa) { g.arresto("sospendi") }
+            RigaAzione(stringResource(R.string.pc_off), stringResource(R.string.pc_off_help), R.drawable.ic_spegni) { g.arresto("spegni") }
+        }
+        g.sveglia?.let { RigaAzione(stringResource(R.string.wake), stringResource(R.string.wake_help), R.drawable.ic_sole, it) }
+        RigaAzione(stringResource(R.string.change_address), indirizzo, R.drawable.ic_dispositivi, g.indirizzo)
+        RigaAzione(stringResource(R.string.sign_out), stringResource(R.string.sign_out_help), R.drawable.ic_chiudi, g.esci)
+        if (pc != null) Text(stringResource(R.string.on_pc_only), Modifier.padding(horizontal = lato, vertical = 10.dp), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp)
     }
-    sezione(R.string.your_pc)
-    if (pc != null) {
-        item { RigaAzione(stringResource(R.string.pc_sleep), stringResource(R.string.pc_off_help)) { g.arresto("sospendi") } }
-        item { RigaAzione(stringResource(R.string.pc_off), stringResource(R.string.pc_off_help), R.drawable.ic_spegni) { g.arresto("spegni") } }
+    gruppo(R.string.help_info) {
+        RigaAzione(stringResource(R.string.report), stringResource(R.string.report_help), R.drawable.ic_attivita, g.segnala)
+        RigaAzione(stringResource(R.string.coffee), stringResource(R.string.coffee_help), R.drawable.ic_pollice_su, g.caffe)
+        Text(stringResource(R.string.versions, app, pc?.testo("versione")?.ifEmpty { null } ?: "—"), Modifier.padding(horizontal = lato, vertical = 8.dp), color = Colori.tenue, fontSize = 14.sp)
+        androidx.compose.foundation.Image(painterResource(R.drawable.ic_tmdb), "TMDB", Modifier.padding(horizontal = lato, vertical = 8.dp))
+        Text(stringResource(R.string.sources_text), Modifier.padding(horizontal = lato, vertical = 4.dp), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp)
     }
-    g.sveglia?.let { item { RigaAzione(stringResource(R.string.wake), stringResource(R.string.wake_help), premi = it) } }
-    item { RigaAzione(stringResource(R.string.change_address), indirizzo, premi = g.indirizzo) }
-    item { RigaAzione(stringResource(R.string.sign_out), stringResource(R.string.sign_out_help), premi = g.esci) }
-    if (pc != null) item { Text(stringResource(R.string.on_pc_only), Modifier.padding(horizontal = lato, vertical = 12.dp), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp) }
-    sezione(R.string.help_info)
-    item { RigaAzione(stringResource(R.string.report), stringResource(R.string.report_help), premi = g.segnala) }
-    item { RigaAzione(stringResource(R.string.coffee), stringResource(R.string.coffee_help), premi = g.caffe) }
-    item { androidx.compose.foundation.Image(painterResource(R.drawable.ic_tmdb), "TMDB", Modifier.padding(horizontal = lato, vertical = 8.dp)) }
-    item { Text(stringResource(R.string.sources_text), Modifier.padding(horizontal = lato), color = Colori.debole, fontSize = 13.sp, lineHeight = 18.sp) }
-    item { Text(stringResource(R.string.versions, app, pc?.testo("versione")?.ifEmpty { null } ?: "—"), Modifier.padding(lato), color = Colori.debole, fontSize = 13.sp) }
 }
 
 /** Un numero fra pochi. */

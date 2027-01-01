@@ -210,14 +210,14 @@
     <string name="waiting">Waiting to start</string>
     <string name="done">Just finished</string>
     <string name="no_notifications">No notifications.</string>
-    <string name="this_phone">This phone</string>
     <string name="wifi_only">Download on Wi-Fi only</string>
     <string name="wifi_only_help">Movies take many GB.</string>
     <string name="wake_help">Turns it on from the home network.</string>
     <string name="sign_out">Disconnect this phone</string>
     <string name="sign_out_help">The PIN is needed next time. Downloaded videos stay.</string>
+    <string name="updates">Updates</string>
+    <string name="for_all_devices">Applies to all your devices.</string>
     <string name="language">Language</string>
-    <string name="on_mycinema">For all your devices</string>
     <string name="set_new_episodes">Remind me of episodes just released</string>
     <string name="set_new_episodes_help">In “To catch up”, only for shows you follow.</string>
     <string name="set_phone_notifications">Alerts with ntfy</string>

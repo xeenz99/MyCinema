@@ -371,7 +371,7 @@ window.avvisiHome = async function () {
     parti.push(`<div class="avviso-home${e.ok ? "" : " live"}"><span class="ic-riga">${e.ok ? ICONE.spunta : ICONE.errore}</span><div class="corpo"><b>${esc(e.testo)}</b></div>
       ${bp(tr("web.ok", "OK"), "data-esito-letto", "fantasma")}</div>`);
   }
-  for (const x of (d.in_onda || []).filter((v) => v.sessione !== mioSchermo())) {
+  for (const x of (d.in_onda || []).filter((v) => v.sessione !== "mc:" + (typeof Ascolto === "undefined" ? "" : Ascolto.id()))) {
     parti.push(`<div class="avviso-home live"><span class="ic-riga">${IC.live}</span><div class="corpo">
       <b>${tr("page.in_riproduzione_su", "Playing on {device}").replace("{device}", esc(x.dove))}</b>: ${esc(x.titolo)}<small data-minuto="${esc(x.sessione + "|" + x.titolo)}">${tr("page.al_minuto", "at minute {minute}").replace("{minute}", x.minuto)}</small></div>
       ${bp(tr("page.sposta_su", "Move to…"), `data-sposta="${esc(x.sessione)}" data-titolo="${esc(x.titolo)}"`)}</div>`);
@@ -382,13 +382,12 @@ window.avvisiHome = async function () {
   $$("[data-sposta]", el).forEach((b) => b.onclick = () => spostaSu(b.dataset.sposta, b.dataset.titolo));
   $$("[data-esito-letto]", el).forEach((b) => b.onclick = () => fai("esito_riavvio_letto").then(() => avvisiHome()));
 };
-/** Questo schermo: di quello che si guarda qui non serve dirlo qui. */
-const mioSchermo = () => "mc:" + (typeof Ascolto === "undefined" ? "" : Ascolto.id());
 /** Il riquadro «In riproduzione su…» segue il video: restava al minuto di quando si era aperta la Home. */
 window.avvisiSeguono = function (voci) {
   const el = $("#avvisi-home");
   if (!el) return;
-  voci = voci.filter((v) => v.sessione !== mioSchermo());
+  // di quello che si guarda su questo schermo non serve dirlo qui
+  voci = voci.filter((v) => v.sessione !== "mc:" + (typeof Ascolto === "undefined" ? "" : Ascolto.id()));
   const chiave = (v) => (v.sessione || "") + "|" + v.titolo, righe = $$("[data-minuto]", el);
   if (righe.map((r) => r.dataset.minuto).sort().join("\n") !== voci.map(chiave).sort().join("\n")) { avvisiHome(); return; }   // cominciato, finito o un altro episodio
   righe.forEach((r) => {
@@ -1389,6 +1388,8 @@ async function accountSottotitoli(d, poi) {
 // ================================================================== Cosa sta facendo
 // ultimo tentativo di backup (riuscito, parziale, fallito, interrotto) con l'errore, se c'è
 function testoEsitoBackup(d) {
+  // andato bene: basta una riga. L'ultimo riuscito serve solo quando l'ultimo tentativo non lo è.
+  if (d.backup_esito === "riuscito" && !isNaN(new Date(d.backup_tentativo))) return `<span style="color:var(--ok, #b5ea4e)">${tr("settings.last_backup", "Last backup")}: ${esc(quandoArrivato(d.backup_tentativo))}</span>`;
   return `${tr("settings.last_successful", "Last successful")}: ${esc(d.backup_ultimo)}${esitoBackup(d)}`;
 }
 async function aggiornaEsitoBackup() {
@@ -1502,9 +1503,10 @@ async function risveglioPc(attese = 0) {
   else el.innerHTML = riga(tr("wake.sleep"), tr("wake.on_desc"), `<span class="etic ok"><span class="punto"></span>${tr("streaming.state.active")}</span>`)
     + (r.da_spento === null ? `<p class="spiega">${tr("wake.no_choice")}</p>`
       : `<label class="opzione"><span class="interr"><input type="checkbox" id="i-da-spento" ${r.da_spento ? "checked" : ""} ${occupato ? "disabled" : ""}><i></i></span><span class="testo-op">${tr("wake.from_off")}<small>${tr(occupato ? "wake.back" : "wake.from_off_desc")}</small></span></label>`);
-  if (r.attivo) el.innerHTML += riga(tr("streaming.conf.wake_question"), tr("wake.blocked_desc"), bp(tr("wake.blocked"), 'data-risveglio="sblocca_sospensione"', "piccolo"));
+  const blocco = $("#sospensione-bloccata");
+  if (blocco) blocco.innerHTML = riga(tr("streaming.conf.wake_question"), tr("wake.blocked_desc"), bp(tr("wake.blocked"), 'data-risveglio="sblocca_sospensione"', "piccolo"));
   if (r.dettagli) el.innerHTML += `<details class="risveglio-dettagli"${aperti ? " open" : ""}><summary>${tr("wake.help")}</summary><p class="spiega">${esc(r.dettagli)}</p></details>`;
-  $$("[data-risveglio]", el).concat($$("[data-risveglio]", rete)).forEach((b) => b.onclick = async () => { b.disabled = true; const x = await fai(b.dataset.risveglio); risveglioPc(x.ok ? 2 : 0); });
+  $$("[data-risveglio]", el).concat($$("[data-risveglio]", rete), blocco ? $$("[data-risveglio]", blocco) : []).forEach((b) => b.onclick = async () => { b.disabled = true; const x = await fai(b.dataset.risveglio); risveglioPc(x.ok ? 2 : 0); });
   // Senza la conferma di Windows non cambia niente: si rilegge la scheda e l'interruttore dice com'è davvero.
   const manda = async (corpo) => { const x = await fai("risveglio", corpo); risveglioPc(x.ok ? 2 : 0); };
   if ($("#b-risveglio")) $("#b-risveglio").onclick = () => manda({});
@@ -1652,7 +1654,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const gruppi = [
     ["generale",tr("impostazioni.generale","Generale")],["visione",tr("impostazioni.visione","Visione")],["riposo",tr("impostazioni.riposo","Riposo del PC")],["pulizia",tr("impostazioni.pulizia","Spazio sul disco")],
     ["notifiche",tr("impostazioni.notifiche","Notifiche")],["telefono",tr("impostazioni.telefono","Telefono e TV")],["profili",tr("impostazioni.profili","Profili")],["backup",tr("impostazioni.backup","Backup e aggiornamenti")],["avanzate",tr("impostazioni.avanzate","Avanzate")]
-  ];
+  ].filter(([id]) => id !== "riposo" || (d.riposo.notte || []).length);
   const sezione = (id, contenutoSezione) => `<section class="impostazioni-pannello" id="impostazioni-${id}" data-sezione-pannello="${id}" hidden><h2 class="impostazioni-titolo">${gruppi.find((g) => g[0] === id)[1]}</h2><p class="impostazioni-scopo">${tr(`impostazioni.${id}_desc`)}</p>${contenutoSezione}</section>`;
   const linguaScelta = selettore(tr("lingua.titolo", "Lingua dell'app"), tr("lingua.descrizione", "Applica subito. «Come Windows» segue la lingua del PC."), "lingua", d.lingua || "it",
     [["auto",tr("lingua.windows","Come Windows")],["it",tr("lingua.italiano","Italiano")],["en",tr("lingua.inglese","English")]]);
@@ -1677,9 +1679,9 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const riga = (...chiavi) => chiavi.map((k) => perChiave[k] || "").join("");
   const addormentato = sez(tr("settings.asleep"), `<p class="spiega">${tr("settings.asleep_desc")}</p>${riga("sonno_attivo", "sonno_film")}${seAcceso("sonno_attivo sonno_film", riga("sonno_quando"))}`);
   const riposo = perChiave.notte ? sez(tr("settings.night"), `<p class="spiega">${tr("settings.night_desc")}</p>${riga("notte")}${seAcceso("notte", riga("notte_min"))}`)
-    + sez(tr("settings.day"), `<p class="spiega">${tr("settings.day_desc")}</p>${riga("sospendi_da_solo")}${seAcceso("sospendi_da_solo", riga("riposo_min"))}${riga("sveglio_streaming")}`)
-    + sez(tr("settings.night_hours"), `<p class="spiega">${tr("settings.night_hours_desc")}</p>${riga("notte_da", "notte_a")}`) + sez(tr("wake.title"), `<div id="risveglio-pc"><p class="spiega">${tr("settings.controllo", "Checking…")}</p></div>`) + addormentato
-    + rare(riga("torna_a_dormire") + riga("spegni_forzato") + (perChiave.spegni_forzato ? `<p class="spiega">${tr("settings.power_off_desc")}</p>` : "")) : addormentato;
+    + sez(tr("settings.day"), `<p class="spiega">${tr("settings.day_desc")}</p>${riga("sospendi_da_solo")}${seAcceso("sospendi_da_solo", riga("riposo_min"))}${riga("sveglio_streaming")}<div id="sospensione-bloccata"></div>`)
+    + sez(tr("settings.night_hours"), `<p class="spiega">${tr("settings.night_hours_desc")}</p>${riga("notte_da", "notte_a")}`) + sez(tr("wake.title"), `<div id="risveglio-pc"><p class="spiega">${tr("settings.controllo", "Checking…")}</p></div>`)
+    + rare(riga("torna_a_dormire") + riga("spegni_forzato") + (perChiave.spegni_forzato ? `<p class="spiega">${tr("settings.power_off_desc")}</p>` : "")) : "";
   const pulizia = sez(tr("settings.pulizia_auto","Pulizia automatica"), `<p class="spiega attenzione" id="pul-ferma" hidden></p>` +
     interr("auto_cancella", d.auto_cancella, tr("settings.auto_cancella","Cancella da solo quello che hai già visto"), tr("settings.auto_cancella_desc","Episodi: quando hai visto anche il successivo. Serie finita: anche l'ultimo. Mai quelli che hai scelto di tenere, né gli episodi andati avanti mentre dormivi."))
     + seAcceso("auto_cancella", numeri(tr("settings.keep_behind", "Watched episodes to keep"), tr("settings.keep_behind_desc"), "auto_cancella_dopo", [1, 2, 3, 5, 99], (n) => n === 99 ? tr("settings.keep_all") : n === 1 ? tr("settings.keep_one", "The last one") : tr("settings.keep_n", "The last {n}").replace("{n}", n))
@@ -1702,7 +1704,7 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
     + (d.ntfy_attivo ? `<p class="s">${tr("settings.ntfy_istruzioni","Installa l'app «ntfy» (Play Store o App Store), premi + e iscriviti a questo nome: ")} ${d.ntfy_nome ? `<b class="mono" style="color:var(--testo)">${esc(d.ntfy_nome)}</b>` : `<b>${tr("settings.ntfy_find_name", "You can find it in CineFresh on your PC")}</b>`}. ${tr("settings.ntfy_privacy_note", "Keep it private: anyone who knows it can read the notifications.")}</p>`
     + `<div class="azioni" style="gap:8px;margin:6px 0 10px">${d.ntfy_nome ? bp(IC.copia + tr("settings.ntfy_copia","Copia il nome"), 'id="b-ntfy-copia"', "piccolo") : ""}${bp(IC.campana + tr("settings.ntfy_test","Invia una prova"), 'id="b-ntfy-prova"', "piccolo")}</div>` : ""), d.ntfy_attivo);
   const reteCasa = TELEFONO ? "" : `<div id="rete-casa" hidden><section class="riquadro"><h3>${tr("streaming.conf.home_network")}</h3>${voce(tr("streaming.sum.public_network"), tr("streaming.body.public_network") + tr("streaming.body.private_network"), bp(tr("streaming.conf.make_private"), 'data-risveglio="rete_privata"', "primario piccolo"))}</section></div>`;
-  const telefono = reteCasa + `<section class="riquadro" id="sez-telefono-web"><h3>${tr("settings.telefono","CineFresh sul telefono")}</h3><div id="tw-corpo" style="margin-top:8px">${attendi("…")}</div></section>`;
+  const telefono = reteCasa + `<div id="sez-telefono-web"><div id="tw-corpo" data-riquadri>${attendi("…")}</div></div>`;
   const profili = sezProfili(d.profili, sez);
   const backup = sez(tr("settings.backup","Backup"),
     interr("backup_auto", d.backup_auto, tr("settings.backup_auto","Backup automatico ogni giorno"), `${tr("settings.backup_desc","Impostazioni, visti, coda e dati di CineFresh. Pochi MB, tiene gli ultimi 7.")}<br>${tr("settings.folder", "Folder")}: <span class="mono">${esc(d.backup_cartella)}</span><br><span id="bk-esito">${testoEsitoBackup(d)}</span>${TELEFONO ? "" : `<br><span id="bk-disco">${tr("settings.backup_disk_checking", "Checking the backup disk…")}</span>`}`)
@@ -1710,9 +1712,10 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const testoDisco = (x) => x === true ? tr("settings.backup_disk_distinct", "Separate disk detected") : x === false ? tr("settings.backup_disk_same", "Same disk: not independent") : tr("settings.backup_disk_unknown", "Disk independence not verified");
   const verificaStorico = !TELEFONO && d.verifica_storico ? sez(tr("settings.history_review","Verifica storico"), voce(tr("settings.history_state"), tr(d.verifica_storico.errore ? "settings.history_review_error" : d.verifica_storico.conflitto ? "settings.history_review_conflict" : "settings.history_review_clear"), d.verifica_storico.conflitto ? bp(tr("settings.history_check"), 'id="b-verifica-storico"', "piccolo") : "") + (!d.verifica_storico.errore && !d.verifica_storico.conflitto && d.verifica_storico.revisione > 0 ? voce(tr("settings.history_recovery"), tr("settings.history_recovery_desc"), bp(esc(tr("settings.history_recovery")), 'id="b-recupero-storico"', "piccolo")) : "")) : "";
   const aggiornamenti = sez(tr("settings.aggiornamenti","Aggiornamenti"),
-    voce(tr("settings.version", "Version {version}").replace("{version}", esc(d.versione)), tr("settings.update_source", "Updates come from github.com/{repo}.").replace("{repo}", esc(d.repo)) + (d.aggiorna_da_solo ? "" : " " + tr("settings.update_requires_confirmation", "They are installed after your confirmation.")), bp(IC.aggiorna + tr("settings.controlla_ora","Controlla ora"), 'id="b-agg"', "piccolo"))
+    voce((TELEFONO ? "" : tr("updates.this_pc", "This PC") + " · ") + tr("settings.version", "Version {version}").replace("{version}", esc(d.versione)), tr("settings.update_source", "Updates come from github.com/{repo}.").replace("{repo}", esc(d.repo)) + (d.aggiorna_da_solo ? "" : " " + tr("settings.update_requires_confirmation", "They are installed after your confirmation.")), bp(IC.aggiorna + tr("settings.controlla_ora","Controlla ora"), 'id="b-agg"', "piccolo"))
+    + (TELEFONO ? "" : `<div id="agg-dispositivi"></div>`)
     + interr("aggiorna_da_solo", d.aggiorna_da_solo, tr("settings.installa_update","Installa da solo gli aggiornamenti"), tr("settings.installa_update_desc","Quando c'è una versione nuova la installa mentre non usi il PC (da 10 minuti) e non c'è niente in corso, poi si riapre. Se qualcosa va storto non riprova per un giorno."))
-    + (d.ritorno && d.ritorno.disponibile ? voce(`Torna alla versione ${esc(d.ritorno.precedente)}`, `${tr("settings.ritorno_desc","Se questa versione ti dà problemi.")} ${d.ritorno.backup ? tr("settings.ritorno_backup","Puoi anche rimettere i dati com'erano prima di installarla.") : tr("settings.ritorno_dati","I tuoi visti e le liste restano.")}`, bp(IC.annulla + tr("settings.ritorno","Torna indietro…"), 'id="b-ritorno"', "piccolo")) : ""));
+    + (d.ritorno && d.ritorno.disponibile ? voce(tr("settings.back_to", "Go back to version {version}").replace("{version}", d.ritorno.precedente), `${tr("settings.ritorno_desc","Se questa versione ti dà problemi.")} ${d.ritorno.backup ? tr("settings.ritorno_backup","Puoi anche rimettere i dati com'erano prima di installarla.") : tr("settings.ritorno_dati","I tuoi visti e le liste restano.")}`, bp(IC.annulla + tr("settings.ritorno","Torna indietro…"), 'id="b-ritorno"', "piccolo")) : ""));
   const dati = sez(tr("settings.dati","Dati"),
     voce(tr("settings.cartella_dati","Cartella dei dati di CineFresh"), `<span class="mono">${esc(d.cartella_dati)}</span><br>${tr("settings.cartella_dati_desc","Impostazioni, visti, lista, registro, ADB e cache delle locandine.")}`, bp(IC.cartella + tr("settings.apri","Apri"), `data-apri-cartella="${esc(d.cartella_dati)}"`, "piccolo"))
     + voce(tr("settings.github","Progetto su GitHub"), tr("settings.github_desc","Guide, novità e segnalazioni."), bp(IC.github + tr("settings.apri_pagina","Apri pagina"), `data-url="https://github.com/${esc(d.repo)}"`, "piccolo")));
@@ -1723,13 +1726,13 @@ P.impostazioni = (sezioneIniziale = "generale") => apri(async () => {
   const caffe = sez(tr("coffee.title", "Buy me a coffee"), voce(tr("coffee.free", "CineFresh is free"), tr("coffee.help", "If you like it, you can help."), bp(tr("coffee.title", "Buy me a coffee"), 'data-url="https://ko-fi.com/cinefresh"', "piccolo")));
   const htmlSezioni = [
     sezione("generale", libreria + sez(tr("settings.lingua","Lingua"), linguaScelta, "", soloQui) + avvio + rare(generaleRare)),
-    sezione("visione", comandi + sottotitoli + audioTv),
-    sezione("riposo", riposo),
+    sezione("visione", comandi + sottotitoli + audioTv + addormentato),
+    riposo ? sezione("riposo", riposo) : "",
     sezione("pulizia", pulizia),
     sezione("notifiche", notificheWindows + notificheTelefono),
     sezione("telefono", telefono),
-    sezione("profili", profili),
-    sezione("backup", backup + aggiornamenti + verificaStorico),
+    sezione("profili", profili + verificaStorico),
+    sezione("backup", backup + aggiornamenti),
     sezione("avanzate", segnala + caffe + dati + fonti)
   ].join("");
   contenuto.innerHTML = `<div class="pagina pagina-std">${testa(tr("impostazioni.titolo","Impostazioni"), `CineFresh ${esc(d.versione)}`, "", tr("settings.sistema","Sistema"))}
@@ -1859,6 +1862,7 @@ const accesa = (chiave) => { const c = $(`.impostazioni-contenuto [data-imposta=
     }
   }));
   telefonoWeb();
+  aggiornaApp();
   risveglioPc();
   pagina("pulizia").then(x => {
     const p=x.pulizia, info=$("#pul-info"), b=$("#b-pulizia");
@@ -2230,30 +2234,61 @@ P.titolo = (rif) => apri(async () => {
 // ------------------------------------------------------------------ MyCinema sul telefono (Impostazioni)
 const statoCavo = (c) => esc({ pronto: tr("cable.ready", "Connected: {name}. Downloads use the cable.").replace("{name}", c.nome || tr("telefono.dispositivo", "Device")), autorizza: tr("cable.allow", "On the phone, allow USB debugging for this PC."),
   programmi: tr("cable.tools", "Getting Google's Android tools ready…"), nessuno: tr("cable.none", "No phone on the cable. On the phone turn on USB debugging in Developer options.") }[c.stato] || tr("cable.looking", "Looking for the phone…"));
+const quandoUsato = (iso) => {
+  const oggi = new Date(), g = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()), giorni = Math.round((g(oggi) - g(new Date(iso + "T12:00"))) / 86400000);
+  if (!iso || isNaN(giorni)) return "";
+  return giorni <= 0 ? tr("devices.used_today", "used today") : giorni === 1 ? tr("devices.used_yesterday", "used yesterday")
+    : tr("devices.used_on", "last used on {date}").replace("{date}", new Date(iso + "T12:00").toLocaleDateString(LINGUA_WEB === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "long" }));
+};
+/** PC, TV e telefoni nello stesso elenco: chi è a posto, chi no e che cosa fare. */
+async function aggiornaApp() {
+  const el = $("#agg-dispositivi");
+  if (!el) return;
+  let d;
+  try { d = await pagina("app_collegate"); } catch (e) { return; }
+  if (!el.isConnected) return;
+  const riga = (nome, versione, vecchia, cosa, tasto = "") => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(nome)}${versione ? " · " + esc(tr("settings.version", "Version {version}").replace("{version}", versione)) : ""}</b>
+    <small${vecchia ? ' style="color:var(--attenzione)"' : ""}>${esc(vecchia ? cosa : tr("updates.ok", "Up to date."))}</small></span>${tasto}</div>`;
+  const html = (d.tv || []).map((x) => riga(x.nome, x.versione, x.vecchia, tr(d.in_corso ? "updates.tv_running" : !x.aperta ? "updates.tv_off" : x.occupata ? "tv_app.occupata" : "updates.tv_ready"),
+      x.vecchia ? bp(IC.aggiorna + tr("tv_app.aggiorna", "Update"), `data-app-tv="${esc(x.id)}" ${x.aperta && !x.occupata && !d.in_corso ? "" : "disabled"}`, "primario piccolo") : "")).join("")
+    + (d.telefoni || []).map((x) => riga(x.nome.split(" · ").pop(), x.versione, x.vecchia, tr(x.app === "iOS" ? "updates.iphone" : "updates.android"))).join("");
+  if (el.dataset.html !== html) {
+    el.innerHTML = el.dataset.html = html;
+    $$("[data-app-tv]", el).forEach((b) => b.onclick = async () => { b.disabled = true; await fai("aggiorna_tv", { id: b.dataset.appTv }); aggiornaApp(); });
+  }
+  clearTimeout(aggiornaApp.giro);   // accendendo la TV il pulsante si attiva da solo
+  if ((d.tv || []).some((x) => x.vecchia)) aggiornaApp.giro = setTimeout(aggiornaApp, 5000);
+}
 async function telefonoWeb() {
   const el = $("#tw-corpo");
   if (!el) return;
   let d;
   try { d = await pagina("telefono_web"); } catch (e) { return; }
   const giro = el.dataset.giro = String(Math.random());
-  el.innerHTML = interr("telefono_web", d.attivo, tr("telefono.attiva","Usa CineFresh anche dal telefono"),
+  // Nelle Impostazioni ogni argomento ha il suo riquadro; nella prima configurazione basta l'elenco.
+  const riquadro = (titolo, html) => !html ? "" : "riquadri" in el.dataset ? `<section class="riquadro"><h3>${titolo}</h3><div style="margin-top:8px">${html}</div></section>` : html;
+  const riga = (titolo, testo, destra) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${titolo}</b><small>${testo}</small></span>${destra}</div>`;
+  const dispositivo = (x) => `<div class="riga"><span class="ic-riga">${x.tv ? ICONE.tv : ICONE.tel}</span>
+        <div class="corpo"><div class="t">${esc(x.nome || tr("telefono.dispositivo","Dispositivo"))}</div><div class="s">${esc([x.versione ? tr("settings.version", "Version {version}").replace("{version}", x.versione) : "", quandoUsato(x.usato) || tr("telefono.dal","dal") + " " + x.creato].filter(Boolean).join(" · "))}</div></div>
+        <div class="fine">${bp(tr("telefono.scollega","Scollega"), `data-tw-togli="${esc(x.id)}"`, "fantasma piccolo pericolo")}</div></div>`;
+  const telefoni = d.dispositivi.filter((x) => !x.tv), tv = d.dispositivi.filter((x) => x.tv);
+  const collega = interr("telefono_web", d.attivo, tr("telefono.attiva","Usa CineFresh anche dal telefono"),
       tr("telefono.descrizione","Sul telefono, con il browser: la libreria, le uscite, la lista, «visto» con un tocco e «Guarda su…» la TV. Sulla rete di casa. Entra solo chi conosce il PIN."), "data-tw")
-    + (d.attivo ? `
-      ${interr("telefono_cavo", d.cavo.attivo, tr("telefono.cavo", "Use the cable when the phone is connected"), tr("telefono.cavo_desc"), "data-tw-cavo")}
-      ${d.cavo.attivo ? `<p class="spiega" id="tw-cavo" role="status">${statoCavo(d.cavo)}</p>` : ""}
-      ${d.tv.map((x) => `<div class="opzione" role="status" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(tr("telefono.tv_chiede", "{name} wants to connect").replace("{name}", x.nome))}</b><small>${tr("telefono.tv_codice", "Allow it only if you see this code on the TV.")}</small></span>
-        <span style="font-size:26px;font-weight:800;letter-spacing:.2em;font-family:var(--font-titoli)">${esc(x.codice)}</span>${bp(tr("telefono.tv_consenti", "Allow"), `data-tv="${esc(x.codice)}"`, "primario piccolo")}${bp(tr("telefono.tv_rifiuta", "Refuse"), `data-tv-no="${esc(x.codice)}"`, "fantasma piccolo")}</div>`).join("")}
-      ${d.app_tv.map((x) => `<div class="opzione" role="status" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(tr("tv_app.riga", "Update the app on {name}").replace("{name}", x.nome))}</b><small>${esc(tr("tv_app.riga_desc", "Leave the TV on with CineFresh open. Use the PC where you installed it the first time.").replace("{version}", x.versione))}</small></span>${bp(IC.aggiorna + tr("tv_app.aggiorna", "Update"), `data-app-tv="${esc(x.id)}"`, "primario piccolo")}</div>`).join("")}
-      ${d.accendi_tv.map((x) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(tr("tv_accendi.riga", "Turn on {name} from here").replace("{name}", x.nome))}</b><small>${esc(x.consentita ? tr("tv_accendi.riga_si", "Choose it in «Watch on…», even when it is off.") : tr("tv_accendi.riga_no", "With the TV on, press Allow here and then on the TV. Only once."))}</small></span>${x.consentita ? bp(tr("tv_accendi.togli", "Turn off"), `data-tv-spegni="${esc(x.id)}"`, "fantasma piccolo") : bp(tr("telefono.tv_consenti", "Allow"), `data-tv-accendi="${esc(x.id)}"`, "primario piccolo")}</div>`).join("")}
-      <div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${tr("telefono.pin","PIN")}</b><small>${tr("telefono.pin_una_volta","Lo chiede una volta sola per ogni telefono.")}</small></span>
-        <span style="font-size:26px;font-weight:800;letter-spacing:.2em;font-family:var(--font-titoli)">${esc(d.pin)}</span>${bp(tr("telefono.nuovo_pin","Nuovo PIN"), 'id="tw-pin"', "fantasma piccolo")}</div>
-      ${d.indirizzi.map((x) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(x.dove)}</b><small class="mono">${esc(x.url)}</small></span>
-        ${bp(IC.copia + tr("telefono.copia","Copia"), `data-copia="${esc(x.url)}"`, "piccolo")}</div>`).join("")}
-      <div class="azioni" style="gap:8px;margin:10px 0 6px">${bp(IC.campana + tr("telefono.manda_link","Manda il link al telefono"), 'id="tw-link"', "primario piccolo")}</div>
-      <p class="spiega" style="margin:10px 0 4px">${tr("telefono.apri_link","Sul telefono apri il link (o tocca la notifica), scrivi il PIN e poi:")} <b>Android</b> › ${tr("telefono.android_home","menu del browser › «Aggiungi a schermata Home»")}; <b>iPhone</b> › ${tr("telefono.iphone_home","Condividi › «Aggiungi alla schermata Home»")}. ${tr("telefono.icona_app","Avrai l'icona di CineFresh come un'app.")}</p>
-      ${d.dispositivi.length ? `<div class="gruppo-titolo">${tr("telefono.collegati","Telefoni collegati")}</div><div class="righe">${d.dispositivi.map((x) => `<div class="riga"><span class="ic-riga">${x.tv ? ICONE.tv : ICONE.tel}</span>
-        <div class="corpo"><div class="t">${esc(x.nome || tr("telefono.dispositivo","Dispositivo"))}</div><div class="s">${tr("telefono.dal","dal")} ${esc(x.creato)}</div></div>
-        <div class="fine">${bp(tr("telefono.scollega","Scollega"), `data-tw-togli="${esc(x.id)}"`, "fantasma piccolo pericolo")}</div></div>`).join("")}</div>` : ""}` : "");
+    + (d.attivo ? d.tv.map((x) => riga(esc(tr("telefono.tv_chiede", "{name} wants to connect").replace("{name}", x.nome)), tr("telefono.tv_codice", "Allow it only if you see this code on the TV."),
+        `<span style="font-size:26px;font-weight:800;letter-spacing:.2em;font-family:var(--font-titoli)">${esc(x.codice)}</span>${bp(tr("telefono.tv_consenti", "Allow"), `data-tv="${esc(x.codice)}"`, "primario piccolo")}${bp(tr("telefono.tv_rifiuta", "Refuse"), `data-tv-no="${esc(x.codice)}"`, "fantasma piccolo")}`)).join("")
+      + riga(tr("telefono.pin","PIN"), tr("telefono.pin_una_volta","Lo chiede una volta sola per ogni telefono."), `<span style="font-size:26px;font-weight:800;letter-spacing:.2em;font-family:var(--font-titoli)">${esc(d.pin)}</span>${bp(tr("telefono.nuovo_pin","Nuovo PIN"), 'id="tw-pin"', "fantasma piccolo")}`)
+      + d.indirizzi.map((x) => `<div class="opzione" style="cursor:default;align-items:center"><span class="testo-op"><b style="font-weight:650">${esc(x.dove)}</b><small class="mono">${esc(x.url)}</small></span>
+        ${bp(IC.copia + tr("telefono.copia","Copia"), `data-copia="${esc(x.url)}"`, "piccolo")}</div>`).join("")
+      + `<div class="azioni" style="gap:8px;margin:10px 0 6px">${bp(IC.campana + tr("telefono.manda_link","Manda il link al telefono"), 'id="tw-link"', "primario piccolo")}</div>
+      <p class="spiega" style="margin:10px 0 4px">${tr("telefono.apri_link","Sul telefono apri il link (o tocca la notifica), scrivi il PIN e poi:")} <b>Android</b> › ${tr("telefono.android_home","menu del browser › «Aggiungi a schermata Home»")}; <b>iPhone</b> › ${tr("telefono.iphone_home","Condividi › «Aggiungi alla schermata Home»")}. ${tr("telefono.icona_app","Avrai l'icona di CineFresh come un'app.")}</p>` : "");
+  const miei = !d.attivo ? "" : (telefoni.length ? `<div class="righe">${telefoni.map(dispositivo).join("")}</div>` : "")
+    + interr("telefono_cavo", d.cavo.attivo, tr("telefono.cavo", "Use the cable when the phone is connected"), tr("telefono.cavo_desc"), "data-tw-cavo")
+    + (d.cavo.attivo ? `<p class="spiega" id="tw-cavo" role="status">${statoCavo(d.cavo)}</p>` : "");
+  const miaTv = !d.attivo ? "" : (tv.length ? `<div class="righe">${tv.map(dispositivo).join("")}</div>` : "")
+    + (d.app_vecchie ? riga(esc(tr("updates.tv_old", "The TV app can be updated")), tr("updates.where", "It is in Backups and updates, with the PC and the phones."), `<a class="bp piccolo primario" href="#/impostazioni/backup">${tr("start.open", "Open")}</a>`) : "")
+    + d.accendi_tv.map((x) => riga(esc(tr("tv_accendi.riga", "Turn on {name} from here").replace("{name}", x.nome)), esc(x.consentita ? tr("tv_accendi.riga_si", "Choose it in «Watch on…», even when it is off.") : tr("tv_accendi.riga_no", "With the TV on, press Allow here and then on the TV. Only once.")),
+        x.consentita ? bp(tr("tv_accendi.togli", "Turn off"), `data-tv-spegni="${esc(x.id)}"`, "fantasma piccolo") : bp(tr("telefono.tv_consenti", "Allow"), `data-tv-accendi="${esc(x.id)}"`, "primario piccolo"))).join("");
+  el.innerHTML = riquadro(tr("devices.connect", "Connect a device"), collega) + riquadro(tr("devices.phones", "Connected phones and computers"), miei) + riquadro("TV", miaTv);
   $("[data-tw]", el).addEventListener("change", async (e) => {
     const r = await fai("telefono_web", { valore: e.target.checked });
     if (r.lavoro || r.ok) setTimeout(telefonoWeb, r.lavoro ? 4000 : 300);
@@ -2261,7 +2296,6 @@ async function telefonoWeb() {
   if ($("[data-tw-cavo]", el)) $("[data-tw-cavo]", el).addEventListener("change", async (e) => { await fai("telefono_cavo", { valore: e.target.checked }); telefonoWeb(); });
   for (const [chiave, consenti] of [["tv", true], ["tvNo", false]])
     $$(consenti ? "[data-tv]" : "[data-tv-no]", el).forEach((b) => b.onclick = async () => { await fai("telefono_tv", { codice: b.dataset[chiave], consenti }); telefonoWeb(); });
-  $$("[data-app-tv]", el).forEach((b) => b.onclick = async () => { b.disabled = true; await fai("aggiorna_tv", { id: b.dataset.appTv }); telefonoWeb(); });
   $$("[data-tv-accendi]", el).forEach((b) => b.onclick = async () => { b.disabled = true; await fai("tv_accensione", { id: b.dataset.tvAccendi, valore: true }); setTimeout(telefonoWeb, 4000); });
   $$("[data-tv-spegni]", el).forEach((b) => b.onclick = async () => { b.disabled = true; await fai("tv_accensione", { id: b.dataset.tvSpegni, valore: false }); telefonoWeb(); });
   // Una TV può chiedere di entrare mentre questa pagina è aperta: il codice deve comparire da solo.
@@ -2270,7 +2304,7 @@ async function telefonoWeb() {
       let x;
       try { x = await pagina("telefono_web"); } catch (e) { x = null; }
       if (!el.isConnected || el.dataset.giro !== giro) return;
-      if (x && JSON.stringify([x.tv, x.app_tv, x.cavo.attivo]) !== JSON.stringify([d.tv, d.app_tv, d.cavo.attivo])) return telefonoWeb();
+      if (x && JSON.stringify([x.tv, x.app_vecchie, x.cavo.attivo]) !== JSON.stringify([d.tv, d.app_vecchie, d.cavo.attivo])) return telefonoWeb();
       if (x && $("#tw-cavo")) $("#tw-cavo").innerHTML = statoCavo(x.cavo);
       await new Promise((r) => setTimeout(r, 4000));
     }

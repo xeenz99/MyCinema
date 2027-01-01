@@ -549,16 +549,16 @@ struct Impostazioni: View {
                     Toggle(tr("Tieni il video in orizzontale", "Keep the video horizontal"), isOn: $orizzontale)
                 }.listRowBackground(Colori.pannello)
             }
-            Section(tr("Questo iPhone", "This iPhone")) {
+            Section(tr("Notifiche", "Notifications")) {
                 Toggle(isOn: $avvisi) { spiegata(tr("Avvisi su questo iPhone", "Alerts on this iPhone"), delPc?.si("ntfy_attivo") == true ? tr("Ora arrivano con ntfy: spegnilo sul PC per riceverli da quest'app.", "They now arrive with ntfy: turn it off on the PC to get them from this app.") : tr("Episodi usciti, video arrivati e cose da controllare. Decide iOS ogni quanto guardare: possono arrivare in ritardo.", "Episodes released, videos arrived and things to check. iOS decides how often to look: they can be late.")) }.onChange(of: avvisi) { _ in Avvisi.permesso(); Avvisi.programma() }
+                if delPc != nil {
+                    si("riepilogo_settimana", tr("Riepilogo della domenica sera", "Sunday evening summary"), tr("Cosa hai visto, cosa è arrivato e cosa esce. Vale per tutti i tuoi dispositivi.", "What you watched, what arrived and what is coming. Applies to all your devices."))
+                }
+            }.listRowBackground(Colori.pannello)
+            Section(tr("Lingua", "Language")) {
                 if delPc == nil { Toggle(tr("Tieni il video in orizzontale", "Keep the video horizontal"), isOn: $orizzontale) }
                 Picker(tr("Lingua", "Language"), selection: $stato.lingua) { Text("Italiano").tag("it"); Text("English").tag("en") }
             }.listRowBackground(Colori.pannello)
-            if delPc != nil {
-                Section(tr("Per tutti i tuoi dispositivi", "For all your devices")) {
-                    si("riepilogo_settimana", tr("Riepilogo della domenica sera", "Sunday evening summary"), tr("Cosa hai visto, cosa è arrivato e cosa esce.", "What you watched, what arrived and what is coming."))
-                }.listRowBackground(Colori.pannello)
-            }
             Section(tr("Il tuo PC", "Your PC")) {
                 if delPc != nil {
                     Button(tr("Metti il PC a riposo", "Put the PC to sleep")) { arresto = Arresto(scelta: "sospendi") }

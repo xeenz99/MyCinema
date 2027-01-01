@@ -104,6 +104,27 @@ class PacchettoTV(Base):
         self.assertTrue(os.path.isfile(apk))
 
 
+class DispositiviCollegati(unittest.TestCase):
+    def test_versione_e_ultimo_uso(self):
+        """The newest access first, with the version the app has now: an old or double one is easy to spot."""
+        import time
+        from core import impostazioni, ui_web
+        from core.ui_web_pagine import Pagine
+        ora, giorno = time.time(), 86400
+        vecchio = "MyCinemaAndroid/1.9.0-beta.1 (Linux; Android 17; SM-S928B)"
+        stato = {"web_sessioni": {"a" * 64: {"nome": vecchio, "scadenza": ora + 14 * giorno, "giorni": 30}, "b" * 64: {"nome": vecchio, "scadenza": ora + 30 * giorno, "giorni": 30},
+                                  "c" * 64: {"nome": "TV", "modo": "tv", "scadenza": ora + 300 * giorno, "giorni": 365}, "d" * 64: "broken"}}
+        with patch.object(impostazioni, "carica", lambda: stato), patch.object(impostazioni, "aggiorna_sessioni_web", lambda f: stato.update(web_sessioni=f(dict(stato["web_sessioni"])))), \
+                patch("core.versione.VERSIONE", "2.0.0-beta.2"):
+            nuovo = vecchio.replace("1.9.0-beta.1", "2.0.0-beta.2")
+            ui_web.Server._annota_app("b" * 64, nuovo)
+            ui_web.Server._annota_app("b" * 64, "Mozilla/5.0 Chrome")   # a browser with the same cookie does not rename it
+            ui_web.Server._annota_app("z" * 64, nuovo)   # revoked: it does not come back
+            self.assertEqual(len(stato["web_sessioni"]), 4)
+            self.assertEqual([(x["id"][0], x["versione"], x["vecchia"], x["tv"]) for x in Pagine._dispositivi_collegati(stato)],
+                             [("b", "2.0.0-beta.2", False, False), ("a", "1.9.0-beta.1", True, False), ("c", "", False, True)])
+
+
 class Server(prove_app_tv.Accesso):
     """The same addresses as the phone calls, on the real server."""
     def test_solo_con_l_accesso(self):
@@ -120,7 +141,7 @@ class Server(prove_app_tv.Accesso):
                 self.assertEqual(self.chiedi("POST", "/api/comandi", corpo, **testa)[:2], (200, {"ok": True, "ordini": []}))
             with patch.object(aggiorna_tv, "ricorda", side_effect=OSError("disco")):
                 self.assertEqual(self.chiedi("POST", "/api/comandi", corpo, **testa)[:2], (200, {"ok": True, "ordini": []}))
-        self.assertEqual(visti, [("tv-prova-annotata", "MyCinema per TV", "1.8.37", "127.0.0.1")])
+        self.assertEqual(visti, [("tv-prova-annotata", "MyCinema per TV", "1.8.37", "127.0.0.1", "TV")])
         self.assertEqual(len(avvisi), 1)
 
     def test_risposta_e_file(self):

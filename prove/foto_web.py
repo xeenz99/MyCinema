@@ -644,13 +644,14 @@ def verifica_impostazioni_dom():
             };
             fai=async (...args)=>{chiamate.push(args);return {ok:false};};
             conferma=async ()=>accetta;
-            await P.impostazioni('backup');
+            await P.impostazioni('profili');
             const b=document.querySelector('#b-verifica-storico');
             if(!b || !b.getClientRects().length || b.closest('[hidden]')) return {errore:'pulsante assente'};
             await b.onclick();
             const annullato=chiamate.length===0;
             accetta=true;
             await b.onclick();
+            await P.impostazioni('backup');
             for (let i=0;i<300 && !document.body.innerText.includes(tr('settings.backup_disk_same'));i++) await new Promise(r=>setTimeout(r,50));
             return {annullato,chiamate,riabilitato:!b.disabled, discoVisibile:document.querySelector('[data-pannello="backup"]')?.innerText.includes(tr('settings.backup_disk_same')) || document.body.innerText.includes(tr('settings.backup_disk_same'))};
           } finally {
@@ -676,7 +677,7 @@ def verifica_impostazioni_dom():
                 titolo_catalogo:'<b>Serie</b>',da_aggiungere:['1x2'],gia_visti:['1x1'],reset_da_rispettare:['1x3']};
               return {ok:true,aggiunti:1};
             };
-            await P.impostazioni('backup');
+            await P.impostazioni('profili');
             async function anteprima(){
               $('#b-recupero-storico').click();
               $('#recupero-titolo').value='Serie'; $('#recupero-anno').value='1999'; $('#recupero-al').value='3';
@@ -1070,7 +1071,7 @@ def verifica_impostazioni_dom():
             location.hash='#/impostazioni/backup';
             for(let i=0;i<120 && !(location.hash==='#/impostazioni/backup' && $('#b-bk-ora'));i++) await new Promise(ok=>setTimeout(ok,50));
             for(const scelta of ['storico','da_vedere']){
-              await P.impostazioni('backup');
+              await P.impostazioni('profili');
               await $('#b-verifica-storico').onclick();
               const righe=$$('.elenco-conflitto li');
               esito[scelta]=righe.map(x=>x.textContent).join('|')==='<b>Film</b> (2008)|Serie S01E02' && !$('.elenco-conflitto b') && !$('#modale').hidden && $$('[data-conflitto]').length===2;

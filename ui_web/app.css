@@ -2605,6 +2605,7 @@ details.rare > summary::after { content: ""; width: 9px; height: 9px; margin: 0 
 details.rare[open] > summary::after { margin-bottom: -4px; transform: rotate(-135deg); }
 details.rare[open] > div { margin-top: 8px; }
 .dipende[hidden] { display: none; }
+#agg-dispositivi > .opzione:first-child, #agg-dispositivi:not(:empty) + .opzione,
 .riquadro .opzione + .dipende > .opzione:first-child { border-top: 1px solid rgba(255, 255, 255, .05); }
 .dipende > .opzione { padding-left: 18px; }
 

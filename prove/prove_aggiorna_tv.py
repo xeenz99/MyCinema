@@ -55,6 +55,22 @@ class Versioni(Base):
         dispositivi.saluta(TV)   # the app was closed
         self.assertEqual(aggiorna_tv.da_aggiornare(), [])
 
+    def test_elenco_anche_a_tv_spenta(self):
+        """The Settings list keeps the TV, with its version, when it is off: then it says what to do."""
+        for v in ("1.8.0-beta.9", V, "1.8.0-rc.1", "1.8.0", "1.8.1-beta.1", "2.0.0"):
+            self.assertEqual(aggiorna_tv.leggibile(aggiorna_tv.numero(v)), v)
+        self.assertEqual(aggiorna_tv.leggibile((0, 0, 0)), "")
+        aggiorna_tv.ricorda(TV, aggiorna_tv.APP, "1.8.37", IP, "TV salotto")
+        dispositivi.ascolta(TV, "TV salotto", aggiorna_tv.APP, None, attesa=0)
+        riga = {"id": TV, "nome": "TV salotto", "versione": "1.8.0-beta.37", "vecchia": True, "aperta": True, "occupata": False}
+        self.assertEqual(aggiorna_tv.elenco(), [riga])
+        dispositivi.saluta(TV)
+        aggiorna_tv._viste.clear()   # the PC restarted
+        self.assertEqual(aggiorna_tv.elenco(), [dict(riga, aperta=False)])
+        self.assertEqual(aggiorna_tv.da_aggiornare(), [])
+        aggiorna_tv.ricorda(TV, aggiorna_tv.APP, "1.8.38", IP)
+        self.assertEqual([(x["nome"], x["versione"], x["vecchia"]) for x in aggiorna_tv.elenco()], [("TV salotto", V, False)])
+
     def test_avviso_una_volta_per_versione(self):
         self.assertTrue(self.apri("1.8.37"))
         self.assertFalse(self.apri("1.8.37"))

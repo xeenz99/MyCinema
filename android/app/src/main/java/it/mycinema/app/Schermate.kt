@@ -135,8 +135,14 @@ fun SchermataHome(home: Home, scopri: Scopri?, gesti: Gesti, nonAggiornata: Bool
             Text(stringResource(R.string.stale), Modifier.padding(horizontal = bordoPagina, vertical = 10.dp), color = Colori.stella, fontSize = 14.sp)
         }
         if (home.continua.isNotEmpty()) item(key = "continua") {
-            Fila(stringResource(R.string.continue_watching)) {
-                items(home.continua, key = { it.film ?: "s" + it.serie }) { SchedaRipresa(it, gesti, home.riprese != null) }
+            val chiave = { r: Ripresa -> r.film ?: ("s" + r.serie) }
+            // Un titolo appena guardato passa davanti: la fila lo deve mostrare, invece di restare ferma su quelli di prima.
+            val fila = rememberLazyListState()
+            val primo = chiave(home.continua.first())
+            var mostrato by rememberSaveable { mutableStateOf(primo) }
+            LaunchedEffect(primo) { if (mostrato != primo) { mostrato = primo; fila.scrollToItem(0) } }
+            Fila(stringResource(R.string.continue_watching), stato = fila) {
+                items(home.continua, key = chiave) { SchedaRipresa(it, gesti, home.riprese != null) }
             }
         }
         filaTitoli("coda", R.string.queue, home.coda, gesti)
@@ -164,7 +170,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.filaTitoli(chiave: St
 }
 
 @Composable
-private fun Fila(nome: String, tutti: (() -> Unit)? = null, contenuto: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+private fun Fila(nome: String, tutti: (() -> Unit)? = null, stato: LazyListState = rememberLazyListState(), contenuto: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     Column(Modifier.padding(top = 22.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = bordoPagina, end = 6.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(nome, Modifier.weight(1f).semantics { heading() }, color = Colori.testo, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -172,7 +178,7 @@ private fun Fila(nome: String, tutti: (() -> Unit)? = null, contenuto: androidx.
                 Text(stringResource(R.string.all), color = Colori.accento, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        LazyRow(contentPadding = PaddingValues(horizontal = bordoPagina), horizontalArrangement = Arrangement.spacedBy(12.dp), content = contenuto)
+        LazyRow(state = stato, contentPadding = PaddingValues(horizontal = bordoPagina), horizontalArrangement = Arrangement.spacedBy(12.dp), content = contenuto)
     }
 }
 
@@ -374,6 +380,17 @@ fun SchedaTitolo(t: Titolo, inUscita: Boolean = false, larga: Boolean = false, p
 }
 
 // ---------------------------------------------------------------- schede
+/** La pagina di un titolo. «Indietro» resta fermo in alto e, scorrendo, niente passa sotto l'orologio e la batteria. */
+@Composable
+internal fun PaginaScheda(indietro: () -> Unit, contenuto: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) = Box(Modifier.fillMaxSize()) {
+    val stato = rememberLazyListState()
+    val sceso by remember { derivedStateOf { stato.firstVisibleItemIndex > 0 || stato.firstVisibleItemScrollOffset > 120 } }
+    LazyColumn(Modifier.fillMaxSize(), state = stato, contentPadding = PaddingValues(bottom = 24.dp), content = contenuto)
+    Box(Modifier.fillMaxWidth().background(if (sceso) Colori.fondo.copy(alpha = .94f) else Color.Transparent).statusBarsPadding().padding(horizontal = 8.dp, vertical = if (sceso) 2.dp else 8.dp)) {
+        PulsanteIcona(R.drawable.ic_indietro, stringResource(R.string.back), premi = indietro)
+    }
+}
+
 @Composable
 fun TestaScheda(t: Titolo, tipo: String, durata: Int?, gesti: Gesti, azioni: @Composable () -> Unit) {
     // Telefono in orizzontale: titolo e pulsanti devono vedersi senza scorrere.
@@ -381,8 +398,7 @@ fun TestaScheda(t: Titolo, tipo: String, durata: Int?, gesti: Gesti, azioni: @Co
     var estesa by rememberSaveable(t.id) { mutableStateOf(false) }
     Box {
         Copertina(t.sfondo ?: t.poster, t.titolo, Modifier.fillMaxWidth().height(if (bassa) 190.dp else 320.dp), conTitolo = false)
-        Box(Modifier.fillMaxWidth().height(if (bassa) 191.dp else 321.dp).background(Brush.verticalGradient(0f to Colori.fondo.copy(alpha = .5f), .4f to Color.Transparent, 1f to Colori.fondo)))
-        PulsanteIcona(R.drawable.ic_indietro, stringResource(R.string.back), Modifier.statusBarsPadding().padding(8.dp), gesti.indietro)
+        Box(Modifier.fillMaxWidth().height(if (bassa) 191.dp else 321.dp).background(Brush.verticalGradient(0f to Colori.fondo.copy(alpha = .78f), .4f to Color.Transparent, 1f to Colori.fondo)))
         Column(Modifier.padding(horizontal = bordoPagina).padding(top = if (bassa) 76.dp else 196.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Bottom) {
                 Copertina(t.poster, t.titolo, Modifier.width(if (bassa) 72.dp else 112.dp).aspectRatio(2 / 3f).clip(RoundedCornerShape(12.dp)).border(1.dp, Colori.bordo, RoundedCornerShape(12.dp)))
@@ -402,7 +418,7 @@ fun TestaScheda(t: Titolo, tipo: String, durata: Int?, gesti: Gesti, azioni: @Co
 @Composable
 fun SchermataFilm(f: SchedaFilm, visto: Boolean, punto: Int, gesti: Gesti, extra: Extra = Extra(), scarico: Scaricato? = null, segna: (Boolean) -> Unit) {
     val cosa = Cosa.Film(f.base.id)
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    PaginaScheda(gesti.indietro) {
         item {
             TestaScheda(f.base, stringResource(R.string.movies) + if (visto) " · " + stringResource(R.string.watched) else "", f.durata, gesti) {
                 Pulsante(if (punto > 0) stringResource(R.string.resume_at, orologio(punto)) else stringResource(R.string.watch), R.drawable.ic_play, principale = true, modifier = Modifier.fillMaxWidth()) { gesti.guardaFilm(f.base.id, f.base.titolo) }
@@ -576,7 +592,7 @@ fun SchermataSerie(s: SchedaSerie, punto: (st: Int, ep: Int) -> Int, visto: (Epi
     val stagione = s.stagioni.firstOrNull { it.n == scelta } ?: s.stagioni.firstOrNull()
     val usciti = stagione?.episodi?.filter { !it.arrivo }.orEmpty()
     val tuttaVista = usciti.isNotEmpty() && usciti.all(visto)
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    PaginaScheda(gesti.indietro) {
         item(key = "testa") {
             TestaScheda(s.base, stringResource(if (s.base.tipo == "anime") R.string.anime else R.string.series) + if (s.archiviata) " · " + stringResource(R.string.not_on_pc) else "", null, gesti) {
                 s.mancaPrima?.let { m ->

@@ -121,7 +121,7 @@ class ProveLibreria(Base):
         self.e.apri()
         self.e.vai("impostazioni")
         r = self.browser.js("""selezionaSezioneImpostazioni('riposo'); const faiPrima = fai, chiamate = []; fai = async (a, d) => { chiamate.push([d.chiave, d.valore]); return { ok: true }; };
-          const vede = (k) => document.querySelector(`[data-segmento="${k}"]`).checkVisibility(), attesa = () => new Promise(r => setTimeout(r, 60));
+          const vede = (k) => { selezionaSezioneImpostazioni(k === 'sonno_quando' ? 'visione' : 'riposo'); return document.querySelector(`[data-segmento="${k}"]`).checkVisibility(); }, attesa = () => new Promise(r => setTimeout(r, 60));
           try {
             const esiti = [[vede('notte_min'), vede('riposo_min'), vede('sonno_quando')]];
             document.querySelector('[data-segmento="notte"][data-valore="Resta acceso"]').click(); await attesa(); esiti.push([vede('notte_min'), vede('riposo_min'), vede('sonno_quando')]);

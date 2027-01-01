@@ -210,14 +210,14 @@
     <string name="waiting">In attesa di partire</string>
     <string name="done">Appena finiti</string>
     <string name="no_notifications">Nessuna notifica.</string>
-    <string name="this_phone">Questo telefono</string>
     <string name="wifi_only">Scarica solo con il Wi-Fi</string>
     <string name="wifi_only_help">I film pesano molti GB.</string>
     <string name="wake_help">Lo accende dalla rete di casa.</string>
     <string name="sign_out">Scollega il telefono</string>
     <string name="sign_out_help">Al prossimo accesso serve il PIN. I video scaricati restano.</string>
+    <string name="updates">Aggiornamenti</string>
+    <string name="for_all_devices">Vale per tutti i tuoi dispositivi.</string>
     <string name="language">Lingua</string>
-    <string name="on_mycinema">Per tutti i tuoi dispositivi</string>
     <string name="set_new_episodes">Ricordami gli episodi appena usciti</string>
     <string name="set_new_episodes_help">In «Da recuperare», solo per le serie che segui.</string>
     <string name="set_phone_notifications">Avvisi con ntfy</string>

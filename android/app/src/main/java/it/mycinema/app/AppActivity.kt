@@ -10,6 +10,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -657,7 +660,9 @@ class AppActivity : ComponentActivity() {
                     home is Lettura.ServePin -> Pin(p)
                     else -> Contenuto(p)
                 }
-                SnackbarHost(avvisi, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 66.dp))
+                SnackbarHost(avvisi, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 66.dp)) {
+                    androidx.compose.material3.Snackbar(it, Modifier.border(1.dp, Colori.bordo, RoundedCornerShape(14.dp)), shape = RoundedCornerShape(14.dp), containerColor = Color(0xFF22222E), contentColor = Colori.testo, actionColor = Colori.accento)
+                }
             }
             sceltaScarico?.let { x ->
                 ModalBottomSheet(onDismissRequest = { sceltaScarico = null }, containerColor = Colori.pannello) {
@@ -786,6 +791,12 @@ class AppActivity : ComponentActivity() {
     private fun Contenuto(p: Pc) {
         val conservate = rememberSaveableStateHolder()
         val chiave = pila.lastOrNull()
+        // Una scheda chiusa si riapre dall'inizio; il punto resta solo finché si va avanti e poi si torna indietro.
+        val aperte = remember { mutableSetOf<String>() }
+        LaunchedEffect(pila.toList()) {
+            (aperte - pila.toSet()).forEach { conservate.removeState(it); aperte -= it }
+            aperte += pila
+        }
         BackHandler(enabled = chiave != null || tab != Scheda.HOME) { if (chiave != null) indietro() else tab = Scheda.HOME }
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {

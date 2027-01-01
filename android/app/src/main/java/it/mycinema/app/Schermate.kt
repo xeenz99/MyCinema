@@ -596,7 +596,7 @@ fun SchermataSerie(s: SchedaSerie, punto: (st: Int, ep: Int) -> Int, visto: (Epi
         item(key = "testa") {
             TestaScheda(s.base, stringResource(if (s.base.tipo == "anime") R.string.anime else R.string.series) + if (s.archiviata) " · " + stringResource(R.string.not_on_pc) else "", null, gesti) {
                 s.mancaPrima?.let { m ->
-                    Text(stringResource(R.string.next_missing, sigla(m.st, m.ep)) + (s.daVedere?.takeIf { m.quanti > 1 }?.let { " " + sigla(it.st, it.ep) + ": " + stringResource(R.string.missing_before, m.quanti) + "." } ?: ""),
+                    Text(stringResource(R.string.next_missing, sigla(m.st, m.ep)) + (s.daVedere?.takeIf { m.quanti > 1 }?.let { " " + sigla(it.st, it.ep) + ": " + stringResource(R.string.missing_count_before, m.quanti) + "." } ?: ""),
                         Modifier.padding(bottom = 8.dp), color = Colori.tenue, fontSize = 15.sp)
                 }
                 s.daVedere?.let { d ->

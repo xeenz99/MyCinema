@@ -484,7 +484,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         val finito = player.playbackState == Player.STATE_ENDED
         if (finito && Regole.interrotto(posizione(), durata())) return interrotto()
         if (p == null || annullatoProssimo) { if (stato.prossimo != null) stato = stato.copy(prossimo = null); if (finito) esci(); return }
-        val etichetta = getString(R.string.next_episode) + " " + sigla(p.st, p.ep) + if (p.saltati > 0) " · " + getString(R.string.missing_before, p.saltati) else ""
+        val etichetta = getString(R.string.next_episode) + " " + sigla(p.st, p.ep) + if (p.saltati > 0) " · " + getString(R.string.missing_count_before, p.saltati) else ""
         val dopo = if (p.saltati != 0) 0 else prefs.getInt("pc_prossimo_dopo", 10)
         when {
             dopo > 0 && Regole.contoAllaRovescia(segmenti(), posizione(), durata(), finito) -> {

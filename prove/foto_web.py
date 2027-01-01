@@ -624,7 +624,7 @@ def verifica_impostazioni_dom():
           return {menu:!!menu, backupVisibile:!!backup && !backup.hidden && backup.getClientRects().length>0,
             altriNascosti:pannelli.filter(p=>p!==backup).every(p=>p.hidden),
             pulsantePresente:!!pulsante, pulsanteVisibile:!!pulsante && !pulsante.closest('[hidden]') && pulsante.getClientRects().length>0,
-            storicoVisibile:backup.innerText.includes(tr("settings.history_review")) && backup.innerText.includes(tr("settings.history_state")),
+            storicoVisibile:[tr("settings.history_review"), tr("settings.history_state")].every((x) => $("#impostazioni-profili").textContent.includes(x)),
             pannelli:pannelli.length};
         })()""")
         assert verifica and verifica.get("menu"), f"Menu impostazioni assente: {verifica}"
@@ -1707,7 +1707,7 @@ def verifica_impostazioni_dom():
             await premi("[data-sostituisci]", true);
             await premi('[data-copia="1"]', true);
             // only the last arrivals, ten more on request; the other sections behind their tab
-            const visti = () => $$('[data-racc="arrivi"] .righe:has([data-annulla]) > .riga').filter(e => e.getClientRects().length).length;
+            const visti = () => $$('[data-racc="arrivi"] [data-arrivati]').filter(e => e.getClientRects().length).length;
             const arrivi = [visti()]; $("#b-altri-arrivi").click(); arrivi.push(visti());
             const sezioni = $$("[data-racc]").filter(e => e.getClientRects().length).map(e => e.dataset.racc);
             $('[data-racc-scheda="copie"]').click(); sezioni.push(...$$("[data-racc]").filter(e => e.getClientRects().length).map(e => e.dataset.racc));

@@ -420,5 +420,5 @@
     <string name="with_actor">con %1$s</string>
     <string name="next_missing">Il prossimo è %1$s, ma non è sul PC.</string>
     <string name="watch_episode_anyway">Guarda %1$s lo stesso</string>
-    <string name="missing_before">ne mancano %1$d prima</string>
+    <string name="missing_count_before">ne mancano %1$d prima</string>
 </resources>

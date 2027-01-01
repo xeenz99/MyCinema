@@ -198,3 +198,15 @@
 - 2027-01-01 10:44, owner approved for the next version, not started: no visible mention of torrents. `raccolta.move_copy` in every language becomes «Copia» li lascia anche qui, utile se un altro programma li usa ancora; the old line about slow torrents goes away from all the sections of NOVITA.md (12 left). Recognition of unfinished files and the suggested qBittorrent folder stay as they are.
 - 2027-01-01 10:51-10:53, owner, 2.0.0-beta.2 on his devices: the re-downloaded Loki episodes came in once moved to a subfolder of Download (cause confirmed); **the audio hiccups every 3 seconds on the iPhone are gone** (physical confirmation, the defect open since the first beta of the iPhone app is closed). Still to confirm: «Guarda» proposes S01E04 on the TV, «Continua su…», subtitles moved on the TV, «Sei sveglio?» at night, long downloads on Android with the app closed and on a Wi-Fi without Internet.
 - 2027-01-01 11:25, owner: next version is 2.1.0-beta.1. Authorized: adding that number to the workflow allowlist. NOT authorized yet: moving the code to the publishing branch, the backup with «Fai ora». Owner creates the tag and uploads to CineFresh.
+- 2027-01-01 11:45, hands-on check of 2.0.0-beta.2 on the owner's PC and S24 (nothing fixed yet: the owner wants the list first). Found:
+  1. Home: an episode opened for less than 60 s (SOGLIA_HOME_EPISODIO) hides the whole series from «Continua a guardare», although the previous episode still has its point (`_scelte_ripresa_serie` picks the newest, then `_ammessa_home` rejects it).
+  2. Android Home: «Continua a guardare» keeps its scroll when a title moves to the front: the newest titles stay hidden on the left.
+  3. PC player: Esc with a menu open closes the player; two quick «back» while it reloads count as one and closing then keeps the old point; black screen while it reloads; menus open at the far right, not above their button.
+  4. PC Home: «In riproduzione su PC» shown on the same PC and for ~20 s after closing, and it shifts the page.
+  5. Series page: «Episodi mancanti» lists an episode already watched (S01E03) and not the real one (S02E01); the badge counts differently. «+1 mancanti in Da recuperare» stays after pressing.
+  6. Online search does not forgive typos (interstelar, tom hidleston), the library one does.
+  7. Notifications pile up: «Già visti» x10, «Pulizia automatica» x9, expired «Il PC sta per spegnersi».
+  8. Statistics: same series twice or in English (Attack on Titan, Dan da Dan / DAN DA DAN).
+  9. Collection: «Annulla» on a file no longer there; raw dates on Android. Job durations include the PC's sleep (8 h 46 min).
+  10. Android: page text under the status bar, back button scrolls away, light snackbar, a title reopens halfway down, state/sort chips look alike.
+  Settings: see the proposal sent to the owner (updates list, Telefono e TV in cards, misplaced entries, backup lines, Android and TV grouping).

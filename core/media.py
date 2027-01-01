@@ -269,10 +269,8 @@ def info(scheda):
                          _data(prossimo.get("airdate"))) if prossimo else None}
 
 
-def lacune_episodi(stagioni, scheda):
-    """Report only internal gaps supported by unambiguous regular provider coordinates."""
-    if not isinstance(scheda, dict) or not scheda.get("id"):
-        return []
+def _numeri_verificati(scheda):
+    """({season: known numbers}, ambiguous seasons) according to the provider."""
     episodi = (scheda.get("_embedded") or {}).get("episodes") or []
     verificati, ambigui = {}, set()
     for e in episodi:
@@ -286,6 +284,41 @@ def lacune_episodi(stagioni, scheda):
         if n in numeri:
             ambigui.add(st)
         numeri.add(n)
+    return verificati, ambigui
+
+
+def lacune_da_vedere(s, stagioni, ordine=None):
+    """Episodes still to watch that are missing in the seasons kept on the PC: the ones already watched are not missing.
+
+    `stagioni` are the rows of the page, `ordine` the numbering it shows; a season with an uncertain numbering is left out."""
+    if s.get("riconciliazione_incerta") or s.get("visti_archiviati"):
+        return []
+    scheda = s.get("_scheda")
+    if not isinstance(scheda, dict) or not scheda.get("id"):
+        return []
+    verificati, ambigui = _numeri_verificati(scheda)
+    out = []
+    for stagione in stagioni:
+        st, episodi = stagione["n"], stagione["episodi"]
+        locali, noti = set((s.get("locale") or {}).get(st) or {}), verificati.get(st, set())
+        if st <= 0 or st in ambigui or not locali or not locali <= noti:
+            continue
+        for e in episodi:
+            if e["n"] not in noti or e["hai"] or e["visto"] or e.get("arrivo"):
+                continue
+            vs, vn = (ordine or {}).get((st, e["n"]), (st, e["n"]))
+            if out and out[-1]["stagione"] == vs and out[-1]["al"] + 1 == vn:
+                out[-1].update(al=vn, numero=out[-1]["numero"] + 1)
+            else:
+                out.append({"stagione": vs, "dal": vn, "al": vn, "numero": 1})
+    return out
+
+
+def lacune_episodi(stagioni, scheda):
+    """Report only internal gaps supported by unambiguous regular provider coordinates."""
+    if not isinstance(scheda, dict) or not scheda.get("id"):
+        return []
+    verificati, ambigui = _numeri_verificati(scheda)
     out = []
     for st, locali in sorted(stagioni.items()):
         if type(st) is not int or st <= 0 or st in ambigui:

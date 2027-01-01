@@ -31,6 +31,18 @@ class ProveLacuneEpisodi(unittest.TestCase):
         self.assertEqual(media.lacune_episodi(locali, dati),
                          [{"stagione": 1, "dal": 30, "al": 43, "numero": 14}])
 
+    def test_mancano_solo_quelli_ancora_da_vedere(self):
+        """Loki: S01E01 and E03 watched and gone, S02E01 never had: only the last one is missing."""
+        ep = lambda n, hai, visto=False, arrivo=False: {"n": n, "hai": hai, "visto": visto, "arrivo": arrivo}   # noqa: E731
+        s = {"locale": {1: {2: "b", 4: "d"}, 2: {2: "h", 3: "i"}}, "_scheda": {"id": 1, "_embedded": {"episodes":
+             [{"season": st, "number": n, "type": "regular"} for st in (1, 2, 3) for n in range(1, 5)]}}}
+        stagioni = [{"n": 1, "episodi": [ep(1, False, True), ep(2, True, True), ep(3, False, True), ep(4, True)]},
+                    {"n": 2, "episodi": [ep(1, False), ep(2, True), ep(3, True), ep(4, False, arrivo=True)]},
+                    {"n": 3, "episodi": [ep(n, False) for n in range(1, 5)]}]   # a season not on the PC at all is not a gap
+        self.assertEqual(media.lacune_da_vedere(s, stagioni), [{"stagione": 2, "dal": 1, "al": 1, "numero": 1}])
+        self.assertEqual(media.lacune_da_vedere(s, stagioni, {(2, 1): (1, 5)}), [{"stagione": 1, "dal": 5, "al": 5, "numero": 1}])
+        self.assertEqual(media.lacune_da_vedere(dict(s, riconciliazione_incerta=True), stagioni), [])
+
     def test_lacuna_attraversa_stagioni_visuali(self):
         dati = scheda()
         s = {"locale": {1: {10: "a", 15: "b"}}, "_scheda": dati}

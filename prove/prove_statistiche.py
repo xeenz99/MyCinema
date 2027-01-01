@@ -12,6 +12,21 @@ from core import statistiche
 
 class ProveStatistiche(unittest.TestCase):
 
+    def test_lo_stesso_titolo_conta_una_volta(self):
+        from unittest.mock import patch
+        gruppi = {"1": {"principale": "L'attacco dei giganti", "nomi": ["L'attacco dei giganti", "Attack on Titan"]}}
+        with patch("core.identificazioni.gruppi_serie", return_value=gruppi):
+            self.assertEqual(statistiche.nomi_uniti([("Dan da Dan", 400), ("Attack on Titan", 1000), ("DAN DA DAN", 183), ("L'attacco dei giganti", 20), ("Film", 50)]),
+                             [("L'attacco dei giganti", 1020), ("Dan da Dan", 583), ("Film", 50)])
+
+    def test_il_sonno_del_pc_non_e_tempo_di_lavoro(self):
+        import time
+        from core.ui_web_pagine import Lavori
+        lavori = Lavori()
+        lavori._v["sigle"] = {"id": "op-1", "chiave": "sigle", "titolo": "Sigle", "testo": "", "inizio": time.time() - 3700, "fine": None, "esito": None, "frazione": None}
+        lavori.pausa(3600)
+        self.assertLess(lavori.elenco()[0]["da"], 110)
+
     def test_statistiche_web_scartano_cache_del_profilo_precedente(self):
         from types import SimpleNamespace
         from unittest.mock import Mock, patch

@@ -1076,7 +1076,7 @@ class Dati:
 
     def _scelte_ripresa_serie(self, indice, attivita, voci):
         """Un'unica scelta per Home e scheda, senza cambiare i progressi."""
-        from core import visti
+        from core import riprese as riprese_punti, visti
 
         riprese = {id(v) for v in attivita.get("continua") or []}
         scelte, parziali = {}, {}
@@ -1094,8 +1094,10 @@ class Dati:
             # A stale partial must not outrank a newer completed episode.
             # Keep the legacy order when timestamps are absent or equal.
             residua = ripresa and bool(voce.get("visto"))
+            # An episode only peeked at must not replace the one being watched: Home would then hide the whole series.
+            sfiorato = ripresa and not riprese_punti.ammessa_home(voce)
             istante = visti._istante(voce.get("ultima_visione"))
-            peso = (not disponibile, residua, istante is None,
+            peso = (not disponibile, residua, sfiorato, istante is None,
                     -istante if istante is not None else 0, not ripresa)
             sid = id(serie)
             if sid not in scelte or peso < scelte[sid][2]:
@@ -1225,7 +1227,7 @@ class Dati:
         return {"st": buco[0][0], "ep": buco[0][1], "quanti": len(buco)} if buco else None
 
     def serie(self, sid):
-        from core import giudizi, media, tmdb, visti
+        from core import da_vedere, giudizi, media, tmdb, visti
         s = self._trova_serie(sid)
         archiviata = s is None
         totale_archiviato = 0
@@ -1321,8 +1323,10 @@ class Dati:
         result = dict(b, stagioni=stagioni, manca_prima=manca_prima, prossimo_da_vedere=prossimo_da_vedere, tmdb=i.get("id") if
                       i.get("fonte") == "tmdb" else None, url=i.get("url"))
         result["giudizio"] = giudizi.di("serie", result["tmdb"])
+        prefisso = da_vedere.chiave_voce({"tipo": "episodio", "nome": s["nome"], "stagione": "", "episodio": ""})[:-1]
+        result["in_lista"] = [v["id"][len(prefisso):] for v in da_vedere.elenco() if str(v.get("id")).startswith(prefisso)]   # «2|1»
         result["storia"] = any(st["n"] > 0 and any(e["visto"] and e["trama"] for e in st["episodi"]) for st in stagioni)
-        result["lacune_episodi"] = [] if archiviata else media.lacune_visuali(s, {})
+        result["lacune_episodi"] = [] if archiviata else media.lacune_da_vedere(s, stagioni)
         if media.numerazione_visuale(s):
             ordine = s["_scheda"]["ordine_visuale"]
             if completa and completa.get("ordine_visuale") and completa["ordine_visuale"] != ordine:
@@ -1330,7 +1334,7 @@ class Dati:
             visual = self._visualizzazione_stagioni(stagioni, ordine, prossimo_da_vedere, b.get("prossimo"), manca_prima)
             if visual:
                 result["visualizzazione_stagioni"] = visual
-                result["lacune_episodi"] = media.lacune_visuali(s)
+                result["lacune_episodi"] = [] if archiviata else media.lacune_da_vedere(s, stagioni, media.numerazione_visuale(s))
         return result
 
     # ------------------------------------------------------------------ scheda film

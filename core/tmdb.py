@@ -1190,9 +1190,50 @@ def persona(id_persona, precisa=True):
             "titoli": titoli[:150]}
 
 
+POCHI = 4   # con meno risultati di così può esserci un errore di battitura
+
+
 def cerca_globale(testo):
-    """Ricerca su TMDB per la barra in alto: persone, saghe e titoli (in italiano)."""
+    """Come _cerca_globale, ma un errore di battitura («interstelar», «tom hidleston») trova lo stesso il titolo o la persona."""
     testo = (testo or "").strip()
+    r = _cerca_globale(testo)
+    if len(r["persone"]) + len(r["titoli"]) >= POCHI:
+        return r
+    nome = _forse_cercavi(testo)
+    if not nome:
+        return r
+    giusto = _cerca_globale(nome)
+    for k in ("persone", "saghe", "titoli"):   # prima quello che si voleva scrivere, poi il resto
+        gia = {(x.get("tipo"), x.get("id")) for x in giusto[k]}
+        giusto[k] += [x for x in r[k] if (x.get("tipo"), x.get("id")) not in gia]
+    return dict(giusto, corretto=nome)
+
+
+def _forse_cercavi(testo):
+    """Il nome più conosciuto che somiglia a quello scritto. TMDB non perdona gli errori ma completa l'ultima parola:
+    si cerca con l'inizio delle parole, che di solito è giusto, e si tiene solo quello che somiglia davvero."""
+    parole = testo.split()
+    if not parole or len(parole) > 6 or len(parole[-1]) < 5:
+        return None
+    k = catalogo.chiave(testo)
+    migliore, esatto = None, 0   # quello scritto proprio così, se esiste ed è più conosciuto, era giusto
+    for lunghezza in dict.fromkeys((max(4, round(len(parole[-1]) * .6)), 3)):
+        for r in (chiama("/search/multi", query=" ".join(parole[:-1] + [parole[-1][:lunghezza]]), durata=86400) or {}).get("results") or []:
+            for nome in {r.get("name"), r.get("title"), r.get("original_name"), r.get("original_title")} - {None, ""}:
+                altro = catalogo.chiave(nome)
+                if altro == k:
+                    esatto = max(esatto, r.get("popularity") or 0)
+                if altro == k or difflib.SequenceMatcher(None, k, altro).ratio() < .85:
+                    continue
+                if migliore is None or (r.get("popularity") or 0) > migliore[0]:
+                    migliore = (r.get("popularity") or 0, nome)
+        if migliore or esatto:
+            return migliore[1] if migliore and migliore[0] > esatto else None
+    return None
+
+
+def _cerca_globale(testo):
+    """Ricerca su TMDB per la barra in alto: persone, saghe e titoli (in italiano)."""
     if len(testo) < 2:
         return {"persone": [], "saghe": [], "titoli": []}
     persone = [r for r in (chiama("/search/person", query=testo, durata=86400) or {}).get("results") or []

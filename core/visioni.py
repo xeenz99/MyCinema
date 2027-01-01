@@ -140,6 +140,7 @@ def riproduzione():
         sessioni = [dict(s) for s in _dati()["sessioni"]]
     if not sessioni:
         return None
+    from core.statistiche import nomi_uniti
     dispositivi, giorni, serie = {}, {}, {}
     for s in sessioni:
         chi, giorno = s.get("dispositivo") or "", dt.date.fromtimestamp(s["inizio"]).isoformat()
@@ -151,5 +152,5 @@ def riproduzione():
     recenti = [s for s in sorted(sessioni, key=lambda s: -s["inizio"]) if s["secondi"] >= 60][:30]
     return {"dispositivi": [(n, round(v / 60)) for n, v in sorted(dispositivi.items(), key=lambda x: -x[1])[:8]], "metodi": {},
             "secondi_totali": sum(s["secondi"] for s in sessioni), "giorni": sorted(giorni.items()),
-            "serie": [(n, round(v / 60)) for n, v in sorted(serie.items(), key=lambda x: -x[1])[:10]],
+            "serie": [(n, round(v / 60)) for n, v in nomi_uniti(serie.items())[:10]],
             "cronologia": [(dt.datetime.fromtimestamp(s["inizio"]).astimezone().isoformat(), s["titolo"], "Movie" if s.get("tipo") == "film" else "Episode", s.get("dispositivo"), s["secondi"]) for s in recenti]}

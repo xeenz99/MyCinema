@@ -38,6 +38,14 @@ class ProveNotificheRecenti(unittest.TestCase):
         self.assertEqual(len({v["id"] for v in voci}), nr.MASSIMO)
         self.assertEqual([v["id"] for v in voci], sorted((v["id"] for v in voci), reverse=True))
 
+    def test_un_avviso_di_stato_prende_il_posto_del_vecchio(self):
+        for n in (3, 4):
+            nr.registra("Già visti", f"{n} file")
+        nr.registra("Loki", "S01E04")
+        self.assertEqual([(v["titolo"], v["testo"]) for v in nr.elenco()], [("Loki", "S01E04"), ("Già visti", "4 file")])
+        self.assertTrue(nr.gia_detto("Già visti", "4 file"))
+        self.assertFalse(nr.gia_detto("Già visti", "5 file"))
+
     def test_lettura_non_copre_una_notifica_arrivata_dopo(self):
         nr.registra("a", "1")
         vista = nr.elenco()[0]["id"]

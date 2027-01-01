@@ -371,7 +371,7 @@ window.avvisiHome = async function () {
     parti.push(`<div class="avviso-home${e.ok ? "" : " live"}"><span class="ic-riga">${e.ok ? ICONE.spunta : ICONE.errore}</span><div class="corpo"><b>${esc(e.testo)}</b></div>
       ${bp(tr("web.ok", "OK"), "data-esito-letto", "fantasma")}</div>`);
   }
-  for (const x of d.in_onda || []) {
+  for (const x of (d.in_onda || []).filter((v) => v.sessione !== mioSchermo())) {
     parti.push(`<div class="avviso-home live"><span class="ic-riga">${IC.live}</span><div class="corpo">
       <b>${tr("page.in_riproduzione_su", "Playing on {device}").replace("{device}", esc(x.dove))}</b>: ${esc(x.titolo)}<small data-minuto="${esc(x.sessione + "|" + x.titolo)}">${tr("page.al_minuto", "at minute {minute}").replace("{minute}", x.minuto)}</small></div>
       ${bp(tr("page.sposta_su", "Move to…"), `data-sposta="${esc(x.sessione)}" data-titolo="${esc(x.titolo)}"`)}</div>`);
@@ -382,10 +382,13 @@ window.avvisiHome = async function () {
   $$("[data-sposta]", el).forEach((b) => b.onclick = () => spostaSu(b.dataset.sposta, b.dataset.titolo));
   $$("[data-esito-letto]", el).forEach((b) => b.onclick = () => fai("esito_riavvio_letto").then(() => avvisiHome()));
 };
+/** Questo schermo: di quello che si guarda qui non serve dirlo qui. */
+const mioSchermo = () => "mc:" + (typeof Ascolto === "undefined" ? "" : Ascolto.id());
 /** Il riquadro «In riproduzione su…» segue il video: restava al minuto di quando si era aperta la Home. */
 window.avvisiSeguono = function (voci) {
   const el = $("#avvisi-home");
   if (!el) return;
+  voci = voci.filter((v) => v.sessione !== mioSchermo());
   const chiave = (v) => (v.sessione || "") + "|" + v.titolo, righe = $$("[data-minuto]", el);
   if (righe.map((r) => r.dataset.minuto).sort().join("\n") !== voci.map(chiave).sort().join("\n")) { avvisiHome(); return; }   // cominciato, finito o un altro episodio
   righe.forEach((r) => {
@@ -1210,7 +1213,7 @@ function quandoArrivato(q) {
   return isNaN(d) ? String(q || "") : d.toLocaleString(LINGUA_WEB === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 function rigaArrivati(g, n) {
-  const file = (o) => String(o.nuovo).split(/[\\/]/).pop().replace(/\.[a-z0-9]{2,4}$/i, ""), annulla = (o) => bp(IC.annulla + tr("raccolta.undo", "Undo"), `data-annulla="${o.i}"`, "fantasma piccolo");
+  const file = (o) => String(o.nuovo).split(/[\\/]/).pop().replace(/\.[a-z0-9]{2,4}$/i, ""), annulla = (o) => o.c_e === false ? `<span class="spiega">${tr("raccolta.gone", "No longer on the PC")}</span>` : bp(IC.annulla + tr("raccolta.undo", "Undo"), `data-annulla="${o.i}"`, "fantasma piccolo");
   const o = g.voci[0], t = g.t, ep = t && t.tipo === "serie" ? [...new Set(g.voci.map((x) => x.titolo.episodio))].sort((a, b) => a - b) : [];
   const quanti = ep.length ? `${tr("web.stagione", "Season")} ${t.stagione} · ${ep.length > 1 && ep[ep.length - 1] - ep[0] === ep.length - 1 ? tr("raccolta.episodes_range").replace("{from}", ep[0]).replace("{to}", ep[ep.length - 1]) : tr(ep.length > 1 ? "raccolta.episodes_list" : "raccolta.episode_one").replace("{list}", ep.join(", "))} · ` : "";
   const cosa = t && t.id ? (t.tipo === "film" ? { film: t.id } : { serie: t.id, st: t.stagione, ep: ep[0] }) : null, scheda = cosa ? `#/${t.tipo}/${encodeURIComponent(t.id)}` : "";

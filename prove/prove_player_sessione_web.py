@@ -1565,6 +1565,37 @@ assert.equal(feedback, 3);
                                     capture_output=True, timeout=15, encoding="utf-8")
         self.assertEqual(risultato.returncode, 0, risultato.stdout + risultato.stderr)
 
+    def test_due_salti_veloci_durante_la_ricarica_si_sommano(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js non disponibile")
+        app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
+        calcola = app[app.index("function destinazioneSeekPlayer("):app.index("async function passaEpisodioPlayer(")]
+        comandi = app[app.index("  const saltaDi ="):app.index("  let ultimoStatoMedia =")]
+        script = """
+const assert = require("node:assert/strict");
+const video = {currentTime: 2, duration: 200, readyState: 4, paused: false};
+const stato = {sid: "a", video, offset: 915, info: {modalita: "conversione", durata_secondi: 2861}, riproduciInAttesa: true};
+const riavvii = [], aggiornaTempo = () => {}, setTimeout = () => 1, clearTimeout = () => {};
+const riavviaFlusso = (pos) => { riavvii.push(pos); stato.riprovaInCorso = true; stato.posizioneInAttesa = pos; stato.sid = null; video.readyState = 0; video.currentTime = 0; };
+""" + calcola + comandi + """
+saltaDi(-10);
+assert.deepEqual(riavvii, [907]);
+assert.equal(stato.saltoScelto, 907);
+saltaDi(-10); saltaDi(-10);
+assert.equal(stato.seekRimandato.posizione, 887);
+stato.applicaSeekRimandato();
+assert.equal(riavvii.length, 1);   // still loading
+stato.riprovaInCorso = false; stato.sid = "b"; video.readyState = 4; stato.offset = 907;
+stato.applicaSeekRimandato();
+assert.deepEqual(riavvii, [907, 887]);
+assert.equal(stato.seekRimandato, null);
+stato.posizioneInAttesa = 5; saltaDi(-60);
+assert.equal(stato.seekRimandato.posizione, 0);
+"""
+        risultato = subprocess.run([node, "-"], input=script, text=True, capture_output=True, timeout=15, encoding="utf-8")
+        self.assertEqual(risultato.returncode, 0, risultato.stdout + risultato.stderr)
+
     def test_seek_e_intento_play_prima_del_primo_fotogramma(self):
         node = shutil.which("node")
         if not node:

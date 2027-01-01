@@ -754,6 +754,17 @@ class ProveRiprese(Preparazione):
             riprese.dimentica([self.dati._voce_ripresa(cosa)], False)
             self.assertFalse(riprese.ammessa_home(riprese.di(self.dati._voce_ripresa(cosa))))
 
+    def test_sbirciare_un_altro_episodio_non_nasconde_la_serie(self):
+        """An episode opened for a few seconds must not replace, nor hide, the one being watched."""
+        primo = self.dati._voce_ripresa({"serie": "dark", "st": 1, "ep": 1})
+        riprese._salva({riprese.chiave(primo): dict(primo, posizione_s=900, durata_s=3000, quando=self.ora - 500, dispositivo="TV", finito=False, secondi_home=60)})
+        self.assertEqual([(c["ep"], c["punto_s"]) for c in self.dati.home()["continua"]], [(1, 900)])
+        altro = dict(primo, episodio=2)
+        riprese.registra([dict(altro, posizione_s=5, durata_s=3000, quando=self.ora - 60), ], "S24")
+        riprese.registra([dict(altro, posizione_s=26, durata_s=3000, quando=self.ora - 39)], "S24")
+        self.assertEqual(riprese.di(altro)["posizione_s"], 26)
+        self.assertEqual([(c["ep"], c["punto_s"]) for c in self.dati.home()["continua"]], [(1, 900)])
+
     def test_soglia_home_legacy_e_annulla(self):
         voce = self.dati._voce_ripresa({"film": self.id})
         nota = dict(voce, posizione_s=500, durata_s=6000, quando=self.ora - 30, dispositivo="TV", finito=False)

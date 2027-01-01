@@ -1475,10 +1475,16 @@ function disegnaStagioni(silenziosa = false) {
   const bl = $("#b-lista");
   if (!s.ex && mancanti.length) {
     bl.hidden = false;
-    bl.textContent = tr("web.missing_count_in_list", "+ {count} missing in “To catch up”").replace("{count}", mancanti.length);
+    const gia = new Set(s.in_lista || []), posto = (e) => (stCorr.st_canonica ?? stCorr.n) + "|" + coordinateEpisodioSerie(stCorr.n, e).ep;
+    const tutti = mancanti.every((e) => gia.has(posto(e)));
+    bl.disabled = tutti;
+    bl.textContent = tutti ? tr("web.in_lista", "In list") : tr("web.missing_count_in_list", "+ {count} missing in “To catch up”").replace("{count}", mancanti.length);
     bl.onclick = async () => {
       const r = await api("/api/fai", { azione: "lista_aggiungi", serie: s.id, st: stCorr.st_canonica ?? stCorr.n,
         episodi: mancanti.map((e) => ({ n: coordinateEpisodioSerie(stCorr.n, e).ep, titolo: e.titolo, data_iso: e.data_iso })) });
+      bl.disabled = true;
+      bl.textContent = tr("web.in_lista", "In list");
+      if (SERIE === s) s.in_lista = [...gia, ...mancanti.map(posto)];
       avviso(r.n ? tr("web.episodi_aggiunti_lista", "{n} episodes added to “To catch up”").replace("{n}", r.n) : tr("web.gia_lista", "They were already in the list"));
     };
   }
@@ -2202,6 +2208,7 @@ async function cercaOnline(testo, revisione = revisioneCerca) {
   if (!box || testo !== CERCA_ULTIMA || revisione !== revisioneCerca || rotta().pagina !== "cerca") return;          // nel frattempo hai scritto altro
   if (d.tmdb === false) { box.innerHTML = `<p class="spiega" style="margin-top:28px">${tr("web.tmdb_key_needed", "To search for actors, franchises and titles you do not own, add a TMDB key in Settings.")}</p>`; return; }
   const parti = [];
+  if (d.corretto) parti.push(`<p class="spiega" role="status" style="margin-top:28px">${tr("web.search_corrected", "Online I searched for “{title}”.").replace("{title}", esc(d.corretto))}</p>`);
   // attori e registi: chi è e quali dei suoi titoli hai
   for (const p of d.persone || []) {
     parti.push(`<section class="cerca-persona">
@@ -2714,6 +2721,7 @@ async function passaEpisodioPlayer(stato, prossimo, sgancia, avvia) {
     if (!esito.terminata) return messaggioPlayerErrore(tr("player.closing_previous", "The previous session is still closing. Retry in a moment."));
     stato.posizione = 0;
     stato.riproduzioneIniziata = false;
+    stato.seekRimandato = stato.saltoScelto = null;
     stato.offset = 0;
     stato.info = null;
     stato.prossimo = null;
@@ -2847,7 +2855,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     const fermo = Date.now() < (stato.seekBloccatoFino || 0), due = pronto && !fermo;
     tempo.classList.toggle("due", due);   // sul PC le due ore stanno ai lati della barra
     if (due) tempo.innerHTML = `<span>${fmt(posizione)}</span><i> / </i><span>${fmt(durata)}</span>`;
-    else tempo.textContent = fermo ? tr("player.seek_wait", "Wait for the video to load, then seek again.") : tr("player.loading", "Loading…");
+    else tempo.textContent = stato.seekRimandato ? fmt(stato.seekRimandato.posizione) : fermo ? tr("player.seek_wait", "Wait for the video to load, then seek again.") : tr("player.loading", "Loading…");
     root.classList.toggle("in-caricamento", !pronto && !root.classList.contains("in-errore"));
     if (!stato.inSeek) barra.value = String(durata ? Math.round(posizione / durata * 1000) : 0);
     barra.style.setProperty("--p", Number(barra.value) / 1000);
@@ -2864,10 +2872,26 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   const orologioFine = setInterval(() => { if (stato.chiuso) clearInterval(orologioFine); else if (video.paused) aggiornaTempo(); }, 10000);
   // Comandi da fuori della pagina: riquadro PiP del browser, notifica/schermata di blocco (Media Session)
   // e pulsanti del riquadro dell'app Android. Indietro/avanti di 10 secondi, pausa e spostamento sulla barra.
-  const saltaDi = (secondi) => vaiAlSecondo(stato.offset + video.currentTime + secondi);
+  const saltaDi = (secondi) => vaiAlSecondo(puntoDiSalto() + secondi);
+  // Mentre il video si ricarica i salti si sommano al punto già scelto: due tocchi veloci ne valgono due.
+  const puntoDiSalto = () => {
+    if (stato.seekRimandato) return stato.seekRimandato.posizione;
+    const carica = stato.riprovaInCorso || !stato.sid || video.readyState < 1;
+    return carica && stato.posizioneInAttesa != null ? stato.posizioneInAttesa : stato.offset + video.currentTime;
+  };
+  stato.applicaSeekRimandato = () => {
+    const r = stato.seekRimandato;
+    if (!r || stato.chiuso || stato.riprovaInCorso || stato.cambioEpisodio || !stato.sid || video.readyState < 1) return;
+    stato.seekRimandato = null;
+    stato.seekBloccatoFino = 0;
+    vaiAlSecondo(r.posizione, r.riproduci);
+  };
   const vaiAlSecondo = (assoluto, riproduci = !video.paused, verificaBuffer = true) => {
     if (stato.chiuso) return;
     if (stato.riprovaInCorso || stato.cambioEpisodio || !stato.sid || video.readyState < 1) {
+      const durata = Number(stato.info?.durata_secondi) || Infinity;
+      if (!stato.cambioEpisodio && Number.isFinite(Number(assoluto)))
+        stato.seekRimandato = { posizione: Math.max(0, Math.min(durata, Number(assoluto))), riproduci: stato.riproduciInAttesa ?? true };
       stato.seekBloccatoFino = Date.now() + 2500;
       aggiornaTempo();
       clearTimeout(stato.timerSeekBloccato);
@@ -2882,6 +2906,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       return;
     }
     if (seek.riavvia) {
+      stato.saltoScelto = seek.posizione;   // se si chiude prima del primo fotogramma vale questo
       riavviaFlusso(seek.posizione, riproduci);
       return true;
     }
@@ -3236,6 +3261,19 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
       messaggioPlayerErrore(errore.message || tr("player.start_failed", "Could not start the video."));
     }
   };
+  // Ricaricando resta l'ultima immagine al posto dello schermo nero.
+  const copertinaVuota = video.poster;
+  stato.tieniFotogramma = () => {
+    try {
+      if (video.readyState < 2 || !video.videoWidth) return;
+      const c = document.createElement("canvas"), l = Math.min(1280, video.videoWidth);
+      c.width = l; c.height = Math.round(l * video.videoHeight / video.videoWidth);
+      c.getContext("2d").drawImage(video, 0, 0, c.width, c.height);
+      video.poster = c.toDataURL("image/jpeg", .8);
+    } catch (e) { /* senza immagine si vede il nero di prima */ }
+  };
+  video.addEventListener("loadedmetadata", stato.applicaSeekRimandato);
+  video.addEventListener("playing", () => { if (video.poster !== copertinaVuota) video.poster = copertinaVuota; });
   const riavviaFlusso = async (da, riproduci = true) => {
     if (stato.chiuso || PLAYER !== stato || stato.riprovaInCorso || stato.cambioEpisodio) return;
     stato.riprovaInCorso = true;
@@ -3247,13 +3285,16 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     stato.sid = null;
     stato.riproduzioneIniziata = false;
     if (stato.ping) { clearInterval(stato.ping); stato.ping = null; }
+    stato.tieniFotogramma?.();
     try {
       sganciaFlusso();
       const esito = await chiudiFlussoPlayer(stato, sid, finale);
       if (stato.chiuso || PLAYER !== stato) return;
       if (!esito.terminata) return messaggioPlayerErrore(tr("player.closing_previous", "The previous session is still closing. Retry in a moment."));
+      if (stato.seekRimandato) { da = stato.saltoScelto = stato.seekRimandato.posizione; stato.seekRimandato = null; }
       await avviaFlusso(da, riproduci);
     } finally { stato.riprovaInCorso = false; }
+    stato.applicaSeekRimandato?.();
   };
   const riprova = async () => {
     const da = stato.destinazioneSeekInCorso ?? (!stato.sid ? stato.posizioneInAttesa : null) ?? posizioneFinalePlayer(stato) ?? stato.posizioneInAttesa ?? null;
@@ -3480,6 +3521,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     stato.riproduzioneIniziata = true;
     stato.riproduciInAttesa = true;
     stato.posizioneInAttesa = null;
+    stato.saltoScelto = null;
     pingaPosizione();
   });
   video.addEventListener("seeked", () => {
@@ -3498,6 +3540,19 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
     pannello.hidden = !aperto;
     ingranaggio.setAttribute("aria-expanded", String(aperto && parte !== "tracce"));
     tracce.setAttribute("aria-expanded", String(aperto && parte === "tracce"));
+    if (aperto && root.classList.contains("player-pc")) {   // sopra il suo pulsante, senza uscire dallo schermo
+      const b = (parte === "tracce" ? tracce : ingranaggio).getBoundingClientRect(), r = root.getBoundingClientRect(), l = pannello.offsetWidth;
+      pannello.style.right = "auto";
+      pannello.style.left = Math.max(14, Math.min(r.width - l - 14, b.left - r.left + b.width / 2 - l / 2)) + "px";
+    }
+  };
+  // Esc chiude prima il pannello, poi lo schermo intero, poi il video.
+  stato.chiudiPannello = () => {
+    if (pannello.hidden) return false;
+    const b = pannello.dataset.parte === "tracce" ? tracce : ingranaggio;
+    apriPannello(false);
+    b.focus({ preventScroll: true });
+    return true;
   };
   for (const b of [ingranaggio, tracce]) b.addEventListener("click", (ev) => {
     ev.stopPropagation();
@@ -4065,9 +4120,9 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   window.addEventListener("pageshow", stato.pageshow);
   window.addEventListener("pagehide", stato.pagehide);
   stato.tasti = (ev) => {
-    if (PLAYER !== stato || ev.target.matches("input,textarea,select")) return;
+    if (PLAYER !== stato || ev.target.matches("input,textarea,select") && !(ev.key === "Escape" && ev.target.closest(".player-pannello"))) return;
     if (root.classList.contains("bloccato") && ev.key !== "Escape") { ev.preventDefault(); return; }
-    if (ev.key === "Escape") { ev.preventDefault(); if (PC_PIENO) schermoInteroPc(false); else chiudiPlayer(); }
+    if (ev.key === "Escape") { ev.preventDefault(); if (stato.chiudiPannello?.()) return; if (PC_PIENO) schermoInteroPc(false); else chiudiPlayer(); }
     else if (ev.key === " " || ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key.toLowerCase() === "f") {
       ev.preventDefault();
       if (ev.key === " ") video.paused ? video.play().catch(() => {}) : video.pause();
@@ -4202,7 +4257,7 @@ async function chiudiPlayer(aggiornaScheda = true) {
   const stato = PLAYER;
   if (!stato || stato.chiuso) return;
   // Uscendo subito dopo un salto vale il punto scelto, anche se il video non ci è ancora arrivato.
-  const posizione = stato.finitoPrima ?? stato.destinazioneSeekInCorso ?? posizioneFinalePlayer(stato), sid = stato.sid;
+  const posizione = stato.finitoPrima ?? stato.seekRimandato?.posizione ?? stato.destinazioneSeekInCorso ?? posizioneFinalePlayer(stato) ?? stato.saltoScelto ?? null, sid = stato.sid;
   const id = stato.dati?.serie, rottaPrima = REVISIONE_ROTTA;
   const vistiPrima = REVISIONE_VISTI, playerPrima = GENERAZIONE_PLAYER;
   const valida = () => Boolean(id && rotta().pagina === "serie" && rotta().arg === id

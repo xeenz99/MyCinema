@@ -33,6 +33,25 @@ def _dimensioni(cartella):
     return out
 
 
+def nomi_uniti(voci):
+    """Lo stesso titolo scritto in due modi (inglese e italiano, maiuscole diverse) conta una volta sola, con il nome della libreria."""
+    from core import catalogo, identificazioni
+    ufficiale = {}
+    try:
+        for g in identificazioni.gruppi_serie_non_ambigui(identificazioni.gruppi_serie()).values():
+            for n in g["nomi"]:
+                ufficiale[catalogo.chiave(n)] = g["principale"]
+    except Exception:   # senza identificazioni restano i nomi com'erano
+        pass
+    somme, nomi = collections.Counter(), {}
+    for nome, valore in voci:
+        vero = ufficiale.get(catalogo.chiave(nome), nome)
+        k = catalogo.chiave(vero)
+        nomi.setdefault(k, vero)
+        somme[k] += valore
+    return [(nomi[k], v) for k, v in somme.most_common()]
+
+
 def riepilogo_riproduzione(giorni, oggi=None):
     """Aggrega secondi reali di Playback Reporting in periodi giornalieri e comparabili."""
     oggi = oggi or dt.date.today()
@@ -136,8 +155,7 @@ def calcola(cartella, oggi=None, riproduzione=None):
         except OSError:
             pass
     # episodi visti per serie (anche quelli segnati a mano)
-    st["episodi_per_serie"] = sorted(((v.get("nome") or k, len(v.get("episodi", {}))) for k, v in d["serie"].items()),
-                                     key=lambda x: -x[1])[:10]
+    st["episodi_per_serie"] = nomi_uniti((v.get("nome") or k, len(v.get("episodi", {}))) for k, v in d["serie"].items())[:10]
     return st
 
 

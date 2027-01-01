@@ -300,6 +300,13 @@ class Lavori:
                     self._v[chiave] = v
         return False
 
+    def pausa(self, secondi):
+        """Il PC ha dormito: quel tempo non va contato nella durata dei lavori rimasti aperti."""
+        with self._blocco:
+            for v in self._v.values():
+                if v["fine"] is None:
+                    v["inizio"] = min(time.time(), v["inizio"] + max(0, secondi))
+
     def risultato(self, chiave):
         with self._blocco:
             v = self._v.get(chiave)
@@ -835,7 +842,7 @@ class Pagine:
                           "hai": sum(1 for x in parti if x["link"])})
         gia = {(x["titolo"], x["anno"]) for s in saghe for x in s["parti"]}
         titoli = [x for x in (scheda(t) for t in r.get("titoli") or []) if (x["titolo"], x["anno"]) not in gia]
-        return {"tmdb": True, "persone": persone, "saghe": saghe,
+        return {"tmdb": True, "corretto": r.get("corretto") or "", "persone": persone, "saghe": saghe,
                 "titoli": [x for x in titoli if not x["link"]][:18]}
 
     def p_persona(self, q):
@@ -1635,7 +1642,9 @@ class Pagine:
                            if v.get("sostituisce") and raccolta.confermabile(v, dest) else None,
                            "revisione": v.get("revisione")} for v in dubbi],
                 "storico": [{"i": i, "nuovo": o.get("nuovo"), "quando": o.get("quando"), "modo": o.get("modo"),
-                             "titolo": self._titolo_arrivo(o, noti), "revisione": _revisione_storico_raccolta(o, contesto)}
+                             "titolo": self._titolo_arrivo(o, noti), "revisione": _revisione_storico_raccolta(o, contesto),
+                             # via la copia in libreria non c'è più niente da rimettere a posto
+                             "c_e": not o.get("a") or os.path.exists(o["a"])}
                             for i, o in enumerate(storico)],
                 "in_arrivo": raccolta_scelte.in_arrivo(dest, st) if dest else [],
                 "in_viaggio": [{"testo": v["testo"].removeprefix("Raccolta: "), "dettaglio": v.get("dettaglio") or "", "frazione": v.get("frazione")}

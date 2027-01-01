@@ -172,5 +172,31 @@ assert.deepEqual(gruppiOnline([]), []);
             self.assertEqual(P.p_cerca(self.pag, {"q": ["x"]}), {"tmdb": False})
 
 
+class ErroriDiBattitura(unittest.TestCase):
+    TITOLI = [("Interstellar", "movie", 1, 90), ("Interstellar Wars", "movie", 2, 1), ("Interceptor", "movie", 3, 20), ("Tom Hiddleston", "person", 4, 30), ("Tom Hardy", "person", 5, 60)]
+
+    def tmdb(self, percorso, query="", **altro):
+        """Like the real one: every word must match exactly, only the last one is completed."""
+        *prime, ultima = query.lower().split()
+        trovati = []
+        for nome, tipo, ident, popolarita in self.TITOLI:
+            parole = nome.lower().split()
+            if all(p in parole for p in prime) and any(p.startswith(ultima) for p in parole):
+                trovati.append({"id": ident, "media_type": tipo, "popularity": popolarita, "title" if tipo == "movie" else "name": nome, "poster_path": "/p", "profile_path": "/f"})
+        if percorso == "/search/person":
+            return {"results": [x for x in trovati if x["media_type"] == "person"]}
+        return {"results": trovati if percorso == "/search/multi" else []}
+
+    def test_trova_quello_che_si_voleva_scrivere(self):
+        with patch.object(tmdb, "chiama", self.tmdb):
+            r = tmdb.cerca_globale("interstelar")
+            self.assertEqual((r["corretto"], [x["id"] for x in r["titoli"]]), ("Interstellar", [1, 2]))
+            r = tmdb.cerca_globale("tom hidleston")
+            self.assertEqual((r["corretto"], [x["id"] for x in r["persone"]]), ("Tom Hiddleston", [4]))
+            for testo in ("interstellar", "zzzzzz", "tom", "x", ""):
+                with self.subTest(testo):
+                    self.assertNotIn("corretto", tmdb.cerca_globale(testo))
+
+
 if __name__ == "__main__":
     unittest.main()

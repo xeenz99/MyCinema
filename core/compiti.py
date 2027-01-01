@@ -430,8 +430,10 @@ def controlla_pulizia(app):
     if not voci:
         return
     peso = pulizia_visti.gb(sum(v["dimensione"] for v in voci))
-    app.after(0, lambda: app.notifica("Già visti", f"{len(voci)} file che hai già visto occupano {peso}: "
-                                                   "apri CineFresh per scegliere se cancellarli."))   # la scelta è nell'avviso in cima alla Home
+    testo = f"{len(voci)} file che hai già visto occupano {peso}: apri CineFresh per scegliere se cancellarli."
+    from core import notifiche_recenti
+    if not notifiche_recenti.gia_detto("Già visti", testo):
+        app.after(0, lambda: app.notifica("Già visti", testo))   # la scelta è nell'avviso in cima alla Home
 
 
 def _riassunto(fatti):
@@ -878,6 +880,9 @@ def avvia_guardiano_streaming(app, primo=30_000, stop=None):
         adesso = time.time()
         if adesso - stato["ultimo"] > 150:   # il controllo ogni minuto è saltato: il PC dormiva
             logging.info("il PC ha dormito per %d minuti", (adesso - stato["ultimo"]) // 60)
+            lavori = getattr(getattr(getattr(app, "ui", None), "pagine", None), "lavori", None)
+            if lavori is not None:
+                lavori.pausa(adesso - stato["ultimo"])   # il sonno del PC non è tempo di lavoro
             stato["risveglio"] = adesso
             stato["usato"] = False
         stato["ultimo"] = adesso

@@ -309,6 +309,8 @@
   "web.con_attore": "with {name}",
   "web.cerco_online": "Searching for actors, franchises and titles online…",
   "web.ce_lhai": "You have it",
+  "web.search_corrected": "Online I searched for “{title}”.",
+  "raccolta.gone": "No longer on the PC",
   "web.in_lista": "In list",
   "web.non_ce_lhai": "You don't have it",
   "web.video_non_disponibile": "The video is no longer available or the session has expired. Press Retry to continue from the same position.",

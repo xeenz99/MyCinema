@@ -11,7 +11,10 @@ from core import percorsi_profili, registri
 
 MASSIMO = 50
 RIPETUTA = 600   # secondi: un nuovo tentativo di consegna non crea una seconda voce
+PRIMA_DI_RIPETERE = 7 * 86400   # un avviso che descrive uno stato («3 file già visti») non torna uguale prima di una settimana
 _blocco = threading.RLock()
+# Descrivono com'è adesso: quello nuovo prende il posto del vecchio, invece di accumularsi nella campanella.
+_DI_STATO = ("Già visti", "Raccolta: da controllare", "Sto per cancellarli")
 
 # Dove porta una notifica. I titoli tradotti passano da lingua.t; gli altri sono fissi nel programma.
 _PAGINE = {
@@ -58,6 +61,16 @@ def _salva(voci):
     registri.sostituisci(temporaneo, percorso)
 
 
+def _di_stato(titolo):
+    from core import lingua
+    return titolo in _DI_STATO or titolo in (lingua.t("shutdown.soon"), lingua.t("desktop.update_title"))
+
+
+def gia_detto(titolo, testo):
+    """Lo stesso stato, con le stesse parole, è già stato detto da poco: non serve un altro avviso."""
+    return any(v["titolo"] == titolo and v["testo"] == testo and time.time() - v["quando"] < PRIMA_DI_RIPETERE for v in elenco())
+
+
 def registra(titolo, testo, *, pagina=None):
     titolo, testo, ora = str(titolo)[:200], str(testo)[:1000], time.time()
     with _blocco:
@@ -65,6 +78,8 @@ def registra(titolo, testo, *, pagina=None):
         if any(v["titolo"] == titolo and v["testo"] == testo and 0 <= ora - v["quando"] < RIPETUTA for v in voci):
             return False
         ident = max([int(ora * 1000)] + [v["id"] + 1 for v in voci])
+        if _di_stato(titolo):
+            voci = [v for v in voci if v["titolo"] != titolo]
         _salva([{"id": ident, "quando": ora, "titolo": titolo, "testo": testo,
                  "pagina": pagina_di(titolo) if pagina is None else pagina, "letta": False}] + voci)
         return True

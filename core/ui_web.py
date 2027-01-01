@@ -236,6 +236,13 @@ class Dati:
             vs, ve = media.coordinata_visuale(s, da_vedere["st"], da_vedere["ep"])
             if (vs, ve) != (da_vedere["st"], da_vedere["ep"]):
                 da_vedere.update(st_visuale=vs, ep_visuale=ve)
+        # Il vero prossimo, quando non è sul PC: conta solo dopo un episodio già visto, le stagioni vecchie viste altrove non c'entrano.
+        ultimo = max(((st, e) for st, v in conf.items() if st for e in v.get("visti") or [] if not da_vedere or (st, e) < (da_vedere["st"], da_vedere["ep"])), default=None)
+        buco = media.saltati(s, ultimo, da_vedere and (da_vedere["st"], da_vedere["ep"])) if ultimo else []
+        manca_prima = None
+        if buco:
+            vs, ve = media.coordinata_visuale(s, *buco[0])
+            manca_prima = {"st": vs, "ep": ve, "quanti": len(buco)}
         prossimo_visuale = media.coordinata_visuale(s, *prossimo[:2]) if prossimo else None
         aggiunto = getattr(self, "_aggiunti_serie", {}).get(id(s), 0)
         return {"id": self._id_serie(s), "tipo": "anime" if s.get("anime") else "serie",
@@ -244,7 +251,7 @@ class Dati:
                 "rete": i.get("rete") or "", "stato": i.get("stato") or "", "produzione": media.produzione_serie(s)[0], "trama": i.get("trama") or "",
                 "episodi": eps, "totale": totale, "visti": visti, "disponibili_da_vedere": disponibili, "aggiunto": aggiunto,
                 "mancanti": mancanti, "riconciliazione_incerta": bool(s.get("riconciliazione_incerta")), "stagioni": len(per_stagione) or len(s["locale"]),
-                "per_stagione": per_stagione, "da_vedere": da_vedere,
+                "per_stagione": per_stagione, "da_vedere": da_vedere, "manca_prima": manca_prima,
                 "tmdb": i.get("id") if i.get("fonte") == "tmdb" else None, "in_riproduzione": self._serie_iniziata(s),
                 "prossimo": ({"st": prossimo[0], "ep": prossimo[1], "titolo": prossimo[2],
                               "data": _data(prossimo[3]), "quando": _fmt_data(prossimo[3]),
@@ -297,7 +304,7 @@ class Dati:
 
     def _prossimi(self, finiti, analisi, d, giorni=60):
         """Il primo episodio non visto dopo l'ultimo finito, solo se è sul PC. Una serie lasciata lì da mesi non torna da sola."""
-        from core import visti
+        from core import media, visti
         if not finiti or not analisi:
             return []
         limite = (dt.date.today() - dt.timedelta(days=giorni)).isoformat()
@@ -310,7 +317,7 @@ class Dati:
             gia = visti.episodi_visti(d, s["nome"], () if s.get("riconciliazione_incerta") else s.get("alias", []))
             qui = v["stagione"], v["episodio"]
             dopo = next((x for x in sorted((st, ep) for st, eps in s["locale"].items() for ep in eps if st > 0) if x > qui and x not in gia), None)
-            if qui in gia and dopo:
+            if qui in gia and dopo and not media.saltati(s, qui, dopo):   # meglio niente che un episodio più avanti nella storia
                 fuori.append({"tipo": "episodio", "serie": s["nome"], "stagione": dopo[0], "episodio": dopo[1], "titolo": "", "percorso": s["locale"][dopo[0]][dopo[1]],
                               "visto": False, "ultima_visione": v["ultima_visione"]})
         return fuori
@@ -769,7 +776,7 @@ class Dati:
                 out.append(dict(self.voce_online(t), motivo="Titoli del momento", azione={}))
                 continue
             ripresa = riprese.get(mio["id"])
-            origine = ripresa or mio.get("da_vedere") or {}
+            origine = ripresa or (not mio.get("manca_prima") and mio.get("da_vedere")) or {}
             azione = {k: origine[k] for k in campi if k in origine}
             if azione and (not ripresa or ripresa.get("punto_s") == 0):
                 azione["nuovo"] = True
@@ -1170,7 +1177,7 @@ class Dati:
         return s, storico.get("totale") or 0
 
     @staticmethod
-    def _visualizzazione_stagioni(stagioni, ordine, prossimo_da_vedere, prossimo):
+    def _visualizzazione_stagioni(stagioni, ordine, prossimo_da_vedere, prossimo, manca_prima=None):
         """Project only complete verified catalog rows; keep canonical action coordinates."""
         if not ordine:
             return None
@@ -1202,9 +1209,20 @@ class Dati:
                    "hai": sum(e["hai"] for e in eps), "visti": sum(e["visto"] for e in eps),
                    "totale": sum(not e["arrivo"] or e["visto"] for e in eps)} for st, eps in groups.items()]
         visual.extend(st for st in stagioni if st["n"] == 0)
-        return {"stagioni": visual, "prossimo_da_vedere": next_watch, "prossimo": next_air,
+        return {"stagioni": visual, "prossimo_da_vedere": next_watch, "prossimo": next_air, "manca_prima": visual_pointer(manca_prima),
                 "per_stagione": [{k: st[k] for k in ("n", "hai", "visti", "totale")}
                                  for st in visual if st["n"] > 0]}
+
+    @staticmethod
+    def _manca_prima(stagioni, prossimo):
+        """Il primo episodio non visto e non sul PC fra l'ultimo visto e quello proposto, e quanti sono."""
+        if prossimo and prossimo.get("a_meta"):
+            return None
+        limite = (prossimo["st"], prossimo["ep"]) if prossimo else None
+        tutti = [((st["n"], e["n"]), e) for st in stagioni if st["n"] > 0 for e in st["episodi"]]
+        ultimo = max((k for k, e in tutti if e["visto"] and (limite is None or k < limite)), default=None)
+        buco = sorted(k for k, e in tutti if ultimo and k > ultimo and (limite is None or k < limite) and not (e["hai"] or e["visto"] or e["arrivo"]))
+        return {"st": buco[0][0], "ep": buco[0][1], "quanti": len(buco)} if buco else None
 
     def serie(self, sid):
         from core import giudizi, media, tmdb, visti
@@ -1299,7 +1317,8 @@ class Dati:
                             voce["pct"] = max(0, min(100, round(a_meta[2])))
                             voce["resto"] = a_meta[3]
         i = s.get("info") or {}
-        result = dict(b, stagioni=stagioni, prossimo_da_vedere=prossimo_da_vedere, tmdb=i.get("id") if
+        manca_prima = self._manca_prima(stagioni, prossimo_da_vedere) if not archiviata and not s.get("riconciliazione_incerta") else None
+        result = dict(b, stagioni=stagioni, manca_prima=manca_prima, prossimo_da_vedere=prossimo_da_vedere, tmdb=i.get("id") if
                       i.get("fonte") == "tmdb" else None, url=i.get("url"))
         result["giudizio"] = giudizi.di("serie", result["tmdb"])
         result["storia"] = any(st["n"] > 0 and any(e["visto"] and e["trama"] for e in st["episodi"]) for st in stagioni)
@@ -1308,7 +1327,7 @@ class Dati:
             ordine = s["_scheda"]["ordine_visuale"]
             if completa and completa.get("ordine_visuale") and completa["ordine_visuale"] != ordine:
                 ordine = None
-            visual = self._visualizzazione_stagioni(stagioni, ordine, prossimo_da_vedere, b.get("prossimo"))
+            visual = self._visualizzazione_stagioni(stagioni, ordine, prossimo_da_vedere, b.get("prossimo"), manca_prima)
             if visual:
                 result["visualizzazione_stagioni"] = visual
                 result["lacune_episodi"] = media.lacune_visuali(s)

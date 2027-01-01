@@ -352,8 +352,9 @@ function cardTitolo(t, opz = {}) {
       ps.map((x) => `<span class="elenco-st-riga"><b>${x.n === 0 ? "Speciali" : `S${x.n}`}</b><span>${x.totale && x.visti >= x.totale ? "vista ✓" : (x.visti ? `${x.visti}/${x.totale} visti` : `${x.totale} ep`)}</span></span>`).join("")}</span>`;
   }
   // al passaggio del mouse: trama breve, cosa viene dopo e ▶ per farlo partire subito
-  const guarda = t.tipo === "film" ? { film: t.id } : (t.da_vedere ? { serie: t.id, st: t.da_vedere.st, ep: t.da_vedere.ep } : null);
+  const guarda = t.tipo === "film" ? { film: t.id } : (t.da_vedere && !t.manca_prima ? { serie: t.id, st: t.da_vedere.st, ep: t.da_vedere.ep } : null);
   const dopo = t.tipo === "film" ? (t.visto ? tr("web.gia_visto", "Già visto") : tr("web.da_vedere", "Da vedere"))
+    : t.manca_prima ? tr("web.next_episode", "Next: {episode}").replace("{episode}", sxey(t.manca_prima.st, t.manca_prima.ep)) + " · " + tr("web.non_sul_pc", "Not on your PC")
     : (t.da_vedere ? tr("web.next_episode", "Next: {episode}").replace("{episode}", sxey(t.da_vedere.st_visuale ?? t.da_vedere.st, t.da_vedere.ep_visuale ?? t.da_vedere.ep)) : (t.mancanti ? tr("web.to_download_count", "{count} to download").replace("{count}", t.mancanti) : tr("web.tutto_visto", "Tutto visto")));
   const sopra = `<span class="sopra"><span class="sopra-dopo">${esc(dopo)}</span>
       ${t.trama ? `<span class="sopra-trama">${esc(t.trama)}</span>` : ""}
@@ -1209,7 +1210,7 @@ let SERIE = null, STAGIONE = null, RICHIESTA_SERIE = 0;
 let REVISIONE_VISTI = 0, SALVATAGGI_VISTI = 0, REVISIONE_ROTTA = 0;
 function pulsanteProssimoSerie(s) {
   const prossimo = s.prossimo_da_vedere;
-  return prossimo ? `<button type="button" class="b b-primario b-play" data-guarda='${esc(JSON.stringify({ serie: s.id, ...coordinateEpisodioSerie(prossimo.st, prossimo) }))}' data-nome="${esc(s.titolo)} ${sxey(prossimo.st, prossimo.ep)}">${ICONE.play}${prossimo.a_meta ? tr("web.resume", "Resume") : s.visti ? tr("web.continua", "Continue") : tr("web.inizia", "Start")} · ${sxey(prossimo.st, prossimo.ep)}</button>` : "";
+  return prossimo ? `<button type="button" class="b ${s.manca_prima ? "b-vetro" : "b-primario"} b-play" data-guarda='${esc(JSON.stringify({ serie: s.id, ...coordinateEpisodioSerie(prossimo.st, prossimo) }))}' data-nome="${esc(s.titolo)} ${sxey(prossimo.st, prossimo.ep)}">${ICONE.play}${s.manca_prima ? tr("web.watch_anyway", "Watch {episode} anyway").replace("{episode}", sxey(prossimo.st, prossimo.ep)) : (prossimo.a_meta ? tr("web.resume", "Resume") : s.visti ? tr("web.continua", "Continue") : tr("web.inizia", "Start"))}${s.manca_prima ? "" : " · " + sxey(prossimo.st, prossimo.ep)}</button>` : "";
 }
 function coordinateEpisodioSerie(st, episodio) {
   return { st: episodio.st_canonica ?? st, ep: episodio.ep_canonico ?? episodio.n ?? episodio.ep };
@@ -1308,7 +1309,21 @@ function aggiornaComandiSerie(s, precedente, n) {
   aggiornaRiepilogoStagioni(riepilogo, s, n);
   return true;
 }
+function mancaPrima(stagioni, prossimo) {
+  const tutti = stagioni.filter((x) => x.n > 0).flatMap((x) => x.episodi.map((e) => ({ st: x.n, ep: e.n, e })));
+  const fino = prossimo ? tutti.findIndex((x) => x.st === prossimo.st && x.ep === prossimo.ep) : tutti.length;
+  const ultimo = tutti.slice(0, Math.max(0, fino)).map((x) => !!x.e.visto).lastIndexOf(true);
+  const buco = ultimo < 0 ? [] : tutti.slice(ultimo + 1, fino).filter((x) => !x.e.hai && !x.e.visto && !x.e.arrivo);
+  return buco.length ? { st: buco[0].st, ep: buco[0].ep, quanti: buco.length } : null;
+}
 function mostraLacuneSerie(s) {
+  const manca = $("#manca-prima");
+  const m = s.manca_prima, p = s.prossimo_da_vedere;
+  if (manca) {   // il vero prossimo non è sul PC: lo si dice, invece di saltare avanti nella storia
+    manca.hidden = !m;
+    manca.textContent = !m ? "" : tr("web.next_missing", "Next is {episode}, but it is not on the PC.").replace("{episode}", sxey(m.st, m.ep))
+      + (p && m.quanti > 1 ? " " + tr("web.next_missing_more", "{count} are missing before {episode}.").replace("{count}", m.quanti).replace("{episode}", sxey(p.st, p.ep)) : "");
+  }
   const nota = $("#lacune-episodi");
   if (!nota) return;
   const righe = s.lacune_episodi || [];
@@ -1405,6 +1420,7 @@ async function paginaSerie(id, { silenziosa = false, valida = () => true } = {})
             ${pollici(s)}
           </div>
           ${s.riconciliazione_incerta ? `<p class="nota">${esc(tr("identificazione.conflitto_serie", "Verifica l’identificazione: le schede hanno anni di uscita diversi."))}</p>` : ""}
+          <p class="nota" id="manca-prima" role="status" hidden></p>
           <p class="nota" id="lacune-episodi" role="status" hidden></p>
           <p class="nota prossima-uscita" id="prossima-uscita" hidden></p>
           <div class="dove" id="dove"></div>
@@ -1618,11 +1634,13 @@ async function segnaVisto(stN, eps, visto) {
         break;
       }
     }
+    serie.manca_prima = serie.ex || serie.riconciliazione_incerta ? null : mancaPrima(serie.stagioni, serie.prossimo_da_vedere);
   };
   // Restore the position after each synchronous redraw, not the position from before the network request.
   const ridisegna = () => {
     const top = contenuto.scrollTop;
     aggiornaComandiSerie(serie, undefined, STAGIONE.n);
+    mostraLacuneSerie(serie);
     disegnaStagioni(true);
     contenuto.scrollTo({ top, behavior: "instant" });
   };
@@ -3494,7 +3512,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   let contoProssimo = null;
   const etichettaProssimo = () => {
     const p = stato.prossimo; if (!p) return "";
-    return tr("player.next_episode_prefix", "Next episode: ") + sxey(p.st, p.ep) + (p.titolo ? " · " + p.titolo : "");
+    return tr("player.next_episode_prefix", "Next episode: ") + sxey(p.st, p.ep) + (p.saltati ? " · " + tr("player.missing_before", "{count} missing before it").replace("{count}", p.saltati) : p.titolo ? " · " + p.titolo : "");
   };
   function nascondiProssimo() { clearInterval(contoProssimo); contoProssimo = null; cartaProssimo.hidden = true; aggiornaAzioniPip(); }
   stato.nascondiProssimo = nascondiProssimo;
@@ -3523,7 +3541,7 @@ async function apriPlayer(dati, nome, riprendi = 0, anteprima = false) {
   };
   const avviaContoProssimo = () => {
     if (cercaPosizione() || root.classList.contains("in-errore") || !stato.prossimo || stato.prossimoAnnullato || stato.chiuso || contoProssimo || !posizioneDaProssimo()) return;
-    let secondi = COMANDI.prossimo_dopo;
+    let secondi = stato.prossimo.saltati ? 0 : COMANDI.prossimo_dopo;   // oltre un buco nella storia si va solo scegliendolo
     cartaProssimo.hidden = false;
     aggiornaAzioniPip();
     if (!secondi) { testoProssimo.textContent = etichettaProssimo(); return; }   // parte solo se lo si sceglie

@@ -463,7 +463,7 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
 
     private fun prossimo(): ProssimoVideo? = video?.prossimo ?: (cosa as? Cosa.Episodio)?.let { c ->
         if (locale == null) null else scarichi.elenco.mapNotNull { s -> (s.cosa as? Cosa.Episodio)?.takeIf { it.serie == c.serie && s.stato == Scaricato.Stato.PRONTO && (it.st > c.st || it.st == c.st && it.ep > c.ep) } }
-            .minWithOrNull(compareBy({ it.st }, { it.ep }))?.let { ProssimoVideo(it.st, it.ep) }
+            .minWithOrNull(compareBy({ it.st }, { it.ep }))?.let { ProssimoVideo(it.st, it.ep, if (it.st == c.st && it.ep == c.ep + 1 || it.st == c.st + 1 && it.ep == 1) 0 else -1) }   // dal telefono non si sa quanti siano
     }
 
     /** Il flusso si è chiuso lontano dalla fine (PC riavviato, rete caduta): non è finito, si riprende da lì. */
@@ -484,8 +484,8 @@ class PlayerActivity : ComponentActivity(), PlayerInAscolto {
         val finito = player.playbackState == Player.STATE_ENDED
         if (finito && Regole.interrotto(posizione(), durata())) return interrotto()
         if (p == null || annullatoProssimo) { if (stato.prossimo != null) stato = stato.copy(prossimo = null); if (finito) esci(); return }
-        val etichetta = getString(R.string.next_episode) + " " + sigla(p.st, p.ep)
-        val dopo = prefs.getInt("pc_prossimo_dopo", 10)
+        val etichetta = getString(R.string.next_episode) + " " + sigla(p.st, p.ep) + if (p.saltati > 0) " · " + getString(R.string.missing_before, p.saltati) else ""
+        val dopo = if (p.saltati != 0) 0 else prefs.getInt("pc_prossimo_dopo", 10)
         when {
             dopo > 0 && Regole.contoAllaRovescia(segmenti(), posizione(), durata(), finito) -> {
                 if (!player.isPlaying && !finito) return

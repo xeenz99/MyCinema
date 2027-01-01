@@ -143,6 +143,42 @@ class Scelte(unittest.TestCase):
         self.assertEqual({k: v["stato"] for k, v in voci.items()}, {"Loki.S01E01.mkv": "scarica", "Loki.S01E02.mkv": "attesa", "Loki.S01E03.mkv": "pronto"})
         self.assertTrue(0 < voci["Loki.S01E02.mkv"]["manca_s"] <= raccolta.ATTESA_S)
 
+    def test_riscaricato_uguale(self):
+        """The same file downloaded again (same name, same size) comes back; the one already copied and still shared does not."""
+        nome = "Frieren.S01E04.ITA.1080p.mkv"
+        for modo in ("sposta", "copia"):
+            with self.subTest(modo), patch.object(raccolta, "cartelle", return_value=[{"percorso": self.sorg, "modo": modo}]), patch.object(tmdb, "cerca_serie", return_value=None, create=True):
+                p = self.file(nome)
+                v = {"sorgente": p, "dimensione": os.path.getsize(p), "modo": modo, "destinazione": os.path.join(self.lib, "x.mkv"), "nuovo": "x.mkv"}
+                if modo == "sposta":
+                    os.remove(p)
+                s = raccolta.stato()
+                raccolta._registra_acquisizione(s, v)
+                raccolta.salva_stato(s)
+                Path(v["destinazione"]).write_text("in libreria", encoding="utf-8")
+                if modo == "copia":
+                    self.assertEqual(raccolta.nuovi(self.lib), {}, "still shared: not taken twice")
+                    self.assertEqual(raccolta_scelte.lasciati(), [])
+                    os.remove(v["destinazione"])
+                    self.assertEqual(raccolta.nuovi(self.lib), {}, "deleted from the library: it does not come back by itself")
+                    self.assertEqual(raccolta_scelte.lasciati(), [p])
+                    self.assertEqual(raccolta_scelte.riguarda([p]), 1)
+                    self.assertTrue(raccolta.nuovi(self.lib))
+                    s = raccolta.stato(); raccolta._registra_acquisizione(s, v); raccolta.salva_stato(s)
+                    os.remove(p)
+                self.file(nome)
+                os.utime(p, (time.time() - 1800,) * 2)
+                self.assertTrue(raccolta.nuovi(self.lib), "downloaded again: it is new")
+                self.assertEqual([x["stato"] for x in raccolta_scelte.in_arrivo(self.lib)], ["pronto"])
+                # Taken by a version that did not write it: only the time is known.
+                s = raccolta.stato(); s["fatti"][p] = {"dimensione": v["dimensione"], "quando": time.strftime("%Y-%m-%d %H:%M"), "modo": modo}; raccolta.salva_stato(s)
+                self.assertEqual(raccolta.nuovi(self.lib), {})
+                s["fatti"][p]["quando"] = "2020-01-01 10:00"; raccolta.salva_stato(s)
+                self.assertTrue(raccolta.nuovi(self.lib))
+                os.remove(p)
+                if os.path.exists(v["destinazione"]):
+                    os.remove(v["destinazione"])
+
     def test_lasciato_stare_e_ripensato(self):
         p = self.file("abcd.mkv")
         raccolta.ignora(next(iter(self.giro().values())))

@@ -275,7 +275,7 @@ const Player = {
       giri++;
       this.veglia();
       if (giri % 10 === 0) this.salva(true);
-      if (this.scelte().prossimo_dopo && this.offriProssimo && !this.inPausa && Regole.contoAllaRovescia(this.video.segmenti || [], this.pos, this.finito)) {
+      if (this.scelte().prossimo_dopo && !(this.video.prossimo && this.video.prossimo.saltati) && this.offriProssimo && !this.inPausa && Regole.contoAllaRovescia(this.video.segmenti || [], this.pos, this.finito)) {
         this.conto++;
         if (this.conto > this.scelte().prossimo_dopo) return this.prossimo();
       }
@@ -589,7 +589,7 @@ const Player = {
       else if (!cosa && !this.pannello && this.comandi && !Fuoco.attivo()) Fuoco.primo('[data-p="pausa"], [data-p="play"]');
     }
     const testo = $("#p-conto");
-    if (testo) testo.textContent = conta ? tr("prossimo_fra", this.scelte().prossimo_dopo - this.conto + 1) : tr("prossimo") + " · " + sigla(this.haProssimo().st, this.haProssimo().ep);
+    if (testo) testo.textContent = conta ? tr("prossimo_fra", this.scelte().prossimo_dopo - this.conto + 1) : tr("prossimo") + " · " + sigla(this.haProssimo().st, this.haProssimo().ep) + (this.haProssimo().saltati ? " · " + tr("ne_mancano", this.haProssimo().saltati) : "");
   },
   /** Dal divano al letto: lo stesso video, dallo stesso punto, su un telefono o sul PC. */
   async cercaAltrove() {

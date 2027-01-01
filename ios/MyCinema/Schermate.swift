@@ -446,8 +446,12 @@ struct ContenutoSerie: View {
             LazyVStack(alignment: .leading, spacing: 18) {
                 Testata(t: t)
                 VStack(alignment: .leading, spacing: 18) {
+                    if let m = s.mancaPrima {
+                        Text(tr("Il prossimo è \(sigla(m.st, m.ep)), ma non è sul PC.", "Next is \(sigla(m.st, m.ep)), but it is not on the PC.")
+                            + (m.quanti > 1 && s.daVedere != nil ? tr(" Ne mancano \(m.quanti) prima di \(sigla(s.daVedere!.st, s.daVedere!.ep)).", " \(m.quanti) are missing before \(sigla(s.daVedere!.st, s.daVedere!.ep)).") : "")).foregroundColor(Colori.tenue)
+                    }
                     if let d = s.daVedere {
-                        Button { guarda(d.stFile, d.epFile, sigla(d.st, d.ep)) } label: { Label((d.aMeta ? tr("Riprendi ", "Resume ") : tr("Guarda ", "Watch ")) + sigla(d.st, d.ep), systemImage: "play.fill") }.buttonStyle(Pieno())
+                        Button { guarda(d.stFile, d.epFile, sigla(d.st, d.ep)) } label: { Label((d.aMeta ? tr("Riprendi ", "Resume ") : tr("Guarda ", "Watch ")) + sigla(d.st, d.ep) + (s.mancaPrima != nil ? tr(" lo stesso", " anyway") : ""), systemImage: "play.fill") }.buttonStyle(Pieno(principale: s.mancaPrima == nil))
                     }
                     if let a = aperta {
                         HStack(alignment: .top) {

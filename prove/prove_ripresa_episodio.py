@@ -36,6 +36,29 @@ class ProveRipresaEpisodio(unittest.TestCase):
             gia["Lost"] = set()
             self.assertEqual(dopo(finito("Lost", 1, 1)), [])   # marked as unseen afterwards
 
+    def test_gli_episodi_mancanti_non_si_saltano(self):
+        """Loki: 1-3 watched, 4-6 and S02E01 not on the PC. The next one is S01E04, not S02E02."""
+        from core import media
+        from core.player import GestorePlayer
+        n = lambda *eps: [(e, "", None) for e in eps]   # noqa: E731
+        loki = {"nome": "Loki", "locale": {1: {2: "b"}, 2: {2: "h", 3: "i"}}, "stagioni": {0: {"mancano": n(1)}, 1: {"visti": [1, 2, 3], "mancano": n(4, 5, 6), "arrivo": []}, 2: {"visti": [], "mancano": n(1), "arrivo": n(4)}}}
+        self.assertEqual(media.saltati(loki, (1, 3), (2, 2)), [(1, 4), (1, 5), (1, 6), (2, 1)])
+        self.assertEqual(media.saltati(loki, (2, 2), (2, 3)), [])
+        self.assertEqual(media.saltati(loki, (2, 3)), [], "not out yet")
+        self.assertEqual(media.saltati(dict(loki, riconciliazione_incerta=True), (1, 3)), [])
+        p = GestorePlayer._next(SimpleNamespace(_trova_serie=lambda _: loki), "x", 1, 3)
+        self.assertEqual((p["st"], p["ep"], p["saltati"]), (2, 2, 4))
+        self.assertEqual(GestorePlayer._next(SimpleNamespace(_trova_serie=lambda _: loki), "x", 2, 2)["saltati"], 0)
+        e = lambda k, hai, visto, arrivo=False: {"n": k, "hai": hai, "visto": visto, "arrivo": arrivo}   # noqa: E731
+        stagioni = [{"n": 1, "episodi": [e(1, False, True), e(2, True, True), e(3, False, True), e(4, False, False), e(5, False, False), e(6, False, False)]}, {"n": 2, "episodi": [e(1, False, False), e(2, True, False), e(4, False, False, True)]}, {"n": 0, "episodi": [e(1, False, False)]}]
+        self.assertEqual(Dati._manca_prima(stagioni, {"st": 2, "ep": 2}), {"st": 1, "ep": 4, "quanti": 4})
+        self.assertIsNone(Dati._manca_prima(stagioni, {"st": 2, "ep": 2, "a_meta": True}), "left half way: that one is the next")
+        mai = [{"n": s["n"], "episodi": [dict(x, visto=False) for x in s["episodi"]]} for s in stagioni]
+        self.assertIsNone(Dati._manca_prima(mai, {"st": 2, "ep": 2}), "old seasons watched elsewhere are not a hole")
+        finito = {"tipo": "episodio", "serie": "Loki", "stagione": 1, "episodio": 3, "percorso": "", "data": dt.date.today().isoformat(), "ultima_visione": ""}
+        with patch("core.visti.episodi_visti", return_value={(1, 1), (1, 2), (1, 3)}), patch("core.identificazioni.storico_percorso", return_value=None):
+            self.assertEqual(Dati(None)._prossimi([finito], [loki], {}), [])
+
     def test_resume_non_iniziato_non_crea_titolo_fantasma(self):
         fantasma = dict(tipo="episodio", serie="Dexter", stagione=1, episodio=1,
                         posizione_s=0, percentuale=0)

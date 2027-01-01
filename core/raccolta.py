@@ -271,6 +271,24 @@ def _dentro(percorso, cartella):
         return False
 
 
+def _segno(st):
+    """Distingue un file dallo stesso scaricato di nuovo: ha lo stesso nome e la stessa dimensione, ma è nato dopo."""
+    return [st.st_mtime_ns, st.st_ctime_ns if os.name == "nt" else 0]   # su Windows è la data di creazione
+
+
+def gia_preso(fatto, st):
+    """Il file che c'è adesso è quello già portato in libreria? Uno riscaricato, anche se identico, è nuovo."""
+    if not fatto or fatto.get("dimensione") != st.st_size:
+        return False
+    if "segno" in fatto:   # None: dopo averlo spostato non c'era più, quindi questo è arrivato dopo
+        return fatto["segno"] is not None and list(fatto["segno"]) == _segno(st)
+    try:   # preso da una versione precedente: si sa solo quando
+        quando = time.mktime(time.strptime(fatto["quando"], "%Y-%m-%d %H:%M"))
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return True
+    return max(x / 1e9 for x in _segno(st)) <= quando + 120
+
+
 def nuovi(destinazione, s=None, adesso=None, attese=None):
     """[attese]: riceve fra quanti secondi saranno pronti i file non ancora finiti.
     {cartella sorgente: {rel: (dimensione, percorso)}} dei file pronti, non ancora raccolti né ignorati."""
@@ -294,10 +312,11 @@ def nuovi(destinazione, s=None, adesso=None, attese=None):
                     continue
                 fatto = s["fatti"].get(p)
                 try:
-                    dim = os.path.getsize(p)
+                    st = os.stat(p)
                 except OSError:
                     continue
-                if fatto and fatto.get("dimensione") == dim:
+                dim = st.st_size
+                if gia_preso(fatto, st):
                     continue
                 if not _pronto(p, adesso):
                     if attese is not None and not _campione(p):
@@ -1070,8 +1089,14 @@ def _prepara_acquisizione(v, finale, originale, diagnostica_id=None):
 
 def _registra_acquisizione(s, v):
     quando = time.strftime("%Y-%m-%d %H:%M")
-    s["fatti"][v["sorgente"]] = {"dest": v["destinazione"], "dimensione": v["dimensione"],
-                                  "quando": quando, "modo": v["modo"]}
+    try:
+        segno = _segno(os.stat(v["sorgente"]))
+    except FileNotFoundError:
+        segno = None
+    except OSError:   # disco scollegato: non si può dire che non c'è più
+        segno = False
+    s["fatti"][v["sorgente"]] = {"dest": v["destinazione"], "dimensione": v["dimensione"], "quando": quando, "modo": v["modo"],
+                                  **({} if segno is False else {"segno": segno})}
     s["da_controllare"].pop(v["sorgente"], None)
     prova = s.get("in_attesa", {}).get(v["sorgente"], {}).get("finale")
     identita = None

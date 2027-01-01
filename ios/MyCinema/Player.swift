@@ -267,7 +267,7 @@ import SwiftUI
         fermoDa = attesa && !inPausa && !locale ? fermoDa + 1 : 0
         if fermoDa >= 25 { fermoDa = 0; Registro.scrivi("video: fermo da 25 s a \(Int(pos)) s, lo riapro"); return apri(pos, audio) }
         let arrivato = durata > 0 && pos >= durata - 0.5
-        if offreProssimo, domanda == nil, v.prossimoDopo > 0, !inPausa || arrivato, Regole.contoAllaRovescia(v.segmenti, pos, finito: arrivato) {
+        if offreProssimo, domanda == nil, v.prossimoDopo > 0, v.saltati == 0, !inPausa || arrivato, Regole.contoAllaRovescia(v.segmenti, pos, finito: arrivato) {
             conto += 1
             if conto > v.prossimoDopo { return prossimo() }
         }
@@ -815,7 +815,7 @@ struct Comandi: View {
     @ViewBuilder private func offerte(ridotta: Bool) -> some View {
         VStack(alignment: .trailing, spacing: ridotta ? 4 : 12) {
             if m.offreProssimo, let p = m.video?.prossimo {
-                let dettaglio = sigla(p.st, p.ep) + (m.conto > 0 ? tr(" · parte fra ", " · starts in ") + "\(max(1, (m.video?.prossimoDopo ?? 10) - m.conto + 1)) s" : "")
+                let dettaglio = sigla(p.st, p.ep) + (m.conto > 0 ? tr(" · parte fra ", " · starts in ") + "\(max(1, (m.video?.prossimoDopo ?? 10) - m.conto + 1)) s" : "") + ((m.video?.saltati ?? 0) > 0 ? tr(" · ne mancano \(m.video!.saltati) prima", " · \(m.video!.saltati) missing before it") : "")
                 SchedaProssimo(titolo: tr("Prossimo episodio", "Next episode"), dettaglio: dettaglio,
                                ridotta: ridotta, annulla: m.annullaProssimo, guarda: m.scegliProssimo)
             }

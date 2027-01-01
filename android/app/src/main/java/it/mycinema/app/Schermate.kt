@@ -579,10 +579,14 @@ fun SchermataSerie(s: SchedaSerie, punto: (st: Int, ep: Int) -> Int, visto: (Epi
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "testa") {
             TestaScheda(s.base, stringResource(if (s.base.tipo == "anime") R.string.anime else R.string.series) + if (s.archiviata) " · " + stringResource(R.string.not_on_pc) else "", null, gesti) {
+                s.mancaPrima?.let { m ->
+                    Text(stringResource(R.string.next_missing, sigla(m.st, m.ep)) + (s.daVedere?.takeIf { m.quanti > 1 }?.let { " " + sigla(it.st, it.ep) + ": " + stringResource(R.string.missing_before, m.quanti) + "." } ?: ""),
+                        Modifier.padding(bottom = 8.dp), color = Colori.tenue, fontSize = 15.sp)
+                }
                 s.daVedere?.let { d ->
                     val da = punto(d.stFile, d.epFile)
-                    Pulsante(stringResource(if (d.aMeta) R.string.resume_episode else R.string.watch_episode, sigla(d.st, d.ep)) + if (da > 0) " · " + orologio(da) else "",
-                        R.drawable.ic_play, principale = true, modifier = Modifier.fillMaxWidth()) { gesti.guardaEpisodio(s.base.id, d.stFile, d.epFile, s.base.titolo) }
+                    Pulsante(stringResource(if (d.aMeta) R.string.resume_episode else if (s.mancaPrima != null) R.string.watch_episode_anyway else R.string.watch_episode, sigla(d.st, d.ep)) + if (da > 0) " · " + orologio(da) else "",
+                        R.drawable.ic_play, principale = s.mancaPrima == null, modifier = Modifier.fillMaxWidth()) { gesti.guardaEpisodio(s.base.id, d.stFile, d.epFile, s.base.titolo) }
                 }
                 Row(Modifier.fillMaxWidth()) {
                     if (!s.archiviata && stagione != null) Azione(R.drawable.ic_scarica, if (pronti > 0) stringResource(R.string.next_n, pronti) else stringResource(R.string.download), stringResource(R.string.download_choose), if (pronti > 0) Colori.accento else Colori.testo) { gesti.scaricaSerie(s, null, stagione) }

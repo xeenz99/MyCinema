@@ -250,7 +250,7 @@ assert.match(cardContinua(c),/S1E13/);
         app = (Path(__file__).resolve().parents[1] / "ui_web/app.js").read_text(encoding="utf-8")
         comandi = app[app.index("function pulsanteProssimoSerie"):app.index("function mostraRipresaSerie")]
         episodi = app[app.index("function disegnaEpisodi("):app.index("function schedaEpisodio(")]
-        marcatura = app[app.index("async function segnaVisto("):app.index("async function extra(")]
+        marcatura = app[app.index("async function segnaVisto("):app.index("async function extra(")] + app[app.index("function mancaPrima("):app.index("function mostraLacuneSerie(")] + "const mostraLacuneSerie = () => {};"
         script = r"""
 const assert = require("node:assert/strict");
 const tr = (k,f) => f, esc = x => String(x), sxey = (s,e) => "S"+s+"E"+e;

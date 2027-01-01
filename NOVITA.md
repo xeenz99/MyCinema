@@ -91,7 +91,6 @@ Il programma adesso si chiama **CineFresh**: nome, logo e colori nuovi su PC, An
 - Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
 - Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
 - Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
-- Torrent lenti durante lo streaming: causa non ancora trovata.
 - La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
 - Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
 
@@ -142,7 +141,6 @@ Questa versione è dedicata soprattutto a stabilità, sicurezza e protezione dei
 - Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
 - Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
 - Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
-- Torrent lenti durante lo streaming: causa non ancora trovata.
 - La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
 - Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
 
@@ -185,7 +183,6 @@ Questa versione è dedicata soprattutto a stabilità, sicurezza e protezione dei
 - Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
 - Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
 - Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
-- Torrent lenti durante lo streaming: causa non ancora trovata.
 - La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
 - Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
 
@@ -223,7 +220,6 @@ Questa versione è dedicata soprattutto a stabilità, sicurezza e protezione dei
 - Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
 - Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
 - Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
-- Torrent lenti durante lo streaming: causa non ancora trovata.
 - La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
 - Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
 
@@ -264,7 +260,6 @@ Questa versione è dedicata soprattutto a stabilità, sicurezza e protezione dei
 - Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
 - Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
 - Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
-- Torrent lenti durante lo streaming: causa non ancora trovata.
 - La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
 - Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
 
@@ -303,7 +298,6 @@ Questa versione è dedicata soprattutto a stabilità, sicurezza e protezione dei
 - Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
 - Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
 - Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
-- Torrent lenti durante lo streaming: causa non ancora trovata.
 - La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
 - Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
 
@@ -363,7 +357,6 @@ Questa versione è dedicata soprattutto a stabilità, sicurezza e protezione dei
 - Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
 - Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
 - Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
-- Torrent lenti durante lo streaming: causa non ancora trovata.
 - La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
 - Se un dispositivo si spegne di colpo si possono perdere circa 10 secondi del punto di ripresa.
 
@@ -457,7 +450,6 @@ Questa versione è dedicata soprattutto a stabilità, sicurezza e protezione dei
 - Il confronto tra copie vale solo per i film, non per gli episodi, e legge tutti e due i file: con quelli grandi ci vuole qualche minuto.
 - Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
 - Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
-- Torrent lenti durante lo streaming: causa non ancora trovata.
 - La quarantena non accetta librerie raggiunte da collegamenti o cartelle montate.
 
 ## Novità della versione 1.8.0-beta.30
@@ -513,7 +505,6 @@ Questa versione è dedicata soprattutto a stabilità, sicurezza e protezione dei
 - Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
 - Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
 - "Trame più corte" richiede un account amministratore di Jellyfin.
-- Torrent lenti durante lo streaming: causa non ancora trovata.
 - La quarantena non libera spazio finché non la svuoti, e non accetta librerie raggiunte da collegamenti o cartelle montate.
 - Se togli "visto" da Jellyfin a un film appena sostituito, MyCinema lo tiene come visto: toglilo da MyCinema.
 - "Continua a guardare" riceve da Jellyfin al massimo 12 titoli per profilo.
@@ -567,7 +558,6 @@ Questa versione è dedicata soprattutto a stabilità, sicurezza e protezione dei
 - Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
 - Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
 - "Trame più corte" richiede un account amministratore di Jellyfin.
-- Torrent lenti durante lo streaming: causa non ancora trovata.
 - La quarantena non libera spazio finché non la svuoti, e non accetta librerie raggiunte da collegamenti o cartelle montate.
 - Se togli "visto" da Jellyfin a un film appena sostituito, MyCinema lo tiene come visto: toglilo da MyCinema.
 - "Continua a guardare" riceve da Jellyfin al massimo 12 titoli per profilo.
@@ -614,7 +604,6 @@ Questa versione è dedicata soprattutto a stabilità, sicurezza e protezione dei
 - Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
 - Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
 - "Trame più corte" richiede un account amministratore di Jellyfin.
-- Torrent lenti durante lo streaming: causa non ancora trovata.
 - La quarantena non libera spazio finché non la svuoti, e non accetta librerie raggiunte da collegamenti o cartelle montate.
 - Se togli "visto" da Jellyfin a un film appena sostituito, MyCinema lo tiene come visto: toglilo da MyCinema.
 - "Continua a guardare" riceve da Jellyfin al massimo 12 titoli per profilo.
@@ -664,7 +653,6 @@ Tieni spente la pulizia automatica e la scelta automatica della copia migliore f
 - Lo zoom manuale non è disponibile su Safari (iPhone e iPad).
 - Con Nitidezza o "Allunga solo i bordi" accesi, l'upscaling della scheda NVIDIA non può agire.
 - "Trame più corte" richiede un account amministratore di Jellyfin.
-- Torrent lenti durante lo streaming: causa non ancora trovata.
 - La quarantena non libera spazio finché non la svuoti, e non accetta librerie raggiunte da collegamenti o cartelle montate.
 - Il confronto tra copie vale solo per i film, non per gli episodi.
 - Se togli "visto" da Jellyfin a un film appena sostituito, MyCinema lo tiene come visto: toglilo da MyCinema.

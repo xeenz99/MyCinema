@@ -321,6 +321,19 @@ def descrivi_serie(nome, stagioni, scheda, anime_locale=False, copie=None):
             "trovata": scheda is not None, "anime": anime, "_scheda": scheda, "copie": copie or {}}
 
 
+def saltati(s, dopo, prima=None):
+    """Gli episodi già usciti, non visti e non sul PC fra due episodi: andando dritti si salterebbe un pezzo di storia."""
+    if s.get("riconciliazione_incerta"):
+        return []
+    fuori = []
+    for st, v in (s.get("stagioni") or {}).items():
+        if not st:
+            continue
+        no = set((s.get("locale") or {}).get(st, {})) | set(v.get("visti") or []) | {e[0] for e in v.get("arrivo") or []}
+        fuori += [(st, e[0]) for e in v.get("mancano") or [] if e[0] not in no and (st, e[0]) > tuple(dopo) and (prima is None or (st, e[0]) < tuple(prima))]
+    return sorted(fuori)
+
+
 def numerazione_visuale(s):
     """Read-only canonical -> display mapping for a verified current inventory."""
     scheda = s.get("_scheda") or {}

@@ -176,6 +176,8 @@ struct SchedaSerie {
     let stagioni: [Stagione]
     let daVedere: (st: Int, ep: Int, stFile: Int, epFile: Int, aMeta: Bool)?
     let giudizio: Int, storia: Bool
+    /// Il vero prossimo, quando non è sul PC, e quanti ne mancano prima di quello proposto.
+    let mancaPrima: (st: Int, ep: Int, quanti: Int)?
     init(_ o: J) throws {
         if let e = o.opz("errore") { throw Guasto.risposta(e) }
         base = Titolo(o); giudizio = o.intero("giudizio") ?? 0; storia = o.si("storia")
@@ -192,6 +194,7 @@ struct SchedaSerie {
         if let p = vista.ogg("prossimo_da_vedere"), let st = p.intero("st"), let ep = p.intero("ep") {
             daVedere = (st, ep, p.intero("st_canonica") ?? st, p.intero("ep_canonico") ?? ep, p.si("a_meta"))
         } else { daVedere = nil }
+        if let m = vista.ogg("manca_prima"), let st = m.intero("st"), let ep = m.intero("ep") { mancaPrima = (st, ep, m.intero("quanti") ?? 1) } else { mancaPrima = nil }
     }
 }
 
@@ -251,6 +254,8 @@ struct Video {
     let sottotitoloScelto: Int?
     var segmenti: [Segmento]
     let prossimo: (st: Int, ep: Int)?
+    /// Quanti episodi non visti si salterebbero andando al prossimo: se ce ne sono non parte da solo.
+    let saltati: Int
     let salto, prossimoDopo: Int
     let saltaSigle: Bool
     /// Dopo una pausa lunga si riprende qualche secondo prima.
@@ -279,6 +284,7 @@ struct Video {
         audioScelto = o.intero("audio_selezionato") ?? t("audio").first { $0.si("preferita") }?.intero("indice")
         sottotitoloScelto = t("sottotitoli").first { $0.si("predefinito") }?.intero("indice") ?? accanto.first(where: \.1)?.0.indice
         segmenti = Video.segmenti(o)
+        saltati = o.ogg("prossimo")?.intero("saltati") ?? 0
         prossimo = o.ogg("prossimo").flatMap { p in p.intero("st").flatMap { st in p.intero("ep").map { (st, $0) } } }
         let c = o.ogg("comandi")
         salto = c?.intero("salto") ?? 10; prossimoDopo = c?.intero("prossimo_dopo") ?? 10; saltaSigle = c?.si("salta_sigle") ?? false; tornaIndietro = c?.d["torna_indietro"] == nil || c?.si("torna_indietro") == true; banda = o.num("banda"); misuraFile = o.testo("misura_file")
@@ -288,7 +294,7 @@ struct Video {
     @MainActor init(_ s: Scaricato) {
         ambito = s.ambito; flusso = ""; sessione = ""; durata = s.durata; posizione = s.visto ? 0 : s.posizione; audio = s.audio; sottotitoli = s.sottotitoli
         audioScelto = (s.audio.first { $0.lingua.hasPrefix(Lingua.codice) } ?? s.audio.first)?.indice; sottotitoloScelto = nil
-        segmenti = s.segmenti; prossimo = Scarichi.qui.dopo(s).map { ($0.st, $0.ep) }; salto = 10; prossimoDopo = 10; saltaSigle = UserDefaults.standard.bool(forKey: "pc_salta_sigle"); banda = 0; misuraFile = ""
+        segmenti = s.segmenti; saltati = 0; prossimo = Scarichi.qui.dopo(s).map { ($0.st, $0.ep) }; salto = 10; prossimoDopo = 10; saltaSigle = UserDefaults.standard.bool(forKey: "pc_salta_sigle"); banda = 0; misuraFile = ""
     }
     static func traccia(_ x: J) -> Traccia {
         Traccia(indice: x.intero("indice") ?? -1, nome: Regole.nomeTraccia(x.testo("titolo"), x.testo("lingua")), lingua: x.testo("lingua"), forzati: x.si("forzati"))

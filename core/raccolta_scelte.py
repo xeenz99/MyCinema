@@ -207,8 +207,7 @@ def in_arrivo(destinazione, s=None, massimo=30):
                     st = os.stat(p)
                 except OSError:
                     continue
-                fatto = s["fatti"].get(p)
-                if fatto and fatto.get("dimensione") == st.st_size:
+                if raccolta.gia_preso(s["fatti"].get(p), st):
                     continue
                 if raccolta._campione(p):
                     continue
@@ -237,17 +236,36 @@ def in_arrivo(destinazione, s=None, massimo=30):
 
 # --------------------------------------------------------------------------- lasciati stare
 def lasciati(s=None):
-    """I file che hai detto di lasciare stare e che ci sono ancora, dall'ultimo."""
+    """I file che la Raccolta non guarda e che ci sono ancora, dall'ultimo: quelli che hai detto di lasciare stare e quelli già copiati
+    in libreria che lì non ci sono più (cancellati, magari dalla pulizia). Nessuno dei due torna da solo."""
     s = s or raccolta.stato()
-    return [p for p in reversed(s.get("ignorati") or []) if isinstance(p, str) and os.path.isfile(p)]
+    ignorati = [p for p in reversed(s.get("ignorati") or []) if isinstance(p, str) and os.path.isfile(p)]
+    return ignorati + [p for p in _tolti(s) if p not in ignorati]
+
+
+def _tolti(s):
+    """I file ancora nei download la cui copia in libreria non c'è più."""
+    sorgenti = [c["percorso"] for c in raccolta.cartelle()]
+    for p, fatto in reversed(list((s.get("fatti") or {}).items())):
+        dest = fatto.get("dest") if isinstance(fatto, dict) else None
+        if not dest or not isinstance(p, str) or os.path.splitext(p)[1].lower() not in catalogo.VIDEO or not any(raccolta._dentro(p, c) for c in sorgenti):
+            continue
+        try:
+            if raccolta.gia_preso(fatto, os.stat(p)) and not os.path.lexists(dest) and os.path.isdir(raccolta._destinazione_attuale()):
+                yield p
+        except OSError:
+            continue
 
 
 def riguarda(percorsi):
     """Ci ho ripensato: la Raccolta li guarda di nuovo. Restituisce quanti."""
     with raccolta._blocco:
         s = raccolta.stato(strict=True)
-        togli = {p for p in percorsi if p in s["ignorati"]}
+        tolti = set(_tolti(s))
+        togli = {p for p in percorsi if p in s["ignorati"] or p in tolti}
         s["ignorati"] = [p for p in s["ignorati"] if p not in togli]
+        for p in togli & tolti:
+            s["fatti"].pop(p, None)
         if togli:
             raccolta.salva_stato(s)
     return len(togli)

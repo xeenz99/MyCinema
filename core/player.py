@@ -87,9 +87,11 @@ class GestorePlayer:
             )
             if not prossimo:
                 return None
+            from core import media
             return {
                 "st": prossimo[0],
                 "ep": prossimo[1],
+                "saltati": len(media.saltati(serie, (int(st), int(ep)), prossimo[:2])) if int(st) else 0,   # se ne mancano in mezzo non parte da solo
                 "titolo": prossimo[2].replace("\\", "/").rsplit("/", 1)[-1].rsplit(".", 1)[0],
             }
         except Exception:

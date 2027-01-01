@@ -99,7 +99,9 @@ data class Episodio(
 data class Stagione(val n: Int, val visti: Int, val totale: Int, val episodi: List<Episodio>)
 /** st/ep: numeri da mostrare; stFile/epFile: quelli con cui il PC conosce il file. */
 data class DaVedere(val st: Int, val ep: Int, val stFile: Int, val epFile: Int, val aMeta: Boolean)
-data class SchedaSerie(val base: Titolo, val stagioni: List<Stagione>, val daVedere: DaVedere?, val archiviata: Boolean, val giudizio: Int = 0, /** C'è una storia da ricordare. */ val storia: Boolean = false)
+/** Il vero prossimo, quando non è sul PC, e quanti ne mancano prima di quello proposto. */
+data class MancaPrima(val st: Int, val ep: Int, val quanti: Int)
+data class SchedaSerie(val base: Titolo, val stagioni: List<Stagione>, val daVedere: DaVedere?, val archiviata: Boolean, val giudizio: Int = 0, /** C'è una storia da ricordare. */ val storia: Boolean = false, val mancaPrima: MancaPrima? = null)
 
 /** A pending local point takes precedence over a cached point for the same canonical episode. */
 internal fun puntoEpisodio(cosa: Cosa.Episodio, locale: Visione?, riprese: List<Ripresa>): Int {
@@ -117,7 +119,7 @@ internal fun SchedaSerie.conRipresaLocale(inAttesa: List<Visione>, pronta: (Cosa
     if (!pronta(cosa)) return this
     for (stagione in stagioni) {
         val ep = stagione.episodi.firstOrNull { it.st == cosa.st && it.ep == cosa.ep && !it.arrivo } ?: continue
-        return copy(daVedere = DaVedere(stagione.n, ep.n, ep.st, ep.ep, true))
+        return copy(daVedere = DaVedere(stagione.n, ep.n, ep.st, ep.ep, true), mancaPrima = null)
     }
     return this
 }
@@ -221,7 +223,9 @@ fun leggiSerie(o: JSONObject): SchedaSerie {
     val st = p?.intero("st"); val ep = p?.intero("ep")
     val daVedere = if (p == null || st == null || ep == null) null
     else DaVedere(st, ep, p.intero("st_canonica") ?: st, p.intero("ep_canonico") ?: ep, p.optBoolean("a_meta"))
-    return SchedaSerie(leggiTitolo(o), stagioni, daVedere, o.optBoolean("ex"), o.intero("giudizio") ?: 0, o.optBoolean("storia"))
+    val m = vista.optJSONObject("manca_prima")
+    val manca = m?.intero("st")?.let { a -> m.intero("ep")?.let { b -> MancaPrima(a, b, m.intero("quanti") ?: 1) } }
+    return SchedaSerie(leggiTitolo(o), stagioni, daVedere, o.optBoolean("ex"), o.intero("giudizio") ?: 0, o.optBoolean("storia"), manca)
 }
 
 /** S01E04, come nel resto di MyCinema. */
@@ -234,7 +238,7 @@ fun orologio(secondi: Int): String {
 // ---------------------------------------------------------------- video
 data class Traccia(val indice: Int, val nome: String, val lingua: String, val url: String?)
 data class Segmento(val tipo: String, val inizio: Double, val fine: Double)
-data class ProssimoVideo(val st: Int, val ep: Int)
+data class ProssimoVideo(val st: Int, val ep: Int, /** Quanti episodi non visti si salterebbero: se ce ne sono non parte da solo. */ val saltati: Int = 0)
 data class Video(
     val sessione: String, val flusso: String, val diretto: Boolean, val durata: Double, val posizione: Double, val audio: List<Traccia>,
     val audioScelto: Int?, val sottotitoli: List<Traccia>, val segmenti: List<Segmento>, val prossimo: ProssimoVideo?, val copertina: String?,
@@ -276,7 +280,7 @@ fun leggiVideo(o: JSONObject): Video {
         posizione = o.optDouble("posizione_secondi", 0.0), audio = tracce("audio"), audioScelto = o.intero("audio_selezionato"),
         sottotitoli = if (completo.isEmpty()) tracce("sottotitoli").filter { it.url != null } else emptyList(),
         segmenti = leggiSegmenti(o),
-        prossimo = p?.intero("st")?.let { st -> p.intero("ep")?.let { ProssimoVideo(st, it) } }, copertina = o.testoONull("copertina"),
+        prossimo = p?.intero("st")?.let { st -> p.intero("ep")?.let { ProssimoVideo(st, it, p.intero("saltati") ?: 0) } }, copertina = o.testoONull("copertina"),
     )
 }
 

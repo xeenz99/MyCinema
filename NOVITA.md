@@ -1,36 +1,32 @@
-# Novità della versione 2.0.0-beta.2
+# Novità della versione 2.1.0-beta.1
 
-Questa versione migliora la visione, la Raccolta, i download sui telefoni e la ricerca, e corregge i difetti segnalati sulla beta.1.
+Questa versione nasce da una prova completa del programma su PC e telefono: corregge quello che non andava e mette in ordine le Impostazioni.
 
 ## Miglioramenti e correzioni
 
-- **Episodi andati avanti da soli:** se ti addormenti, gli episodi partiti senza di te non vengono più cancellati. CineFresh ti chiede prima se li hai visti davvero. In più avvisa 12 ore prima di ogni cancellazione automatica (un'ora se hai scelto «Subito»).
-- **«Sei sveglio?»:** un riassunto o una sigla saltati da soli non contano più come una risposta.
-- **Download sui telefoni:** pausa, «Scarica prima questo», tempo che manca, episodi raggruppati per serie e «Togli tutta la serie». Se un download non riesce si legge il motivo e c'è «Riprova». Una pausa o un'interruzione non fanno ricominciare da capo.
-- **Android senza Internet:** i download partono anche con il Wi-Fi di casa senza linea.
-- **Ricerca:** trova i titoli anche senza trattini e con un piccolo errore di battitura. Su telefoni e TV cerca anche per attore, genere e anno. I titoli che sono un numero, come «1917», si trovano anche sul PC.
-- **Raccolta:** con «Che cos'è?» dici tu che cos'è un file non riconosciuto, anche per tutti gli episodi uguali. Si vede che cosa sta arrivando e perché aspetta. «Lascia stare» si può annullare.
-- **Sottotitoli:** tre grandezze su ogni dispositivo. Se sono fuori tempo si spostano di mezzo secondo alla volta, e il PC se lo ricorda per quel file. Non sono più coperti dai comandi.
-- **TV:** «Continua su…» passa il video a un altro dispositivo. Il programma di installazione trova da solo il certificato giusto e dice che cosa manca. Icona nuova.
-- **iPhone:** nuova correzione per i singhiozzi regolari dell'audio e per i video HDR rifiutati appena aperti. Corretti gli elenchi che restavano vuoti.
-- **Primo video più veloce:** la scheda video viene controllata poco dopo l'avvio, non al primo «Guarda».
-- **Home del PC:** se sopra compare o sparisce una riga, quella che stai guardando resta ferma.
-- **Opzioni:** ogni pagina ha le sue, dietro un solo pulsante. Nelle Impostazioni resta ciò che vale per tutto il programma.
-- **Accensione dalla rete:** in Impostazioni › Riposo del PC scegli se il PC può accendersi anche da spento.
-- **Cosa sta facendo:** un player o una finestra ingrandita non vengono più scambiati per un gioco, e i lavori lunghi riprendono da dove erano.
-- **Primo avvio:** i passaggi più difficili hanno disegni che mostrano dove premere.
-- **Aspetto:** il logo in alto ha un verde più morbido.
+- **Continua a guardare:** aprire per pochi secondi un altro episodio non fa più sparire la serie dalla Home. Su Android i titoli appena guardati si vedono subito, senza scorrere indietro.
+- **Episodi che mancano:** se il prossimo episodio non è sul PC, CineFresh lo dice invece di passare a uno più avanti. «Guarda lo stesso» resta a portata di mano. Nella scheda della serie mancano solo quelli che devi ancora vedere.
+- **Aggiornamenti in un posto solo:** Impostazioni › Backup e aggiornamenti mostra PC, TV e telefoni con la loro versione e dice come aggiornare chi è rimasto indietro.
+- **Telefono e TV:** tre riquadri separati, con la versione e l'ultimo uso di ogni dispositivo. Gli accessi vecchi o doppi si riconoscono.
+- **Impostazioni più ordinate:** «Se ti addormenti» è in Riproduzione e «Film ed episodi visti» in Profili. Su Android le voci sono raccolte in riquadri, su iPhone hanno gli stessi nomi.
+- **Player del PC:** Esc chiude prima il menu aperto, poi il video. Due salti veloci valgono due. Mentre il video si ricarica resta l'ultima immagine e non lo schermo nero. I menu si aprono sopra il loro pulsante.
+- **Ricerca online:** trova il titolo o l'attore anche con un errore di battitura.
+- **Raccolta:** un video riscaricato dopo averlo cancellato torna nella libreria. «Annulla» compare solo se il file c'è ancora.
+- **Notifiche:** «Già visti» e avvisi simili non si accumulano più: resta solo il più recente.
+- **Statistiche:** la stessa serie scritta in due modi conta una volta sola, con il nome della libreria.
+- **Android:** scorrendo una scheda le scritte non finiscono più sotto l'orologio e la freccia per tornare indietro resta ferma. Gli avvisi hanno i colori dell'app.
+- **Cosa sta facendo:** la durata dei lavori non conta più il tempo in cui il PC dormiva.
 
 ## COSA PROVARE
 
-- **PC** — Metti in pausa un episodio, torna alla Home e controlla che la pagina resti ferma. Cerca un titolo sbagliando una lettera. In Raccolta prova «Che cos'è?» su un file non riconosciuto.
-- **Telefono** — Scarica una stagione, metti in pausa un episodio, fanne passare avanti un altro e chiudi l'app: i download devono continuare. Su iPhone riguarda Loki per qualche minuto e ascolta l'audio.
-- **TV** — Aggiorna l'app, controlla l'icona, poi prova «Continua su…» e lo spostamento dei sottotitoli «Prima» e «Dopo». Di notte controlla che «Sei sveglio?» fermi gli episodi.
+- **PC** — In Impostazioni › Backup e aggiornamenti controlla che ci siano TV e telefoni con la versione giusta. Durante un video apri «Audio e sottotitoli» e premi Esc: si deve chiudere solo il menu. Premi due volte la freccia indietro: deve tornare di venti secondi.
+- **Telefono** — Guarda un episodio per mezzo minuto e torna alla Home: la serie deve restare al primo posto, dal punto di prima. Su iPhone scarica un episodio, mettilo in pausa, riprendilo e guardalo senza rete.
+- **TV** — Aggiorna l'app dalla nuova pagina. Apri una serie a cui manca un episodio: la TV deve dirlo. Poi prova «Continua su…» e lo spostamento dei sottotitoli.
 
 ## Problemi noti
 
 - Le prove automatiche non sostituiscono quelle sui dispositivi reali.
-- Su Android i download rimasti a metà con la beta.1 ricominciano da capo una volta. Quelli finiti restano.
+- Su Android i download rimasti a metà con la 2.0.0-beta.1 ricominciano da capo una volta. Quelli finiti restano.
 - L'app iPhone è ancora una versione di prova. Può svegliare il PC solo sulla rete di casa e solo se è in sospensione.
 - Su iPhone i sottotitoli dentro un file aperto com'è non si possono spostare nel tempo.
 - L'app per la TV Samsung non può ancora svegliare il PC. La velocità 1,25× o 1,5× non c'è: il lettore Samsung accetta solo velocità intere.

@@ -78,6 +78,26 @@ class SchermateTest {
         assertEquals("vai film/primo", fatti.last())
     }
 
+    /** A title just watched comes first, and the row shows it instead of staying on the ones from before. */
+    @Test fun continuaMostraSubitoLUltimoGuardato() {
+        fun voce(n: Int) = Esempi.home.continua.first().copy(film = "f$n", serie = null, titolo = "Continua $n")
+        val home = androidx.compose.runtime.mutableStateOf(Esempi.home.copy(evidenza = emptyList(), continua = (1..6).map(::voce)))
+        mostra { SchermataHome(home.value, null, gesti) }
+        pagina.onNodeWithText("Continua 1").assertIsDisplayed()
+        pagina.runOnIdle { home.value = home.value.copy(continua = listOf(voce(6)) + (1..5).map(::voce)) }
+        pagina.waitForIdle()
+        pagina.onNodeWithText("Continua 6").assertIsDisplayed()
+    }
+
+    /** Scrolling a title's page, the back button stays in its place. */
+    @Test fun indietroRestaFermo() {
+        mostra { SchermataSerie(leggiSerie(Esempi.di("serie")), { _, _ -> 0 }, { it.visto }, gesti, Extra(cast = cast)) { _, _ -> } }
+        pagina.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Lena Marini"))
+        foto("3b-serie-scorsa")
+        pagina.onNodeWithContentDescription("Indietro").assertIsDisplayed().performClick()
+        assertEquals("indietro", fatti.last())
+    }
+
     @Test fun codaDaCopertina() {
         val film = Esempi.home.evidenza.first().copy(tipo = "film", online = false, id = "locale", titolo = "Prova")
         val selezione = androidx.compose.runtime.mutableStateOf(emptySet<String>())
